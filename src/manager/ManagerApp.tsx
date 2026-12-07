@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {createManagerClient,getAggregate} from './client';
 import {ManagerDashboard,type DashboardState} from './ManagerDashboard';
-import {ManagerOperations} from './ManagerOperations';
+import {ManagerWorkspace} from './ManagerWorkspace';
 import {canAccessDashboard} from './dashboard';
 import './manager.css';
 import {ManagerInvitation} from './ManagerInvitation';
@@ -63,9 +63,10 @@ export default function ManagerApp({initialInvite=null}:{initialInvite?:Invite|n
   setInvite(null);setScreen('loading');
   void run(async token=>{try{await routeAfterLogin(client,token)}catch{clear();throw Error('MFA unavailable')}});
  }}/>;
- if(screen==='ready'&&role)return <><ManagerDashboard state={dashboard} onRefresh={refresh} onSignOut={()=>void logout()} busy={busy}/><ManagerOperations client={client} role={role} onChanged={refresh} onDenied={()=>void logout()}/>{error&&<p role="alert" className="manager-message">{error}</p>}</>;
- return <main className="manager-shell manager-login"><a href="/">← Boutique JC Services</a><section className="manager-panel"><span className="manager-brand">JC SERVICES / ESPACE PRIVÉ</span><h1>JC Manager</h1><p>Environnement de développement · accès réservé</p>
- {screen==='login'&&<form onSubmit={login} className="manager-form"><label>Adresse e-mail<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Mot de passe<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/></label><button disabled={busy} type="submit">Se connecter</button></form>}
+ if(screen==='ready'&&role)return <ManagerWorkspace client={client} role={role} dashboard={dashboard} busy={busy} onRefresh={refresh} onSignOut={()=>void logout()} error={error}/>;
+ return <main className="manager-shell manager-login manager-access"><aside className="manager-access-intro"><img src="/brands/jc-services.webp" alt="JC Services" width={64} height={64}/><span className="manager-access-kicker">ESPACE DE GESTION</span><h2>Pilotez votre activité.</h2><p>Clients, commandes, règlements, abonnements et catalogue réunis dans un espace privé.</p><div className="manager-access-security"><span>Accès sur invitation</span><span>Double authentification requise</span></div><a href="/">← Boutique JC Services</a></aside><section className="manager-panel"><span className="manager-brand">JC SERVICES / ESPACE PRIVÉ</span><h1>JC Manager</h1><p>Environnement de développement · accès réservé</p>
+ {screen==='login'&&<form onSubmit={login} className="manager-form"><label>Adresse e-mail<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Mot de passe<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/></label><button disabled={busy} type="submit">{busy?'Connexion en cours…':'Se connecter'}</button></form>}
+ {screen==='login'&&<div className="manager-access-help"><strong>Première connexion ?</strong><p>Utilisez le lien d’invitation reçu de l’administrateur pour choisir votre mot de passe, puis configurez votre authentificateur. Aucun compte n’est créé automatiquement.</p></div>}
  {screen==='enroll'&&<div className="manager-form"><h2>Activer la double authentification</h2><p>Utilisez une application d’authentification TOTP. Aucun accès aux données commerciales sans second facteur.</p><button disabled={busy} type="button" onClick={enroll}>Configurer un authentificateur</button></div>}
  {screen==='mfa'&&<form className="manager-form" onSubmit={verify}><h2>Vérification en deux étapes</h2>{qr&&<div><p>Scannez ce QR code dans votre application d’authentification. Ne le partagez pas.</p><img src={qr} alt="QR de configuration TOTP" width={200} height={200}/></div>}<label>Code à 6 chiffres<input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={e=>setCode(e.target.value)}/></label><button disabled={busy} type="submit">Vérifier</button></form>}
  {screen==='denied'&&<p role="alert">Accès refusé. Un compte habilité et une double authentification sont requis.</p>}

@@ -33,10 +33,14 @@ module.exports = async function checkBrowser({email,password,totp,localOrigin,in
     assert.ok(factorSecret);
     await page.getByLabel('Code à 6 chiffres').fill(totp(factorSecret));
     await page.getByRole('button',{name:'Vérifier',exact:true}).click();
-    await page.getByRole('heading',{name:'Gestion opérationnelle'}).waitFor();
+    await page.getByRole('heading',{name:"Vue d'ensemble",exact:true}).waitFor();
+    assert.equal(await page.getByRole('navigation',{name:'Modules administratifs'}).count(),1);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     await page.getByRole('button',{name:'Règlements',exact:true}).click();
     await page.getByText('Seul le propriétaire peut enregistrer les règlements.').waitFor();
     await page.getByRole('button',{name:'Clients',exact:true}).click();
+    await page.getByRole('heading',{name:'Clients',exact:true}).waitFor();
+    await page.getByText('Aucun client enregistré. Créez votre première fiche de test.').count();
     await page.getByLabel('Nom',{exact:true}).fill('Client navigateur CI');
     await page.getByLabel('Téléphone international').fill('+22670000001');
     await page.getByRole('button',{name:'Enregistrer le client'}).click();
@@ -54,6 +58,10 @@ module.exports = async function checkBrowser({email,password,totp,localOrigin,in
     await page.locator('.manager-catalogue-detail').filter({has:page.getByText('Netflix Premium UHD 4K',{exact:true})}).locator('summary').click();
     await page.getByRole('cell',{name:'3 mois (-5%)',exact:true}).waitFor();
     const dimensions=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1&&!e.closest('.manager-catalogue-table')).slice(0,8).map(e=>({tag:e.tagName,cls:String(e.className).slice(0,80)}))}));assert.ok(dimensions.scroll<=dimensions.width+1,JSON.stringify(dimensions));
+    await page.setViewportSize({width:1440,height:900});
+    await page.getByRole('button',{name:"Vue d'ensemble",exact:true}).click();
+    await page.getByRole('heading',{name:"Vue d'ensemble",exact:true}).waitFor();
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     const loggedOut=page.waitForResponse(res=>res.url().startsWith(projectOrigin+'/auth/v1/logout') && res.request().method()==='POST');
     await page.getByRole('button',{name:'Se déconnecter'}).click();
     assert.ok((await loggedOut).ok());

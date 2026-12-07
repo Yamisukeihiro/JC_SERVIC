@@ -5,7 +5,7 @@ import {canAccessDashboard} from './dashboard';
 import {parseAggregate,type ManagerAggregate} from './aggregate';
 import './manager.css';
 export type DashboardState={kind:'unconfigured'}|{kind:'loading'}|{kind:'denied'}|{kind:'error'}|{kind:'ready';aggregate:ManagerAggregate};
-export function ManagerDashboard({state,onRefresh,onSignOut,busy=false}:{state:DashboardState;onRefresh?:()=>void;onSignOut?:()=>void;busy?:boolean}){
+export function ManagerDashboard({state,onRefresh,onSignOut,busy=false,embedded=false}:{state:DashboardState;onRefresh?:()=>void;onSignOut?:()=>void;busy?:boolean;embedded?:boolean}){
  const header=<header className="manager-header"><div><span className="manager-brand">JC SERVICES / ESPACE PRIVÉ</span><h1>Vue d'ensemble</h1></div>{onSignOut&&<button type="button" disabled={busy} onClick={onSignOut}>Se déconnecter</button>}</header>;
  const shell=(title:string,detail:string)=><main className="manager-shell">{header}<section className="manager-panel" role="status"><AlertCircle size={25}/><h2>{title}</h2><p>{detail}</p>{onRefresh&&state.kind==='error'&&<button type="button" disabled={busy} onClick={onRefresh}>Réessayer</button>}</section></main>;
  if(state.kind==='unconfigured')return shell('Espace non configuré','La connexion sécurisée à la base de développement doit être configurée avant toute utilisation.');
@@ -20,9 +20,9 @@ export function ManagerDashboard({state,onRefresh,onSignOut,busy=false}:{state:D
  {name:'Clients',value:String(metrics.customerCount),note:'Fiches enregistrées',icon:Users},
  {name:'Abonnements actifs',value:String(metrics.activeSubscriptions),note:'À la date du bilan',icon:CalendarClock},
  ];
- return <main className="manager-shell">{header}<div className="manager-meta"><span><ShieldCheck size={16}/> {state.aggregate.role==='owner'?'Propriétaire':'Opérateur'} · Bilan du {state.aggregate.today}</span>{onRefresh&&<button type="button" disabled={busy} onClick={onRefresh}><RefreshCw size={16}/> Actualiser</button>}</div>
+ return <div className={embedded?"manager-dashboard":"manager-shell"}>{!embedded&&header}<div className="manager-meta"><span><ShieldCheck size={16}/> {state.aggregate.role==='owner'?'Propriétaire':'Opérateur'} · Bilan du {state.aggregate.today}</span>{onRefresh&&<button type="button" disabled={busy} onClick={onRefresh}><RefreshCw size={16}/> Actualiser</button>}</div>
  <section aria-label="Indicateurs commerciaux" className="manager-grid">{cards.map(({name,value,note,icon:Icon})=><article key={name} className="manager-card"><Icon size={22}/><p>{name}</p><strong>{value}</strong><small>{note}</small></article>)}</section>
  <section className="manager-panel"><h2>Suivi des règlements</h2><dl><div><dt>Encaissements cumulés</dt><dd>{formatFCFA(metrics.receivedAllTime)}</dd></div><div><dt>Solde restant des commandes confirmées</dt><dd>{formatFCFA(metrics.outstandingConfirmed)}</dd></div></dl></section>
  <section className="manager-panel"><h2>Échéances des abonnements</h2><dl><div><dt>Expirations dans les 7 prochains jours</dt><dd>{metrics.dueWithin7Days}</dd></div><div><dt>Abonnements arrivés à échéance</dt><dd>{metrics.expiredCount}</dd></div></dl><p>Les indicateurs proviennent d’une requête agrégée de la base de développement.</p></section>
- <p className="manager-footnote">Fuseau de référence : UTC (Burkina Faso). Aucun paiement n’est effectué depuis ce tableau de bord.</p></main>
+ <p className="manager-footnote">Fuseau de référence : UTC (Burkina Faso). Aucun paiement n’est effectué depuis ce tableau de bord.</p></div>
 }
