@@ -8,13 +8,23 @@ do $$begin
 end$$;
 reset role;
 set role authenticated;
+select set_config('request.jwt.claims','{"aal":"aal2"}',true);
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
 do $$begin
  if (select count(*) from public.jc_products)<>0 then raise exception 'Non-staff read allowed'; end if;
  begin perform public.jc_create_customer('Test','+22670000000'); raise exception 'Non-staff write allowed'; exception when insufficient_privilege then null; end;
 end$$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
-do $$declare c uuid; o uuid; i uuid; begin
+select set_config('request.jwt.claims','{"aal":"aal1"}',true);
+do $begin
+ if public.jc_my_role() is not null or (select count(*) from public.jc_products)<>0 then raise exception 'MFA bypass'; end if;
+ begin perform public.jc_create_customer('Test','+22670000000'); raise exception 'MFA write allowed'; exception when insufficient_privilege then null; end;
+ begin perform jc_private.jc_create_customer('Test','+22670000000'); raise exception 'Private MFA bypass'; exception when insufficient_privilege then null; end;
+ begin perform public.jc_dashboard(); raise exception 'Dashboard MFA bypass'; exception when insufficient_privilege then null; end;
+end$;
+select set_config('request.jwt.claims','{"aal":"aal2"}',true);
+do $declare c uuid; o uuid; i uuid; begin
+ if (public.jc_dashboard()->>'customerCount')::int<>0 then raise exception 'Dashboard initial count'; end if;
  if public.jc_my_role()<>'operator' or (select count(*) from public.jc_products)<>26 then raise exception 'Catalogue/role';end if;
  if (select count(*) from public.jc_prices)<>66 then raise exception 'Price count';end if;
  c:=public.jc_create_customer('Test CI','+22670000000');
@@ -24,6 +34,7 @@ do $$declare c uuid; o uuid; i uuid; begin
  begin update public.jc_orders set total=1 where id=o;raise exception 'Direct write allowed';exception when insufficient_privilege then null;end;
  begin perform public.jc_create_order(c,'[{"product_id":"netflix","duration":"1 mois","quantity":0}]');raise exception 'Invalid quantity accepted';exception when raise_exception then if sqlerrm<>'Invalid item' then raise;end if;end;
  perform public.jc_set_order_status(o,'confirmed');
+ if (public.jc_dashboard()->>'outstandingConfirmed')::int<>17100 then raise exception 'Dashboard balance';end if;
  begin perform public.jc_record_payment(o,17100,'wave','CI-1');raise exception 'Operator payment allowed';exception when insufficient_privilege then null;end;
  begin perform public.jc_set_order_status(o,'fulfilled');raise exception 'Unpaid fulfilment accepted';exception when raise_exception then if sqlerrm<>'Invalid transition' then raise;end if;end;
  if (select count(*) from public.jc_audit)<>0 then raise exception 'Operator audit visible';end if;
@@ -39,6 +50,7 @@ do $$declare o uuid:=current_setting('jc.test.order')::uuid; i uuid;begin
  perform public.jc_activate_subscription(i,1,date '2026-12-07');
  if not exists(select 1 from public.jc_subscriptions where order_item_id=i and expires_on=date '2027-03-07') then raise exception 'Wrong expiry';end if;
  begin perform public.jc_activate_subscription(i,1,date '2026-12-07');raise exception 'Duplicate subscription';exception when unique_violation then null;end;
+ if (public.jc_dashboard()->>'receivedAllTime')::int<>17100 then raise exception 'Dashboard paid total';end if;
  if (select count(*) from public.jc_audit)<7 then raise exception 'Audit missing';end if;
  declare annual uuid; annual_item uuid; cust uuid; begin
  select customer_id into cust from public.jc_orders where id=o;
