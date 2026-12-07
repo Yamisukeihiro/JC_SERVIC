@@ -75,6 +75,10 @@ const beforeCandidate=success(await owner.rpc('jc_catalogue_candidate_preview'))
 assert.equal(beforeCandidate.products.length,26);
 assert.equal(beforeCandidate.prices.length,66);
 success(await owner.rpc('jc_save_price_draft',{...draftArgs,p_request:randomUUID(),p_expected_revision:2,p_proposed_price:3500}));
+const inconsistent=success(await owner.rpc('jc_catalogue_candidate_preview'));
+assert.ok((await owner.rpc('jc_create_catalogue_candidate',{p_request:randomUUID(),p_expected:inconsistent,p_reason:'Incohérence CI'})).error);
+success(await owner.rpc('jc_save_price_draft',{...draftArgs,p_request:randomUUID(),p_duration:'3 mois (-5%)',p_expected_revision:0,p_expected_price:8550,p_proposed_price:9975}));
+success(await owner.rpc('jc_save_price_draft',{...draftArgs,p_request:randomUUID(),p_duration:'6 mois (-10%)',p_expected_revision:0,p_expected_price:16200,p_proposed_price:18900}));
 const snapshot=success(await owner.rpc('jc_catalogue_candidate_preview'));
 const candidateId=randomUUID();
 const candidateArgs={p_request:candidateId,p_expected:snapshot,p_reason:'Version CI'};

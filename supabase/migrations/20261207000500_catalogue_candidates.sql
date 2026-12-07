@@ -2,6 +2,7 @@
 begin;
 create table jc_private.catalogue_candidates (
  id uuid primary key,
+ version bigint generated always as identity unique,
  actor uuid not null references auth.users(id),
  created_at timestamptz not null default now(),
  reason text not null check(length(trim(reason)) between 3 and 240),
@@ -33,7 +34,7 @@ begin
  select jsonb_build_object(
   'products',coalesce((select jsonb_agg(to_jsonb(d) order by id) from products d),'[]'::jsonb),
   'prices',coalesce((select jsonb_agg(to_jsonb(r) order by product_id,duration) from rows r),'[]'::jsonb),
-  'parentId',(select id from jc_private.catalogue_candidates order by created_at desc,id desc limit 1)
+  'parentId',(select id from jc_private.catalogue_candidates order by version desc limit 1)
  ) into result;
  return result;
 end $$;
@@ -58,6 +59,35 @@ begin
  if jsonb_array_length(current_snapshot->'products')<>26 or jsonb_array_length(current_snapshot->'prices')<>66 then raise exception 'Catalogue coverage changed';end if;
  if exists(select 1 from jsonb_array_elements(current_snapshot->'prices') r where (r->>'conflict')::boolean) then raise exception 'Stale draft';end if;
  if not exists(select 1 from jsonb_array_elements(current_snapshot->'prices') r where (r->>'candidate_price')::int<>(r->>'live_price')::int) then raise exception 'No proposed change';end if;
+ -- V1 is tied to the exact reference set and duration policy. Future catalogue
+ -- expansion requires a reviewed migration, never silent acceptance of new IDs.
+ if exists (
+  select 1 from public.jc_products p where p.id<>all(array['chatgpt','claude','chatgpt-personal','claude-personal','canva','capcut','netflix','prime','iptv','spotify','snapchat','snapchat-annual','airpods-pro-2-standard','airpods-4-standard','airpods-pro-2-premium','airpods-4-premium','google-one-400','nordvpn','icloud-plus','duolingo-premium','notion-business','microsoft-office-365','cursor-pro','pack-cinema','pack-crea','pack-ia']::text[])
+  or p.base_duration not in ('1 mois','1 an','1 article','Pack')
+  or (select count(*) from public.jc_prices q where q.product_id=p.id)<>case p.base_duration when '1 mois' then 3 when '1 an' then 2 else 1 end
+ ) then raise exception 'Catalogue coverage changed';end if;
+ if exists (
+  with rules as (
+   select p.id,p.base_price,r.*,
+    case p.base_duration when '1 an' then '1 an (365 jours)' when 'Pack' then 'Formule Complète' else p.base_duration end as base_label,
+    case
+     when p.base_duration='1 mois' and r.duration='1 mois' then 1::numeric
+     when p.base_duration='1 mois' and r.duration='3 mois (-5%)' then 2.85
+     when p.base_duration='1 mois' and r.duration='6 mois (-10%)' then 5.4
+     when p.base_duration='1 an' and r.duration='1 an (365 jours)' then 1
+     when p.base_duration='1 an' and r.duration='2 ans (Remise)' then 1.8
+     when p.base_duration='1 article' and r.duration='1 article' then 1
+     when p.base_duration='Pack' and r.duration='Formule Complète' then 1
+    end as multiplier,
+    case r.duration when '1 mois' then 1 when '3 mois (-5%)' then 3 when '6 mois (-10%)' then 6 when '1 an (365 jours)' then 12 when '2 ans (Remise)' then 24 else null end as expected_months
+   from jsonb_to_recordset(current_snapshot->'prices') as r(product_id text,duration text,months integer,live_price integer,candidate_price integer)
+   join public.jc_products p on p.id=r.product_id
+  )
+  select 1 from rules r left join rules b on b.id=r.id and b.duration=r.base_label
+  where r.multiplier is null or b.id is null or r.months is distinct from r.expected_months
+   or r.live_price::numeric<>round(r.base_price*r.multiplier)
+   or r.candidate_price::numeric<>round(b.candidate_price*r.multiplier)
+ ) then raise exception 'Inconsistent candidate formulas';end if;
  v_parent:=(current_snapshot->>'parentId')::uuid;
  insert into jc_private.catalogue_candidates(id,actor,reason,parent_id,snapshot) values(p_request,v_actor,trim(p_reason),v_parent,current_snapshot);
  insert into public.jc_audit(actor,action,entity_id) values(v_actor,'catalogue.candidate_created',p_request);
@@ -68,8 +98,8 @@ create function jc_private.jc_catalogue_candidate_history() returns jsonb
 declare result jsonb;
 begin
  if auth.uid() is null or coalesce(jc_private.staff_role(),'')<>'owner' then raise exception 'Access denied' using errcode='42501';end if;
- select coalesce(jsonb_agg(jsonb_build_object('id',c.id,'createdAt',c.created_at,'reason',c.reason,'parentId',c.parent_id,'changes',(select count(*) from jsonb_array_elements(c.snapshot->'prices') r where (r->>'candidate_price')::int<>(r->>'live_price')::int)) order by c.created_at desc,c.id desc),'[]'::jsonb)
- into result from (select * from jc_private.catalogue_candidates order by created_at desc,id desc limit 30)c;
+ select coalesce(jsonb_agg(jsonb_build_object('id',c.id,'createdAt',c.created_at,'reason',c.reason,'parentId',c.parent_id,'changes',(select count(*) from jsonb_array_elements(c.snapshot->'prices') r where (r->>'candidate_price')::int<>(r->>'live_price')::int)) order by c.version desc),'[]'::jsonb)
+ into result from (select * from jc_private.catalogue_candidates order by version desc limit 30)c;
  return result;
 end $$;
 create function jc_private.jc_catalogue_candidate_read(p_id uuid) returns jsonb

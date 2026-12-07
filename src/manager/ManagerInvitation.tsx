@@ -1,15 +1,7 @@
 import React,{useEffect,useState} from 'react';
 import type {SupabaseClient} from '@supabase/supabase-js';
 
-type Invite = {access_token:string; refresh_token:string} | {invalid:true};
-
-export function readInvitation():Invite|null {
-  const params = new URLSearchParams(window.location.hash.slice(1));
-  if (params.get('type')!=='invite' && !params.has('error_code')) return null;
-  const access_token=params.get('access_token');
-  const refresh_token=params.get('refresh_token');
-  return access_token && refresh_token && !params.has('error') ? {access_token,refresh_token} : {invalid:true};
-}
+import type {Invite} from './invitation';
 
 export function ManagerInvitation({client,invite,onComplete}:{client:SupabaseClient;invite:Invite;onComplete:()=>void}) {
   const [email,setEmail]=useState('');
