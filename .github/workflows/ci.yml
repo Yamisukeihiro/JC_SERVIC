@@ -53,3 +53,31 @@ jobs:
           path: npm-audit.json
       - name: Bloquer les vulnérabilités modérées ou supérieures
         run: npm audit --audit-level=moderate
+  brand-source-review:
+    if: github.ref_name == 'validation/brand-v1'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Recuperer les quatre visuels publics PawaPay pour examen
+        run: |
+          python3 - <<'PY'
+          import base64, hashlib, urllib.request, struct
+          origin='https://cdn.prod.website-files.com/62824591015aa314fd308df1/'
+          sources={
+            'moov':'68bece98defd35aba5a38a7d_moov%20logo.png',
+            'orange':'68bece97fee3ceb8cae79b18_orange%20logo.png',
+            'wave':'68bece9c63d67f44cc313b1b_wave%20logo.png',
+            'mtn':'68bece981c51a1fd04797b80_mtn%20logo.png',
+          }
+          for name, slug in sources.items():
+            try:
+              with urllib.request.urlopen(origin+slug,timeout=15) as response:
+                data=response.read(150001)
+              if len(data)>150000 or not data.startswith(b'\x89PNG\r\n\x1a\n') or data[12:16]!=b'IHDR':
+                raise ValueError('Unexpected format or size')
+              width,height=struct.unpack('>II',data[16:24])
+              if not (1<=width<=2048 and 1<=height<=2048):
+                raise ValueError('Unexpected dimensions')
+              print('BRAND '+name+' '+str(width)+' '+str(height)+' '+hashlib.sha256(data).hexdigest()+' '+base64.b64encode(data).decode())
+            except Exception as exc:
+              print('BRAND_UNAVAILABLE '+name+' '+str(exc))
+          PY

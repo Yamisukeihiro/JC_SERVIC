@@ -13,7 +13,14 @@ fs.mkdirSync('test-results/screenshots',{recursive:true});
   await brandImages.first().waitFor({state:'visible'});
   await page.waitForFunction(()=>Array.from(document.querySelectorAll('img[src="/brands/jc-services.webp"]')).every(img=>img.complete&&img.naturalWidth===160&&img.naturalHeight===160));
   assert.equal(await page.locator('link[rel="icon"]').getAttribute('href'),'/brands/jc-services.webp');
-  assert.ok((await page.request.get('/brands/jc-services.webp')).ok());
+  const brandAssets=["/brands/chatgpt.svg","/brands/canva.svg","/brands/capcut.svg","/brands/prime.svg","/brands/google-one.svg","/brands/microsoft-office.svg"];
+  for(const path of brandAssets){
+   const response=await page.request.get(new URL(path,page.url()).href);
+   assert.ok(response.ok(),path);
+   assert.match(response.headers()['content-type'],/image\/svg\+xml/,path);
+   assert.ok(await page.evaluate(async path=>{const img=new Image();img.src=path;await img.decode();return img.naturalWidth>0&&img.naturalHeight>0},path),path);
+  }
+  assert.ok((await page.request.get(new URL('/brands/jc-services.webp',page.url()).href)).ok());
   const cat=page.locator('#catalogue');
   await cat.getByRole('heading',{name:'Explorez le catalogue.'}).waitFor();
   assert.match(await cat.getByRole('status').textContent(),/20 fiches.*26 offres/);

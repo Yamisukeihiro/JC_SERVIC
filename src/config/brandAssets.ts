@@ -11,5 +11,12 @@ export const brandLabels: Record<string,string> = {
  wave:'Wave', orange:'Orange Money', moov:'Moov Money', mtn:'MTN MoMo', card:'Carte',
  'pack-cinema':'Pack cinéma', 'pack-crea':'Pack création', 'pack-ia':'Pack IA',
 };
-export const brandAssetPaths: Partial<Record<string,string>> = {};
+export const brandAssetPaths: Partial<Record<string,string>> = {
+  "chatgpt": "/brands/chatgpt.svg",
+  "canva": "/brands/canva.svg",
+  "capcut": "/brands/capcut.svg",
+  "prime": "/brands/prime.svg",
+  "google-one": "/brands/google-one.svg",
+  "microsoft-office": "/brands/microsoft-office.svg"
+};
 export const vectorBrandKeys = ['netflix','spotify','snapchat','claude','nordvpn','icloud','duolingo','notion','cursor','google','apple'] as const;
