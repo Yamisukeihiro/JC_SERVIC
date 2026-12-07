@@ -49,7 +49,7 @@ export const ContactSection: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Colonne Coordonnées */}
           <div
-            className="lg:col-span-5 rounded-3xl border p-7 sm:p-8 space-y-6 shadow-md"
+            className="lg:col-span-5 min-w-0 rounded-3xl border p-4 sm:p-8 space-y-6 shadow-md"
             style={{
               backgroundColor: isDarkMode ? '#202443' : '#FFFFFF',
               borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.15)' : 'rgba(16, 19, 49, 0.12)',
@@ -130,7 +130,7 @@ export const ContactSection: React.FC = () => {
               >
                 <Smartphone className="w-6 h-6" />
               </div>
-              <div className="space-y-2 flex-1">
+              <div className="space-y-2 flex-1 min-w-0">
                 <strong
                   className="text-sm font-black block"
                   style={{ color: isDarkMode ? '#F9F4E9' : '#101331' }}
@@ -143,7 +143,7 @@ export const ContactSection: React.FC = () => {
                 >
                   Wave Mobile Money, Orange Money, Moov Money, MTN
                 </p>
-                <div className="flex items-center gap-2 pt-1">
+                <div className="flex flex-wrap items-center gap-2 pt-1">
                   <BrandIconBadge iconKey="wave" size="sm" />
                   <BrandIconBadge iconKey="orange" size="sm" />
                   <BrandIconBadge iconKey="moov" size="sm" />
@@ -166,7 +166,7 @@ export const ContactSection: React.FC = () => {
 
           {/* Colonne Formulaire */}
           <div
-            className="lg:col-span-7 rounded-3xl border p-7 sm:p-8 shadow-md"
+            className="lg:col-span-7 min-w-0 rounded-3xl border p-4 sm:p-8 shadow-md"
             style={{
               backgroundColor: isDarkMode ? '#202443' : '#FFFFFF',
               borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.15)' : 'rgba(16, 19, 49, 0.12)',

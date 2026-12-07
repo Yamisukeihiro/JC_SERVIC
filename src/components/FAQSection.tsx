@@ -57,7 +57,7 @@ export const FAQSection: React.FC = () => {
         </div>
 
         {/* Filtres de catégories FAQ */}
-        <div className="flex items-center justify-center gap-2 overflow-x-auto pb-3 mb-8 no-scrollbar">
+        <div className="flex items-center justify-start sm:justify-center gap-2 overflow-x-auto pb-3 mb-8 no-scrollbar">
           {tabs.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
@@ -66,7 +66,7 @@ export const FAQSection: React.FC = () => {
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => setActiveTab(tab.id)}
-                className="px-4 py-2 rounded-xl text-xs font-black whitespace-nowrap transition-all cursor-pointer shadow-2xs"
+                className="px-4 py-2 rounded-xl text-xs font-black shrink-0 whitespace-nowrap transition-all cursor-pointer shadow-2xs"
                 style={{
                   backgroundColor: isActive
                     ? '#A45510'
