@@ -43,3 +43,7 @@ Panier → vérification du message → ouverture explicite de WhatsApp. Aucune 
 ## Direction artistique boutique
 
 Interface éditoriale : accueil statique, accès rapides par univers, recherche et tri conservés, cartes compactes avec choix de formule, affichage progressif du catalogue, navigation mobile fixe. Les 26 offres et leurs tarifs restent dans le catalogue de référence. Les visuels de marque en attente restent des libellés ou pictogrammes neutres.
+
+## Catalogue V3
+
+Les 26 références d'origine sont regroupées en 20 fiches commerciales. Les variantes restent des références distinctes dans le panier. Les filtres de budget utilisent le montant réel de la durée choisie. Comparateur de trois offres, collections, favoris et historique local sans compte. Disponibilité, photos, provenance, droits et conditions commerciales restent à confirmer. Les prix barrés sont conservés dans les données mais masqués en attendant leur validation. Aucune donnée de stock ni avis client inventé. Branche validation/catalogue-v3 exclue des déploiements automatiques Vercel ; promouvoir le commit vérifié vers refonte/jc-services-v2 après CI.

@@ -19,7 +19,8 @@ interface AppContextType {
   selectedPayment: PaymentMethodId;
   setSelectedPayment: (method: PaymentMethodId) => void;
   selectedServiceModal: Service | null;
-  setSelectedServiceModal: (service: Service | null) => void;
+  setSelectedServiceModal: (service: Service | null, duration?: string) => void;
+  initialProductDuration: string | undefined;
   toastMessage: string | null;
   showToast: (msg: string) => void;
 }
@@ -57,7 +58,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [selectedPayment, setSelectedPayment] = useState<PaymentMethodId>('wave');
-  const [selectedServiceModal, setSelectedServiceModal] = useState<Service | null>(null);
+  const [selectedServiceModal, setProduct] = useState<Service | null>(null);
+  const [initialProductDuration, setInitialProductDuration] = useState<string>();
+  const setSelectedServiceModal = (service: Service | null, duration?: string) => {setInitialProductDuration(duration);setProduct(service)};
 
   // Toast notification
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -117,6 +120,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         selectedPayment,
         setSelectedPayment,
         selectedServiceModal,
+        initialProductDuration,
         setSelectedServiceModal,
         toastMessage,
         showToast,
