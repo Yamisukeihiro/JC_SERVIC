@@ -53,3 +53,7 @@ Les 26 références d'origine sont regroupées en 20 fiches commerciales. Les va
 Suppression des dépendances Express, Gemini et dotenv inutilisées, sans changement de catalogue. Le verrouillage npm est élagué à partir des dépendances réellement accessibles et validé par npm ci. Le workflow bloque les alertes npm de niveau modéré ou supérieur. En-têtes de sécurité Vercel : CSP, anti-iframe, nosniff, politique de permissions et de référent. Captures automatiques Chromium disponibles comme artefact CI `catalogue-screenshots`. Les captures ne remplacent pas une revue visuelle humaine. Aucune clé API n'est requise.
 
 Logo JC Services : le badge carré validé par le propriétaire est intégré via `BUSINESS.logoPath`, dans l'en-tête, le pied de page et le favicon. Les logos tiers restent documentés dans `docs/BRAND-ASSETS.md`.
+
+## JC Store — version candidate
+
+Le build génère 26 fiches statiques partageables, un index des offres, des informations commerciales et une page de confidentialité factuelle. Le sitemap est généré automatiquement. Les liens profonds ouvrent la variante/durée exacte du panier. La présentation publique distingue les données confirmées des conditions à vérifier ; les références et prix source restent inchangés. Voir docs/STORE-RELEASE.md avant publication.

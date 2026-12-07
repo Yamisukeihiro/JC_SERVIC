@@ -9,6 +9,7 @@ export const Footer:React.FC=()=> <footer className="bg-[#101331] text-[#F9F4E9]
    <div><h2 className="text-sm font-bold text-[#FFB536] mb-4">Navigation</h2><nav aria-label="Pied de page" className="grid gap-3 text-sm text-[#D6D8E8]">{[['Accueil','#accueil'],['Catalogue','#catalogue'],['Packs','#tarifs'],['Questions fréquentes','#faq'],['Contact','#contact']].map(([name,href])=><a key={href} className="hover:underline" href={href}>{name}</a>)}</nav></div>
    <div className="space-y-4"><h2 className="text-sm font-bold text-[#FFB536]">Contact et règlement</h2><a className="text-sm font-semibold hover:underline" href={whatsappUrl('Bonjour JC Services, je souhaite des renseignements.')} target="_blank" rel="noopener noreferrer">{BUSINESS.whatsappDisplay}</a><div className="flex gap-2 flex-wrap">{['wave','orange','moov','mtn'].map(k=><BrandIconBadge key={k} iconKey={k} size="sm"/>)}</div><p className="text-xs text-[#C7CADD]">Modalités de règlement à confirmer avant tout transfert.</p></div>
   </div>
+  <nav aria-label="Informations commerciales" className="flex flex-wrap gap-4 pb-5 text-sm text-[#D6D8E8]"><a href="/offres/" className="hover:underline">Toutes les fiches</a><a href="/informations/" className="hover:underline">Informations commerciales</a><a href="/confidentialite/" className="hover:underline">Confidentialité et données</a></nav>
   <div className="border-t border-white/15 pt-6 text-xs text-[#C7CADD]">© {new Date().getFullYear()} JC Services. Tous droits réservés.</div>
  </div>
  </footer>;

@@ -86,7 +86,7 @@ export const ContactSection: React.FC = () => {
                 <a
                   href={whatsappUrl("Bonjour JC Services, j’ai une question.")}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 text-xs font-black hover:underline pt-1"
                   style={{ color: '#A45510' }}
                 >
@@ -135,7 +135,7 @@ export const ContactSection: React.FC = () => {
                   className="text-sm font-black block"
                   style={{ color: isDarkMode ? '#F9F4E9' : '#101331' }}
                 >
-                  Règlements acceptés
+                  Moyens de règlement proposés
                 </strong>
                 <p
                   className="text-xs font-medium"
@@ -182,7 +182,7 @@ export const ContactSection: React.FC = () => {
               className="text-xs font-medium mb-6"
               style={{ color: isDarkMode ? '#CED1E4' : '#55596D' }}
             >
-              Préparez votre message puis envoyez-le directement dans WhatsApp.
+              Préparez votre message puis envoyez-le directement dans WhatsApp. Ne communiquez aucun mot de passe, code PIN ou code de validation.
             </p>
 
             {isSubmitted ? (
@@ -230,7 +230,7 @@ export const ContactSection: React.FC = () => {
                     <input id="contact-name"
                       type="text"
                       required
-                      value={formData.name}
+                      maxLength={100} autoComplete="name" value={formData.name}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                       placeholder="Ex: Stéphane"
                       className="w-full text-xs px-4 py-3 rounded-xl border focus:outline-none transition-colors"
@@ -252,7 +252,7 @@ export const ContactSection: React.FC = () => {
                     <input id="contact-contact"
                       type="text"
                       required
-                      value={formData.contact}
+                      maxLength={100} value={formData.contact}
                       onChange={(e) => setFormData({ ...formData, contact: e.target.value })}
                       placeholder="Ex: +226 XX XX XX XX"
                       className="w-full text-xs px-4 py-3 rounded-xl border focus:outline-none transition-colors"
@@ -296,7 +296,7 @@ export const ContactSection: React.FC = () => {
                   <textarea id="contact-message"
                     required
                     rows={4}
-                    value={formData.message}
+                    maxLength={1000} value={formData.message}
                     onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                     placeholder="Expliquez ce que vous souhaitez commander ou savoir..."
                     className="w-full text-xs px-4 py-3 rounded-xl border focus:outline-none transition-colors resize-none"

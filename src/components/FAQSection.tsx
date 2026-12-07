@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronDown, HelpCircle, MessageCircle } from 'lucide-react';
-import { FAQ_DATA } from '../data/services';
+import { PUBLIC_FAQ } from '../domain/publicFaq';
+import { whatsappUrl } from '../config/business';
 import { useApp } from '../context/AppContext';
 
 export const FAQSection: React.FC = () => {
@@ -16,7 +17,7 @@ export const FAQSection: React.FC = () => {
     { id: 'guarantee', label: 'Garanties & Support' },
   ];
 
-  const filteredFaqs = FAQ_DATA.filter((item) =>
+  const filteredFaqs = PUBLIC_FAQ.filter((item) =>
     activeTab === 'all' ? true : item.category === activeTab
   );
 
@@ -51,7 +52,7 @@ export const FAQSection: React.FC = () => {
             className="text-sm font-medium mt-2"
             style={{ color: isDarkMode ? '#CED1E4' : '#55596D' }}
           >
-            Toutes les réponses pour commander en toute tranquillité sans carte bancaire internationale.
+            Les informations utiles pour préparer votre demande et confirmer les modalités.
           </p>
         </div>
 
@@ -63,6 +64,7 @@ export const FAQSection: React.FC = () => {
               <button
                 key={tab.id}
                 type="button"
+                aria-pressed={isActive}
                 onClick={() => setActiveTab(tab.id)}
                 className="px-4 py-2 rounded-xl text-xs font-black whitespace-nowrap transition-all cursor-pointer shadow-2xs"
                 style={{
@@ -159,15 +161,15 @@ export const FAQSection: React.FC = () => {
                 Vous avez une question non listée ?
               </p>
               <p className="text-xs font-medium" style={{ color: isDarkMode ? '#CED1E4' : '#55596D' }}>
-                Notre assistance WhatsApp vous répond en direct en moins de 15 minutes.
+                Contactez notre assistance sur WhatsApp pour convenir des modalités.
               </p>
             </div>
           </div>
 
           <a
-            href="https://wa.me/22660084067?text=Bonjour%20J-C%20PREMIUM%20HOLDING%2C%20j%27ai%20une%20question%20sp%C3%A9cifique."
+            href={whatsappUrl("Bonjour JC Services, j’ai une question spécifique.")}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className="inline-flex items-center gap-2 px-5 py-3 rounded-xl font-black text-xs text-white shadow-md transition-transform active:scale-95 whitespace-nowrap cursor-pointer hover:opacity-95"
             style={{ backgroundColor: '#A45510' }}
           >
