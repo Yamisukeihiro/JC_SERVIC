@@ -43,6 +43,16 @@ module.exports = async function checkBrowser({email,password,totp,localOrigin,in
     await page.getByText('Client navigateur CI',{exact:true}).waitFor();
     await page.getByRole('button',{name:'Catalogue',exact:true}).click();
     await page.getByText('Netflix Premium UHD 4K',{exact:true}).waitFor();
+    await page.getByText('Catalogue et tarifs concordants.',{exact:true}).waitFor();
+    await page.getByLabel('Rechercher une référence').fill('Netflix');
+    await page.locator('.manager-catalogue-detail').first().waitFor();
+    assert.equal(await page.locator('.manager-catalogue-detail').count(),2);
+    await page.getByLabel('Filtrer les références').selectOption('differences');
+    await page.getByText('Aucune référence ne correspond aux filtres.',{exact:true}).waitFor();
+    await page.getByLabel('Filtrer les références').selectOption('all');
+    await page.getByLabel('Rechercher une référence').fill('netflix');
+    await page.locator('.manager-catalogue-detail').filter({has:page.getByText('Netflix Premium UHD 4K',{exact:true})}).locator('summary').click();
+    await page.getByRole('cell',{name:'3 mois (-5%)',exact:true}).waitFor();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     const loggedOut=page.waitForResponse(res=>res.url().startsWith(projectOrigin+'/auth/v1/logout') && res.request().method()==='POST');
     await page.getByRole('button',{name:'Se déconnecter'}).click();

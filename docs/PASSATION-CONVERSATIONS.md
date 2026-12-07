@@ -1,0 +1,22 @@
+# Passation entre conversations — JC Services
+Date : 7 décembre 2026, après 21h21 UTC.
+
+## État récupéré
+- Production : main 359aea7, inchangée.
+- Store preview : refonte/jc-services-v2 201028c (registre commercial).
+- Travail autre conversation : validation/store-manager-integration 01098e9 (parent a225375 : fusion Store/Manager, route privée, test Auth local ; dernier commit : parcours d'invitation).
+- Supabase dev iu hep (référence complète : iuhepuyfkplgznrqmxyn) : migrations manager/catalogue/manager_hardening seulement, 26 produits, 66 prix, 0 utilisateur Auth, 0 staff, 0 commande au contrôle. Aucune mutation effectuée ici.
+- preview/manager-v1 est encore sur 4cdd3b7 ; ne pas confondre la prévisualisation ancienne avec la branche d'intégration.
+- Vercel Hobby retenu pour développement non commercial ; aucune dépense, production non modifiée.
+
+## Travail indépendant dans cette conversation
+Branche validation/manager-catalogue-reconciliation, basée exactement sur 01098e9. Ajout d'un module de rapprochement catalogue : lecture seule, comparaison de chaque formule et des métadonnées avec le Store, compte exact, écarts et recherche/filtres, statut commercial séparé. Tests unitaires et extension de la recette Chromium authentifiée. Pas de nouvelle migration, pas de changement d'Auth, pas de changement de disponibilité/tarifs, pas de déploiement automatique. Les données de preuve demeurent privées.
+
+## Reprise dans l'autre conversation
+1. Vérifier les branches et l'état CI avant toute écriture : git fetch, git log --graph --oneline --all, comparer validation/store-manager-integration à validation/manager-catalogue-reconciliation.
+2. Si le premier ref est toujours 01098e9 et les quatre jobs de la nouvelle branche réussissent, fast-forward possible après revue. Sinon, fusionner/rebaser sans écraser les travaux concurrents, résoudre conflits et refaire tous les tests. Aucun force-push.
+3. Vérifier la recette d'invitation et le compte propriétaire réel (aucun utilisateur au dernier contrôle) : Auth Dashboard, inscription libre/anonymous désactivées, TOTP, UUID vérifié, owner habilité. Ne jamais partager mot de passe, clé secrète ou secret TOTP. Tester le vrai parcours avant usage.
+4. Prochaine implémentation : brouillons catalogue séparés de l'instantané publié, historique et concurrence optimiste, RPC owner/AAL2, audit, validation des prix et dépendances de packs, contrôle de publication et rollback. Ne pas exposer données privées. Réconcilier avec statut commercial et noms des offres (Google One 100/400 non renseigné).
+5. Reste à faire : vraie recette Supabase hébergée, recherche/pagination indépendante des modules métier, idempotence des écritures, finance, espace client, automatisations. Pas de publication commerciale tant que droits, textes légaux définitifs et hébergement autorisé ne sont pas validés.
+
+Ce fichier décrit les travaux observés dans GitHub et Supabase ; les tests du nouveau commit doivent être confirmés dans GitHub Actions. Aucun quota ni travail en arrière-plan n'est géré par ce fichier.

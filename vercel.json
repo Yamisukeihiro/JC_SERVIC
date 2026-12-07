@@ -12,7 +12,8 @@
       "validation/manager-dashboard-v1": false,
       "validation/manager-secure-v1": false,
       "validation/store-release-v1": false,
-      "validation/store-manager-integration": false
+      "validation/store-manager-integration": false,
+      "validation/manager-catalogue-reconciliation": false
     }
   },
   "headers": [
