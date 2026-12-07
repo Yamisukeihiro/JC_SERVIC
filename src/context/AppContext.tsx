@@ -1,11 +1,14 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { Service, CartItem, PaymentMethodId } from '../types';
+import type { Service, CartItem, PaymentMethodId } from '../types';
+import { SERVICES_DATA } from '../data/services';
+import { addCartItem, cartTotals, makeCartItem, restoreCart, serializeCart, updateCartQuantity } from '../domain/cart';
+import { readStorage, writeStorage } from '../domain/storage';
 
 interface AppContextType {
   isDarkMode: boolean;
   toggleDarkMode: () => void;
   cart: CartItem[];
-  addToCart: (service: Service, duration?: string, durationMultiplier?: number, unitPrice?: number) => void;
+  addToCart: (service: Service, duration?: string) => void;
   removeFromCart: (serviceId: string, duration?: string) => void;
   updateQuantity: (serviceId: string, duration: string, delta: number) => void;
   clearCart: () => void;
@@ -25,29 +28,20 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // 1. Dark Mode State with persistence and initial check
-  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
-    if (typeof window !== 'undefined') {
-      const savedTheme = localStorage.getItem('jc_theme');
-      if (savedTheme) {
-        return savedTheme === 'dark';
-      }
-      return false; // Default to Light theme (#F5EBDD)
-    }
-    return false;
-  });
+  const [isDarkMode, setIsDarkMode] = useState(() => readStorage('jc_theme') === 'dark');
 
   useEffect(() => {
     const root = document.documentElement;
     if (isDarkMode) {
       root.classList.add('dark');
       root.setAttribute('data-theme', 'dark');
-      localStorage.setItem('jc_theme', 'dark');
+      writeStorage('jc_theme', 'dark');
       document.body.style.backgroundColor = '#2B2A2A';
       document.body.style.color = '#F5EBDD';
     } else {
       root.classList.remove('dark');
       root.setAttribute('data-theme', 'light');
-      localStorage.setItem('jc_theme', 'light');
+      writeStorage('jc_theme', 'light');
       document.body.style.backgroundColor = '#F5EBDD';
       document.body.style.color = '#2B2A2A';
     }
@@ -58,25 +52,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // 2. Cart State
-  const [cart, setCart] = useState<CartItem[]>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem('jc_cart');
-        return saved ? JSON.parse(saved) : [];
-      } catch {
-        return [];
-      }
-    }
-    return [];
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('jc_cart', JSON.stringify(cart));
-    } catch {
-      // storage unavailable
-    }
-  }, [cart]);
+  const [cart, setCart] = useState<CartItem[]>(() => restoreCart(readStorage('jc_cart'), SERVICES_DATA));
+  useEffect(() => { writeStorage('jc_cart', serializeCart(cart)); }, [cart]);
 
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [selectedPayment, setSelectedPayment] = useState<PaymentMethodId>('wave');
@@ -97,36 +74,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [toastMessage]);
 
-  const addToCart = (
-    service: Service,
-    duration = service.duration,
-    durationMultiplier = 1,
-    unitPrice = service.basePrice
-  ) => {
-    setCart((prev) => {
-      const existingIndex = prev.findIndex(
-        (item) => item.service.id === service.id && item.selectedDuration === duration
-      );
-
-      if (existingIndex > -1) {
-        const updated = [...prev];
-        updated[existingIndex].quantity += 1;
-        return updated;
-      } else {
-        return [
-          ...prev,
-          {
-            service,
-            quantity: 1,
-            selectedDuration: duration,
-            durationMultiplier,
-            unitPrice,
-          },
-        ];
-      }
-    });
-
-    showToast(`"${service.name}" ajouté à votre panier`);
+  const addToCart = (service: Service, duration?: string) => {
+    const canonical = SERVICES_DATA.find(candidate => candidate.id === service.id);
+    const item = canonical && makeCartItem(canonical, duration);
+    if (!item) return;
+    setCart(prev => addCartItem(prev, item));
+    showToast(`"${item.service.name}" ajouté à votre panier`);
   };
 
   const removeFromCart = (serviceId: string, duration?: string) => {
@@ -138,25 +91,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateQuantity = (serviceId: string, duration: string, delta: number) => {
-    setCart((prev) => {
-      return prev
-        .map((item) => {
-          if (item.service.id === serviceId && item.selectedDuration === duration) {
-            const newQty = item.quantity + delta;
-            return newQty > 0 ? { ...item, quantity: newQty } : null;
-          }
-          return item;
-        })
-        .filter(Boolean) as CartItem[];
-    });
+    setCart(prev => updateCartQuantity(prev, serviceId, duration, delta));
   };
 
   const clearCart = () => {
     setCart([]);
   };
 
-  const cartCount = cart.reduce((acc, item) => acc + item.quantity, 0);
-  const cartTotal = cart.reduce((acc, item) => acc + item.unitPrice * item.quantity, 0);
+  const { count: cartCount, amount: cartTotal } = cartTotals(cart);
 
   return (
     <AppContext.Provider

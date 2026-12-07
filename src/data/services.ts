@@ -1,4 +1,5 @@
-import { Service, PaymentMethod, FAQItem } from '../types';
+import type { Service, PaymentMethod, FAQItem } from '../types/index.ts';
+import { BUSINESS } from '../config/business.ts';
 
 export const SERVICES_DATA: Service[] = [
   // 1. Intelligence Artificielle
@@ -537,7 +538,7 @@ export const PAYMENT_METHODS: PaymentMethod[] = [
     name: 'Wave Mobile Money',
     iconKey: 'wave',
     description: 'Transfert instantané sans frais additionnels',
-    number: '+226 60 08 40 67',
+    number: BUSINESS.whatsappDisplay,
     fee: '0% de frais',
   },
   {
@@ -545,7 +546,7 @@ export const PAYMENT_METHODS: PaymentMethod[] = [
     name: 'Orange Money',
     iconKey: 'orange',
     description: 'Paiement direct sécurisé Burkina & sous-région',
-    number: '+226 60 08 40 67',
+    number: BUSINESS.whatsappDisplay,
     fee: 'Rapide',
   },
   {
@@ -553,7 +554,7 @@ export const PAYMENT_METHODS: PaymentMethod[] = [
     name: 'Moov Money',
     iconKey: 'moov',
     description: 'Transfert national et international Moov Africa',
-    number: '+226 60 08 40 67',
+    number: BUSINESS.whatsappDisplay,
     fee: 'Instantané',
   },
   {

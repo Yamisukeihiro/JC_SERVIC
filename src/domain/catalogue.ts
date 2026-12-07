@@ -1,0 +1,36 @@
+import type { Service } from '../types/index.ts';
+export type ProductKind = 'physical' | 'subscription' | 'fixed-pack';
+export interface DurationOption {
+  label: string;
+  multiplier: number;
+  discountPercent: number;
+}
+export function productKind(service: Service): ProductKind {
+  if (service.category === 'accessories' || service.duration === '1 article') return 'physical';
+  if (service.duration === 'Pack') return 'fixed-pack';
+  return 'subscription';
+}
+export function durationOptions(service: Service): DurationOption[] {
+  const kind = productKind(service);
+  if (kind === 'physical') return [{ label: '1 article', multiplier: 1, discountPercent: 0 }];
+  if (kind === 'fixed-pack') return [{ label: 'Formule Complète', multiplier: 1, discountPercent: 0 }];
+  if (service.duration === '1 an') return [
+    { label: '1 an (365 jours)', multiplier: 1, discountPercent: 0 },
+    { label: '2 ans (Remise)', multiplier: 1.8, discountPercent: 10 },
+  ];
+  if (service.duration === '1 mois') return [
+    { label: '1 mois', multiplier: 1, discountPercent: 0 },
+    { label: '3 mois (-5%)', multiplier: 2.85, discountPercent: 5 },
+    { label: '6 mois (-10%)', multiplier: 5.4, discountPercent: 10 },
+  ];
+  return [{ label: service.duration, multiplier: 1, discountPercent: 0 }];
+}
+export function resolveDuration(service: Service, label?: string): DurationOption | undefined {
+  const options = durationOptions(service);
+  if (label === undefined || label === service.duration ||
+      (productKind(service) === 'fixed-pack' && label === 'Pack Formule')) return options[0];
+  if (productKind(service) === 'physical' && ['1 mois', '3 mois (-5%)', '6 mois (-10%)'].includes(label)) return options[0];
+  return options.find(option => option.label === label);
+}
+export const unitPriceFor = (service: Service, option: DurationOption): number =>
+  Math.round(service.basePrice * option.multiplier);

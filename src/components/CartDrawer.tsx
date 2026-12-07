@@ -1,3 +1,4 @@
+import { BUSINESS, whatsappUrl } from '../config/business';
 import React, { useState, useEffect } from 'react';
 import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, CheckCircle2, ShieldCheck, Zap } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -54,7 +55,7 @@ export const CartDrawer: React.FC = () => {
     const currentPaymentObj = PAYMENT_METHODS.find((p) => p.id === selectedPayment);
     const paymentLabel = currentPaymentObj ? currentPaymentObj.name : 'Mobile Money';
 
-    let message = `Bonjour *J-C PREMIUM HOLDING*,\n\nJe souhaite valider ma commande en ligne :\n\n`;
+    let message = `Bonjour *${BUSINESS.name}*,\n\nJe souhaite demander une commande :\n\n`;
 
     cart.forEach((item, index) => {
       const itemSubtotal = item.unitPrice * item.quantity;
@@ -62,7 +63,7 @@ export const CartDrawer: React.FC = () => {
       message += `   Quantité : ${item.quantity} × ${formatFCFA(item.unitPrice)} = *${formatFCFA(itemSubtotal)}*\n\n`;
     });
 
-    message += `💰 *TOTAL À PAYER : ${formatFCFA(cartTotal)}*\n`;
+    message += `💰 *TOTAL INDICATIF : ${formatFCFA(cartTotal)}*\n`;
     message += `📲 *Moyen de paiement choisi :* ${paymentLabel}\n`;
     if (customerName.trim()) {
       message += `👤 *Nom du client :* ${customerName.trim()}\n`;
@@ -70,12 +71,9 @@ export const CartDrawer: React.FC = () => {
     if (customerPhone.trim()) {
       message += `📞 *WhatsApp de contact :* ${customerPhone.trim()}\n`;
     }
-    message += `\n⚡ Merci de me fournir les instructions pour l'activation rapide de mon compte.`;
+    message += `\n⚡ Merci de confirmer les prix, les disponibilités et les modalités avant règlement.`;
 
-    const encodedMessage = encodeURIComponent(message);
-    const whatsappUrl = `https://wa.me/22660084067?text=${encodedMessage}`;
-
-    window.open(whatsappUrl, '_blank');
+    window.open(whatsappUrl(message), '_blank', 'noopener,noreferrer');
     setOrderPlaced(true);
     showToast('Votre commande est prête à être envoyée sur WhatsApp !');
   };
@@ -162,10 +160,10 @@ export const CartDrawer: React.FC = () => {
                 <CheckCircle2 className="w-9 h-9" />
               </div>
               <h3 className="text-xl font-black" style={{ color: isDarkMode ? '#F5EBDD' : '#2B2A2A' }}>
-                Commande en cours d'envoi !
+                Demande prête à envoyer
               </h3>
               <p className="text-sm font-medium max-w-xs mx-auto" style={{ color: isDarkMode ? '#C4B9AA' : '#696360' }}>
-                WhatsApp s'est ouvert avec le détail de votre commande. Envoyez le message pour recevoir vos accès sous 15 minutes.
+                Envoyez le message dans WhatsApp pour demander la confirmation des modalités. Aucun paiement ni envoi n’est confirmé ici.
               </p>
               <button
                 onClick={() => {
@@ -334,7 +332,7 @@ export const CartDrawer: React.FC = () => {
                   className="block text-xs font-black uppercase tracking-wider"
                   style={{ color: isDarkMode ? '#F5EBDD' : '#2B2A2A' }}
                 >
-                  Vos coordonnées pour activation
+                  Vos coordonnées de contact
                 </label>
                 <input
                   type="text"
@@ -403,7 +401,7 @@ export const CartDrawer: React.FC = () => {
                   color: isDarkMode ? '#F5EBDD' : '#2B2A2A',
                 }}
               >
-                <span>Total net :</span>
+                <span>Total indicatif :</span>
                 <span className="font-mono tabular-nums" style={{ color: '#FF7A30' }}>
                   {formatFCFA(cartTotal)}
                 </span>
@@ -417,10 +415,10 @@ export const CartDrawer: React.FC = () => {
               style={{ backgroundColor: '#FF7A30' }}
             >
               <Zap className="w-4 h-4 fill-white" />
-              Valider ma commande sur WhatsApp
+              Préparer ma demande sur WhatsApp
             </button>
             <p className="text-[11px] text-center" style={{ color: isDarkMode ? '#C4B9AA' : '#8A8480' }}>
-              Règlement instantané via Wave, Orange Money ou Moov Money
+              Modalités de règlement à confirmer avec JC Services
             </p>
           </div>
         )}

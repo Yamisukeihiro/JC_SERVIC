@@ -3,79 +3,34 @@ import { X, Check, ShoppingBag, MessageCircle, ShieldCheck, Zap } from 'lucide-r
 import { useApp } from '../context/AppContext';
 import { BrandIconBadge } from './ServiceIcons';
 import { formatFCFA } from '../data/services';
+import { durationOptions, productKind, unitPriceFor } from '../domain/catalogue';
+import { BUSINESS, whatsappUrl } from '../config/business';
 
 export const ServiceDetailModal: React.FC = () => {
   const { selectedServiceModal, setSelectedServiceModal, addToCart, setIsCartOpen, isDarkMode } = useApp();
 
-  const [selectedDurationOption, setSelectedDurationOption] = useState<{
-    label: string;
-    multiplier: number;
-    discountPercent: number;
-  }>({
-    label: '1 mois',
-    multiplier: 1,
-    discountPercent: 0,
-  });
-
+  const [selection, setSelection] = useState<{ serviceId: string; label: string } | null>(null);
+  useEffect(() => { setSelection(null); }, [selectedServiceModal]);
   useEffect(() => {
-    if (selectedServiceModal) {
-      if (selectedServiceModal.duration.includes('an')) {
-        setSelectedDurationOption({
-          label: '1 an',
-          multiplier: 1,
-          discountPercent: 0,
-        });
-      } else if (selectedServiceModal.duration === 'Pack') {
-        setSelectedDurationOption({
-          label: 'Pack Formule',
-          multiplier: 1,
-          discountPercent: 0,
-        });
-      } else {
-        setSelectedDurationOption({
-          label: '1 mois',
-          multiplier: 1,
-          discountPercent: 0,
-        });
-      }
-    }
-  }, [selectedServiceModal]);
-
+    if (!selectedServiceModal) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setSelectedServiceModal(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedServiceModal, setSelectedServiceModal]);
   if (!selectedServiceModal) return null;
-
   const service = selectedServiceModal;
-
-  const durationOptions = service.duration.includes('an')
-    ? [
-        { label: '1 an (365 jours)', multiplier: 1, discountPercent: 0 },
-        { label: '2 ans (Remise)', multiplier: 1.8, discountPercent: 10 },
-      ]
-    : service.duration === 'Pack'
-    ? [{ label: 'Formule Complète', multiplier: 1, discountPercent: 0 }]
-    : [
-        { label: '1 mois', multiplier: 1, discountPercent: 0 },
-        { label: '3 mois (-5%)', multiplier: 2.85, discountPercent: 5 },
-        { label: '6 mois (-10%)', multiplier: 5.4, discountPercent: 10 },
-      ];
-
-  const calculatedPrice = Math.round(service.basePrice * selectedDurationOption.multiplier);
-
+  const options = durationOptions(service);
+  const selectedDurationOption = options.find(opt => selection?.serviceId === service.id && opt.label === selection.label) ?? options[0];
+  const isPhysical = productKind(service) === 'physical';
+  const calculatedPrice = unitPriceFor(service, selectedDurationOption);
   const handleAddToCart = () => {
-    addToCart(
-      service,
-      selectedDurationOption.label,
-      selectedDurationOption.multiplier,
-      calculatedPrice
-    );
+    addToCart(service, selectedDurationOption.label);
     setSelectedServiceModal(null);
     setIsCartOpen(true);
   };
-
   const handleDirectWhatsApp = () => {
-    const msg = encodeURIComponent(
-      `Bonjour J-C PREMIUM HOLDING, je souhaite commander l'abonnement : *${service.name}* en formule *${selectedDurationOption.label}* pour un montant de *${formatFCFA(calculatedPrice)}*. Merci de me donner la procédure de paiement.`
-    );
-    window.open(`https://wa.me/22660084067?text=${msg}`, '_blank');
+    const msg = `Bonjour ${BUSINESS.name}, je souhaite commander ${isPhysical ? "le produit" : "l’offre"} : *${service.name}* (${selectedDurationOption.label}) pour un montant indicatif de *${formatFCFA(calculatedPrice)}*. Merci de confirmer les modalités.`;
+    window.open(whatsappUrl(msg), '_blank', 'noopener,noreferrer');
     setSelectedServiceModal(null);
   };
 
@@ -133,7 +88,7 @@ export const ServiceDetailModal: React.FC = () => {
         <div className="p-6 overflow-y-auto space-y-5 flex-1">
           <div>
             <h4 className="text-xs font-black uppercase tracking-wider mb-1.5" style={{ color: '#FF7A30' }}>
-              Description de l'accès
+              {isPhysical ? 'Description du produit' : 'Description de l’accès'}
             </h4>
             <p className="text-xs sm:text-sm font-medium leading-relaxed" style={{ color: isDarkMode ? '#C4B9AA' : '#5A5451' }}>
               {service.description}
@@ -148,7 +103,7 @@ export const ServiceDetailModal: React.FC = () => {
             }}
           >
             <div>
-              <span className="block text-[10px] text-slate-400">Type d'accès :</span>
+              <span className="block text-[10px] text-slate-400">{isPhysical ? 'Type de produit :' : 'Type d’accès :'}</span>
               <span>{service.accountType}</span>
             </div>
             <div className="text-right">
@@ -160,16 +115,16 @@ export const ServiceDetailModal: React.FC = () => {
           {/* Durées */}
           <div>
             <label className="block text-xs font-black uppercase tracking-wider mb-2" style={{ color: '#465C88' }}>
-              Choisir la formule de durée
+              {isPhysical ? 'Unité de vente' : 'Choisir la formule'}
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {durationOptions.map((opt, i) => {
+              {options.map((opt, i) => {
                 const isSelected = selectedDurationOption.label === opt.label;
                 return (
                   <button
                     key={i}
                     type="button"
-                    onClick={() => setSelectedDurationOption(opt)}
+                    onClick={() => setSelection({ serviceId: service.id, label: opt.label })}
                     className="py-2.5 px-3 rounded-xl border text-xs font-black transition-all cursor-pointer"
                     style={{
                       backgroundColor: isSelected
@@ -226,7 +181,7 @@ export const ServiceDetailModal: React.FC = () => {
             <ol className="list-decimal list-inside space-y-1 text-xs" style={{ color: isDarkMode ? '#C4B9AA' : '#696360' }}>
               <li>Ajoutez au panier ou cliquez sur commande WhatsApp.</li>
               <li>Réglez par Wave, Orange Money ou Moov Money.</li>
-              <li>Recevez vos identifiants sécurisés en moins de 15 minutes.</li>
+              <li>Confirmez les modalités de réception avec JC Services avant tout règlement.</li>
             </ol>
           </div>
 

@@ -1,3 +1,4 @@
+import { BUSINESS, whatsappUrl } from '../config/business';
 import React, { useState, useMemo } from 'react';
 import { Search, ShoppingBag, Eye, Check, ExternalLink, X, Flame } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -56,10 +57,8 @@ export const CatalogueSection: React.FC = () => {
   }, [selectedCategory, searchQuery, categoryTabs]);
 
   const handleDirectWhatsApp = (service: Service) => {
-    const message = encodeURIComponent(
-      `Bonjour J-C PREMIUM HOLDING, je souhaite commander directement l'abonnement : *${service.name}* (${service.duration}) à ${formatFCFA(service.basePrice)}.`
-    );
-    window.open(`https://wa.me/22660084067?text=${message}`, '_blank');
+    const message = `Bonjour ${BUSINESS.name}, je souhaite commander : *${service.name}* (${service.duration}) à ${formatFCFA(service.basePrice)}. Merci de confirmer les modalités.`;
+    window.open(whatsappUrl(message), '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -147,7 +146,7 @@ export const CatalogueSection: React.FC = () => {
             <div className="flex items-center justify-between text-[11px] font-bold px-1">
               <span style={{ color: isDarkMode ? '#C4B9AA' : '#696360' }}>
                 {filteredServices.length}{' '}
-                {filteredServices.length > 1 ? 'abonnements disponibles' : 'abonnement disponible'}
+                {filteredServices.length > 1 ? 'offres disponibles' : 'offre disponible'}
               </span>
               {searchQuery && (
                 <button
@@ -243,7 +242,7 @@ export const CatalogueSection: React.FC = () => {
               <Search className="w-7 h-7" />
             </div>
             <p className="font-black text-base" style={{ color: isDarkMode ? '#F5EBDD' : '#2B2A2A' }}>
-              Aucun abonnement trouvé pour "{searchQuery}"
+              Aucune offre trouvée pour "{searchQuery}"
             </p>
             <p className="text-xs max-w-sm mx-auto font-medium" style={{ color: isDarkMode ? '#C4B9AA' : '#696360' }}>
               Vérifiez l'orthographe ou essayez un mot-clé plus court comme "GPT", "Film", "Vidéo", "Netflix" ou "Canva".

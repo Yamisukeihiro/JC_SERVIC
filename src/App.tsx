@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { whatsappUrl } from './config/business';
 import React from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Navbar } from './components/Navbar';
@@ -58,7 +59,7 @@ function AppContent() {
 
       {/* Bouton d'assistance flottant WhatsApp (Desktop & Tablet) */}
       <a
-        href="https://wa.me/22660084067?text=Bonjour%20J-C%20PREMIUM%20HOLDING%2C%20j%27aimerais%20avoir%20des%20informations%20sur%20vos%20abonnements."
+        href={whatsappUrl("Bonjour JC Services, j’aimerais avoir des informations sur vos abonnements.")}
         target="_blank"
         rel="noreferrer"
         aria-label="Discussion directe WhatsApp"
