@@ -1,0 +1,51 @@
+\set ON_ERROR_STOP on
+begin;
+insert into jc_private.staff(user_id,role) values('00000000-0000-0000-0000-000000000001','owner'),('00000000-0000-0000-0000-000000000002','operator');
+set role anon;
+do $$begin
+ begin perform * from public.jc_customers; raise exception 'Anonymous read allowed'; exception when insufficient_privilege then null; end;
+ begin perform public.jc_create_customer('Test','+22670000000'); raise exception 'Anonymous RPC allowed'; exception when insufficient_privilege then null; end;
+end$$;
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
+do $$begin
+ if (select count(*) from public.jc_products)<>0 then raise exception 'Non-staff read allowed'; end if;
+ begin perform public.jc_create_customer('Test','+22670000000'); raise exception 'Non-staff write allowed'; exception when insufficient_privilege then null; end;
+end$$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+do $$declare c uuid; o uuid; i uuid; begin
+ if public.jc_my_role()<>'operator' or (select count(*) from public.jc_products)<>26 then raise exception 'Catalogue/role';end if;
+ if (select count(*) from public.jc_prices)<>66 then raise exception 'Price count';end if;
+ c:=public.jc_create_customer('Test CI','+22670000000');
+ o:=public.jc_create_order(c,'[{"product_id":"netflix","duration":"3 mois (-5%)","quantity":2,"unit_price":1}]');
+ perform set_config('jc.test.order',o::text,true);
+ if (select total from public.jc_orders where id=o)<>17100 then raise exception 'Price tampering';end if;
+ begin update public.jc_orders set total=1 where id=o;raise exception 'Direct write allowed';exception when insufficient_privilege then null;end;
+ begin perform public.jc_create_order(c,'[{"product_id":"netflix","duration":"1 mois","quantity":0}]');raise exception 'Invalid quantity accepted';exception when raise_exception then if sqlerrm<>'Invalid item' then raise;end if;end;
+ perform public.jc_set_order_status(o,'confirmed');
+ begin perform public.jc_record_payment(o,17100,'wave','CI-1');raise exception 'Operator payment allowed';exception when insufficient_privilege then null;end;
+ begin perform public.jc_set_order_status(o,'fulfilled');raise exception 'Unpaid fulfilment accepted';exception when raise_exception then if sqlerrm<>'Invalid transition' then raise;end if;end;
+ if (select count(*) from public.jc_audit)<>0 then raise exception 'Operator audit visible';end if;
+end$$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+do $$declare o uuid:=current_setting('jc.test.order')::uuid; i uuid;begin
+ perform public.jc_record_payment(o,10000,'wave','CI-1');
+ begin perform public.jc_record_payment(o,8000,'wave','CI-2');raise exception 'Overpayment accepted';exception when raise_exception then if sqlerrm<>'Invalid payment amount' then raise;end if;end;
+ begin perform public.jc_set_order_status(o,'cancelled');raise exception 'Paid cancellation accepted';exception when raise_exception then if sqlerrm<>'Invalid transition' then raise;end if;end;
+ perform public.jc_record_payment(o,7100,'wave','CI-2');
+ perform public.jc_set_order_status(o,'fulfilled');
+ select id into i from public.jc_order_items where order_id=o;
+ perform public.jc_activate_subscription(i,1,date '2026-12-07');
+ if not exists(select 1 from public.jc_subscriptions where order_item_id=i and expires_on=date '2027-03-07') then raise exception 'Wrong expiry';end if;
+ begin perform public.jc_activate_subscription(i,1,date '2026-12-07');raise exception 'Duplicate subscription';exception when unique_violation then null;end;
+ if (select count(*) from public.jc_audit)<7 then raise exception 'Audit missing';end if;
+end$$;
+reset role;
+update jc_private.staff set enabled=false where role='operator';
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+do $$begin if (select count(*) from public.jc_orders)<>0 then raise exception 'Disabled staff access';end if;end$$;
+reset role;
+rollback;
+select 'Manager SQL checks passed' as result;
