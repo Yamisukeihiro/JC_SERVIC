@@ -28,6 +28,7 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
           node tests/browser-smoke.cjs
           node tests/store-release-browser.cjs
+          node tests/store-final-browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -1,0 +1,29 @@
+# Validation commerciale — à compléter avant production
+Décision : pas de vidéo au lancement. 26 références et 66 tarifs préservés. La boutique reste un catalogue avec demande WhatsApp, sans paiement automatique.
+
+## Identité et modalités à confirmer par le propriétaire
+- Nom légal / raison sociale, forme juridique, adresse professionnelle, e-mail de contact, RCCM et IFU si applicables. Téléphone déjà connu : +226 60 08 40 67.
+- Conditions de livraison, frais, paiement, délais, garantie et prise en charge, rétractation et remboursement selon la nature de l'offre, réclamations et règlement des litiges.
+- Responsable du traitement, finalités, destinataires, conservation, droits, formalités CIL et éventuels transferts de données. Examiner notamment la future base Supabase hors Burkina Faso. Ne pas inventer de données ni publier de CGV incomplètes comme définitives.
+- Confirmer le forfait d'hébergement autorisant l'exploitation commerciale. Vercel Hobby n'est pas autorisé pour cet usage ; forfait réel non accessible via la réponse de l'API. Aucun changement payant sans accord.
+
+## Revue des offres
+| Références | Points à valider |
+|---|---|
+| chatgpt, chatgpt-personal, pack-ia | Formule exacte Plus/Pro, conditions de partage et de revente |
+| claude, claude-personal, pack-ia | Licence et modalités d'accès |
+| canva, pack-crea | Éligibilité Éducation/Équipe, autorisations |
+| netflix, prime, pack-cinema | Modalités de partage et droits |
+| iptv | Autorisation de diffusion des contenus |
+| google-one-400 | Capacité réellement fournie (100 ou 400 Go) |
+| airpods-pro-2-standard, airpods-pro-2-premium, airpods-4-standard, airpods-4-premium | Provenance, authenticité, photos et caractéristiques réelles |
+| Toutes les autres références | Formules, disponibilité, droits de revente, conditions et prix |
+
+## Références pour revue juridique
+- Loi n°045-2009/AN, notamment art. 45 et 57 (identification du prestataire, informations précontractuelles) : https://ictpolicyafrica.org/en/document/w92khk51vr8?page=24 ; https://ictpolicyafrica.org/es/document/w92khk51vr8?page=30
+- Commission de l'informatique et des libertés, formalités : https://cil.bf/?page_id=982
+- Vercel : https://vercel.com/docs/plans/hobby ; https://vercel.com/legal/terms
+Cette liste est une préparation, non un avis juridique ni une attestation de conformité. Vérifier les textes applicables et faire valider les documents avant publication.
+
+## Critères de recette
+Toutes les offres, formulaires, thèmes, liens, commandes WhatsApp et pages statiques ; pas de commande réellement envoyée pendant les tests ; contrôles de confidentialité ; revue visuelle humaine ; hébergement et conditions commerciales validés. Production main intacte.

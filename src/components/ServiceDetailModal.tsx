@@ -1,23 +1,25 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {X,Check,ShoppingBag,MessageCircle} from 'lucide-react';
+import {X,Check,ShoppingBag,MessageCircle,Copy} from 'lucide-react';
 import {useApp} from '../context/AppContext';
 import {BrandIconBadge} from './ServiceIcons';
 import {familyOf,variantsFor,variantLabel,relatedServices} from '../domain/storeCatalogue';
 import {SERVICES_DATA,formatFCFA} from '../data/services';
 import {durationOptions,productKind,unitPriceFor} from '../domain/catalogue';
 import {publicOffer,offerPath} from '../domain/publicOffer';
+import {lockDialogScroll} from '../domain/dialogScroll';
 import {whatsappUrl} from '../config/business';
 export const ServiceDetailModal:React.FC=()=>{
  const {selectedServiceModal:service,initialProductDuration,setSelectedServiceModal,addToCart,setIsCartOpen}=useApp();
  const dialog=useRef<HTMLDialogElement>(null);
+ const [shareStatus,setShareStatus]=useState('');
+ useEffect(()=>setShareStatus(''),[service]);
  const [choice,setChoice]=useState<{id:string;label:string}|null>(null);
  useEffect(()=>{
   const el=dialog.current;
   if(service&&el&&!el.open)el.showModal();
   if(!service&&el?.open)el.close();
   if(!service)return;
-  const before=document.body.style.overflow;document.body.style.overflow='hidden';
-  return()=>{document.body.style.overflow=before};
+  return lockDialogScroll();
  },[service]);
  const close=()=>{dialog.current?.close();setSelectedServiceModal(null);setChoice(null)};
  const options=service?durationOptions(service):[];
@@ -27,6 +29,7 @@ export const ServiceDetailModal:React.FC=()=>{
  const price=service&&selected?unitPriceFor(service,selected):0;
  const physical=service?productKind(service)==='physical':false;
  const display=service?publicOffer(service):null;
+ const copyOffer=async()=>{if(!service)return;try{await navigator.clipboard.writeText(new URL(offerPath(service.id),window.location.origin).href);setShareStatus('Lien copié.')}catch{setShareStatus('Ouvrez la fiche pour copier son adresse.')}};
  return <dialog ref={dialog} aria-labelledby="product-title" onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===e.currentTarget)close()}} className="jc-product-dialog w-[calc(100%-24px)] max-w-xl max-h-[90dvh] p-0 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)]">
  {service&&selected&&<div className="flex flex-col max-h-[90dvh]">
   <header className="flex items-start gap-4 p-5 sm:p-6 border-b border-[var(--border-subtle)]"><BrandIconBadge iconKey={service.iconKey} size="xl"/><div className="flex-1 min-w-0"><p className="jc-eyebrow">{physical?'Accessoire':service.category==='packs'?'Pack':'Offre numérique'}</p><h2 id="product-title" className="font-extrabold text-xl leading-snug mt-2">{service?familyOf(service).title:''}</h2><p className="text-sm text-[var(--text-muted)] mt-2">{service.name}</p></div><button autoFocus aria-label="Fermer la fiche produit" type="button" className="jc-icon-btn" onClick={close}><X size={20}/></button></header>
@@ -38,7 +41,7 @@ export const ServiceDetailModal:React.FC=()=>{
    <div className="rounded-xl bg-[var(--bg-elevated)] p-4 text-xs leading-relaxed text-[var(--text-muted)]"><p className="font-bold text-[var(--text-main)] mb-1">Conditions à confirmer</p><p>Délai : {display?.delivery}. Garantie : {display?.guarantee}. Confirmez les modalités et la disponibilité avec JC Services avant tout règlement.</p></div>
    {related.length>0&&<div><h3 className="font-bold text-sm mb-3">À découvrir aussi</h3><div className="space-y-2">{related.map(s=><button key={s.id} type="button" className="store-related" onClick={()=>{setChoice(null);setSelectedServiceModal(s)}}><BrandIconBadge iconKey={s.iconKey} size="sm"/><span>{familyOf(s).title}</span><strong>{formatFCFA(s.basePrice)}</strong></button>)}</div></div>}
   </div>
-  <div className="px-5 pb-3"><a className="text-sm underline" href={offerPath(service.id)}>Ouvrir la fiche partageable</a></div>
+  <div className="px-5 pb-3 flex flex-wrap items-center gap-3"><a className="text-sm underline" href={offerPath(service.id)}>Ouvrir la fiche partageable</a><button type="button" className="jc-secondary flex items-center gap-2 rounded-lg p-2 text-xs font-bold" onClick={copyOffer}><Copy size={15}/> Copier le lien</button><span role="status" className="text-xs text-[var(--text-muted)]">{shareStatus}</span></div>
   <footer className="border-t border-[var(--border-subtle)] p-5 sm:p-6 flex flex-col gap-3"><div className="flex justify-between items-baseline gap-2"><span className="text-xs text-[var(--text-muted)]">Total indicatif</span><strong className="text-2xl font-extrabold tabular-nums">{formatFCFA(price)}</strong></div><div className="grid grid-cols-2 gap-2"><button type="button" className="jc-primary rounded-lg py-3 px-2 text-xs sm:text-sm font-bold flex justify-center items-center gap-1" onClick={()=>{addToCart(service,selected.label);close();setIsCartOpen(true)}}><ShoppingBag size={16}/> Ajouter au panier</button><a href={whatsappUrl(`Bonjour JC Services, je souhaite commander ${service.name} (${selected.label}) pour ${formatFCFA(price)}. Merci de confirmer les modalités.`)} target="_blank" rel="noopener noreferrer" className="jc-secondary rounded-lg py-3 px-2 text-xs sm:text-sm font-bold flex justify-center items-center gap-1"><MessageCircle size={16}/> WhatsApp</a></div></footer>
  </div>}
  </dialog>

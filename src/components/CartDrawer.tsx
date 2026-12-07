@@ -5,6 +5,7 @@ import {BrandIconBadge} from './ServiceIcons';
 import {PAYMENT_METHODS,formatFCFA} from '../data/services';
 import {prepareOrder} from '../domain/checkout';
 import {MAX_QUANTITY} from '../domain/cart';
+import {lockDialogScroll} from '../domain/dialogScroll';
 import {whatsappUrl} from '../config/business';
 
 export const CartDrawer:React.FC=()=>{
@@ -20,8 +21,7 @@ export const CartDrawer:React.FC=()=>{
   const el=dialog.current;
   if(!isCartOpen){if(el?.open)el.close();setStep('cart');setConfirmClear(false);setCopyStatus('');setName('');setPhone('');return}
   if(el&&!el.open)el.showModal();
-  const old=document.body.style.overflow;document.body.style.overflow='hidden';
-  return()=>{document.body.style.overflow=old};
+  return lockDialogScroll();
  },[isCartOpen]);
  const close=()=>{dialog.current?.close();setIsCartOpen(false)};
  const copy=async()=>{if(!message)return;try{await navigator.clipboard.writeText(message);setCopyStatus('Message copié.')}catch{setCopyStatus('Copie indisponible : sélectionnez le message manuellement.')}};
