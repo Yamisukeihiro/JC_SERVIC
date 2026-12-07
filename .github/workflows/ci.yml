@@ -15,6 +15,18 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - name: Installer Chromium pour les tests de navigation
+        run: |
+          npm install --prefix "$RUNNER_TEMP/jc-browser" --no-save --no-package-lock playwright@1.58.2
+          "$RUNNER_TEMP/jc-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Tests navigateur (ordinateur et smartphone)
+        env:
+          NODE_PATH: ${{ runner.temp }}/jc-browser/node_modules
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 > "$RUNNER_TEMP/jc-preview.log" 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node tests/browser-smoke.cjs
   dependency-audit:
     runs-on: ubuntu-latest
     steps:
