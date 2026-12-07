@@ -46,3 +46,24 @@ test('WhatsApp: numéro unique et encodage', () => {
   const text='Bonjour JC Services, café & +'; const url=new URL(whatsappUrl(text));
   assert.equal(url.hostname,'wa.me'); assert.equal(url.pathname,'/'+BUSINESS.whatsappNumber); assert.equal(url.searchParams.get('text'),text);
 });
+
+import {filterCatalogue,normalizeSearch} from '../src/domain/catalogueSearch.ts';
+import {brandLabels,vectorBrandKeys} from '../src/config/brandAssets.ts';
+test('recherche accent-insensible et mots multiples',()=>{
+ assert.equal(normalizeSearch('ÉCOUTEURS'),'ecouteurs');
+ assert.equal(filterCatalogue(SERVICES_DATA,'all','airpods pro').length,2);
+ assert.ok(filterCatalogue(SERVICES_DATA,'all','securite').some(s=>s.id==='nordvpn'));
+});
+test('catégorie stricte, tri sans mutation et réinitialisation',()=>{
+ const before=SERVICES_DATA.map(s=>s.id);
+ assert.equal(filterCatalogue(SERVICES_DATA,'accessories','netflix').length,0);
+ assert.equal(filterCatalogue(SERVICES_DATA,'accessories','').length,4);
+ const sorted=filterCatalogue(SERVICES_DATA,'all','','price-asc');
+ assert.ok(sorted.every((s,i)=>i===0||sorted[i-1].basePrice<=s.basePrice));
+ assert.deepEqual(SERVICES_DATA.map(s=>s.id),before);
+ assert.equal(filterCatalogue(SERVICES_DATA,'all','').length,26);
+});
+test('toutes les clés de marque du catalogue ont un libellé explicite',()=>{
+ for(const s of SERVICES_DATA)assert.ok(brandLabels[s.iconKey],s.iconKey);
+ assert.ok(vectorBrandKeys.includes('claude'));
+});

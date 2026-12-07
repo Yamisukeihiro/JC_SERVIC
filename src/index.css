@@ -94,3 +94,15 @@
 :where(a,button,input,textarea,select):focus-visible { outline:3px solid #C58B28; outline-offset:3px; }
 section[id], main[id] { scroll-margin-top:84px; }
 @media(prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; animation-duration:.01ms!important; transition-duration:.01ms!important; } }
+
+.jc-eyebrow { color:#985011;font-weight:700;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase; }
+[data-theme="dark"] .jc-eyebrow { color:#FFB536; }
+.jc-chip { border:1px solid var(--border-subtle);border-radius:8px;padding:.65rem .8rem;font-weight:600;font-size:.8rem;color:var(--text-main);background:var(--bg-card); }
+.jc-chip[aria-pressed="true"] { background:#101331;color:#fff;border-color:#101331; }
+[data-theme="dark"] .jc-chip[aria-pressed="true"] { background:#FFB536;color:#101331;border-color:#FFB536; }
+.jc-chip:hover,.jc-secondary:hover { border-color:#C58B28; }
+.jc-secondary { background:var(--bg-card);color:var(--text-main);border:1px solid var(--border-strong); }
+.jc-product-card { transition:border-color .15s,box-shadow .15s; }
+.jc-product-card:hover { border-color:#C58B28;box-shadow:0 8px 24px rgba(16,19,49,.07); }
+.jc-product-dialog { margin:auto;box-shadow:0 24px 80px rgba(0,0,0,.28); }
+.jc-product-dialog::backdrop { background:rgba(10,12,28,.65); }

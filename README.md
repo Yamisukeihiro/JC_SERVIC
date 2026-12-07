@@ -31,3 +31,7 @@ Le panier est indicatif et les demandes sont préparées dans WhatsApp. Aucun ba
 ## Identité
 
 Bleu nuit #101331, indigo #252858, or #FFB536, ivoire #F9F4E9. Le logo de référence n’étant pas présent, un monogramme typographique provisoire est utilisé ; renseigner BUSINESS.logoPath après ajout du fichier officiel dans Public/.
+
+## Catalogue et marques
+
+Recherche, catégories strictes et tri dans src/domain/catalogueSearch.ts. Les ressources sont centralisées dans src/config/brandAssets.ts ; voir docs/BRAND-ASSETS.md pour leurs sources et limites.

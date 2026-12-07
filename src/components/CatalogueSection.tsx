@@ -1,410 +1,51 @@
-import { BUSINESS, whatsappUrl } from '../config/business';
-import React, { useState, useMemo } from 'react';
-import { Search, ShoppingBag, Eye, Check, ExternalLink, X, Flame } from 'lucide-react';
-import { useApp } from '../context/AppContext';
-import { SERVICES_DATA, formatFCFA } from '../data/services';
-import { Service, ServiceCategory } from '../types';
-import { BrandIconBadge } from './ServiceIcons';
-
-export const CatalogueSection: React.FC = () => {
-  const { addToCart, setIsCartOpen, setSelectedServiceModal, isDarkMode } = useApp();
-  const [selectedCategory, setSelectedCategory] = useState<ServiceCategory>('all');
-  const [searchQuery, setSearchQuery] = useState('');
-
-  const categoryTabs: { id: ServiceCategory; label: string; keywords: string[] }[] = [
-    { id: 'all', label: 'Tous les services', keywords: [] },
-    { id: 'ai', label: 'Intelligence Artificielle', keywords: ['ia', 'ai', 'gpt', 'chatgpt', 'claude', 'bot', 'prompt', 'code'] },
-    { id: 'design', label: 'Design & Création', keywords: ['design', 'video', 'graphisme', 'canva', 'capcut', 'montage', 'photo', 'watermark'] },
-    { id: 'streaming', label: 'Streaming & Cinéma', keywords: ['streaming', 'cinema', 'film', 'serie', 'netflix', 'prime', 'iptv', 'tv', '4k', 'uhd'] },
-    { id: 'music', label: 'Musique & Social', keywords: ['musique', 'music', 'audio', 'spotify', 'son', 'snapchat', 'social', 'reseaux'] },
-    { id: 'accessories', label: 'Accessoires', keywords: ['airpods', 'ecouteurs', 'bluetooth', 'chargeur', 'cable', 'accessoire', 'apple'] },
-    { id: 'storage', label: 'Stockage & Sécurité', keywords: ['stockage', 'securite', 'cloud', 'google', 'vpn', 'nord', 'icloud', 'drive'] },
-    { id: 'training', label: 'Formation', keywords: ['formation', 'apprentissage', 'langue', 'duolingo', 'cours'] },
-    { id: 'office', label: 'Bureautique & Organisation', keywords: ['bureautique', 'notion', 'office', 'excel', 'powerpoint', 'cursor', 'organisation'] },
-    { id: 'packs', label: 'Packs Spéciaux', keywords: ['pack', 'bundle', 'combo', 'promo', 'economie', 'reduction'] },
-  ];
-
-  const popularKeywords = ['Netflix 4K', 'ChatGPT', 'Canva Pro', 'IPTV Direct', 'AirPods Pro', 'Google One', 'Notion Business', 'Cursor Pro'];
-
-  const filteredServices = useMemo(() => {
-    const query = searchQuery.toLowerCase().trim();
-
-    return SERVICES_DATA.filter((service) => {
-      let matchesCategory = selectedCategory === 'all' || service.category === selectedCategory;
-
-      if (query) {
-        const matchingCategoryTab = categoryTabs.find(
-          (t) => t.id !== 'all' && (t.label.toLowerCase().includes(query) || t.keywords.some((kw) => query.includes(kw)))
-        );
-        if (matchingCategoryTab && service.category === matchingCategoryTab.id) {
-          matchesCategory = true;
-        }
-      }
-
-      if (!query) {
-        return matchesCategory;
-      }
-
-      const nameMatch = service.name.toLowerCase().includes(query);
-      const descMatch = service.description.toLowerCase().includes(query);
-      const categoryMatch = service.category.toLowerCase().includes(query);
-      const tagMatch = service.tag?.toLowerCase().includes(query);
-      const accountMatch = service.accountType.toLowerCase().includes(query);
-      const featuresMatch = service.features.some((f) => f.toLowerCase().includes(query));
-
-      return matchesCategory && (nameMatch || descMatch || categoryMatch || tagMatch || accountMatch || featuresMatch);
-    });
-  }, [selectedCategory, searchQuery, categoryTabs]);
-
-  const handleDirectWhatsApp = (service: Service) => {
-    const message = `Bonjour ${BUSINESS.name}, je souhaite commander : *${service.name}* (${service.duration}) à ${formatFCFA(service.basePrice)}. Merci de confirmer les modalités.`;
-    window.open(whatsappUrl(message), '_blank', 'noopener,noreferrer');
-  };
-
-  return (
-    <section
-      id="catalogue"
-      className="py-14 sm:py-20 border-t transition-colors duration-200"
-      style={{
-        backgroundColor: isDarkMode ? '#0D1028' : '#F0E9DC',
-        borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.12)' : 'rgba(16, 19, 49, 0.12)',
-      }}
-    >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span
-                className="text-xs font-black tracking-widest uppercase block"
-                style={{ color: '#A45510' }}
-              >
-                Catalogue Officiel
-              </span>
-              <span
-                className="text-[10px] font-black px-2 py-0.5 rounded-full uppercase"
-                style={{
-                  backgroundColor: isDarkMode ? 'rgba(70, 92, 136, 0.3)' : 'rgba(70, 92, 136, 0.15)',
-                  color: isDarkMode ? '#A5BBE3' : '#39467E',
-                }}
-              >
-                Recherche Intelligente en Direct
-              </span>
-            </div>
-            <h2
-              className="text-2xl sm:text-4xl font-black tracking-tight"
-              style={{ color: isDarkMode ? '#F9F4E9' : '#101331' }}
-            >
-              Abonnements & Licences Numériques
-            </h2>
-            <p
-              className="text-sm font-medium mt-1 max-w-xl"
-              style={{ color: isDarkMode ? '#CED1E4' : '#55596D' }}
-            >
-              Recherchez instantanément par nom, mot-clé (4K, code, GPT, offline) ou catégorie.
-            </p>
-          </div>
-
-          <div className="w-full md:w-96 space-y-2">
-            <div className="relative">
-              <Search
-                className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 transition-colors pointer-events-none"
-                style={{ color: searchQuery ? '#A45510' : '#8A8480' }}
-              />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Rechercher (Netflix, ChatGPT, Canva, IPTV, 4K...)"
-                className="w-full pl-11 pr-10 py-3.5 rounded-2xl text-xs font-bold border transition-all focus:outline-none shadow-sm"
-                style={{
-                  backgroundColor: isDarkMode ? '#202443' : '#FFFFFF',
-                  borderColor: searchQuery
-                    ? '#A45510'
-                    : isDarkMode
-                    ? 'rgba(249, 244, 233, 0.2)'
-                    : 'rgba(16, 19, 49, 0.2)',
-                  color: isDarkMode ? '#F9F4E9' : '#101331',
-                  boxShadow: searchQuery ? '0 0 0 2px rgba(164, 85, 16, 0.2)' : undefined,
-                }}
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="w-6 h-6 rounded-full flex items-center justify-center absolute right-3.5 top-1/2 -translate-y-1/2 transition-colors cursor-pointer hover:opacity-80"
-                  style={{
-                    backgroundColor: isDarkMode ? '#101331' : '#F0E9DC',
-                    color: isDarkMode ? '#F9F4E9' : '#101331',
-                  }}
-                  aria-label="Effacer la recherche"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-
-            <div className="flex items-center justify-between text-[11px] font-bold px-1">
-              <span style={{ color: isDarkMode ? '#CED1E4' : '#55596D' }}>
-                {filteredServices.length}{' '}
-                {filteredServices.length > 1 ? 'offres disponibles' : 'offre disponible'}
-              </span>
-              {searchQuery && (
-                <button
-                  onClick={() => {
-                    setSearchQuery('');
-                    setSelectedCategory('all');
-                  }}
-                  className="hover:underline cursor-pointer"
-                  style={{ color: '#A45510' }}
-                >
-                  Réinitialiser
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-2 mb-6 no-scrollbar">
-          <span
-            className="text-[11px] font-black uppercase tracking-wider whitespace-nowrap mr-1 flex items-center gap-1"
-            style={{ color: '#39467E' }}
-          >
-            <Flame className="w-3 h-3 text-[#A45510]" />
-            Populaires :
-          </span>
-          {popularKeywords.map((kw) => (
-            <button
-              key={kw}
-              type="button"
-              onClick={() => {
-                setSearchQuery(kw);
-                setSelectedCategory('all');
-              }}
-              className="px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap hover:scale-105"
-              style={{
-                backgroundColor:
-                  searchQuery.toLowerCase() === kw.toLowerCase()
-                    ? '#A45510'
-                    : isDarkMode
-                    ? '#202443'
-                    : '#FFFFFF',
-                color: searchQuery.toLowerCase() === kw.toLowerCase() ? '#FFFFFF' : isDarkMode ? '#F9F4E9' : '#101331',
-                border:
-                  searchQuery.toLowerCase() === kw.toLowerCase()
-                    ? '1px solid #A45510'
-                    : isDarkMode
-                    ? '1px solid rgba(249, 244, 233, 0.12)'
-                    : '1px solid rgba(16, 19, 49, 0.12)',
-              }}
-            >
-              {kw}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-10 no-scrollbar">
-          {categoryTabs.map((tab) => {
-            const isActive = selectedCategory === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setSelectedCategory(tab.id)}
-                className="px-4 py-2.5 rounded-xl text-xs font-black whitespace-nowrap transition-all cursor-pointer shadow-2xs"
-                style={{
-                  backgroundColor: isActive ? '#A45510' : isDarkMode ? '#202443' : '#FFFFFF',
-                  color: isActive ? '#FFFFFF' : isDarkMode ? '#F9F4E9' : '#101331',
-                  border: isActive
-                    ? '1px solid #A45510'
-                    : isDarkMode
-                    ? '1px solid rgba(249, 244, 233, 0.12)'
-                    : '1px solid rgba(16, 19, 49, 0.12)',
-                }}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {filteredServices.length === 0 ? (
-          <div
-            className="py-16 text-center rounded-3xl border p-8 space-y-3"
-            style={{
-              backgroundColor: isDarkMode ? '#202443' : '#FFFFFF',
-              borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.15)' : 'rgba(16, 19, 49, 0.15)',
-            }}
-          >
-            <div
-              className="w-14 h-14 mx-auto rounded-2xl flex items-center justify-center text-white"
-              style={{ backgroundColor: '#A45510' }}
-            >
-              <Search className="w-7 h-7" />
-            </div>
-            <p className="font-black text-base" style={{ color: isDarkMode ? '#F9F4E9' : '#101331' }}>
-              Aucune offre trouvée pour "{searchQuery}"
-            </p>
-            <p className="text-xs max-w-sm mx-auto font-medium" style={{ color: isDarkMode ? '#CED1E4' : '#55596D' }}>
-              Vérifiez l'orthographe ou essayez un mot-clé plus court comme "GPT", "Film", "Vidéo", "Netflix" ou "Canva".
-            </p>
-            <button
-              onClick={() => {
-                setSearchQuery('');
-                setSelectedCategory('all');
-              }}
-              className="mt-2 inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-black text-white shadow-sm cursor-pointer hover:opacity-95"
-              style={{ backgroundColor: '#39467E' }}
-            >
-              Voir tout le catalogue ({SERVICES_DATA.length})
-            </button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7">
-            {filteredServices.map((service) => (
-              <article
-                key={service.id}
-                className="group rounded-3xl border p-6 flex flex-col justify-between transition-all duration-300 hover:shadow-2xl hover:-translate-y-1 relative"
-                style={{
-                  backgroundColor: isDarkMode ? '#202443' : '#FFFFFF',
-                  borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.15)' : 'rgba(16, 19, 49, 0.12)',
-                }}
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-3 mb-4">
-                    <BrandIconBadge iconKey={service.iconKey} size="lg" />
-                    {service.tag && (
-                      <span
-                        className="text-[11px] font-black px-3 py-1 rounded-full uppercase tracking-wider"
-                        style={{
-                          backgroundColor: isDarkMode ? 'rgba(164, 85, 16, 0.2)' : 'rgba(164, 85, 16, 0.12)',
-                          color: '#A45510',
-                          border: '1px solid rgba(164, 85, 16, 0.3)',
-                        }}
-                      >
-                        {service.tag}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="space-y-1 mb-3">
-                    <h3
-                      className="text-lg font-black tracking-tight transition-colors"
-                      style={{ color: isDarkMode ? '#F9F4E9' : '#101331' }}
-                    >
-                      {service.name}
-                    </h3>
-                    <p
-                      className="text-xs font-semibold"
-                      style={{ color: isDarkMode ? '#CED1E4' : '#55596D' }}
-                    >
-                      {service.accountType}
-                    </p>
-                  </div>
-
-                  <p
-                    className="text-xs font-medium leading-relaxed mb-4 line-clamp-2"
-                    style={{ color: isDarkMode ? '#CED1E4' : '#44485E' }}
-                  >
-                    {service.description}
-                  </p>
-
-                  <ul className="space-y-2 mb-6 text-xs">
-                    {service.features.slice(0, 3).map((feat, idx) => (
-                      <li
-                        key={idx}
-                        className="flex items-center gap-2 font-medium"
-                        style={{ color: isDarkMode ? '#E0D6C8' : '#45403D' }}
-                      >
-                        <div
-                          className="w-4 h-4 rounded-full flex items-center justify-center shrink-0"
-                          style={{ backgroundColor: 'rgba(70, 92, 136, 0.15)', color: '#39467E' }}
-                        >
-                          <Check className="w-2.5 h-2.5 stroke-[3]" />
-                        </div>
-                        <span className="truncate">{feat}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <div
-                  className="pt-5 border-t"
-                  style={{ borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.1)' : 'rgba(16, 19, 49, 0.1)' }}
-                >
-                  <div className="flex items-baseline justify-between mb-4">
-                    <div>
-                      <div className="flex items-baseline gap-1.5">
-                        <span
-                          className="text-xl font-black font-mono tabular-nums"
-                          style={{ color: isDarkMode ? '#F9F4E9' : '#101331' }}
-                        >
-                          {formatFCFA(service.basePrice)}
-                        </span>
-                        <span className="text-xs text-slate-400">/ {service.duration}</span>
-                      </div>
-                      {service.oldPrice && (
-                        <span className="text-[11px] text-slate-400 line-through">
-                          {formatFCFA(service.oldPrice)}
-                        </span>
-                      )}
-                    </div>
-                    <span
-                      className="text-[11px] font-bold px-2 py-0.5 rounded"
-                      style={{
-                        backgroundColor: isDarkMode ? 'rgba(70, 92, 136, 0.25)' : 'rgba(70, 92, 136, 0.1)',
-                        color: isDarkMode ? '#92A5C9' : '#39467E',
-                      }}
-                    >
-                      ~{service.deliveryTime}
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        addToCart(service);
-                        setIsCartOpen(true);
-                      }}
-                      className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl font-black text-xs text-white shadow-sm transition-transform active:scale-95 cursor-pointer hover:opacity-95"
-                      style={{ backgroundColor: '#A45510' }}
-                    >
-                      <ShoppingBag className="w-3.5 h-3.5" />
-                      + Panier
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setSelectedServiceModal(service)}
-                      className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl font-bold text-xs border transition-colors cursor-pointer hover:opacity-90"
-                      style={{
-                        backgroundColor: isDarkMode ? '#101331' : '#F0E9DC',
-                        borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.18)' : 'rgba(16, 19, 49, 0.18)',
-                        color: isDarkMode ? '#F9F4E9' : '#101331',
-                      }}
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      Détails
-                    </button>
-                  </div>
-
-                  <div className="mt-2.5 text-center">
-                    <button
-                      type="button"
-                      onClick={() => handleDirectWhatsApp(service)}
-                      className="inline-flex items-center gap-1 text-[11px] font-bold hover:underline cursor-pointer"
-                      style={{ color: '#39467E' }}
-                    >
-                      Commander directement via WhatsApp
-                      <ExternalLink className="w-3 h-3" />
-                    </button>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-      </div>
-    </section>
-  );
+import React,{useMemo,useState} from 'react';
+import {Search,X,ShoppingBag,ArrowUpRight,MessageCircle,SlidersHorizontal} from 'lucide-react';
+import {useApp} from '../context/AppContext';
+import {SERVICES_DATA,formatFCFA} from '../data/services';
+import {CATEGORIES,filterCatalogue,type SortOrder} from '../domain/catalogueSearch';
+import {productKind,durationOptions} from '../domain/catalogue';
+import type {ServiceCategory} from '../types';
+import {BrandIconBadge} from './ServiceIcons';
+import {whatsappUrl} from '../config/business';
+const quick=['Netflix','ChatGPT','Canva','IPTV','AirPods','Google One','Notion','Cursor'];
+export const CatalogueSection:React.FC=()=>{
+ const {addToCart,setIsCartOpen,setSelectedServiceModal}=useApp();
+ const [category,setCategory]=useState<ServiceCategory>('all');
+ const [query,setQuery]=useState('');
+ const [sort,setSort]=useState<SortOrder>('default');
+ const results=useMemo(()=>filterCatalogue(SERVICES_DATA,category,query,sort),[category,query,sort]);
+ const reset=()=>{setCategory('all');setQuery('');setSort('default')};
+ return <section id="catalogue" className="py-12 sm:py-20 bg-[var(--bg-subtle)] border-y border-[var(--border-subtle)]">
+  <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+   <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 mb-7">
+    <div><p className="jc-eyebrow">La boutique JC Services</p><h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight mt-2">Explorez nos univers.</h2><p className="text-[var(--text-muted)] text-sm sm:text-base mt-3 max-w-xl">Abonnements, logiciels et accessoires : choisissez les offres qui correspondent à vos besoins.</p></div>
+    <div className="relative w-full lg:max-w-md"><Search className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" size={19}/><input aria-label="Rechercher une offre" type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Netflix, AirPods, Canva…" className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-card)] pl-12 pr-12 py-4 text-sm"/>{query&&<button type="button" onClick={()=>setQuery('')} aria-label="Effacer la recherche" className="absolute right-2 top-1/2 -translate-y-1/2 jc-icon-btn"><X size={17}/></button>}</div>
+   </div>
+   <div className="flex flex-wrap items-center gap-2 mb-5"><span className="text-xs text-[var(--text-muted)]">Suggestions :</span>{quick.map(q=><button key={q} type="button" onClick={()=>{setCategory('all');setQuery(q)}} className="jc-chip text-xs" aria-pressed={query===q}>{q}</button>)}</div>
+   <div className="grid lg:grid-cols-[215px_minmax(0,1fr)] gap-5 lg:gap-8 items-start">
+    <aside aria-label="Catégories du catalogue" className="lg:sticky lg:top-24 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3 lg:p-4">
+     <p className="hidden lg:flex items-center gap-2 text-sm font-bold mb-3"><SlidersHorizontal size={16}/> Catégories</p>
+     <div className="flex lg:flex-col gap-2 overflow-x-auto pb-1 lg:pb-0">{CATEGORIES.map(c=><button key={c.id} type="button" aria-pressed={category===c.id} onClick={()=>setCategory(c.id)} className="jc-chip whitespace-nowrap lg:whitespace-normal lg:text-left lg:w-full">{c.label}</button>)}</div>
+    </aside>
+    <div className="min-w-0">
+     <div className="flex flex-wrap items-center justify-between gap-3 mb-4"><p role="status" className="text-sm font-semibold">{results.length} offre{results.length===1?'':'s'} <span className="text-[var(--text-muted)] font-normal">sur {SERVICES_DATA.length}</span></p><label className="flex gap-2 items-center text-xs font-semibold text-[var(--text-muted)]">Trier <select value={sort} onChange={e=>setSort(e.target.value as SortOrder)} className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)] px-2 py-2 text-sm"><option value="default">Catalogue</option><option value="price-asc">Prix croissant</option><option value="price-desc">Prix décroissant</option><option value="name">Nom A–Z</option></select></label></div>
+     {!results.length?<div className="text-center p-8 sm:p-12 bg-[var(--bg-card)] border border-[var(--border-subtle)] rounded-xl"><Search className="mx-auto mb-4" size={30}/><h3 className="text-lg font-bold">Aucun résultat</h3><p className="text-sm text-[var(--text-muted)] my-3">Essayez un autre mot-clé ou réinitialisez les filtres.</p><button type="button" className="jc-primary rounded-lg px-4 py-3 text-sm font-bold" onClick={reset}>Réinitialiser</button></div>:
+     <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">{results.map(service=>{
+      const kind=productKind(service);
+      const unit=durationOptions(service)[0];
+      return <article key={service.id} className="jc-product-card flex flex-col min-w-0 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 sm:p-5">
+       <div className="flex items-start justify-between gap-2 mb-4"><BrandIconBadge iconKey={service.iconKey} size="xl"/><span className="text-[10px] font-semibold rounded-md px-2 py-1 bg-[var(--bg-elevated)] text-[var(--text-muted)]">{kind==='physical'?'Accessoire':service.category==='packs'?'Pack':'Numérique'}</span></div>
+       <p className="jc-eyebrow text-[10px]">{CATEGORIES.find(c=>c.id===service.category)?.label}</p>
+       <h3 className="text-base font-extrabold leading-snug mt-1">{service.name}</h3>
+       <p className="mt-2 text-xs text-[var(--text-muted)] leading-relaxed line-clamp-3">{service.description}</p>
+       <div className="mt-3 flex-1"><p className="text-xs text-[var(--text-muted)]">{service.accountType}</p></div>
+       <div className="mt-5 pt-4 border-t border-[var(--border-subtle)]"><div className="flex flex-wrap gap-x-2 items-baseline"><strong className="text-xl font-extrabold tracking-tight tabular-nums">{formatFCFA(service.basePrice)}</strong><span className="text-xs text-[var(--text-muted)]">/ {service.duration}</span></div>{service.oldPrice&&<p className="text-xs line-through text-[var(--text-muted)] mt-1">{formatFCFA(service.oldPrice)}</p>}</div>
+       <div className="grid grid-cols-2 gap-2 mt-4"><button type="button" className="jc-primary rounded-lg px-2 py-3 text-xs font-bold flex items-center justify-center gap-1" onClick={()=>{addToCart(service);setIsCartOpen(true)}} aria-label={`Ajouter ${service.name} au panier`}><ShoppingBag size={15}/> Panier</button><button type="button" className="jc-secondary rounded-lg px-2 py-3 text-xs font-bold flex items-center justify-center gap-1" onClick={()=>setSelectedServiceModal(service)} aria-label={`Détails de ${service.name}`}>Détails <ArrowUpRight size={15}/></button></div>
+       <a href={whatsappUrl(`Bonjour JC Services, je souhaite commander ${service.name} (${unit.label}) au tarif indicatif de ${formatFCFA(service.basePrice)}. Merci de confirmer les modalités.`)} target="_blank" rel="noopener noreferrer" className="mt-3 text-xs text-center text-[var(--text-muted)] hover:underline flex items-center justify-center gap-1"><MessageCircle size={14}/> Commander sur WhatsApp</a>
+      </article>
+     })}</div>}
+    </div>
+   </div>
+  </div>
+ </section>
 };
