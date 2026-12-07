@@ -22,3 +22,7 @@ Catalogue centralisé avec révision publiée et contrôle de parité (26 offres
 Le job `manager-auth` crée les identités de test sur le runner et applique les migrations versionnées à son Supabase local. Il teste les sessions Auth, le TOTP, les rôles, le cycle de commande, l’agrégat et la révocation via PostgREST. Le test Chromium reprend le parcours de connexion de Manager et adresse les requêtes au runner. Le projet hébergé reste réservé à la recette avec le propriétaire.
 
 Vercel sert l’entrée privée sur `/manager` et `/manager/`. Les deux adresses doivent répondre en HTTP 200 avec `Cache-Control: no-store` et `X-Robots-Tag: noindex, nofollow`. La racine Store et ses fiches conservent leurs métadonnées publiques.
+
+## Première connexion sur invitation
+
+Le lien d’invitation Supabase doit renvoyer vers la route privée `/manager/` de la branche de prévisualisation Manager. Ouvrir d’abord cette prévisualisation avec un compte autorisé sur Vercel. Manager retire le fragment d’authentification de l’adresse, vérifie le compte invité auprès de Supabase et permet de choisir son mot de passe, puis propose le second facteur. L’invitation ne crée aucun rôle métier. Un administrateur habilite le propriétaire après vérification de l’identité et de l’UUID du compte confirmé.

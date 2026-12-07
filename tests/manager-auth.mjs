@@ -82,6 +82,20 @@ if (process.env.JC_MANAGER_TEST_BROWSER === '1') {
   const {user} = success(await admin.auth.admin.createUser({email,password,email_confirm:true}));
   assert.match(user.id, /^[0-9a-f-]{36}$/);
   sql(`insert into jc_private.staff(user_id,role) values ('${user.id}','operator')`);
-  await checkBrowser({email,password,totp, localOrigin:settings.API_URL});
+  const inviteEmail='invite-'+randomUUID()+'@example.invalid';
+  const invitation=success(await admin.auth.admin.generateLink({
+    type:'invite',email:inviteEmail,options:{redirectTo:'http://127.0.0.1:4173/manager/'},
+  }));
+  const link=new URL(invitation.properties.action_link);
+  assert.equal(link.origin, settings.API_URL);
+  const confirmation=await fetch(link, {redirect:'manual'});
+  assert.ok([302,303].includes(confirmation.status));
+  const landing=new URL(confirmation.headers.get('location'));
+  assert.ok(landing.origin==='http://127.0.0.1:4173' && landing.pathname==='/manager/');
+  const invitePassword=randomUUID();
+  await checkBrowser({email,password,totp,localOrigin:settings.API_URL,inviteEmail,invitePassword,inviteLanding:landing.href});
+  const invited=client(settings.ANON_KEY);
+  success(await invited.auth.signInWithPassword({email:inviteEmail,password:invitePassword}));
+  assert.equal(success(await invited.rpc('jc_my_role')),null);
   console.log('Manager sur smartphone : connexion, second facteur, client, catalogue et déconnexion vérifiés.');
 }

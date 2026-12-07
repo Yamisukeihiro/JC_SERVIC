@@ -5,10 +5,12 @@ import {ManagerDashboard,type DashboardState} from './ManagerDashboard';
 import {ManagerOperations} from './ManagerOperations';
 import {canAccessDashboard} from './dashboard';
 import './manager.css';
+import {ManagerInvitation,consumeInvitation} from './ManagerInvitation';
 
 type Screen='login'|'mfa'|'enroll'|'ready'|'denied'|'loading';
 export default function ManagerApp(){
  const [client]=useState(()=>createManagerClient());
+ const [invite,setInvite]=useState(consumeInvitation);
  const [screen,setScreen]=useState<Screen>('login');
  const [dashboard,setDashboard]=useState<DashboardState>({kind:'loading'});
  const [error,setError]=useState('');
@@ -56,6 +58,10 @@ export default function ManagerApp(){
  const refresh=()=>{if(!client||screen!=='ready')return;void run(async token=>{try{await authorize(client,token)}catch{if(token===epoch.current){setRole(null);setDashboard({kind:'error'});setScreen('denied')}throw Error('Refresh failed')}})};
  useEffect(()=>{if(!client||screen!=='ready')return;const check=()=>{if(document.visibilityState==='visible'&&!busyRef.current)refresh()};const interval=window.setInterval(check,60000);document.addEventListener('visibilitychange',check);return()=>{window.clearInterval(interval);document.removeEventListener('visibilitychange',check)}},[client,screen,role]);
  if(!client)return <ManagerDashboard state={{kind:'unconfigured'}}/>;
+ if(invite)return <ManagerInvitation client={client} invite={invite} onComplete={()=>{
+  setInvite(null);setScreen('loading');
+  void run(async token=>{try{await routeAfterLogin(client,token)}catch{clear();throw Error('MFA unavailable')}});
+ }}/>;
  if(screen==='ready'&&role)return <><ManagerDashboard state={dashboard} onRefresh={refresh} onSignOut={()=>void logout()} busy={busy}/><ManagerOperations client={client} role={role} onChanged={refresh} onDenied={()=>void logout()}/>{error&&<p role="alert" className="manager-message">{error}</p>}</>;
  return <main className="manager-shell manager-login"><a href="/">← Boutique JC Services</a><section className="manager-panel"><span className="manager-brand">JC SERVICES / ESPACE PRIVÉ</span><h1>JC Manager</h1><p>Environnement de développement · accès réservé</p>
  {screen==='login'&&<form onSubmit={login} className="manager-form"><label>Adresse e-mail<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Mot de passe<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/></label><button disabled={busy} type="submit">Se connecter</button></form>}

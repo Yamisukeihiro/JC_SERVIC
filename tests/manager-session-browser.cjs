@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 
-module.exports = async function checkBrowser({email,password,totp,localOrigin}) {
+module.exports = async function checkBrowser({email,password,totp,localOrigin,inviteEmail,invitePassword,inviteLanding}) {
   assert.equal(localOrigin,'http://127.0.0.1:54321');
   const uiOrigin = 'http://127.0.0.1:4173';
   const projectOrigin = 'https://iuhepuyfkplgznrqmxyn.supabase.co';
@@ -44,8 +44,18 @@ module.exports = async function checkBrowser({email,password,totp,localOrigin}) 
     await page.getByRole('button',{name:'Catalogue',exact:true}).click();
     await page.getByText('Netflix Premium UHD 4K',{exact:true}).waitFor();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    const loggedOut=page.waitForResponse(res=>res.url().startsWith(projectOrigin+'/auth/v1/logout') && res.request().method()==='POST');
     await page.getByRole('button',{name:'Se déconnecter'}).click();
+    assert.ok((await loggedOut).ok());
     await page.getByRole('button',{name:'Se connecter'}).waitFor();
+    assert.equal(await page.getByRole('heading',{name:'Gestion opérationnelle'}).count(),0);
+    await page.goto(inviteLanding);
+    await page.getByText(inviteEmail,{exact:true}).waitFor();
+    assert.equal(await page.evaluate(()=>location.hash.length),0);
+    await page.getByLabel('Nouveau mot de passe').fill(invitePassword);
+    await page.getByLabel('Confirmer le mot de passe').fill(invitePassword);
+    await page.getByRole('button',{name:'Enregistrer mon mot de passe'}).click();
+    await page.getByRole('button',{name:'Configurer un authentificateur'}).waitFor();
     assert.equal(await page.getByRole('heading',{name:'Gestion opérationnelle'}).count(),0);
     assert.deepEqual(errors,[]);
   } finally {await browser.close();}
