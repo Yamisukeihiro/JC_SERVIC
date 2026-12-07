@@ -1,0 +1,18 @@
+# Recette et lancement contrôlé de JC Manager
+
+## Préconditions bloquantes
+- Auth Supabase : désactiver l'inscription publique et les connexions anonymes ; vérifier que TOTP est activé. Créer/inviter l'utilisateur propriétaire depuis le tableau de bord, avec son adresse choisie. Ne jamais communiquer le mot de passe ou le secret TOTP dans le chat ou le dépôt.
+- Après vérification de l'UUID du compte, enregistrer uniquement cet UUID dans jc_private.staff avec role='owner' et enabled=true (SQL Editor ou outil administrateur). Ne pas attribuer un rôle à un compte sur la seule foi d'un nom/email non vérifié.
+- Utiliser la prévisualisation protégée /manager et le projet jc-services-dev uniquement. En production, ne pas utiliser ce projet de développement.
+- Tester restauration/sauvegarde et confirmer conditions de revente, provenance, tarifs barrés, disponibilité, confidentialité et mentions légales avant ouverture.
+
+## Recette authentifiée (données fictives en développement)
+1. Connexion incorrecte : aucun tableau ni accès métier. Connexion valide sans MFA : aucun accès aux RPC. Enrôlement TOTP et connexion AAL2 : propriétaire reconnu, indicateurs réels vides.
+2. Créer un client de test, une commande Netflix 3 mois x2, vérifier le total serveur 17 100 FCFA. Confirmer. Une livraison avant règlement complet est refusée.
+3. Enregistrer deux paiements manuels fictifs 10 000 + 7 100 FCFA avec références clairement marquées TEST. Vérifier rejet d'une référence dupliquée et du dépassement. Livrer, activer les deux unités avec dates d'échéance attendues. Ne déclencher aucun transfert financier.
+4. Tester un compte opérateur, sans droit d'enregistrer un paiement ; un compte sans rôle, sans accès ; un compte désactivé, sans accès. Vérifier les erreurs REST et la révocation ; rafraîchir l'onglet et vérifier l'absence de session persistante.
+5. Vérifier mobile, navigation, retour en arrière, erreurs réseau, soumissions multiples et données à jour. Ne pas effacer les paiements via l'interface : préparer un projet/jeu de données de test isolé et une stratégie de réinitialisation validée avant la recette réelle.
+6. Documenter résultats et défauts. Ne pas promouvoir main tant que la recette, la séparation production/dev, les sauvegardes et les validations commerciales ne sont pas achevées.
+
+## Modules ultérieurs
+Catalogue centralisé avec révision publiée et contrôle de parité (26 offres/66 tarifs au départ), idempotence des créations, recherche et pagination indépendantes, gestion des remboursements, coûts fournisseurs et marges, espace client RLS par propriétaire de commande, intégration Mobile Money via prestataire autorisé et rappels avec consentement. Aucun accès fournisseur, paiement réel, inscription ouverte ni service payant n'est activé par cette recette.

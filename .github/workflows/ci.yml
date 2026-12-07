@@ -28,6 +28,17 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
           node tests/browser-smoke.cjs
           node tests/manager-browser.cjs
+      - name: Manager configure — test de connexion refusée sans réseau réel
+        env:
+          NODE_PATH: ${{ runner.temp }}/jc-browser/node_modules
+          VITE_SUPABASE_URL: https://iuhepuyfkplgznrqmxyn.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_only
+        run: |
+          npm run build
+          npm run preview -- --host 127.0.0.1 --port 4174 > "$RUNNER_TEMP/jc-manager-preview.log" 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4174/ >/dev/null && break; sleep 1; done
+          node tests/manager-auth-browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
