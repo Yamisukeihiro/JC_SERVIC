@@ -51,3 +51,5 @@ Les 26 références d'origine sont regroupées en 20 fiches commerciales. Les va
 ## Sécurité et validation visuelle
 
 Suppression des dépendances Express, Gemini et dotenv inutilisées, sans changement de catalogue. Le verrouillage npm est élagué à partir des dépendances réellement accessibles et validé par npm ci. Le workflow bloque les alertes npm de niveau modéré ou supérieur. En-têtes de sécurité Vercel : CSP, anti-iframe, nosniff, politique de permissions et de référent. Captures automatiques Chromium disponibles comme artefact CI `catalogue-screenshots`. Les captures ne remplacent pas une revue visuelle humaine. Aucune clé API n'est requise.
+
+Logo JC Services : le badge carré validé par le propriétaire est intégré via `BUSINESS.logoPath`, dans l'en-tête, le pied de page et le favicon. Les logos tiers restent documentés dans `docs/BRAND-ASSETS.md`.

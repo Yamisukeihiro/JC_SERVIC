@@ -5,7 +5,8 @@
   "installCommand": "npm ci",
   "git": {
     "deploymentEnabled": {
-      "validation/catalogue-v3": false
+      "validation/catalogue-v3": false,
+      "validation/brand-v1": false
     }
   },
   "headers": [
