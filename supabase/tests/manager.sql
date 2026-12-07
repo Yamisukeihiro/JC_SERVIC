@@ -104,5 +104,33 @@ do $$declare req uuid:=gen_random_uuid(); rev integer; h jsonb;begin
  if (select count(*) from public.jc_audit where action like 'price_draft.%')<>2 then raise exception 'Audit mismatch';end if;
 end$$;
 reset role;
+-- Candidate snapshots are immutable and never activate prices.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+select set_config('request.jwt.claims','{"aal":"aal2"}',true);
+do $$begin
+ begin perform public.jc_catalogue_candidate_preview();raise exception 'Operator candidate allowed';exception when insufficient_privilege then null;end;
+end$$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+do $$declare s jsonb; old_s jsonb; req uuid:=gen_random_uuid();req2 uuid:=gen_random_uuid();begin
+ begin perform * from jc_private.catalogue_candidates;raise exception 'Direct candidate access';exception when insufficient_privilege then null;end;
+ s:=public.jc_catalogue_candidate_preview();
+ if jsonb_array_length(s->'products')<>26 or jsonb_array_length(s->'prices')<>66 then raise exception 'Snapshot coverage';end if;
+ begin perform public.jc_create_catalogue_candidate(req,s,'Test CI');raise exception 'Empty candidate accepted';exception when raise_exception then if sqlerrm<>'No proposed change' then raise;end if;end;
+ perform public.jc_save_price_draft(gen_random_uuid(),'netflix','1 mois',2,3000,3500,'Candidate CI');
+ begin perform public.jc_create_catalogue_candidate(req,s,'Test CI');raise exception 'Stale snapshot accepted';exception when serialization_failure then null;end;
+ s:=public.jc_catalogue_candidate_preview();
+ if public.jc_create_catalogue_candidate(req,s,'Test CI')<>req then raise exception 'Candidate not created';end if;
+ if public.jc_create_catalogue_candidate(req,s,'Test CI')<>req then raise exception 'Candidate not idempotent';end if;
+ old_s:=public.jc_catalogue_candidate_read(req);
+ perform public.jc_save_price_draft(gen_random_uuid(),'netflix','1 mois',3,3000,3600,'Candidate CI 2');
+ s:=public.jc_catalogue_candidate_preview();
+ if s->>'parentId'<>req::text or public.jc_create_catalogue_candidate(req2,s,'Test CI 2')<>req2 then raise exception 'Candidate parent';end if;
+ if public.jc_catalogue_candidate_read(req) is distinct from old_s then raise exception 'Snapshot mutated';end if;
+ if jsonb_array_length(public.jc_catalogue_candidate_history())<>2 then raise exception 'Candidate history';end if;
+ if (select unit_price from public.jc_prices where product_id='netflix' and duration='1 mois')<>3000 then raise exception 'Candidate modified live price';end if;
+ if (select count(*) from public.jc_audit where action='catalogue.candidate_created')<>2 then raise exception 'Candidate audit';end if;
+end$$;
+reset role;
 rollback;
 select 'Manager SQL checks passed' as result;
