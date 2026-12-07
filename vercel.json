@@ -10,7 +10,9 @@
       "validation/manager-v1": false,
       "validation/brand-manager-v1": false,
       "validation/manager-dashboard-v1": false,
-      "validation/manager-secure-v1": false
+      "validation/manager-secure-v1": false,
+      "validation/store-release-v1": false,
+      "validation/store-manager-integration": false
     }
   },
   "headers": [
@@ -40,7 +42,7 @@
       ]
     },
     {
-      "source": "/manager",
+      "source": "/manager/:path*",
       "headers": [
         {
           "key": "X-Robots-Tag",
@@ -56,7 +58,11 @@
   "rewrites": [
     {
       "source": "/manager",
-      "destination": "/index.html"
+      "destination": "/manager/index.html"
+    },
+    {
+      "source": "/manager/",
+      "destination": "/manager/index.html"
     }
   ]
 }

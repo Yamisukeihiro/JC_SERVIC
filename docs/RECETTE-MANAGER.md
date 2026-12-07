@@ -16,3 +16,9 @@
 
 ## Modules ultérieurs
 Catalogue centralisé avec révision publiée et contrôle de parité (26 offres/66 tarifs au départ), idempotence des créations, recherche et pagination indépendantes, gestion des remboursements, coûts fournisseurs et marges, espace client RLS par propriétaire de commande, intégration Mobile Money via prestataire autorisé et rappels avec consentement. Aucun accès fournisseur, paiement réel, inscription ouverte ni service payant n'est activé par cette recette.
+
+## Recette automatisée sur instance temporaire
+
+Le job `manager-auth` crée les identités de test sur le runner et applique les migrations versionnées à son Supabase local. Il teste les sessions Auth, le TOTP, les rôles, le cycle de commande, l’agrégat et la révocation via PostgREST. Le test Chromium reprend le parcours de connexion de Manager et adresse les requêtes au runner. Le projet hébergé reste réservé à la recette avec le propriétaire.
+
+Vercel sert l’entrée privée sur `/manager` et `/manager/`. Les deux adresses doivent répondre en HTTP 200 avec `Cache-Control: no-store` et `X-Robots-Tag: noindex, nofollow`. La racine Store et ses fiches conservent leurs métadonnées publiques.

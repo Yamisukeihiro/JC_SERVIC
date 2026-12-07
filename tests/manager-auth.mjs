@@ -1,0 +1,87 @@
+// Integration test for the disposable local stack only.
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {createHmac, randomUUID} from 'node:crypto';
+import {createClient} from '@supabase/supabase-js';
+
+const settings = JSON.parse(execFileSync('supabase', ['status', '--output', 'json'], {encoding: 'utf8'}));
+assert.equal(settings.API_URL, 'http://127.0.0.1:54321');
+const database = new URL(settings.DB_URL);
+assert.equal(database.hostname, '127.0.0.1');
+assert.equal(database.port, '54322');
+const sql = (query) => execFileSync('psql', [settings.DB_URL, '-v', 'ON_ERROR_STOP=1', '-c', query], {stdio: 'pipe'});
+const client = key => createClient(settings.API_URL, key, {auth: {persistSession: false, autoRefreshToken: false, detectSessionInUrl: false}});
+const admin = client(settings.SERVICE_ROLE_KEY);
+const visitor = client(settings.ANON_KEY);
+function success(result) {
+  assert.equal(result.error?.message, undefined);
+  return result.data;
+}
+function totp(secret) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  const bits = Array.from(secret, letter => alphabet.indexOf(letter).toString(2).padStart(5, '0')).join('');
+  const key = Buffer.from(bits.match(/.{8}/g).map(byte => parseInt(byte, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
+  const mac = createHmac('sha1', key).update(counter).digest();
+  return String((mac.readUInt32BE(mac.at(-1) & 15) & 0x7fffffff) % 1000000).padStart(6, '0');
+}
+
+assert.ok((await visitor.from('jc_products').select('id')).error);
+assert.ok((await visitor.rpc('jc_my_role')).error);
+const signup = await visitor.auth.signUp({email:randomUUID()+'@example.invalid',password:randomUUID()});
+assert.ok(signup.error);
+assert.equal(signup.data.user, null);
+const actors = {};
+for (const role of ['owner', 'operator', 'nonstaff']) {
+  const email = role + '-' + randomUUID() + '@example.invalid';
+  const password = randomUUID();
+  const {user} = success(await admin.auth.admin.createUser({email, password, email_confirm: true}));
+  assert.match(user.id, /^[0-9a-f-]{36}$/);
+  if (role !== 'nonstaff') sql(`insert into jc_private.staff(user_id,role) values ('${user.id}','${role}')`);
+  const session = client(settings.ANON_KEY);
+  success(await session.auth.signInWithPassword({email, password}));
+  assert.equal(success(await session.rpc('jc_my_role')), null);
+  assert.deepEqual(success(await session.from('jc_products').select('id')), []);
+  assert.ok((await session.rpc('jc_create_customer', {p_name:'Client CI', p_phone:'+22670000000'})).error);
+  const factor = success(await session.auth.mfa.enroll({factorType:'totp'}));
+  success(await session.auth.mfa.challengeAndVerify({factorId:factor.id, code:totp(factor.totp.secret)}));
+  assert.equal(success(await session.rpc('jc_my_role')), role === 'nonstaff' ? null : role);
+  actors[role] = {session, id:user.id};
+}
+const operator = actors.operator.session;
+const owner = actors.owner.session;
+const nonstaff = actors.nonstaff.session;
+assert.deepEqual(success(await nonstaff.from('jc_customers').select('id')), []);
+assert.ok((await nonstaff.rpc('jc_create_customer', {p_name:'Test', p_phone:'+22670000000'})).error);
+assert.equal(success(await owner.from('jc_products').select('id')).length, 26);
+assert.equal(success(await operator.from('jc_prices').select('product_id')).length, 66);
+const customer = success(await operator.rpc('jc_create_customer', {p_name:'Test CI', p_phone:'+22670000000'}));
+const order = success(await operator.rpc('jc_create_order', {p_customer:customer, p_items:[{product_id:'netflix', duration:'3 mois (-5%)', quantity:1}]}));
+assert.equal(success(await operator.from('jc_orders').select('total').eq('id',order).single()).total, 8550);
+success(await operator.rpc('jc_set_order_status', {p_order:order, p_status:'confirmed'}));
+const payment = {p_order:order, p_amount:8550, p_method:'cash', p_reference:randomUUID()};
+assert.ok((await operator.rpc('jc_record_payment', payment)).error);
+success(await owner.rpc('jc_record_payment', payment));
+success(await operator.rpc('jc_set_order_status', {p_order:order, p_status:'fulfilled'}));
+const item = success(await operator.from('jc_order_items').select('id').eq('order_id',order).single());
+success(await operator.rpc('jc_activate_subscription', {p_item:item.id,p_unit:1,p_start:'2026-12-07'}));
+assert.equal(success(await owner.from('jc_subscriptions').select('expires_on').eq('order_item_id',item.id).single()).expires_on, '2027-03-07');
+assert.equal(success(await owner.rpc('jc_dashboard')).receivedAllTime, 8550);
+assert.deepEqual(success(await operator.from('jc_audit').select('id')), []);
+assert.ok(success(await owner.from('jc_audit').select('id')).length >= 6);
+sql(`update jc_private.staff set enabled = false where user_id = '${actors.operator.id}'`);
+assert.equal(success(await operator.rpc('jc_my_role')), null);
+assert.deepEqual(success(await operator.from('jc_orders').select('id')), []);
+console.log('Auth, MFA, quatre profils, catalogue, cycle de commande et révocation validés sur Supabase local.');
+
+if (process.env.JC_MANAGER_TEST_BROWSER === '1') {
+  const {default:checkBrowser} = await import('./manager-session-browser.cjs');
+  const email = 'browser-'+randomUUID()+'@example.invalid';
+  const password = randomUUID();
+  const {user} = success(await admin.auth.admin.createUser({email,password,email_confirm:true}));
+  assert.match(user.id, /^[0-9a-f-]{36}$/);
+  sql(`insert into jc_private.staff(user_id,role) values ('${user.id}','operator')`);
+  await checkBrowser({email,password,totp, localOrigin:settings.API_URL});
+  console.log('Manager sur smartphone : connexion, second facteur, client, catalogue et déconnexion vérifiés.');
+}

@@ -28,7 +28,7 @@ export const ContactSection: React.FC = () => {
         <div className="text-center max-w-2xl mx-auto mb-12">
           <span
             className="text-xs font-black uppercase tracking-widest block mb-1"
-            style={{ color: '#A45510' }}
+            style={{ color: isDarkMode ? '#FFCF85' : '#A45510' }}
           >
             Assistance et contact
           </span>
@@ -49,7 +49,7 @@ export const ContactSection: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Colonne Coordonnées */}
           <div
-            className="lg:col-span-5 rounded-3xl border p-7 sm:p-8 space-y-6 shadow-md"
+            className="lg:col-span-5 min-w-0 rounded-3xl border p-4 sm:p-8 space-y-6 shadow-md"
             style={{
               backgroundColor: isDarkMode ? '#202443' : '#FFFFFF',
               borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.15)' : 'rgba(16, 19, 49, 0.12)',
@@ -86,9 +86,9 @@ export const ContactSection: React.FC = () => {
                 <a
                   href={whatsappUrl("Bonjour JC Services, j’ai une question.")}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 text-xs font-black hover:underline pt-1"
-                  style={{ color: '#A45510' }}
+                  style={{ color: isDarkMode ? '#FFCF85' : '#A45510' }}
                 >
                   Démarrer la discussion →
                 </a>
@@ -130,12 +130,12 @@ export const ContactSection: React.FC = () => {
               >
                 <Smartphone className="w-6 h-6" />
               </div>
-              <div className="space-y-2 flex-1">
+              <div className="space-y-2 flex-1 min-w-0">
                 <strong
                   className="text-sm font-black block"
                   style={{ color: isDarkMode ? '#F9F4E9' : '#101331' }}
                 >
-                  Règlements acceptés
+                  Moyens de règlement proposés
                 </strong>
                 <p
                   className="text-xs font-medium"
@@ -143,7 +143,7 @@ export const ContactSection: React.FC = () => {
                 >
                   Wave Mobile Money, Orange Money, Moov Money, MTN
                 </p>
-                <div className="flex items-center gap-2 pt-1">
+                <div className="flex flex-wrap items-center gap-2 pt-1">
                   <BrandIconBadge iconKey="wave" size="sm" />
                   <BrandIconBadge iconKey="orange" size="sm" />
                   <BrandIconBadge iconKey="moov" size="sm" />
@@ -166,7 +166,7 @@ export const ContactSection: React.FC = () => {
 
           {/* Colonne Formulaire */}
           <div
-            className="lg:col-span-7 rounded-3xl border p-7 sm:p-8 shadow-md"
+            className="lg:col-span-7 min-w-0 rounded-3xl border p-4 sm:p-8 shadow-md"
             style={{
               backgroundColor: isDarkMode ? '#202443' : '#FFFFFF',
               borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.15)' : 'rgba(16, 19, 49, 0.12)',
@@ -182,7 +182,7 @@ export const ContactSection: React.FC = () => {
               className="text-xs font-medium mb-6"
               style={{ color: isDarkMode ? '#CED1E4' : '#55596D' }}
             >
-              Préparez votre message puis envoyez-le directement dans WhatsApp.
+              Préparez votre message puis envoyez-le directement dans WhatsApp. Ne communiquez aucun mot de passe, code PIN ou code de validation.
             </p>
 
             {isSubmitted ? (
@@ -212,7 +212,7 @@ export const ContactSection: React.FC = () => {
                     setIsSubmitted(false);
                   }}
                   className="text-xs font-bold hover:underline"
-                  style={{ color: '#A45510' }}
+                  style={{ color: isDarkMode ? '#FFCF85' : '#A45510' }}
                 >
                   Modifier ou préparer un nouveau message
                 </button>
@@ -230,7 +230,7 @@ export const ContactSection: React.FC = () => {
                     <input id="contact-name"
                       type="text"
                       required
-                      value={formData.name}
+                      maxLength={100} autoComplete="name" value={formData.name}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                       placeholder="Ex: Stéphane"
                       className="w-full text-xs px-4 py-3 rounded-xl border focus:outline-none transition-colors"
@@ -252,7 +252,7 @@ export const ContactSection: React.FC = () => {
                     <input id="contact-contact"
                       type="text"
                       required
-                      value={formData.contact}
+                      maxLength={100} value={formData.contact}
                       onChange={(e) => setFormData({ ...formData, contact: e.target.value })}
                       placeholder="Ex: +226 XX XX XX XX"
                       className="w-full text-xs px-4 py-3 rounded-xl border focus:outline-none transition-colors"
@@ -296,7 +296,7 @@ export const ContactSection: React.FC = () => {
                   <textarea id="contact-message"
                     required
                     rows={4}
-                    value={formData.message}
+                    maxLength={1000} value={formData.message}
                     onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                     placeholder="Expliquez ce que vous souhaitez commander ou savoir..."
                     className="w-full text-xs px-4 py-3 rounded-xl border focus:outline-none transition-colors resize-none"

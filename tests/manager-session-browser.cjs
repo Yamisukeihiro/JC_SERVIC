@@ -1,0 +1,52 @@
+const assert = require('node:assert/strict');
+const {chromium} = require('playwright');
+
+module.exports = async function checkBrowser({email,password,totp,localOrigin}) {
+  assert.equal(localOrigin,'http://127.0.0.1:54321');
+  const uiOrigin = 'http://127.0.0.1:4173';
+  const projectOrigin = 'https://iuhepuyfkplgznrqmxyn.supabase.co';
+  const browser = await chromium.launch({headless:true});
+  try {
+    const page = await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
+    const errors = [];
+    page.on('pageerror',e=>errors.push(e.message));
+    // Route the exact project origin to this runner's Auth and REST services.
+    // No test identity or business request should reach the hosted project.
+    let factorSecret;
+    await page.route('**/*',async route=>{
+      const req = route.request();
+      const url = new URL(req.url());
+      if (url.origin === uiOrigin || url.protocol === 'data:') return route.continue();
+      if (url.origin !== projectOrigin) return route.abort();
+      const response = await route.fetch({url:localOrigin+url.pathname+url.search,maxRedirects:0});
+      if (req.method()==='POST' && url.pathname==='/auth/v1/factors' && response.ok()) {
+        factorSecret = (await response.json()).totp.secret;
+      }
+      return route.fulfill({response});
+    });
+    await page.goto(uiOrigin+'/manager/');
+    await page.getByLabel('Adresse e-mail').fill(email);
+    await page.getByLabel('Mot de passe').fill(password);
+    await page.getByRole('button',{name:'Se connecter'}).click();
+    await page.getByRole('button',{name:'Configurer un authentificateur'}).click();
+    await page.getByLabel('Code à 6 chiffres').waitFor();
+    assert.ok(factorSecret);
+    await page.getByLabel('Code à 6 chiffres').fill(totp(factorSecret));
+    await page.getByRole('button',{name:'Vérifier',exact:true}).click();
+    await page.getByRole('heading',{name:'Gestion opérationnelle'}).waitFor();
+    await page.getByRole('button',{name:'Règlements',exact:true}).click();
+    await page.getByText('Seul le propriétaire peut enregistrer les règlements.').waitFor();
+    await page.getByRole('button',{name:'Clients',exact:true}).click();
+    await page.getByLabel('Nom',{exact:true}).fill('Client navigateur CI');
+    await page.getByLabel('Téléphone international').fill('+22670000001');
+    await page.getByRole('button',{name:'Enregistrer le client'}).click();
+    await page.getByText('Client navigateur CI',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Catalogue',exact:true}).click();
+    await page.getByText('Netflix Premium UHD 4K',{exact:true}).waitFor();
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await page.getByRole('button',{name:'Se déconnecter'}).click();
+    await page.getByRole('button',{name:'Se connecter'}).waitFor();
+    assert.equal(await page.getByRole('heading',{name:'Gestion opérationnelle'}).count(),0);
+    assert.deepEqual(errors,[]);
+  } finally {await browser.close();}
+};

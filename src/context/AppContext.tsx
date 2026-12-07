@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import type { Service, CartItem, PaymentMethodId } from '../types';
 import { SERVICES_DATA } from '../data/services';
 import { addCartItem, cartTotals, makeCartItem, restoreCart, serializeCart, updateCartQuantity } from '../domain/cart';
+import { resolveDuration } from '../domain/catalogue';
 import { readStorage, writeStorage } from '../domain/storage';
 
 interface AppContextType {
@@ -58,9 +59,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [selectedPayment, setSelectedPayment] = useState<PaymentMethodId>('wave');
-  const [selectedServiceModal, setProduct] = useState<Service | null>(null);
-  const [initialProductDuration, setInitialProductDuration] = useState<string>();
-  const setSelectedServiceModal = (service: Service | null, duration?: string) => {setInitialProductDuration(duration);setProduct(service)};
+  const [selectedServiceModal, setProduct] = useState<Service | null>(()=>{const id=new URLSearchParams(window.location.search).get('offre');return SERVICES_DATA.find(s=>s.id===id)??null});
+  const [initialProductDuration, setInitialProductDuration] = useState<string>(()=>{const params=new URLSearchParams(window.location.search);const service=SERVICES_DATA.find(s=>s.id===params.get('offre'));return service?resolveDuration(service,params.get('duree')??undefined)?.label??'':''});
+  const setSelectedServiceModal = (service: Service | null, duration?: string) => {setInitialProductDuration(duration??'');setProduct(service);const url=new URL(window.location.href);if(url.searchParams.has('offre')){url.searchParams.delete('offre');url.searchParams.delete('duree');window.history.replaceState(null,'',url.pathname+url.search+url.hash)}};
 
   // Toast notification
   const [toastMessage, setToastMessage] = useState<string | null>(null);

@@ -5,13 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
-    "build": "vite build",
+    "build": "vite build && node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/generate-store-pages.mjs",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test tests/*.test.mjs",
     "check": "npm run lint && npm test && npm run build",
-    "lock:complete": "node scripts/complete-lock.mjs"
+    "lock:complete": "node scripts/complete-lock.mjs",
+    "release:check": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/check-store-release.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
