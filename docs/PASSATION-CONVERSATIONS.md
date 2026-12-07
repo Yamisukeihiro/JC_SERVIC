@@ -44,3 +44,6 @@ Navigation par module isolé, tâches prioritaires sur agrégats réels, fiches 
 
 ## Accès V2 — récupération du mot de passe
 Ajout du parcours de demande par e-mail avec réponse générique, traitement du fragment recovery, mise à jour du mot de passe par Supabase, déconnexion locale et retour à la connexion normale avec MFA. Le lien ne donne aucun droit staff. Tests locaux via génération de lien Supabase et navigateur. La livraison réelle des e-mails dépend de la configuration Auth/SMTP et des URL autorisées du projet hébergé, qui ne sont pas encore vérifiées. Aucune création de compte ni modification Auth distante.
+
+## Flux de vente V2
+Les requêtes de listes sont limitées au module actif ; recherche indépendante des commandes confirmées par nom de client, sélection des articles livrés par offre et unités restantes, solde vérifié avant saisie d'un paiement, passage direct de la fiche commande au règlement. Les sélecteurs sont plafonnés à 50 résultats et filtrables, les écritures utilisent toujours les RPC contrôlés. Pas de modification de schéma, prix ni production. Le renouvellement lié et l'idempotence globale des créations restent à développer ; recette navigateur complète nécessaire.
