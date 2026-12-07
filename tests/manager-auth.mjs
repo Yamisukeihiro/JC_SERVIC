@@ -29,6 +29,9 @@ function totp(secret) {
 
 assert.ok((await visitor.from('jc_products').select('id')).error);
 assert.ok((await visitor.rpc('jc_my_role')).error);
+const signup = await visitor.auth.signUp({email:randomUUID()+'@example.invalid',password:randomUUID()});
+assert.ok(signup.error);
+assert.equal(signup.data.user, null);
 const actors = {};
 for (const role of ['owner', 'operator', 'nonstaff']) {
   const email = role + '-' + randomUUID() + '@example.invalid';
@@ -70,3 +73,14 @@ sql(`update jc_private.staff set enabled = false where user_id = '${actors.opera
 assert.equal(success(await operator.rpc('jc_my_role')), null);
 assert.deepEqual(success(await operator.from('jc_orders').select('id')), []);
 console.log('Auth, MFA, quatre profils, catalogue, cycle de commande et révocation validés sur Supabase local.');
+
+if (process.env.JC_MANAGER_TEST_BROWSER === '1') {
+  const {default:checkBrowser} = await import('./manager-browser.cjs');
+  const email = 'browser-'+randomUUID()+'@example.invalid';
+  const password = randomUUID();
+  const {user} = success(await admin.auth.admin.createUser({email,password,email_confirm:true}));
+  assert.match(user.id, /^[0-9a-f-]{36}$/);
+  sql(`insert into jc_private.staff(user_id,role) values ('${user.id}','operator')`);
+  await checkBrowser({email,password,totp});
+  console.log('Manager sur smartphone : connexion, second facteur, client, pagination et déconnexion vérifiés.');
+}

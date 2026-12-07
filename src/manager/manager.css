@@ -1,0 +1,38 @@
+:root{font-family:"Plus Jakarta Sans",system-ui,sans-serif;color:#101331;background:#f8f7f4;font-synthesis:none}
+*{box-sizing:border-box}
+body{margin:0}
+.wrap{width:min(1180px,calc(100% - 32px));margin:auto}
+.top{background:#101331;color:white}
+.brand{min-height:74px;display:flex;align-items:center;gap:12px;font-size:1.12rem;font-weight:750}
+.brand img{border-radius:9px}
+.brand b{padding-left:8px;margin-left:5px;border-left:1px solid #7e8199;color:#ffb536}
+.brand a{margin-left:auto;color:white;font-size:.95rem}
+h1{font-size:clamp(1.7rem,3vw,2.4rem);margin:0;letter-spacing:-.035em}
+p{line-height:1.55}
+.panel{background:white;border:1px solid #dbdce4;border-radius:16px;padding:clamp(18px,3vw,36px)}
+.sign{max-width:470px;margin:clamp(32px,9vh,96px) auto}
+form{display:grid;gap:18px;margin:24px 0 0}
+label{display:grid;gap:7px;font-weight:600}
+input,select,button{font:inherit}
+input,select{width:100%;border-radius:7px;border:1px solid #828499;background:white;color:#101331;padding:10px 12px;min-height:44px}
+button{cursor:pointer;background:#101331;color:white;border:1px solid #101331;border-radius:8px;font-weight:650;min-height:44px;padding:9px 15px}
+button:disabled{opacity:.55;cursor:default}
+button.quiet{background:white;color:#101331;border-color:#a7a8b5}
+:focus-visible{outline:3px solid #b36509;outline-offset:3px}
+summary{cursor:pointer}
+code{display:block;overflow-wrap:anywhere;margin:8px 0;font-size:1rem}
+.session{display:flex;justify-content:flex-end;margin:16px 0}
+.desk{display:grid;grid-template-columns:175px minmax(0,1fr);gap:20px;margin-bottom:40px}
+.desk nav{display:flex;flex-direction:column;align-self:start;gap:3px}
+.desk nav p{font-weight:700;margin:0 0 10px 12px}
+.desk nav button{text-align:left;color:#383b4d;background:transparent;border-color:transparent}
+.desk nav button[aria-current]{background:#101331;color:white}
+.records header,.pages{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.tablewrap{overflow:auto;max-width:100%;margin-top:22px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;border-bottom:1px solid #dedee4;padding:12px 9px;vertical-align:top;font-size:.93rem}
+th{background:#f7f7fa;font-weight:700}
+.pages,.newcustomer{margin-top:20px}
+.newcustomer form{max-width:500px}
+[role=alert]{color:#922537}
+@media(max-width:730px){.desk{grid-template-columns:minmax(0,1fr)}.desk nav{flex-direction:row;flex-wrap:wrap;gap:4px}.desk nav p{flex-basis:100%;margin-left:0}.desk nav button{font-size:.9rem;padding:7px 10px}.records{padding:15px}.session{margin:12px 0}}

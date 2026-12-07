@@ -19,3 +19,9 @@ Les formules mensuelles utilisent les mois calendaires ; le libellé 1 an (365 j
 La troisième migration exige une session MFA de niveau `aal2` pour obtenir un rôle actif. Ce contrôle commun s'applique aux lectures RLS et aux RPC. Le travail de gestion nécessite un compte provisionné et un second facteur vérifié.
 
 Le job `manager-auth` démarre une instance Supabase temporaire sur le runner et applique les migrations. Il utilise le service Auth pour créer des identités de test, confirme le facteur TOTP et appelle PostgREST avec les sessions correspondantes. Il couvre les visiteurs, le personnel désactivé, les utilisateurs hors équipe, les opérateurs et le propriétaire. Il vérifie aussi les 26 produits, les 66 formules, la commande, le règlement manuel, la livraison, l'échéance et l'audit. Les utilisateurs de test restent sur le runner. Le job `manager-db` conserve en parallèle ses tests SQL sur PostgreSQL 16.
+
+## Interface de développement
+
+L’entrée séparée `/manager/` accepte la connexion d’un membre invité, la configuration du TOTP, la vérification du rôle, la consultation paginée et la création d’un client. Le personnel consulte les commandes, clients, produits, tarifs, règlements et abonnements. Seul le propriétaire consulte le journal. Les mutations de commande, règlement et abonnement sont disponibles par les RPC testées. La session navigateur reste en mémoire et un rechargement redemande la connexion.
+
+Les variables de compilation `JC_MANAGER_SUPABASE_URL` et `JC_MANAGER_PUBLISHABLE_KEY` sont facultatives et doivent être définies ensemble. Le build refuse les clés autres que `sb_publishable_`. Sans elles, Manager affiche un état fermé. Avant tout branchement réel, autoriser l’origine exacte du projet de développement dans la CSP pour Manager et confirmer les migrations, l’identité du premier propriétaire, le MFA, les inscriptions fermées et les sauvegardes. La boutique continue d’utiliser son catalogue local.

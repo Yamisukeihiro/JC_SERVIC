@@ -96,5 +96,21 @@ jobs:
           version: 2.75.3
       - name: Démarrer Auth, PostgREST et PostgreSQL sur le runner
         run: supabase start -x realtime,storage-api,imgproxy,inbucket,studio,edge-runtime,logflare,vector,supavisor,postgres-meta > "$RUNNER_TEMP/jc-supabase-start.log" 2>&1 || { sed -E '/(key|secret|token|password|postgresql:\/\/)/Id' "$RUNNER_TEMP/jc-supabase-start.log" | tail -30; exit 1; }
-      - name: Vérifier les sessions, les rôles et la commande avec Auth et PostgREST
-        run: node tests/manager-auth.mjs
+      - name: Installer le navigateur de recette Manager
+        run: |
+          npm install --prefix "$RUNNER_TEMP/jc-browser" --no-save --no-package-lock playwright@1.58.2
+          "$RUNNER_TEMP/jc-browser/node_modules/.bin/playwright" install --with-deps --only-shell chromium
+      - name: Vérifier Manager avec Auth, PostgREST et Chromium
+        env:
+          JC_MANAGER_TEST_BROWSER: '1'
+          NODE_PATH: ${{ runner.temp }}/jc-browser/node_modules
+        run: |
+          export JC_MANAGER_SUPABASE_URL=http://127.0.0.1:54321
+          JC_MANAGER_PUBLISHABLE_KEY=$(supabase status --output json | jq -er '.PUBLISHABLE_KEY')
+          export JC_MANAGER_PUBLISHABLE_KEY
+          npm run build
+          npm run preview -- --host 127.0.0.1 --port 4173 > "$RUNNER_TEMP/manager-preview.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/manager/ >/dev/null && break; sleep 1; done
+          node tests/manager-auth.mjs
