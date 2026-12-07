@@ -81,3 +81,20 @@ jobs:
           for f in supabase/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -f "$f"; done
       - name: Tester les rôles, les prix et les commandes
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/manager.sql
+  manager-auth:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: supabase/setup-cli@afb1b15109756ea5cf9d8985a359d9095235ca2b # v2.1.2
+        with:
+          version: 2.75.3
+      - name: Démarrer Auth, PostgREST et PostgreSQL sur le runner
+        run: supabase start -x realtime,storage-api,imgproxy,inbucket,studio,edge-runtime,logflare,vector,supavisor,postgres-meta > "$RUNNER_TEMP/jc-supabase-start.log" 2>&1 || { sed -E '/(key|secret|token|password|postgresql:\/\/)/Id' "$RUNNER_TEMP/jc-supabase-start.log" | tail -30; exit 1; }
+      - name: Vérifier les sessions, les rôles et la commande avec Auth et PostgREST
+        run: node tests/manager-auth.mjs

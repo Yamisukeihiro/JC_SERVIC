@@ -14,6 +14,18 @@ do $$begin
  begin perform public.jc_create_customer('Test','+22670000000'); raise exception 'Non-staff write allowed'; exception when insufficient_privilege then null; end;
 end$$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+select set_config('request.jwt.claims','{"aal":"aal1"}',true);
+do $$begin
+ if public.jc_my_role() is not null or exists(select from public.jc_products) then
+  raise exception 'MFA required for staff reads';
+ end if;
+ begin
+  perform public.jc_create_customer('Test CI','+22670000000');
+  raise exception 'MFA required for staff writes';
+ exception when insufficient_privilege then null;
+ end;
+end$$;
+select set_config('request.jwt.claims','{"aal":"aal2"}',true);
 do $$declare c uuid; o uuid; i uuid; begin
  if public.jc_my_role()<>'operator' or (select count(*) from public.jc_products)<>26 then raise exception 'Catalogue/role';end if;
  if (select count(*) from public.jc_prices)<>66 then raise exception 'Price count';end if;

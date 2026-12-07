@@ -13,3 +13,9 @@ Flux : client → commande calculée en base → confirmation → règlement vé
 CI PostgreSQL 16 utilise un substitut minimal de auth.uid() avec des UUID fictifs, uniquement en base jetable. Ce test ne valide pas l'intégration Supabase réelle. Tests transactionnels rollback. Références : https://supabase.com/docs/guides/database/postgres/row-level-security et https://supabase.com/docs/guides/database/functions.
 
 Les formules mensuelles utilisent les mois calendaires ; le libellé 1 an (365 jours) est respecté exactement, y compris pendant une année bissextile. Les durées affichées doivent être commercialement confirmées avant activation réelle.
+
+## Validation avec Supabase local
+
+La troisième migration exige une session MFA de niveau `aal2` pour obtenir un rôle actif. Ce contrôle commun s'applique aux lectures RLS et aux RPC. Le travail de gestion nécessite un compte provisionné et un second facteur vérifié.
+
+Le job `manager-auth` démarre une instance Supabase temporaire sur le runner et applique les migrations. Il utilise le service Auth pour créer des identités de test, confirme le facteur TOTP et appelle PostgREST avec les sessions correspondantes. Il couvre les visiteurs, le personnel désactivé, les utilisateurs hors équipe, les opérateurs et le propriétaire. Il vérifie aussi les 26 produits, les 66 formules, la commande, le règlement manuel, la livraison, l'échéance et l'audit. Les utilisateurs de test restent sur le runner. Le job `manager-db` conserve en parallèle ses tests SQL sur PostgreSQL 16.
