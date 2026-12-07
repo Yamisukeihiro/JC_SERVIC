@@ -34,3 +34,7 @@ Le test navigateur utilisait une navigation vers le même chemin `/manager/` ave
 
 ## Déploiement et refonte ergonomique
 La CI 47926565402 du commit 8b627a4 a réussi ses quatre jobs. Migrations hébergées price_drafts 20261207220115 et catalogue_candidates 20261207220119 appliquées, parité 26/66 sans écart, 0 avertissement advisor, 0 utilisateur/staff. Preview manager-v1 déployée sur 8b627a4 (READY). Retour propriétaire : résultat non satisfaisant, motif précis non spécifié. Refonte proposée sur la branche de validation : espace de travail à navigation dédiée, écran de connexion contextualisé, états vides, vue ordinateur et mobile. Aucun changement de rôle, prix, migration ni de production. La création du compte owner et la recette réelle demeurent requises. Ne pas présenter le nouveau design comme validé par le propriétaire.
+
+
+## Refonte V2 approuvée — plan d'implémentation
+Le propriétaire a demandé de repenser design, accès, fonctionnalités et gestion quotidienne. Le plan détaillé est dans `docs/MANAGER-V2-PLAN.md`. Base b2e9395 ; vérifier CI avant toute promotion. Le document est une feuille de route, pas une attestation de fonctionnalités déjà livrées. Priorité immédiate : finaliser accès et interface puis dashboard et parcours de vente. Préserver les branches et les migrations hébergées.
