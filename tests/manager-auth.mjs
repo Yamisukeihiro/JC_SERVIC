@@ -128,7 +128,15 @@ if (process.env.JC_MANAGER_TEST_BROWSER === '1') {
   assert.equal(invitationParams.get('type'),'invite','Le lien local doit être une invitation');
   assert.ok(invitationParams.has('access_token')&&invitationParams.has('refresh_token'),'Jetons d’invitation absents');
   const invitePassword=randomUUID();
-  await checkBrowser({email,password,totp,localOrigin:settings.API_URL,inviteEmail,invitePassword,inviteLanding:landing.href});
+  const recoveryEmail='recovery-'+randomUUID()+'@example.invalid';
+  success(await admin.auth.admin.createUser({email:recoveryEmail,password:randomUUID(),email_confirm:true}));
+  const recovery=success(await admin.auth.admin.generateLink({type:'recovery',email:recoveryEmail,options:{redirectTo:'http://127.0.0.1:4173/manager/'}}));
+  const recoveryUrl=new URL(recovery.properties.action_link);assert.equal(recoveryUrl.origin,settings.API_URL);
+  const recoveryResponse=await fetch(recoveryUrl,{redirect:'manual'});assert.ok([302,303].includes(recoveryResponse.status));
+  const recoveryLanding=new URL(recoveryResponse.headers.get('location'));assert.equal(recoveryLanding.origin,'http://127.0.0.1:4173');assert.equal(recoveryLanding.pathname,'/manager/');assert.equal(new URLSearchParams(recoveryLanding.hash.slice(1)).get('type'),'recovery');
+  const recoveryPassword=randomUUID();
+  await checkBrowser({email,password,totp,localOrigin:settings.API_URL,inviteEmail,invitePassword,inviteLanding:landing.href,recoveryEmail,recoveryPassword,recoveryLanding:recoveryLanding.href});
+  const recovered=client(settings.ANON_KEY);success(await recovered.auth.signInWithPassword({email:recoveryEmail,password:recoveryPassword}));assert.equal(success(await recovered.rpc('jc_my_role')),null);
   const invited=client(settings.ANON_KEY);
   success(await invited.auth.signInWithPassword({email:inviteEmail,password:invitePassword}));
   assert.equal(success(await invited.rpc('jc_my_role')),null);

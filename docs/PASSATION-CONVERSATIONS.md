@@ -41,3 +41,6 @@ Le propriétaire a demandé de repenser design, accès, fonctionnalités et gest
 
 ## Lot V2 — ergonomie métier
 Navigation par module isolé, tâches prioritaires sur agrégats réels, fiches client/commande, recherche serveur des clients, listes filtrées et pagination exacte, détail du règlement et solde seulement si complet, journal propriétaire, paramètres et affichage/masquage du mot de passe. Les vues de sélection des commandes et unités d’abonnement restent limitées et demandent une recherche indépendante; aucun renouvellement lié, reset password ni publication active n’est livré par ce lot. Tests CI avant preview. Aucune mutation de la base ni de main. Recette owner hébergée encore nécessaire.
+
+## Accès V2 — récupération du mot de passe
+Ajout du parcours de demande par e-mail avec réponse générique, traitement du fragment recovery, mise à jour du mot de passe par Supabase, déconnexion locale et retour à la connexion normale avec MFA. Le lien ne donne aucun droit staff. Tests locaux via génération de lien Supabase et navigateur. La livraison réelle des e-mails dépend de la configuration Auth/SMTP et des URL autorisées du projet hébergé, qui ne sont pas encore vérifiées. Aucune création de compte ni modification Auth distante.

@@ -4,6 +4,7 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import type {Invite} from './invitation';
 
 export function ManagerInvitation({client,invite,onComplete}:{client:SupabaseClient;invite:Invite;onComplete:()=>void}) {
+  const recovery='recovery' in invite&&invite.recovery===true;
   const [email,setEmail]=useState('');
   const [invalid,setInvalid]=useState(false);
   const [failure,setFailure]=useState('');
@@ -14,18 +15,18 @@ export function ManagerInvitation({client,invite,onComplete}:{client:SupabaseCli
     async function verify() {
       if ('invalid' in invite) {setFailure('Lien incomplet');setInvalid(true);return;}
       try {
-        const result=await client.auth.setSession(invite);
+        const result=await client.auth.setSession({access_token:invite.access_token,refresh_token:invite.refresh_token});
         if(result.error) throw Error('Session non reconnue');
         const {data,error}=await client.auth.getUser();
         if(error || !data.user) throw Error('Compte non vérifié');
         if(!data.user.email_confirmed_at || !data.user.email) throw Error('Adresse non confirmée');
-        if(!data.user.invited_at) throw Error('Compte non identifié comme invité');
+        if(!recovery&&!data.user.invited_at) throw Error('Compte non identifié comme invité');
         if(active) setEmail(data.user.email);
       } catch(e) {if(active){setFailure(e instanceof Error&&['Session non reconnue','Compte non vérifié','Adresse non confirmée','Compte non identifié comme invité'].includes(e.message)?e.message:'Vérification indisponible');setInvalid(true);void client.auth.signOut({scope:'local'}).catch(()=>{})}}
     }
     void verify();
     return ()=>{active=false;};
-  },[client,invite]);
+  },[client,invite,recovery]);
   async function save(event:React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields=new FormData(event.currentTarget);
@@ -35,15 +36,16 @@ export function ManagerInvitation({client,invite,onComplete}:{client:SupabaseCli
     try {
       const {error}=await client.auth.updateUser({password});
       if (error) throw error;
+      if(recovery){const r=await client.auth.signOut({scope:'local'});if(r.error)throw Error('Logout failed');}
       onComplete();
     } catch {setError('Le mot de passe n’a pas été enregistré. Vérifiez sa longueur et réessayez.');}
     finally {setBusy(false);}
   }
   return <main className="manager-shell manager-login"><section className="manager-panel">
-    <h1>Activer mon accès Manager</h1>
-    {invalid ? <p role="alert">{failure}. Demandez une nouvelle invitation au propriétaire du projet.</p>
-      : !email ? <p role="status">Vérification de votre invitation…</p>
-      : <><p>Compte invité : <strong>{email}</strong></p><form className="manager-form" onSubmit={save}>
+    <h1>{recovery?'Réinitialiser mon mot de passe':'Activer mon accès Manager'}</h1>
+    {invalid ? <p role="alert">{failure}. {recovery?'Demandez un nouveau lien de récupération.':'Demandez une nouvelle invitation au propriétaire du projet.'}</p>
+      : !email ? <p role="status">{recovery?'Vérification du lien de récupération…':'Vérification de votre invitation…'}</p>
+      : <><p>{recovery?'Compte :':'Compte invité :'} <strong>{email}</strong></p><form className="manager-form" onSubmit={save}>
         <label>Nouveau mot de passe<input type="password" name="password" autoComplete="new-password" minLength={8} required/></label>
         <label>Confirmer le mot de passe<input type="password" name="confirm" autoComplete="new-password" minLength={8} required/></label>
         <button type="submit" disabled={busy}>Enregistrer mon mot de passe</button>

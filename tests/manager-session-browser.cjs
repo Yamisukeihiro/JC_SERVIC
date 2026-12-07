@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 
-module.exports = async function checkBrowser({email,password,totp,localOrigin,inviteEmail,invitePassword,inviteLanding}) {
+module.exports = async function checkBrowser({email,password,totp,localOrigin,inviteEmail,invitePassword,inviteLanding,recoveryEmail,recoveryPassword,recoveryLanding}) {
   assert.equal(localOrigin,'http://127.0.0.1:54321');
   const uiOrigin = 'http://127.0.0.1:4173';
   const projectOrigin = 'https://iuhepuyfkplgznrqmxyn.supabase.co';
@@ -86,6 +86,15 @@ module.exports = async function checkBrowser({email,password,totp,localOrigin,in
     await page.getByLabel('Confirmer le mot de passe').fill(invitePassword);
     await page.getByRole('button',{name:'Enregistrer mon mot de passe'}).click();
     await page.getByRole('button',{name:'Configurer un authentificateur'}).waitFor();
+    assert.equal(await page.getByRole('heading',{name:'Gestion opérationnelle'}).count(),0);
+    await page.goto(recoveryLanding);
+    await page.getByRole('heading',{name:'Réinitialiser mon mot de passe'}).waitFor();
+    await page.getByText(recoveryEmail,{exact:true}).waitFor();
+    assert.equal(await page.evaluate(()=>location.hash.length),0);
+    await page.getByLabel('Nouveau mot de passe').fill(recoveryPassword);
+    await page.getByLabel('Confirmer le mot de passe').fill(recoveryPassword);
+    await page.getByRole('button',{name:'Enregistrer mon mot de passe'}).click();
+    await page.getByRole('button',{name:'Se connecter',exact:true}).waitFor();
     assert.equal(await page.getByRole('heading',{name:'Gestion opérationnelle'}).count(),0);
     assert.deepEqual(errors,[]);
   } finally {await browser.close();}
