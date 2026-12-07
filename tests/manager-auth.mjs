@@ -105,6 +105,9 @@ if (process.env.JC_MANAGER_TEST_BROWSER === '1') {
   assert.ok([302,303].includes(confirmation.status));
   const landing=new URL(confirmation.headers.get('location'));
   assert.ok(landing.origin==='http://127.0.0.1:4173' && landing.pathname==='/manager/');
+  const invitationParams=new URLSearchParams(landing.hash.slice(1));
+  assert.equal(invitationParams.get('type'),'invite','Le lien local doit être une invitation');
+  assert.ok(invitationParams.has('access_token')&&invitationParams.has('refresh_token'),'Jetons d’invitation absents');
   const invitePassword=randomUUID();
   await checkBrowser({email,password,totp,localOrigin:settings.API_URL,inviteEmail,invitePassword,inviteLanding:landing.href});
   const invited=client(settings.ANON_KEY);

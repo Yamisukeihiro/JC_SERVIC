@@ -5,12 +5,13 @@ import {ManagerDashboard,type DashboardState} from './ManagerDashboard';
 import {ManagerOperations} from './ManagerOperations';
 import {canAccessDashboard} from './dashboard';
 import './manager.css';
-import {ManagerInvitation,consumeInvitation} from './ManagerInvitation';
+import {ManagerInvitation,readInvitation} from './ManagerInvitation';
 
 type Screen='login'|'mfa'|'enroll'|'ready'|'denied'|'loading';
 export default function ManagerApp(){
  const [client]=useState(()=>createManagerClient());
- const [invite,setInvite]=useState(consumeInvitation);
+ const [invite,setInvite]=useState(readInvitation);
+ useEffect(()=>{if(invite&&window.location.hash)window.history.replaceState(window.history.state,'',window.location.pathname+window.location.search)},[invite]);
  const [screen,setScreen]=useState<Screen>('login');
  const [dashboard,setDashboard]=useState<DashboardState>({kind:'loading'});
  const [error,setError]=useState('');
