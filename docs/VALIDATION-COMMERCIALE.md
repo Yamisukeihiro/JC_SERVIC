@@ -27,3 +27,11 @@ Cette liste est une préparation, non un avis juridique ni une attestation de co
 
 ## Critères de recette
 Toutes les offres, formulaires, thèmes, liens, commandes WhatsApp et pages statiques ; pas de commande réellement envoyée pendant les tests ; contrôles de confidentialité ; revue visuelle humaine ; hébergement et conditions commerciales validés. Production main intacte.
+
+
+## Point de validation du 7 décembre 2026
+- Le propriétaire a approuvé visuellement la prévisualisation e7b8ecb. CI 47871259303 : 24/24 tests métier et trois jobs réussis. Vercel preview READY.
+- Le propriétaire indique avoir confirmé la capacité Google One, sans transmettre la valeur 100/400 Go. Ne pas déduire la capacité du titre contradictoire; conserver la réserve publique jusqu'à réception de la valeur exacte.
+- Le propriétaire indique avoir validé les mentions légales et CGV. Le code contient encore des pages informatives explicitement provisoires, pas les textes définitifs ni les informations légales complètes. Demander le document approuvé ou les informations manquantes avant mise en production; ne pas supprimer les réserves sur la seule base du statut.
+- Droits de commercialisation et forfait d'hébergement: à traiter. Voir AUDIT-OFFRES.md et HEBERGEMENT.md.
+- La vidéo est facultative. Aucun changement de tarif, aucune suppression de référence ni modification de la production. L'accord visuel ne vaut pas accord de mise en production ni autorisation de dépenses.
