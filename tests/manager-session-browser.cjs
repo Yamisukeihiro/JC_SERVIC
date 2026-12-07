@@ -45,6 +45,13 @@ module.exports = async function checkBrowser({email,password,totp,localOrigin,in
     await page.getByLabel('Téléphone international').fill('+22670000001');
     await page.getByRole('button',{name:'Enregistrer le client'}).click();
     await page.getByText('Client navigateur CI',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Consulter la fiche'}).first().click();
+    await page.getByRole('heading',{name:'Fiche client',exact:true}).waitFor();
+    await page.getByRole('link',{name:'Contacter sur WhatsApp'}).waitFor();
+    await page.getByRole('button',{name:'Fermer la fiche'}).click();
+    await page.getByRole('button',{name:'Paramètres',exact:true}).click();
+    await page.getByRole('heading',{name:'Compte et sécurité'}).waitFor();
+    assert.equal(await page.getByRole('button',{name:'Activité',exact:true}).count(),0);
     await page.getByRole('button',{name:'Catalogue',exact:true}).click();
     await page.getByText('Netflix Premium UHD 4K',{exact:true}).waitFor();
     await page.getByText('Catalogue et tarifs concordants.',{exact:true}).waitFor();

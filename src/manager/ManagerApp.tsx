@@ -18,6 +18,7 @@ export default function ManagerApp({initialInvite=null}:{initialInvite?:Invite|n
  const [busy,setBusy]=useState(false);
  const [email,setEmail]=useState('');
  const [password,setPassword]=useState('');
+ const [showPassword,setShowPassword]=useState(false);
  const [code,setCode]=useState('');
  const [factorId,setFactorId]=useState('');
  const [qr,setQr]=useState('');
@@ -25,7 +26,7 @@ export default function ManagerApp({initialInvite=null}:{initialInvite?:Invite|n
  const epoch=useRef(0);
  const busyRef=useRef(false);
  const logoutRef=useRef(false);
- const clear=()=>{epoch.current++;setRole(null);setDashboard({kind:'loading'});setPassword('');setCode('');setQr('');setFactorId('');setScreen('login');if(!logoutRef.current){busyRef.current=false;setBusy(false)}};
+ const clear=()=>{epoch.current++;setRole(null);setDashboard({kind:'loading'});setPassword('');setShowPassword(false);setCode('');setQr('');setFactorId('');setScreen('login');if(!logoutRef.current){busyRef.current=false;setBusy(false)}};
  useEffect(()=>{
   if(!client)return;
   const {data:{subscription}}=client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')clear()});
@@ -65,7 +66,7 @@ export default function ManagerApp({initialInvite=null}:{initialInvite?:Invite|n
  }}/>;
  if(screen==='ready'&&role)return <ManagerWorkspace client={client} role={role} dashboard={dashboard} busy={busy} onRefresh={refresh} onSignOut={()=>void logout()} error={error}/>;
  return <main className="manager-shell manager-login manager-access"><aside className="manager-access-intro"><img src="/brands/jc-services.webp" alt="JC Services" width={64} height={64}/><span className="manager-access-kicker">ESPACE DE GESTION</span><h2>Pilotez votre activité.</h2><p>Clients, commandes, règlements, abonnements et catalogue réunis dans un espace privé.</p><div className="manager-access-security"><span>Accès sur invitation</span><span>Double authentification requise</span></div><a href="/">← Boutique JC Services</a></aside><section className="manager-panel"><span className="manager-brand">JC SERVICES / ESPACE PRIVÉ</span><h1>JC Manager</h1><p>Environnement de développement · accès réservé</p>
- {screen==='login'&&<form onSubmit={login} className="manager-form"><label>Adresse e-mail<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Mot de passe<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/></label><button disabled={busy} type="submit">{busy?'Connexion en cours…':'Se connecter'}</button></form>}
+ {screen==='login'&&<form onSubmit={login} className="manager-form"><label>Adresse e-mail<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)}/></label><label htmlFor="manager-password">Mot de passe</label><div className="manager-password-row"><input id="manager-password" type={showPassword?"text":"password"} autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/><button type="button" aria-pressed={showPassword} onClick={()=>setShowPassword(v=>!v)}>{showPassword?"Masquer":"Afficher"}</button></div><button disabled={busy} type="submit">{busy?'Connexion en cours…':'Se connecter'}</button></form>}
  {screen==='login'&&<div className="manager-access-help"><strong>Première connexion ?</strong><p>Utilisez le lien d’invitation reçu de l’administrateur pour choisir votre mot de passe, puis configurez votre authentificateur. Aucun compte n’est créé automatiquement.</p></div>}
  {screen==='enroll'&&<div className="manager-form"><h2>Activer la double authentification</h2><p>Utilisez une application d’authentification TOTP. Aucun accès aux données commerciales sans second facteur.</p><button disabled={busy} type="button" onClick={enroll}>Configurer un authentificateur</button></div>}
  {screen==='mfa'&&<form className="manager-form" onSubmit={verify}><h2>Vérification en deux étapes</h2>{qr&&<div><p>Scannez ce QR code dans votre application d’authentification. Ne le partagez pas.</p><img src={qr} alt="QR de configuration TOTP" width={200} height={200}/></div>}<label>Code à 6 chiffres<input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={e=>setCode(e.target.value)}/></label><button disabled={busy} type="submit">Vérifier</button></form>}

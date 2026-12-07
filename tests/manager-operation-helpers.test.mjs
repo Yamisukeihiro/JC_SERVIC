@@ -1,0 +1,4 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {remaining,searchPattern,subscriptionStatus} from '../src/manager/operationHelpers.ts';
+test('solde seulement sur données complètes et cohérentes',()=>{assert.equal(remaining(3000,[{amount:1000}],1),2000);assert.equal(remaining(3000,[],0),3000);assert.equal(remaining(3000,[{amount:1000}],2),null);assert.equal(remaining(3000,[{amount:4000}],1),null);assert.equal(remaining(3000,[{amount:-1}],1),null)});
+test('échéances UTC et planification',()=>{assert.equal(subscriptionStatus('2026-11-07','2026-12-07','2026-12-07'),'Expiré');assert.equal(subscriptionStatus('2026-11-14','2026-12-14','2026-12-07'),'À renouveler');assert.equal(subscriptionStatus('2026-12-08','2027-01-08','2026-12-07'),'Planifié');assert.equal(subscriptionStatus('2026-11-20','2026-12-20','2026-12-07'),'Actif')});
+test('recherche échappe les jokers',()=>{assert.equal(searchPattern(' a%b_ '),'%a\\%b\\_%')});

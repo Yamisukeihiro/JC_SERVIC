@@ -38,3 +38,6 @@ La CI 47926565402 du commit 8b627a4 a réussi ses quatre jobs. Migrations héber
 
 ## Refonte V2 approuvée — plan d'implémentation
 Le propriétaire a demandé de repenser design, accès, fonctionnalités et gestion quotidienne. Le plan détaillé est dans `docs/MANAGER-V2-PLAN.md`. Base b2e9395 ; vérifier CI avant toute promotion. Le document est une feuille de route, pas une attestation de fonctionnalités déjà livrées. Priorité immédiate : finaliser accès et interface puis dashboard et parcours de vente. Préserver les branches et les migrations hébergées.
+
+## Lot V2 — ergonomie métier
+Navigation par module isolé, tâches prioritaires sur agrégats réels, fiches client/commande, recherche serveur des clients, listes filtrées et pagination exacte, détail du règlement et solde seulement si complet, journal propriétaire, paramètres et affichage/masquage du mot de passe. Les vues de sélection des commandes et unités d’abonnement restent limitées et demandent une recherche indépendante; aucun renouvellement lié, reset password ni publication active n’est livré par ce lot. Tests CI avant preview. Aucune mutation de la base ni de main. Recette owner hébergée encore nécessaire.
