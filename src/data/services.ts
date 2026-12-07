@@ -258,7 +258,7 @@ export const SERVICES_DATA: Service[] = [
     iconKey: 'airpods',
     basePrice: 5000,
     duration: '1 article',
-    description: 'Écouteurs AirPods Pro 2 authentiques avec réduction active du bruit et qualité audio premium pour iPhone, iPad et Android.',
+    description: 'Cette fiche présente la variante Standard. Vous pouvez comparer ses caractéristiques annoncées et son prix avec ceux de la variante Premium.',
     features: [
       'Réduction active du bruit',
       'Audio spatial ultra immersif',
@@ -268,7 +268,7 @@ export const SERVICES_DATA: Service[] = [
     tag: 'JC ACCESSOIRES',
     deliveryTime: '15 min',
     guarantee: 'Garantie 30 jours',
-    accountType: 'Produit authentique AK accessoires',
+    accountType: 'Accessoire physique',
   },
   {
     id: 'airpods-4-standard',
@@ -287,7 +287,7 @@ export const SERVICES_DATA: Service[] = [
     tag: 'JC ACCESSOIRES',
     deliveryTime: '15 min',
     guarantee: 'Garantie 30 jours',
-    accountType: 'Produit authentique AK accessoires',
+    accountType: 'Accessoire physique',
   },
   {
     id: 'airpods-pro-2-premium',
@@ -306,7 +306,7 @@ export const SERVICES_DATA: Service[] = [
     tag: 'JC ACCESSOIRES',
     deliveryTime: '15 min',
     guarantee: 'Garantie 30 jours',
-    accountType: 'Produit premium authentique',
+    accountType: 'Accessoire physique',
   },
   {
     id: 'airpods-4-premium',
@@ -325,7 +325,7 @@ export const SERVICES_DATA: Service[] = [
     tag: 'JC ACCESSOIRES',
     deliveryTime: '15 min',
     guarantee: 'Garantie 30 jours',
-    accountType: 'Produit premium authentique',
+    accountType: 'Accessoire physique',
   },
  
   
