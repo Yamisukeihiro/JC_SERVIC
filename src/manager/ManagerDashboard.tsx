@@ -1,9 +1,10 @@
 import React from 'react';
 import {Wallet,ShoppingBag,Users,CalendarClock,ShieldCheck,RefreshCw,AlertCircle} from 'lucide-react';
 import {formatFCFA} from '../data/services';
-import {buildDashboard,canAccessDashboard,type StaffRole,type DashboardSnapshot} from './dashboard';
+import {canAccessDashboard} from './dashboard';
+import {parseAggregate,type ManagerAggregate} from './aggregate';
 import './manager.css';
-export type DashboardState={kind:'unconfigured'}|{kind:'loading'}|{kind:'denied'}|{kind:'error'}|{kind:'ready';role:StaffRole;today:string;snapshot:DashboardSnapshot};
+export type DashboardState={kind:'unconfigured'}|{kind:'loading'}|{kind:'denied'}|{kind:'error'}|{kind:'ready';aggregate:ManagerAggregate};
 export function ManagerDashboard({state,onRefresh,onSignOut}:{state:DashboardState;onRefresh?:()=>void;onSignOut?:()=>void}){
  const header=<header className="manager-header"><div><span className="manager-brand">JC SERVICES / ESPACE PRIVÉ</span><h1>Vue d'ensemble</h1></div>{onSignOut&&<button type="button" onClick={onSignOut}>Se déconnecter</button>}</header>;
  const shell=(title:string,detail:string)=><main className="manager-shell">{header}<section className="manager-panel" role="status"><AlertCircle size={25}/><h2>{title}</h2><p>{detail}</p>{onRefresh&&state.kind==='error'&&<button type="button" onClick={onRefresh}>Réessayer</button>}</section></main>;
@@ -11,17 +12,17 @@ export function ManagerDashboard({state,onRefresh,onSignOut}:{state:DashboardSta
  if(state.kind==='loading')return shell('Chargement','Récupération des données autorisées.');
  if(state.kind==='denied')return shell('Accès refusé','Un compte de membre habilité est nécessaire.');
  if(state.kind==='error')return shell('Données indisponibles','Les indicateurs ne peuvent pas être affichés. Réessayez après vérification de la connexion.');
- if(!canAccessDashboard(state.role))return shell('Accès refusé','Un compte habilité est nécessaire.');
- let metrics;try{metrics=buildDashboard(state.snapshot,state.today)}catch{return shell('Données incohérentes','Les indicateurs sont masqués jusqu’à vérification des données.')}
+ if(!canAccessDashboard(state.aggregate.role))return shell('Accès refusé','Un compte habilité est nécessaire.');
+ let metrics;try{metrics=parseAggregate(state.aggregate)}catch{return shell('Données incohérentes','Les indicateurs sont masqués jusqu’à vérification des données.')}
  const cards=[
  {name:'Encaissements du mois',value:formatFCFA(metrics.receivedThisMonth),note:'Paiements vérifiés, pas chiffre d’affaires net',icon:Wallet},
  {name:'Commandes à traiter',value:String(metrics.pendingCount),note:'En attente ou confirmées',icon:ShoppingBag},
  {name:'Clients',value:String(metrics.customerCount),note:'Fiches enregistrées',icon:Users},
  {name:'Abonnements actifs',value:String(metrics.activeSubscriptions),note:'À la date du bilan',icon:CalendarClock},
  ];
- return <main className="manager-shell">{header}<div className="manager-meta"><span><ShieldCheck size={16}/> {state.role==='owner'?'Propriétaire':'Opérateur'} · Bilan du {state.today}</span>{onRefresh&&<button type="button" onClick={onRefresh}><RefreshCw size={16}/> Actualiser</button>}</div>
+ return <main className="manager-shell">{header}<div className="manager-meta"><span><ShieldCheck size={16}/> {state.aggregate.role==='owner'?'Propriétaire':'Opérateur'} · Bilan du {state.aggregate.today}</span>{onRefresh&&<button type="button" onClick={onRefresh}><RefreshCw size={16}/> Actualiser</button>}</div>
  <section aria-label="Indicateurs commerciaux" className="manager-grid">{cards.map(({name,value,note,icon:Icon})=><article key={name} className="manager-card"><Icon size={22}/><p>{name}</p><strong>{value}</strong><small>{note}</small></article>)}</section>
  <section className="manager-panel"><h2>Suivi des règlements</h2><dl><div><dt>Encaissements cumulés</dt><dd>{formatFCFA(metrics.receivedAllTime)}</dd></div><div><dt>Solde restant des commandes confirmées</dt><dd>{formatFCFA(metrics.outstandingConfirmed)}</dd></div></dl></section>
- <section className="manager-panel"><h2>Échéances des abonnements</h2><dl><div><dt>Expirations dans les 7 prochains jours</dt><dd>{metrics.dueWithin7Days}</dd></div><div><dt>Abonnements arrivés à échéance</dt><dd>{metrics.expiredCount}</dd></div></dl><p>Le détail opérationnel des clients et renouvellements sera relié aux données privées lors de l’intégration Auth.</p></section>
+ <section className="manager-panel"><h2>Échéances des abonnements</h2><dl><div><dt>Expirations dans les 7 prochains jours</dt><dd>{metrics.dueWithin7Days}</dd></div><div><dt>Abonnements arrivés à échéance</dt><dd>{metrics.expiredCount}</dd></div></dl><p>Les indicateurs proviennent d’une requête agrégée de la base de développement.</p></section>
  <p className="manager-footnote">Fuseau de référence : UTC (Burkina Faso). Aucun paiement n’est effectué depuis ce tableau de bord.</p></main>
 }
