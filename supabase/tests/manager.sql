@@ -40,6 +40,16 @@ do $$declare o uuid:=current_setting('jc.test.order')::uuid; i uuid;begin
  if not exists(select 1 from public.jc_subscriptions where order_item_id=i and expires_on=date '2027-03-07') then raise exception 'Wrong expiry';end if;
  begin perform public.jc_activate_subscription(i,1,date '2026-12-07');raise exception 'Duplicate subscription';exception when unique_violation then null;end;
  if (select count(*) from public.jc_audit)<7 then raise exception 'Audit missing';end if;
+ declare annual uuid; annual_item uuid; cust uuid; begin
+ select customer_id into cust from public.jc_orders where id=o;
+ annual:=public.jc_create_order(cust,'[{"product_id":"canva","duration":"1 an (365 jours)","quantity":1}]');
+ perform public.jc_set_order_status(annual,'confirmed');
+ perform public.jc_record_payment(annual,5000,'wave','CI-ANNUAL');
+ perform public.jc_set_order_status(annual,'fulfilled');
+ select id into annual_item from public.jc_order_items where order_id=annual;
+ perform public.jc_activate_subscription(annual_item,1,date '2027-03-01');
+ if not exists(select 1 from public.jc_subscriptions where order_item_id=annual_item and expires_on=date '2028-02-29') then raise exception 'Wrong 365-day expiry';end if;
+ end;
 end$$;
 reset role;
 update jc_private.staff set enabled=false where role='operator';

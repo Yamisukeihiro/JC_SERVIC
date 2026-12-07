@@ -138,7 +138,7 @@ begin
  if coalesce(jc_private.staff_role(),'') not in ('owner','operator') then raise exception 'Access denied' using errcode='42501'; end if;
  select i.* into v_item from public.jc_order_items i join public.jc_orders o on o.id=i.order_id where i.id=p_item and o.status='fulfilled';
  if not found or v_item.months is null or p_unit is null or p_unit not between 1 and v_item.quantity or p_start is null then raise exception 'Invalid subscription'; end if;
- insert into public.jc_subscriptions(order_item_id,unit_number,starts_on,expires_on) values(p_item,p_unit,p_start,(p_start+make_interval(months=>v_item.months))::date) returning id into v_id;
+ insert into public.jc_subscriptions(order_item_id,unit_number,starts_on,expires_on) values(p_item,p_unit,p_start,case when v_item.duration='1 an (365 jours)' then p_start+365 else (p_start+make_interval(months=>v_item.months))::date end) returning id into v_id;
  insert into public.jc_audit(actor,action,entity_id) values(auth.uid(),'subscription.activated',v_id);
  return v_id;
 end $$;

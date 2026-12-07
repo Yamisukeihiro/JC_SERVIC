@@ -11,3 +11,5 @@ Flux : client → commande calculée en base → confirmation → règlement vé
 4. Tester l'intégration réelle Auth/PostgREST, la séparation des rôles, les accès et sauvegardes avant données personnelles réelles.
 
 CI PostgreSQL 16 utilise un substitut minimal de auth.uid() avec des UUID fictifs, uniquement en base jetable. Ce test ne valide pas l'intégration Supabase réelle. Tests transactionnels rollback. Références : https://supabase.com/docs/guides/database/postgres/row-level-security et https://supabase.com/docs/guides/database/functions.
+
+Les formules mensuelles utilisent les mois calendaires ; le libellé 1 an (365 jours) est respecté exactement, y compris pendant une année bissextile. Les durées affichées doivent être commercialement confirmées avant activation réelle.
