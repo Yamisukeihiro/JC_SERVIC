@@ -69,5 +69,40 @@ set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
 do $$begin if (select count(*) from public.jc_orders)<>0 then raise exception 'Disabled staff access';end if;end$$;
 reset role;
+-- Drafts are a private, owner-only journal; never mutate active prices.
+update jc_private.staff set enabled=true where role='operator';
+set role anon;
+do $$begin
+ begin perform public.jc_price_draft_history('netflix','1 mois'); raise exception 'Anonymous history allowed'; exception when insufficient_privilege then null; end;
+end$$;
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+select set_config('request.jwt.claims','{"aal":"aal2"}',true);
+do $$begin
+ begin perform public.jc_price_draft_history('netflix','1 mois');raise exception 'Operator history allowed';exception when insufficient_privilege then null;end;
+ begin perform public.jc_save_price_draft(gen_random_uuid(),'netflix','1 mois',0,3000,3500,'Test CI');raise exception 'Operator draft allowed';exception when insufficient_privilege then null;end;
+end$$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+select set_config('request.jwt.claims','{"aal":"aal1"}',true);
+do $$begin
+ begin perform public.jc_save_price_draft(gen_random_uuid(),'netflix','1 mois',0,3000,3500,'Test CI');raise exception 'AAL1 draft allowed';exception when insufficient_privilege then null;end;
+end$$;
+select set_config('request.jwt.claims','{"aal":"aal2"}',true);
+do $$declare req uuid:=gen_random_uuid(); rev integer; h jsonb;begin
+ begin perform * from jc_private.price_draft_revisions;raise exception 'Direct private read allowed';exception when insufficient_privilege then null;end;
+ begin perform public.jc_save_price_draft(gen_random_uuid(),'netflix','1 mois',0,3000,0,'Test CI');raise exception 'Invalid price accepted';exception when raise_exception then if sqlerrm<>'Invalid draft' then raise;end if;end;
+ rev:=public.jc_save_price_draft(req,'netflix','1 mois',0,3000,3500,'Test CI');
+ if rev<>1 or public.jc_save_price_draft(req,'netflix','1 mois',0,3000,3500,'Test CI')<>1 then raise exception 'Draft idempotency';end if;
+ begin perform public.jc_save_price_draft(req,'netflix','1 mois',0,3000,3600,'Test CI');raise exception 'Reused request accepted';exception when raise_exception then if sqlerrm<>'Request already used' then raise;end if;end;
+ begin perform public.jc_save_price_draft(gen_random_uuid(),'netflix','1 mois',0,3000,3600,'Test CI');raise exception 'Stale revision accepted';exception when serialization_failure then null;end;
+ begin perform public.jc_save_price_draft(gen_random_uuid(),'netflix','1 mois',1,3001,3600,'Test CI');raise exception 'Stale price accepted';exception when serialization_failure then null;end;
+ if public.jc_save_price_draft(gen_random_uuid(),'netflix','1 mois',1,3000,null,'Discard CI')<>2 then raise exception 'Discard revision';end if;
+ h:=public.jc_price_draft_history('netflix','1 mois');
+ if (h->>'activePrice')::int<>3000 or jsonb_array_length(h->'history')<>2 or (h->'history'->0->>'revision')::int<>2 or h->'history'->0->'proposedPrice'<>'null'::jsonb or (h->'history'->1->>'proposedPrice')::int<>3500 then raise exception 'History mismatch';end if;
+ if (select unit_price from public.jc_prices where product_id='netflix' and duration='1 mois')<>3000 or (select base_price from public.jc_products where id='netflix')<>3000 then raise exception 'Active price modified';end if;
+ if (select count(*) from public.jc_audit where action like 'price_draft.%')<>2 then raise exception 'Audit mismatch';end if;
+end$$;
+reset role;
 rollback;
 select 'Manager SQL checks passed' as result;

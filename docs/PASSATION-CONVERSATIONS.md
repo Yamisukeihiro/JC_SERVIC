@@ -20,3 +20,6 @@ Branche validation/manager-catalogue-reconciliation, basée exactement sur 01098
 5. Reste à faire : vraie recette Supabase hébergée, recherche/pagination indépendante des modules métier, idempotence des écritures, finance, espace client, automatisations. Pas de publication commerciale tant que droits, textes légaux définitifs et hébergement autorisé ne sont pas validés.
 
 Ce fichier décrit les travaux observés dans GitHub et Supabase ; les tests du nouveau commit doivent être confirmés dans GitHub Actions. Aucun quota ni travail en arrière-plan n'est géré par ce fichier.
+
+## Suite : brouillons tarifaires
+Branche de passation inchangée : `validation/manager-catalogue-reconciliation`. Ajout du module propriétaire `ManagerPriceDrafts`, de la migration privée `20261207000400_price_drafts.sql`, des contrôles SQL/REST et des tests du parseur. Les modifications sont exclusivement des brouillons versionnés ; absence volontaire de publication. Le projet hébergé n'a pas été migré. Confirmer les quatre jobs CI puis vérifier la migration sur le projet dev avant recette réelle. La CLI Supabase n'étant pas installée ici, le nom de migration reprend la séquence existante ; vérifier l'ordre avant intégration. Ne jamais appliquer le fixture Auth sur Supabase hébergé. Le compte propriétaire réel et la publication atomique du catalogue restent à traiter.
