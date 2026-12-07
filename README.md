@@ -39,3 +39,7 @@ Recherche, catégories strictes et tri dans src/domain/catalogueSearch.ts. Les r
 ## Parcours de commande
 
 Panier → vérification du message → ouverture explicite de WhatsApp. Aucune confirmation de paiement ou d'envoi. Les coordonnées facultatives restent en mémoire pendant la session. L'audit npm produit un rapport séparé, sans mise à jour automatique des dépendances ; examiner les alertes avant fusion.
+
+## Direction artistique boutique
+
+Interface éditoriale : accueil statique, accès rapides par univers, recherche et tri conservés, cartes compactes avec choix de formule, affichage progressif du catalogue, navigation mobile fixe. Les 26 offres et leurs tarifs restent dans le catalogue de référence. Les visuels de marque en attente restent des libellés ou pictogrammes neutres.

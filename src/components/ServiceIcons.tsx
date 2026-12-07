@@ -14,7 +14,7 @@ const BrandMark:React.FC<IconProps & {iconKey:string}> = ({iconKey,className='',
  if(path&&failedPath!==path)return <img src={path} alt={label} className={`max-w-full max-h-full object-contain ${className}`} width={size} height={size} loading="lazy" decoding="async" onError={()=>setFailedPath(path)}/>;
  if(vector)return <svg viewBox="0 0 24 24" role="img" aria-label={label} className={className} width={size} height={size} fill={iconKey==='snapchat'?'#000000':`#${vector.hex}`}><path d={vector.path}/></svg>;
  if(Generic)return <Generic aria-label={label} role="img" className={className} size={size}/>;
- return <span aria-label={label} className="font-bold text-center leading-tight break-words text-[#101331] text-[9px] sm:text-[10px] max-w-full">{label}</span>;
+ return <span aria-label={label} className="brand-text-fallback font-bold text-center leading-tight break-words text-[#101331] text-[9px] sm:text-[10px] max-w-full">{label}</span>;
 };
 export const BrandIconBadge:React.FC<{iconKey:string;size?:'sm'|'md'|'lg'|'xl';variant?:'rounded'|'square'|'circle';className?:string}> = ({iconKey,size='md',variant='rounded',className=''})=>{
  const sizes={sm:'w-9 h-9',md:'w-12 h-12',lg:'w-16 h-16',xl:'w-20 h-20'};
