@@ -16,14 +16,14 @@ do $$begin
 end$$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
 select set_config('request.jwt.claims','{"aal":"aal1"}',true);
-do $begin
+do $$begin
  if public.jc_my_role() is not null or (select count(*) from public.jc_products)<>0 then raise exception 'MFA bypass'; end if;
  begin perform public.jc_create_customer('Test','+22670000000'); raise exception 'MFA write allowed'; exception when insufficient_privilege then null; end;
  begin perform jc_private.jc_create_customer('Test','+22670000000'); raise exception 'Private MFA bypass'; exception when insufficient_privilege then null; end;
  begin perform public.jc_dashboard(); raise exception 'Dashboard MFA bypass'; exception when insufficient_privilege then null; end;
-end$;
+end$$;
 select set_config('request.jwt.claims','{"aal":"aal2"}',true);
-do $declare c uuid; o uuid; i uuid; begin
+do $$declare c uuid; o uuid; i uuid; begin
  if (public.jc_dashboard()->>'customerCount')::int<>0 then raise exception 'Dashboard initial count'; end if;
  if public.jc_my_role()<>'operator' or (select count(*) from public.jc_products)<>26 then raise exception 'Catalogue/role';end if;
  if (select count(*) from public.jc_prices)<>66 then raise exception 'Price count';end if;

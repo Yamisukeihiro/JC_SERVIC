@@ -81,3 +81,22 @@ jobs:
           for f in supabase/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -f "$f"; done
       - name: Tester les rôles, les prix et les commandes
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/manager.sql
+  sdk-lock-review:
+    if: github.ref_name == 'validation/manager-secure-v1'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Prepare pinned Supabase SDK lockfile
+        run: |
+          cp package-lock.json /tmp/jc-lock-original.json
+          npm install --package-lock-only --ignore-scripts --save-exact @supabase/supabase-js@2.120.0
+          node --input-type=module -e 'import fs from "node:fs";const a=JSON.parse(fs.readFileSync("/tmp/jc-lock-original.json"));const b=JSON.parse(fs.readFileSync("package-lock.json"));const diff=Object.fromEntries(Object.entries(b.packages).filter(([k,v])=>JSON.stringify(a.packages[k])!==JSON.stringify(v)));console.log("JC_LOCK_DIFF "+JSON.stringify({changed:diff,removed:Object.keys(a.packages).filter(k=>!(k in b.packages))}));'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-lock-review
+          path: |
+            package.json
+            package-lock.json
