@@ -27,6 +27,12 @@ jobs:
           trap 'kill $! 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
           node tests/browser-smoke.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: catalogue-screenshots
+          path: test-results/screenshots/
+          if-no-files-found: warn
   dependency-audit:
     runs-on: ubuntu-latest
     steps:
@@ -36,7 +42,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - name: Audit npm (rapport, sans modification automatique)
+      - name: Audit npm — rapport et contrôle bloquant
         run: |
           npm audit --json > npm-audit.json || true
           node -e 'const r=require("./npm-audit.json"); if(r.error || !r.metadata) { console.error(r.error || "Audit indisponible"); process.exit(1); } console.log(JSON.stringify({metadata:r.metadata,vulnerabilities:r.vulnerabilities},null,2));'
@@ -45,3 +51,5 @@ jobs:
         with:
           name: npm-audit
           path: npm-audit.json
+      - name: Bloquer les vulnérabilités modérées ou supérieures
+        run: npm audit --audit-level=moderate

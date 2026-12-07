@@ -47,3 +47,7 @@ Interface éditoriale : accueil statique, accès rapides par univers, recherche 
 ## Catalogue V3
 
 Les 26 références d'origine sont regroupées en 20 fiches commerciales. Les variantes restent des références distinctes dans le panier. Les filtres de budget utilisent le montant réel de la durée choisie. Comparateur de trois offres, collections, favoris et historique local sans compte. Disponibilité, photos, provenance, droits et conditions commerciales restent à confirmer. Les prix barrés sont conservés dans les données mais masqués en attendant leur validation. Aucune donnée de stock ni avis client inventé. Branche validation/catalogue-v3 exclue des déploiements automatiques Vercel ; promouvoir le commit vérifié vers refonte/jc-services-v2 après CI.
+
+## Sécurité et validation visuelle
+
+Suppression des dépendances Express, Gemini et dotenv inutilisées, sans changement de catalogue. Le verrouillage npm est élagué à partir des dépendances réellement accessibles et validé par npm ci. Le workflow bloque les alertes npm de niveau modéré ou supérieur. En-têtes de sécurité Vercel : CSP, anti-iframe, nosniff, politique de permissions et de référent. Captures automatiques Chromium disponibles comme artefact CI `catalogue-screenshots`. Les captures ne remplacent pas une revue visuelle humaine. Aucune clé API n'est requise.
