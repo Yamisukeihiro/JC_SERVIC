@@ -38,7 +38,7 @@ export const FAQSection: React.FC = () => {
         <div className="text-center mb-10">
           <span
             className="text-xs font-black tracking-widest uppercase block mb-1"
-            style={{ color: '#A45510' }}
+            style={{ color: isDarkMode ? '#FFCF85' : '#A45510' }}
           >
             Aide & Réponses
           </span>
@@ -118,7 +118,7 @@ export const FAQSection: React.FC = () => {
                     }`}
                     style={{
                       backgroundColor: isDarkMode ? '#101331' : '#F9F4E9',
-                      color: '#A45510',
+                      color: isDarkMode ? '#FFCF85' : '#A45510',
                     }}
                   >
                     <ChevronDown className="w-4 h-4" />

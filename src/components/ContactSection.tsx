@@ -28,7 +28,7 @@ export const ContactSection: React.FC = () => {
         <div className="text-center max-w-2xl mx-auto mb-12">
           <span
             className="text-xs font-black uppercase tracking-widest block mb-1"
-            style={{ color: '#A45510' }}
+            style={{ color: isDarkMode ? '#FFCF85' : '#A45510' }}
           >
             Assistance et contact
           </span>
@@ -88,7 +88,7 @@ export const ContactSection: React.FC = () => {
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 text-xs font-black hover:underline pt-1"
-                  style={{ color: '#A45510' }}
+                  style={{ color: isDarkMode ? '#FFCF85' : '#A45510' }}
                 >
                   Démarrer la discussion →
                 </a>
@@ -212,7 +212,7 @@ export const ContactSection: React.FC = () => {
                     setIsSubmitted(false);
                   }}
                   className="text-xs font-bold hover:underline"
-                  style={{ color: '#A45510' }}
+                  style={{ color: isDarkMode ? '#FFCF85' : '#A45510' }}
                 >
                   Modifier ou préparer un nouveau message
                 </button>
