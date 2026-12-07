@@ -35,3 +35,7 @@ Bleu nuit #101331, indigo #252858, or #FFB536, ivoire #F9F4E9. Le logo de réfé
 ## Catalogue et marques
 
 Recherche, catégories strictes et tri dans src/domain/catalogueSearch.ts. Les ressources sont centralisées dans src/config/brandAssets.ts ; voir docs/BRAND-ASSETS.md pour leurs sources et limites.
+
+## Parcours de commande
+
+Panier → vérification du message → ouverture explicite de WhatsApp. Aucune confirmation de paiement ou d'envoi. Les coordonnées facultatives restent en mémoire pendant la session. L'audit npm produit un rapport séparé, sans mise à jour automatique des dépendances ; examiner les alertes avant fusion.

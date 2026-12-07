@@ -36,14 +36,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       root.classList.add('dark');
       root.setAttribute('data-theme', 'dark');
       writeStorage('jc_theme', 'dark');
-      document.body.style.backgroundColor = '#2B2A2A';
-      document.body.style.color = '#F5EBDD';
+      document.body.style.backgroundColor = 'var(--bg-main)';
+      document.body.style.color = 'var(--text-main)';
     } else {
       root.classList.remove('dark');
       root.setAttribute('data-theme', 'light');
       writeStorage('jc_theme', 'light');
-      document.body.style.backgroundColor = '#F5EBDD';
-      document.body.style.color = '#2B2A2A';
+      document.body.style.backgroundColor = 'var(--bg-main)';
+      document.body.style.color = 'var(--text-main)';
     }
   }, [isDarkMode]);
 

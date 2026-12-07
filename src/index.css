@@ -106,3 +106,8 @@ section[id], main[id] { scroll-margin-top:84px; }
 .jc-product-card:hover { border-color:#C58B28;box-shadow:0 8px 24px rgba(16,19,49,.07); }
 .jc-product-dialog { margin:auto;box-shadow:0 24px 80px rgba(0,0,0,.28); }
 .jc-product-dialog::backdrop { background:rgba(10,12,28,.65); }
+
+.jc-cart-dialog { position:fixed; inset:0 0 0 auto; margin:0; width:min(100%,480px);height:100dvh;max-height:100dvh;max-width:100%;padding:0;border:0;box-shadow:-16px 0 48px rgba(0,0,0,.2); }
+.jc-cart-dialog::backdrop { background:rgba(10,12,28,.65); }
+.jc-checkout-input { display:block;width:100%;margin-top:.4rem;padding:.75rem;border:1px solid var(--border-strong);border-radius:.5rem;background:var(--bg-card);color:var(--text-main);font-size:.875rem;font-weight:400; }
+.jc-step-active { color:var(--text-main);border-bottom:2px solid #C58B28;padding-bottom:.2rem; }

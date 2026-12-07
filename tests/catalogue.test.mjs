@@ -67,3 +67,8 @@ test('toutes les clés de marque du catalogue ont un libellé explicite',()=>{
  for(const s of SERVICES_DATA)assert.ok(brandLabels[s.iconKey],s.iconKey);
  assert.ok(vectorBrandKeys.includes('claude'));
 });
+
+import {prepareOrder} from '../src/domain/checkout.ts';
+test('demande de commande avec total, quantité et paiement',()=>{const item=makeCartItem(get('netflix'),undefined,2);const msg=prepareOrder([item],'wave',{name:'Client',phone:'+226 12345678'});assert.ok(msg.includes('Quantité : 2'));assert.ok(msg.includes('Wave Mobile Money'));assert.ok(msg.includes('TOTAL INDICATIF'));assert.ok(msg.includes('avant tout règlement'));assert.ok(msg.includes('Client'));});
+test('demande vide ou moyen de paiement inconnu refusé',()=>{assert.equal(prepareOrder([],'wave',{name:'',phone:''}),null);assert.equal(prepareOrder([makeCartItem(get('netflix'))],'invalid',{name:'',phone:''}),null);});
+test('coordonnées facultatives, retours ligne neutralisés',()=>{const item=makeCartItem(get('netflix'));const msg=prepareOrder([item],'orange',{name:' A\nB ',phone:''});assert.ok(msg.includes('Nom : A B'));assert.ok(!msg.includes('Contact :'));});
