@@ -66,8 +66,8 @@ export const CatalogueSection: React.FC = () => {
       id="catalogue"
       className="py-14 sm:py-20 border-t transition-colors duration-200"
       style={{
-        backgroundColor: isDarkMode ? '#242323' : '#EDE1D1',
-        borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.12)' : 'rgba(43, 42, 42, 0.12)',
+        backgroundColor: isDarkMode ? '#0D1028' : '#F0E9DC',
+        borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.12)' : 'rgba(16, 19, 49, 0.12)',
       }}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -76,7 +76,7 @@ export const CatalogueSection: React.FC = () => {
             <div className="flex items-center gap-2 mb-1">
               <span
                 className="text-xs font-black tracking-widest uppercase block"
-                style={{ color: '#FF7A30' }}
+                style={{ color: '#A45510' }}
               >
                 Catalogue Officiel
               </span>
@@ -84,7 +84,7 @@ export const CatalogueSection: React.FC = () => {
                 className="text-[10px] font-black px-2 py-0.5 rounded-full uppercase"
                 style={{
                   backgroundColor: isDarkMode ? 'rgba(70, 92, 136, 0.3)' : 'rgba(70, 92, 136, 0.15)',
-                  color: isDarkMode ? '#A5BBE3' : '#465C88',
+                  color: isDarkMode ? '#A5BBE3' : '#39467E',
                 }}
               >
                 Recherche Intelligente en Direct
@@ -92,13 +92,13 @@ export const CatalogueSection: React.FC = () => {
             </div>
             <h2
               className="text-2xl sm:text-4xl font-black tracking-tight"
-              style={{ color: isDarkMode ? '#F5EBDD' : '#2B2A2A' }}
+              style={{ color: isDarkMode ? '#F9F4E9' : '#101331' }}
             >
               Abonnements & Licences Numériques
             </h2>
             <p
               className="text-sm font-medium mt-1 max-w-xl"
-              style={{ color: isDarkMode ? '#C4B9AA' : '#696360' }}
+              style={{ color: isDarkMode ? '#CED1E4' : '#55596D' }}
             >
               Recherchez instantanément par nom, mot-clé (4K, code, GPT, offline) ou catégorie.
             </p>
@@ -108,7 +108,7 @@ export const CatalogueSection: React.FC = () => {
             <div className="relative">
               <Search
                 className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 transition-colors pointer-events-none"
-                style={{ color: searchQuery ? '#FF7A30' : '#8A8480' }}
+                style={{ color: searchQuery ? '#A45510' : '#8A8480' }}
               />
               <input
                 type="text"
@@ -117,14 +117,14 @@ export const CatalogueSection: React.FC = () => {
                 placeholder="Rechercher (Netflix, ChatGPT, Canva, IPTV, 4K...)"
                 className="w-full pl-11 pr-10 py-3.5 rounded-2xl text-xs font-bold border transition-all focus:outline-none shadow-sm"
                 style={{
-                  backgroundColor: isDarkMode ? '#343333' : '#FFFFFF',
+                  backgroundColor: isDarkMode ? '#202443' : '#FFFFFF',
                   borderColor: searchQuery
-                    ? '#FF7A30'
+                    ? '#A45510'
                     : isDarkMode
-                    ? 'rgba(245, 235, 221, 0.2)'
-                    : 'rgba(43, 42, 42, 0.2)',
-                  color: isDarkMode ? '#F5EBDD' : '#2B2A2A',
-                  boxShadow: searchQuery ? '0 0 0 2px rgba(255, 122, 48, 0.2)' : undefined,
+                    ? 'rgba(249, 244, 233, 0.2)'
+                    : 'rgba(16, 19, 49, 0.2)',
+                  color: isDarkMode ? '#F9F4E9' : '#101331',
+                  boxShadow: searchQuery ? '0 0 0 2px rgba(164, 85, 16, 0.2)' : undefined,
                 }}
               />
               {searchQuery && (
@@ -133,8 +133,8 @@ export const CatalogueSection: React.FC = () => {
                   onClick={() => setSearchQuery('')}
                   className="w-6 h-6 rounded-full flex items-center justify-center absolute right-3.5 top-1/2 -translate-y-1/2 transition-colors cursor-pointer hover:opacity-80"
                   style={{
-                    backgroundColor: isDarkMode ? '#2B2A2A' : '#EDE1D1',
-                    color: isDarkMode ? '#F5EBDD' : '#2B2A2A',
+                    backgroundColor: isDarkMode ? '#101331' : '#F0E9DC',
+                    color: isDarkMode ? '#F9F4E9' : '#101331',
                   }}
                   aria-label="Effacer la recherche"
                 >
@@ -144,7 +144,7 @@ export const CatalogueSection: React.FC = () => {
             </div>
 
             <div className="flex items-center justify-between text-[11px] font-bold px-1">
-              <span style={{ color: isDarkMode ? '#C4B9AA' : '#696360' }}>
+              <span style={{ color: isDarkMode ? '#CED1E4' : '#55596D' }}>
                 {filteredServices.length}{' '}
                 {filteredServices.length > 1 ? 'offres disponibles' : 'offre disponible'}
               </span>
@@ -155,7 +155,7 @@ export const CatalogueSection: React.FC = () => {
                     setSelectedCategory('all');
                   }}
                   className="hover:underline cursor-pointer"
-                  style={{ color: '#FF7A30' }}
+                  style={{ color: '#A45510' }}
                 >
                   Réinitialiser
                 </button>
@@ -167,9 +167,9 @@ export const CatalogueSection: React.FC = () => {
         <div className="flex items-center gap-1.5 overflow-x-auto pb-2 mb-6 no-scrollbar">
           <span
             className="text-[11px] font-black uppercase tracking-wider whitespace-nowrap mr-1 flex items-center gap-1"
-            style={{ color: '#465C88' }}
+            style={{ color: '#39467E' }}
           >
-            <Flame className="w-3 h-3 text-[#FF7A30]" />
+            <Flame className="w-3 h-3 text-[#A45510]" />
             Populaires :
           </span>
           {popularKeywords.map((kw) => (
@@ -184,17 +184,17 @@ export const CatalogueSection: React.FC = () => {
               style={{
                 backgroundColor:
                   searchQuery.toLowerCase() === kw.toLowerCase()
-                    ? '#FF7A30'
+                    ? '#A45510'
                     : isDarkMode
-                    ? '#343333'
+                    ? '#202443'
                     : '#FFFFFF',
-                color: searchQuery.toLowerCase() === kw.toLowerCase() ? '#FFFFFF' : isDarkMode ? '#F5EBDD' : '#2B2A2A',
+                color: searchQuery.toLowerCase() === kw.toLowerCase() ? '#FFFFFF' : isDarkMode ? '#F9F4E9' : '#101331',
                 border:
                   searchQuery.toLowerCase() === kw.toLowerCase()
-                    ? '1px solid #FF7A30'
+                    ? '1px solid #A45510'
                     : isDarkMode
-                    ? '1px solid rgba(245, 235, 221, 0.12)'
-                    : '1px solid rgba(43, 42, 42, 0.12)',
+                    ? '1px solid rgba(249, 244, 233, 0.12)'
+                    : '1px solid rgba(16, 19, 49, 0.12)',
               }}
             >
               {kw}
@@ -212,13 +212,13 @@ export const CatalogueSection: React.FC = () => {
                 onClick={() => setSelectedCategory(tab.id)}
                 className="px-4 py-2.5 rounded-xl text-xs font-black whitespace-nowrap transition-all cursor-pointer shadow-2xs"
                 style={{
-                  backgroundColor: isActive ? '#FF7A30' : isDarkMode ? '#343333' : '#FFFFFF',
-                  color: isActive ? '#FFFFFF' : isDarkMode ? '#F5EBDD' : '#2B2A2A',
+                  backgroundColor: isActive ? '#A45510' : isDarkMode ? '#202443' : '#FFFFFF',
+                  color: isActive ? '#FFFFFF' : isDarkMode ? '#F9F4E9' : '#101331',
                   border: isActive
-                    ? '1px solid #FF7A30'
+                    ? '1px solid #A45510'
                     : isDarkMode
-                    ? '1px solid rgba(245, 235, 221, 0.12)'
-                    : '1px solid rgba(43, 42, 42, 0.12)',
+                    ? '1px solid rgba(249, 244, 233, 0.12)'
+                    : '1px solid rgba(16, 19, 49, 0.12)',
                 }}
               >
                 {tab.label}
@@ -231,20 +231,20 @@ export const CatalogueSection: React.FC = () => {
           <div
             className="py-16 text-center rounded-3xl border p-8 space-y-3"
             style={{
-              backgroundColor: isDarkMode ? '#343333' : '#FFFFFF',
-              borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.15)' : 'rgba(43, 42, 42, 0.15)',
+              backgroundColor: isDarkMode ? '#202443' : '#FFFFFF',
+              borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.15)' : 'rgba(16, 19, 49, 0.15)',
             }}
           >
             <div
               className="w-14 h-14 mx-auto rounded-2xl flex items-center justify-center text-white"
-              style={{ backgroundColor: '#FF7A30' }}
+              style={{ backgroundColor: '#A45510' }}
             >
               <Search className="w-7 h-7" />
             </div>
-            <p className="font-black text-base" style={{ color: isDarkMode ? '#F5EBDD' : '#2B2A2A' }}>
+            <p className="font-black text-base" style={{ color: isDarkMode ? '#F9F4E9' : '#101331' }}>
               Aucune offre trouvée pour "{searchQuery}"
             </p>
-            <p className="text-xs max-w-sm mx-auto font-medium" style={{ color: isDarkMode ? '#C4B9AA' : '#696360' }}>
+            <p className="text-xs max-w-sm mx-auto font-medium" style={{ color: isDarkMode ? '#CED1E4' : '#55596D' }}>
               Vérifiez l'orthographe ou essayez un mot-clé plus court comme "GPT", "Film", "Vidéo", "Netflix" ou "Canva".
             </p>
             <button
@@ -253,7 +253,7 @@ export const CatalogueSection: React.FC = () => {
                 setSelectedCategory('all');
               }}
               className="mt-2 inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-black text-white shadow-sm cursor-pointer hover:opacity-95"
-              style={{ backgroundColor: '#465C88' }}
+              style={{ backgroundColor: '#39467E' }}
             >
               Voir tout le catalogue ({SERVICES_DATA.length})
             </button>
@@ -265,8 +265,8 @@ export const CatalogueSection: React.FC = () => {
                 key={service.id}
                 className="group rounded-3xl border p-6 flex flex-col justify-between transition-all duration-300 hover:shadow-2xl hover:-translate-y-1 relative"
                 style={{
-                  backgroundColor: isDarkMode ? '#343333' : '#FFFFFF',
-                  borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.15)' : 'rgba(43, 42, 42, 0.12)',
+                  backgroundColor: isDarkMode ? '#202443' : '#FFFFFF',
+                  borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.15)' : 'rgba(16, 19, 49, 0.12)',
                 }}
               >
                 <div>
@@ -276,9 +276,9 @@ export const CatalogueSection: React.FC = () => {
                       <span
                         className="text-[11px] font-black px-3 py-1 rounded-full uppercase tracking-wider"
                         style={{
-                          backgroundColor: isDarkMode ? 'rgba(255, 122, 48, 0.2)' : 'rgba(255, 122, 48, 0.12)',
-                          color: '#FF7A30',
-                          border: '1px solid rgba(255, 122, 48, 0.3)',
+                          backgroundColor: isDarkMode ? 'rgba(164, 85, 16, 0.2)' : 'rgba(164, 85, 16, 0.12)',
+                          color: '#A45510',
+                          border: '1px solid rgba(164, 85, 16, 0.3)',
                         }}
                       >
                         {service.tag}
@@ -289,13 +289,13 @@ export const CatalogueSection: React.FC = () => {
                   <div className="space-y-1 mb-3">
                     <h3
                       className="text-lg font-black tracking-tight transition-colors"
-                      style={{ color: isDarkMode ? '#F5EBDD' : '#2B2A2A' }}
+                      style={{ color: isDarkMode ? '#F9F4E9' : '#101331' }}
                     >
                       {service.name}
                     </h3>
                     <p
                       className="text-xs font-semibold"
-                      style={{ color: isDarkMode ? '#C4B9AA' : '#696360' }}
+                      style={{ color: isDarkMode ? '#CED1E4' : '#55596D' }}
                     >
                       {service.accountType}
                     </p>
@@ -303,7 +303,7 @@ export const CatalogueSection: React.FC = () => {
 
                   <p
                     className="text-xs font-medium leading-relaxed mb-4 line-clamp-2"
-                    style={{ color: isDarkMode ? '#C4B9AA' : '#5A5451' }}
+                    style={{ color: isDarkMode ? '#CED1E4' : '#44485E' }}
                   >
                     {service.description}
                   </p>
@@ -317,7 +317,7 @@ export const CatalogueSection: React.FC = () => {
                       >
                         <div
                           className="w-4 h-4 rounded-full flex items-center justify-center shrink-0"
-                          style={{ backgroundColor: 'rgba(70, 92, 136, 0.15)', color: '#465C88' }}
+                          style={{ backgroundColor: 'rgba(70, 92, 136, 0.15)', color: '#39467E' }}
                         >
                           <Check className="w-2.5 h-2.5 stroke-[3]" />
                         </div>
@@ -329,14 +329,14 @@ export const CatalogueSection: React.FC = () => {
 
                 <div
                   className="pt-5 border-t"
-                  style={{ borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.1)' : 'rgba(43, 42, 42, 0.1)' }}
+                  style={{ borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.1)' : 'rgba(16, 19, 49, 0.1)' }}
                 >
                   <div className="flex items-baseline justify-between mb-4">
                     <div>
                       <div className="flex items-baseline gap-1.5">
                         <span
                           className="text-xl font-black font-mono tabular-nums"
-                          style={{ color: isDarkMode ? '#F5EBDD' : '#2B2A2A' }}
+                          style={{ color: isDarkMode ? '#F9F4E9' : '#101331' }}
                         >
                           {formatFCFA(service.basePrice)}
                         </span>
@@ -352,7 +352,7 @@ export const CatalogueSection: React.FC = () => {
                       className="text-[11px] font-bold px-2 py-0.5 rounded"
                       style={{
                         backgroundColor: isDarkMode ? 'rgba(70, 92, 136, 0.25)' : 'rgba(70, 92, 136, 0.1)',
-                        color: isDarkMode ? '#92A5C9' : '#465C88',
+                        color: isDarkMode ? '#92A5C9' : '#39467E',
                       }}
                     >
                       ~{service.deliveryTime}
@@ -367,7 +367,7 @@ export const CatalogueSection: React.FC = () => {
                         setIsCartOpen(true);
                       }}
                       className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl font-black text-xs text-white shadow-sm transition-transform active:scale-95 cursor-pointer hover:opacity-95"
-                      style={{ backgroundColor: '#FF7A30' }}
+                      style={{ backgroundColor: '#A45510' }}
                     >
                       <ShoppingBag className="w-3.5 h-3.5" />
                       + Panier
@@ -378,9 +378,9 @@ export const CatalogueSection: React.FC = () => {
                       onClick={() => setSelectedServiceModal(service)}
                       className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl font-bold text-xs border transition-colors cursor-pointer hover:opacity-90"
                       style={{
-                        backgroundColor: isDarkMode ? '#2B2A2A' : '#EDE1D1',
-                        borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.18)' : 'rgba(43, 42, 42, 0.18)',
-                        color: isDarkMode ? '#F5EBDD' : '#2B2A2A',
+                        backgroundColor: isDarkMode ? '#101331' : '#F0E9DC',
+                        borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.18)' : 'rgba(16, 19, 49, 0.18)',
+                        color: isDarkMode ? '#F9F4E9' : '#101331',
                       }}
                     >
                       <Eye className="w-3.5 h-3.5" />
@@ -393,7 +393,7 @@ export const CatalogueSection: React.FC = () => {
                       type="button"
                       onClick={() => handleDirectWhatsApp(service)}
                       className="inline-flex items-center gap-1 text-[11px] font-bold hover:underline cursor-pointer"
-                      style={{ color: '#465C88' }}
+                      style={{ color: '#39467E' }}
                     >
                       Commander directement via WhatsApp
                       <ExternalLink className="w-3 h-3" />

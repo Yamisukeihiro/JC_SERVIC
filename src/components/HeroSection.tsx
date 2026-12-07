@@ -1,153 +1,29 @@
 import React from 'react';
-import { ArrowRight, ShieldCheck, Zap, Clock, Smartphone } from 'lucide-react';
-import { useApp } from '../context/AppContext';
+import {ArrowRight,MessageCircle,MonitorSmartphone,Headphones,Layers} from 'lucide-react';
 import { HeroCarousel } from './HeroCarousel';
-
-export const HeroSection: React.FC = () => {
-  const { isDarkMode } = useApp();
-
-  return (
-    <section id="accueil" className="relative pt-8 pb-16 sm:pt-14 sm:pb-24 overflow-hidden">
-      {/* Subtle organic ambient background orbs */}
-      <div
-        className="absolute top-1/4 -left-20 w-96 h-96 rounded-full blur-3xl pointer-events-none opacity-20"
-        style={{ backgroundColor: '#FF7A30' }}
-      />
-      <div
-        className="absolute top-1/3 -right-20 w-96 h-96 rounded-full blur-3xl pointer-events-none opacity-20"
-        style={{ backgroundColor: '#465C88' }}
-      />
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
-          {/* Colonne Gauche : Editorial Headline & Value proposition */}
-          <div className="lg:col-span-7 space-y-6 text-left">
-            <div
-              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-black tracking-wider uppercase border shadow-2xs"
-              style={{
-                backgroundColor: isDarkMode ? '#343333' : '#FFFFFF',
-                borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.15)' : 'rgba(43, 42, 42, 0.12)',
-                color: '#FF7A30',
-              }}
-            >
-              <Zap className="w-3.5 h-3.5 fill-[#FF7A30]" />
-              <span>Abonnements Numériques & Outils IA de Pointe</span>
-            </div>
-
-            <h1
-              className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.1] [text-wrap:balance]"
-              style={{ color: isDarkMode ? '#F5EBDD' : '#2B2A2A' }}
-            >
-              Vos accès premium activés en{' '}
-              <span style={{ color: '#FF7A30' }}>15 minutes</span>{' '}
-              au meilleur tarif.
-            </h1>
-
-            <p
-              className="text-base sm:text-lg leading-relaxed max-w-2xl font-medium"
-              style={{ color: isDarkMode ? '#C4B9AA' : '#5A5451' }}
-            >
-              Plus besoin de carte bancaire internationale pour utiliser ChatGPT Plus, Canva Pro, Netflix 4K, Spotify et CapCut. Réglez simplement par Wave, Orange Money ou Moov Money avec garantie de remplacement 7j/7.
-            </p>
-
-            {/* CTAs */}
-            <div className="flex flex-wrap items-center gap-3.5 pt-2">
-              <a
-                href="#catalogue"
-                className="inline-flex items-center gap-2 px-7 py-4 rounded-xl font-black text-sm text-white shadow-lg transition-transform active:scale-95 hover:opacity-95"
-                style={{ backgroundColor: '#FF7A30', boxShadow: '0 10px 25px -5px rgba(255, 122, 48, 0.4)' }}
-              >
-                Explorer le catalogue
-                <ArrowRight className="w-4 h-4" />
-              </a>
-
-              <a
-                href="#tarifs"
-                className="inline-flex items-center gap-2 px-6 py-4 rounded-xl font-bold text-sm border transition-all hover:opacity-90"
-                style={{
-                  backgroundColor: isDarkMode ? '#343333' : '#FFFFFF',
-                  borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.2)' : 'rgba(43, 42, 42, 0.2)',
-                  color: isDarkMode ? '#F5EBDD' : '#2B2A2A',
-                }}
-              >
-                Découvrir les packs
-              </a>
-            </div>
-
-            {/* Trust markers */}
-            <div
-              className="pt-4 flex flex-wrap items-center gap-5 text-xs font-bold"
-              style={{ color: isDarkMode ? '#C4B9AA' : '#696360' }}
-            >
-              <div className="flex items-center gap-1.5">
-                <Clock className="w-4 h-4 text-[#FF7A30]" />
-                <span>Livraison en 15 min</span>
-              </div>
-              <span>·</span>
-              <div className="flex items-center gap-1.5">
-                <Smartphone className="w-4 h-4 text-[#465C88]" />
-                <span>Wave & Mobile Money</span>
-              </div>
-              <span>·</span>
-              <div className="flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-[#FF7A30]" />
-                <span>Remplacement Garanti 100%</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Colonne Droite : Interactive Photorealistic Carousel Showcase */}
-          <div className="lg:col-span-5">
-            <HeroCarousel />
-          </div>
-        </div>
-
-        {/* 4-Column Feature Strip */}
-        <div
-          className="mt-14 sm:mt-20 pt-8 border-t grid grid-cols-2 md:grid-cols-4 gap-6"
-          style={{ borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.12)' : 'rgba(43, 42, 42, 0.12)' }}
-        >
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 font-black text-sm" style={{ color: isDarkMode ? '#F5EBDD' : '#2B2A2A' }}>
-              <Zap className="w-4 h-4 text-[#FF7A30]" />
-              <span>Activation Express</span>
-            </div>
-            <p className="text-xs" style={{ color: isDarkMode ? '#C4B9AA' : '#696360' }}>
-              Identifiants remis en 15 à 30 min sur WhatsApp
-            </p>
-          </div>
-
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 font-black text-sm" style={{ color: isDarkMode ? '#F5EBDD' : '#2B2A2A' }}>
-              <Smartphone className="w-4 h-4 text-[#465C88]" />
-              <span>Sans Carte Bancaire</span>
-            </div>
-            <p className="text-xs" style={{ color: isDarkMode ? '#C4B9AA' : '#696360' }}>
-              Règlement Wave, Orange, Moov & MTN
-            </p>
-          </div>
-
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 font-black text-sm" style={{ color: isDarkMode ? '#F5EBDD' : '#2B2A2A' }}>
-              <ShieldCheck className="w-4 h-4 text-[#FF7A30]" />
-              <span>Garantie 100%</span>
-            </div>
-            <p className="text-xs" style={{ color: isDarkMode ? '#C4B9AA' : '#696360' }}>
-              Remplacement immédiat pendant toute la durée
-            </p>
-          </div>
-
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 font-black text-sm" style={{ color: isDarkMode ? '#F5EBDD' : '#2B2A2A' }}>
-              <Clock className="w-4 h-4 text-[#465C88]" />
-              <span>Assistance Continue</span>
-            </div>
-            <p className="text-xs" style={{ color: isDarkMode ? '#C4B9AA' : '#696360' }}>
-              Support réactif 7 jours/7 de 08h à 23h
-            </p>
-          </div>
-        </div>
+import { BUSINESS,whatsappUrl } from '../config/business';
+import { SERVICES_DATA } from '../data/services';
+export const HeroSection:React.FC=()=>(
+ <section id="accueil" className="py-5 sm:py-8 lg:py-10">
+  <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+   <div className="jc-hero rounded-2xl sm:rounded-3xl relative overflow-hidden px-5 py-9 sm:px-10 sm:py-14 lg:p-14">
+    <div className="grid lg:grid-cols-[1.1fr_1fr] gap-9 lg:gap-12 items-center relative z-10">
+     <div className="space-y-6 min-w-0">
+      <p className="text-[#FFB536] text-xs uppercase font-bold tracking-[.16em]">JC Services · Burkina Faso</p>
+      <h1 className="font-extrabold tracking-[-.045em] leading-[1.08] text-4xl sm:text-5xl xl:text-6xl text-white">Vos plateformes,<br/><span className="text-[#FFB536]">votre univers.</span></h1>
+      <p className="text-[#D6D8E8] leading-relaxed text-base sm:text-lg max-w-xl">Divertissement, musique, intelligence artificielle, logiciels et accessoires. Retrouvez vos offres numériques au même endroit.</p>
+      <div className="flex flex-wrap items-center gap-3">
+       <a href="#catalogue" className="jc-primary inline-flex items-center gap-2 px-5 py-3.5 rounded-lg font-bold text-sm">Explorer le catalogue <ArrowRight size={18}/></a>
+       <a href={whatsappUrl('Bonjour JC Services, je souhaite découvrir vos offres.')} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 px-5 py-3.5 border border-white/30 rounded-lg text-white text-sm font-semibold hover:bg-white/10"><MessageCircle size={18}/> WhatsApp</a>
       </div>
-    </section>
-  );
-};
+      <p className="text-xs sm:text-sm text-[#C0C4DA]">{SERVICES_DATA.length} offres au catalogue · {BUSINESS.whatsappDisplay}</p>
+     </div>
+     <div className="min-w-0 jc-hero-carousel"><HeroCarousel/></div>
+    </div>
+   </div>
+   <div className="grid sm:grid-cols-3 gap-3 sm:gap-5 mt-4 sm:mt-6">
+    {([{icon:Layers,title:'Un catalogue varié',description:'Abonnements, logiciels et accessoires.'},{icon:MonitorSmartphone,title:'Commande simple',description:'Sélectionnez vos offres et préparez votre demande.'},{icon:Headphones,title:'Contact direct',description:'Confirmez les modalités avec nous sur WhatsApp.'}]).map(({icon:Icon,title,description})=><div key={title} className="flex items-start gap-3 p-4 sm:p-5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)]"><span className="inline-flex items-center justify-center shrink-0 w-10 h-10 rounded-lg bg-[#101331] text-[#FFB536]"><Icon size={20}/></span><div><h2 className="text-sm font-bold">{title}</h2><p className="text-xs sm:text-sm mt-1 leading-relaxed text-[var(--text-muted)]">{description}</p></div></div>)}
+   </div>
+  </div>
+ </section>
+);

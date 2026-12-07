@@ -13,12 +13,5 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm test
-      - run: npm run lock:complete
       - run: npm ci
       - run: npm run check
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: phase0-lockfile
-          path: package-lock.json

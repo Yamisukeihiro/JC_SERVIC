@@ -29,27 +29,27 @@ export const FAQSection: React.FC = () => {
       id="faq"
       className="py-14 sm:py-20 border-t transition-colors duration-200"
       style={{
-        backgroundColor: isDarkMode ? '#242323' : '#EDE1D1',
-        borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.12)' : 'rgba(43, 42, 42, 0.12)',
+        backgroundColor: isDarkMode ? '#0D1028' : '#F0E9DC',
+        borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.12)' : 'rgba(16, 19, 49, 0.12)',
       }}
     >
       <div className="w-full max-w-5xl mx-auto px-3 sm:px-6 lg:px-8">
         <div className="text-center mb-10">
           <span
             className="text-xs font-black tracking-widest uppercase block mb-1"
-            style={{ color: '#FF7A30' }}
+            style={{ color: '#A45510' }}
           >
             Aide & Réponses
           </span>
           <h2
             className="text-2xl sm:text-4xl font-black tracking-tight"
-            style={{ color: isDarkMode ? '#F5EBDD' : '#2B2A2A' }}
+            style={{ color: isDarkMode ? '#F9F4E9' : '#101331' }}
           >
             Foire Aux Questions (F.A.Q)
           </h2>
           <p
             className="text-sm font-medium mt-2"
-            style={{ color: isDarkMode ? '#C4B9AA' : '#696360' }}
+            style={{ color: isDarkMode ? '#CED1E4' : '#55596D' }}
           >
             Toutes les réponses pour commander en toute tranquillité sans carte bancaire internationale.
           </p>
@@ -67,16 +67,16 @@ export const FAQSection: React.FC = () => {
                 className="px-4 py-2 rounded-xl text-xs font-black whitespace-nowrap transition-all cursor-pointer shadow-2xs"
                 style={{
                   backgroundColor: isActive
-                    ? '#FF7A30'
+                    ? '#A45510'
                     : isDarkMode
-                    ? '#343333'
+                    ? '#202443'
                     : '#FFFFFF',
-                  color: isActive ? '#FFFFFF' : isDarkMode ? '#F5EBDD' : '#2B2A2A',
+                  color: isActive ? '#FFFFFF' : isDarkMode ? '#F9F4E9' : '#101331',
                   border: isActive
-                    ? '1px solid #FF7A30'
+                    ? '1px solid #A45510'
                     : isDarkMode
-                    ? '1px solid rgba(245, 235, 221, 0.12)'
-                    : '1px solid rgba(43, 42, 42, 0.12)',
+                    ? '1px solid rgba(249, 244, 233, 0.12)'
+                    : '1px solid rgba(16, 19, 49, 0.12)',
                 }}
               >
                 {tab.label}
@@ -94,8 +94,8 @@ export const FAQSection: React.FC = () => {
                 key={faq.id}
                 className="rounded-2xl border overflow-hidden transition-all duration-200"
                 style={{
-                  backgroundColor: isDarkMode ? '#343333' : '#FFFFFF',
-                  borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.14)' : 'rgba(43, 42, 42, 0.12)',
+                  backgroundColor: isDarkMode ? '#202443' : '#FFFFFF',
+                  borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.14)' : 'rgba(16, 19, 49, 0.12)',
                 }}
               >
                 <button
@@ -106,7 +106,7 @@ export const FAQSection: React.FC = () => {
                 >
                   <span
                     className="text-sm sm:text-base font-black leading-snug"
-                    style={{ color: isDarkMode ? '#F5EBDD' : '#2B2A2A' }}
+                    style={{ color: isDarkMode ? '#F9F4E9' : '#101331' }}
                   >
                     {faq.question}
                   </span>
@@ -115,8 +115,8 @@ export const FAQSection: React.FC = () => {
                       isOpen ? 'rotate-180' : ''
                     }`}
                     style={{
-                      backgroundColor: isDarkMode ? '#2B2A2A' : '#FAF3EB',
-                      color: '#FF7A30',
+                      backgroundColor: isDarkMode ? '#101331' : '#F9F4E9',
+                      color: '#A45510',
                     }}
                   >
                     <ChevronDown className="w-4 h-4" />
@@ -127,8 +127,8 @@ export const FAQSection: React.FC = () => {
                   <div
                     className="px-6 pb-5 pt-1 text-xs sm:text-sm font-medium leading-relaxed border-t"
                     style={{
-                      borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.08)' : 'rgba(43, 42, 42, 0.08)',
-                      color: isDarkMode ? '#C4B9AA' : '#5A5451',
+                      borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.08)' : 'rgba(16, 19, 49, 0.08)',
+                      color: isDarkMode ? '#CED1E4' : '#44485E',
                     }}
                   >
                     {faq.answer}
@@ -143,22 +143,22 @@ export const FAQSection: React.FC = () => {
         <div
           className="mt-10 p-6 rounded-3xl border flex flex-col sm:flex-row items-center justify-between gap-5"
           style={{
-            backgroundColor: isDarkMode ? '#343333' : '#FFFFFF',
-            borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.15)' : 'rgba(43, 42, 42, 0.15)',
+            backgroundColor: isDarkMode ? '#202443' : '#FFFFFF',
+            borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.15)' : 'rgba(16, 19, 49, 0.15)',
           }}
         >
           <div className="flex items-center gap-3.5 text-center sm:text-left">
             <div
               className="w-12 h-12 rounded-2xl flex items-center justify-center text-white shrink-0 shadow-md"
-              style={{ backgroundColor: '#465C88' }}
+              style={{ backgroundColor: '#39467E' }}
             >
               <HelpCircle className="w-6 h-6" />
             </div>
             <div>
-              <p className="text-sm font-black" style={{ color: isDarkMode ? '#F5EBDD' : '#2B2A2A' }}>
+              <p className="text-sm font-black" style={{ color: isDarkMode ? '#F9F4E9' : '#101331' }}>
                 Vous avez une question non listée ?
               </p>
-              <p className="text-xs font-medium" style={{ color: isDarkMode ? '#C4B9AA' : '#696360' }}>
+              <p className="text-xs font-medium" style={{ color: isDarkMode ? '#CED1E4' : '#55596D' }}>
                 Notre assistance WhatsApp vous répond en direct en moins de 15 minutes.
               </p>
             </div>
@@ -169,7 +169,7 @@ export const FAQSection: React.FC = () => {
             target="_blank"
             rel="noreferrer"
             className="inline-flex items-center gap-2 px-5 py-3 rounded-xl font-black text-xs text-white shadow-md transition-transform active:scale-95 whitespace-nowrap cursor-pointer hover:opacity-95"
-            style={{ backgroundColor: '#FF7A30' }}
+            style={{ backgroundColor: '#A45510' }}
           >
             <MessageCircle className="w-4 h-4" />
             Écrire sur WhatsApp

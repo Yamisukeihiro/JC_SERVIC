@@ -93,31 +93,31 @@ export const CartDrawer: React.FC = () => {
       <div
         className="relative w-full max-w-md h-full flex flex-col shadow-2xl z-10 animate-in slide-in-from-right duration-300 border-l"
         style={{
-          backgroundColor: isDarkMode ? '#2B2A2A' : '#F5EBDD',
-          borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.15)' : 'rgba(43, 42, 42, 0.15)',
-          color: isDarkMode ? '#F5EBDD' : '#2B2A2A',
+          backgroundColor: isDarkMode ? '#101331' : '#F9F4E9',
+          borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.15)' : 'rgba(16, 19, 49, 0.15)',
+          color: isDarkMode ? '#F9F4E9' : '#101331',
         }}
       >
         {/* Entête du panier */}
         <div
           className="flex items-center justify-between px-6 py-5 border-b"
           style={{
-            backgroundColor: isDarkMode ? '#343333' : '#FFFFFF',
-            borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.12)' : 'rgba(43, 42, 42, 0.12)',
+            backgroundColor: isDarkMode ? '#202443' : '#FFFFFF',
+            borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.12)' : 'rgba(16, 19, 49, 0.12)',
           }}
         >
           <div className="flex items-center gap-3">
             <div
               className="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-white"
-              style={{ backgroundColor: '#FF7A30' }}
+              style={{ backgroundColor: '#A45510' }}
             >
               <ShoppingBag className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-black" style={{ color: isDarkMode ? '#F5EBDD' : '#2B2A2A' }}>
+              <h2 className="text-base font-black" style={{ color: isDarkMode ? '#F9F4E9' : '#101331' }}>
                 Mon Panier
               </h2>
-              <p className="text-xs" style={{ color: isDarkMode ? '#C4B9AA' : '#696360' }}>
+              <p className="text-xs" style={{ color: isDarkMode ? '#CED1E4' : '#55596D' }}>
                 {cart.length} {cart.length > 1 ? 'services sélectionnés' : 'service sélectionné'}
               </p>
             </div>
@@ -138,9 +138,9 @@ export const CartDrawer: React.FC = () => {
               onClick={() => setIsCartOpen(false)}
               className="w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer border"
               style={{
-                backgroundColor: isDarkMode ? '#2B2A2A' : '#EDE1D1',
-                borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.15)' : 'rgba(43, 42, 42, 0.15)',
-                color: isDarkMode ? '#F5EBDD' : '#2B2A2A',
+                backgroundColor: isDarkMode ? '#101331' : '#F0E9DC',
+                borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.15)' : 'rgba(16, 19, 49, 0.15)',
+                color: isDarkMode ? '#F9F4E9' : '#101331',
               }}
               aria-label="Fermer le panier"
             >
@@ -159,10 +159,10 @@ export const CartDrawer: React.FC = () => {
               >
                 <CheckCircle2 className="w-9 h-9" />
               </div>
-              <h3 className="text-xl font-black" style={{ color: isDarkMode ? '#F5EBDD' : '#2B2A2A' }}>
+              <h3 className="text-xl font-black" style={{ color: isDarkMode ? '#F9F4E9' : '#101331' }}>
                 Demande prête à envoyer
               </h3>
-              <p className="text-sm font-medium max-w-xs mx-auto" style={{ color: isDarkMode ? '#C4B9AA' : '#696360' }}>
+              <p className="text-sm font-medium max-w-xs mx-auto" style={{ color: isDarkMode ? '#CED1E4' : '#55596D' }}>
                 Envoyez le message dans WhatsApp pour demander la confirmation des modalités. Aucun paiement ni envoi n’est confirmé ici.
               </p>
               <button
@@ -171,7 +171,7 @@ export const CartDrawer: React.FC = () => {
                   setIsCartOpen(false);
                 }}
                 className="px-6 py-3 rounded-xl font-black text-xs text-white shadow-md hover:opacity-90"
-                style={{ backgroundColor: '#465C88' }}
+                style={{ backgroundColor: '#39467E' }}
               >
                 Continuer mes achats
               </button>
@@ -181,17 +181,17 @@ export const CartDrawer: React.FC = () => {
               <div
                 className="w-16 h-16 mx-auto rounded-2xl flex items-center justify-center"
                 style={{
-                  backgroundColor: isDarkMode ? '#343333' : '#FFFFFF',
-                  color: isDarkMode ? '#C4B9AA' : '#8A8480',
+                  backgroundColor: isDarkMode ? '#202443' : '#FFFFFF',
+                  color: isDarkMode ? '#CED1E4' : '#8A8480',
                 }}
               >
                 <ShoppingBag className="w-8 h-8" />
               </div>
               <div className="space-y-1">
-                <p className="font-black text-base" style={{ color: isDarkMode ? '#F5EBDD' : '#2B2A2A' }}>
+                <p className="font-black text-base" style={{ color: isDarkMode ? '#F9F4E9' : '#101331' }}>
                   Votre panier est vide
                 </p>
-                <p className="text-xs max-w-xs mx-auto" style={{ color: isDarkMode ? '#C4B9AA' : '#696360' }}>
+                <p className="text-xs max-w-xs mx-auto" style={{ color: isDarkMode ? '#CED1E4' : '#55596D' }}>
                   Découvrez nos offres Netflix, ChatGPT, Canva Pro et profitez des promotions actives.
                 </p>
               </div>
@@ -203,7 +203,7 @@ export const CartDrawer: React.FC = () => {
                   if (catalogue) catalogue.scrollIntoView({ behavior: 'smooth' });
                 }}
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-white font-black text-xs shadow-md active:scale-95 cursor-pointer hover:opacity-95"
-                style={{ backgroundColor: '#FF7A30' }}
+                style={{ backgroundColor: '#A45510' }}
               >
                 Explorer le catalogue
                 <ArrowRight className="w-4 h-4" />
@@ -218,15 +218,15 @@ export const CartDrawer: React.FC = () => {
                     key={`${item.service.id}-${item.selectedDuration}`}
                     className="p-4 rounded-2xl border flex items-start gap-3.5 shadow-2xs"
                     style={{
-                      backgroundColor: isDarkMode ? '#343333' : '#FFFFFF',
-                      borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.12)' : 'rgba(43, 42, 42, 0.12)',
+                      backgroundColor: isDarkMode ? '#202443' : '#FFFFFF',
+                      borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.12)' : 'rgba(16, 19, 49, 0.12)',
                     }}
                   >
                     <BrandIconBadge iconKey={item.service.iconKey} size="md" />
 
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start justify-between gap-2">
-                        <h4 className="text-sm font-black truncate" style={{ color: isDarkMode ? '#F5EBDD' : '#2B2A2A' }}>
+                        <h4 className="text-sm font-black truncate" style={{ color: isDarkMode ? '#F9F4E9' : '#101331' }}>
                           {item.service.name}
                         </h4>
                         <button
@@ -238,14 +238,14 @@ export const CartDrawer: React.FC = () => {
                         </button>
                       </div>
 
-                      <div className="text-xs font-semibold mt-0.5" style={{ color: '#FF7A30' }}>
+                      <div className="text-xs font-semibold mt-0.5" style={{ color: '#A45510' }}>
                         Formule : {item.selectedDuration}
                       </div>
 
                       <div className="flex items-center justify-between mt-3">
                         <span
                           className="text-sm font-black font-mono tabular-nums"
-                          style={{ color: isDarkMode ? '#F5EBDD' : '#2B2A2A' }}
+                          style={{ color: isDarkMode ? '#F9F4E9' : '#101331' }}
                         >
                           {formatFCFA(item.unitPrice * item.quantity)}
                         </span>
@@ -253,8 +253,8 @@ export const CartDrawer: React.FC = () => {
                         <div
                           className="flex items-center gap-1 border rounded-lg p-0.5"
                           style={{
-                            backgroundColor: isDarkMode ? '#2B2A2A' : '#EDE1D1',
-                            borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.15)' : 'rgba(43, 42, 42, 0.15)',
+                            backgroundColor: isDarkMode ? '#101331' : '#F0E9DC',
+                            borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.15)' : 'rgba(16, 19, 49, 0.15)',
                           }}
                         >
                           <button
@@ -285,7 +285,7 @@ export const CartDrawer: React.FC = () => {
               <div className="pt-2">
                 <label
                   className="block text-xs font-black uppercase tracking-wider mb-2"
-                  style={{ color: isDarkMode ? '#F5EBDD' : '#2B2A2A' }}
+                  style={{ color: isDarkMode ? '#F9F4E9' : '#101331' }}
                 >
                   Moyen de règlement préféré
                 </label>
@@ -304,15 +304,15 @@ export const CartDrawer: React.FC = () => {
                               ? '#3A322C'
                               : '#FFF5EC'
                             : isDarkMode
-                            ? '#343333'
+                            ? '#202443'
                             : '#FFFFFF',
                           borderColor: isSelected
-                            ? '#FF7A30'
+                            ? '#A45510'
                             : isDarkMode
-                            ? 'rgba(245, 235, 221, 0.12)'
-                            : 'rgba(43, 42, 42, 0.12)',
-                          color: isDarkMode ? '#F5EBDD' : '#2B2A2A',
-                          boxShadow: isSelected ? '0 0 0 1px #FF7A30' : undefined,
+                            ? 'rgba(249, 244, 233, 0.12)'
+                            : 'rgba(16, 19, 49, 0.12)',
+                          color: isDarkMode ? '#F9F4E9' : '#101331',
+                          boxShadow: isSelected ? '0 0 0 1px #A45510' : undefined,
                         }}
                       >
                         <BrandIconBadge iconKey={method.iconKey} size="sm" />
@@ -330,7 +330,7 @@ export const CartDrawer: React.FC = () => {
               <div className="space-y-2.5 pt-1">
                 <label
                   className="block text-xs font-black uppercase tracking-wider"
-                  style={{ color: isDarkMode ? '#F5EBDD' : '#2B2A2A' }}
+                  style={{ color: isDarkMode ? '#F9F4E9' : '#101331' }}
                 >
                   Vos coordonnées de contact
                 </label>
@@ -341,9 +341,9 @@ export const CartDrawer: React.FC = () => {
                   placeholder="Votre nom complet"
                   className="w-full text-xs px-4 py-3 rounded-xl border focus:outline-none transition-colors"
                   style={{
-                    backgroundColor: isDarkMode ? '#343333' : '#FFFFFF',
-                    borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.18)' : 'rgba(43, 42, 42, 0.18)',
-                    color: isDarkMode ? '#F5EBDD' : '#2B2A2A',
+                    backgroundColor: isDarkMode ? '#202443' : '#FFFFFF',
+                    borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.18)' : 'rgba(16, 19, 49, 0.18)',
+                    color: isDarkMode ? '#F9F4E9' : '#101331',
                   }}
                 />
                 <input
@@ -353,9 +353,9 @@ export const CartDrawer: React.FC = () => {
                   placeholder="Numéro WhatsApp (ex: +226 XX XX XX XX)"
                   className="w-full text-xs px-4 py-3 rounded-xl border focus:outline-none transition-colors"
                   style={{
-                    backgroundColor: isDarkMode ? '#343333' : '#FFFFFF',
-                    borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.18)' : 'rgba(43, 42, 42, 0.18)',
-                    color: isDarkMode ? '#F5EBDD' : '#2B2A2A',
+                    backgroundColor: isDarkMode ? '#202443' : '#FFFFFF',
+                    borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.18)' : 'rgba(16, 19, 49, 0.18)',
+                    color: isDarkMode ? '#F9F4E9' : '#101331',
                   }}
                 />
               </div>
@@ -366,10 +366,10 @@ export const CartDrawer: React.FC = () => {
                 style={{
                   backgroundColor: isDarkMode ? 'rgba(70, 92, 136, 0.2)' : 'rgba(70, 92, 136, 0.12)',
                   borderColor: 'rgba(70, 92, 136, 0.3)',
-                  color: isDarkMode ? '#B9C8E3' : '#465C88',
+                  color: isDarkMode ? '#B9C8E3' : '#39467E',
                 }}
               >
-                <ShieldCheck className="w-4 h-4 shrink-0 text-[#FF7A30]" />
+                <ShieldCheck className="w-4 h-4 shrink-0 text-[#A45510]" />
                 <span>Remplacement garanti 100% en cas de coupure</span>
               </div>
             </>
@@ -381,28 +381,28 @@ export const CartDrawer: React.FC = () => {
           <div
             className="p-6 border-t space-y-3.5 shadow-xl"
             style={{
-              backgroundColor: isDarkMode ? '#343333' : '#FFFFFF',
-              borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.12)' : 'rgba(43, 42, 42, 0.12)',
+              backgroundColor: isDarkMode ? '#202443' : '#FFFFFF',
+              borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.12)' : 'rgba(16, 19, 49, 0.12)',
             }}
           >
             <div className="space-y-1.5 text-xs font-semibold">
-              <div className="flex justify-between" style={{ color: isDarkMode ? '#C4B9AA' : '#696360' }}>
+              <div className="flex justify-between" style={{ color: isDarkMode ? '#CED1E4' : '#55596D' }}>
                 <span>Sous-total :</span>
                 <span className="font-mono tabular-nums">{formatFCFA(cartTotal)}</span>
               </div>
-              <div className="flex justify-between" style={{ color: isDarkMode ? '#C4B9AA' : '#696360' }}>
+              <div className="flex justify-between" style={{ color: isDarkMode ? '#CED1E4' : '#55596D' }}>
                 <span>Frais d'activation :</span>
                 <span className="text-emerald-500 font-bold">0 FCFA (Gratuit)</span>
               </div>
               <div
                 className="pt-2 border-t flex justify-between text-base font-black"
                 style={{
-                  borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.1)' : 'rgba(43, 42, 42, 0.1)',
-                  color: isDarkMode ? '#F5EBDD' : '#2B2A2A',
+                  borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.1)' : 'rgba(16, 19, 49, 0.1)',
+                  color: isDarkMode ? '#F9F4E9' : '#101331',
                 }}
               >
                 <span>Total indicatif :</span>
-                <span className="font-mono tabular-nums" style={{ color: '#FF7A30' }}>
+                <span className="font-mono tabular-nums" style={{ color: '#A45510' }}>
                   {formatFCFA(cartTotal)}
                 </span>
               </div>
@@ -412,12 +412,12 @@ export const CartDrawer: React.FC = () => {
               type="button"
               onClick={handleCheckoutWhatsApp}
               className="w-full flex items-center justify-center gap-2 py-4 px-4 rounded-xl font-black text-xs text-white shadow-lg transition-transform active:scale-98 cursor-pointer hover:opacity-95"
-              style={{ backgroundColor: '#FF7A30' }}
+              style={{ backgroundColor: '#A45510' }}
             >
               <Zap className="w-4 h-4 fill-white" />
               Préparer ma demande sur WhatsApp
             </button>
-            <p className="text-[11px] text-center" style={{ color: isDarkMode ? '#C4B9AA' : '#8A8480' }}>
+            <p className="text-[11px] text-center" style={{ color: isDarkMode ? '#CED1E4' : '#8A8480' }}>
               Modalités de règlement à confirmer avec JC Services
             </p>
           </div>

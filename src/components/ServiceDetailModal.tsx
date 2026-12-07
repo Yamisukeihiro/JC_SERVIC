@@ -46,26 +46,26 @@ export const ServiceDetailModal: React.FC = () => {
       <div
         className="relative w-full max-w-xl rounded-3xl shadow-2xl border overflow-hidden z-10 animate-in zoom-in-95 duration-200 max-h-[90vh] flex flex-col"
         style={{
-          backgroundColor: isDarkMode ? '#2B2A2A' : '#F5EBDD',
-          borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.15)' : 'rgba(43, 42, 42, 0.15)',
-          color: isDarkMode ? '#F5EBDD' : '#2B2A2A',
+          backgroundColor: isDarkMode ? '#101331' : '#F9F4E9',
+          borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.15)' : 'rgba(16, 19, 49, 0.15)',
+          color: isDarkMode ? '#F9F4E9' : '#101331',
         }}
       >
         {/* Header */}
         <div
           className="flex items-center justify-between p-6 border-b"
           style={{
-            backgroundColor: isDarkMode ? '#343333' : '#FFFFFF',
-            borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.12)' : 'rgba(43, 42, 42, 0.12)',
+            backgroundColor: isDarkMode ? '#202443' : '#FFFFFF',
+            borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.12)' : 'rgba(16, 19, 49, 0.12)',
           }}
         >
           <div className="flex items-center gap-3.5">
             <BrandIconBadge iconKey={service.iconKey} size="lg" />
             <div>
-              <span className="text-[11px] font-black uppercase tracking-widest block" style={{ color: '#FF7A30' }}>
+              <span className="text-[11px] font-black uppercase tracking-widest block" style={{ color: '#A45510' }}>
                 {service.tag || 'Service Premium'}
               </span>
-              <h3 className="text-lg font-black leading-tight" style={{ color: isDarkMode ? '#F5EBDD' : '#2B2A2A' }}>
+              <h3 className="text-lg font-black leading-tight" style={{ color: isDarkMode ? '#F9F4E9' : '#101331' }}>
                 {service.name}
               </h3>
             </div>
@@ -76,8 +76,8 @@ export const ServiceDetailModal: React.FC = () => {
             onClick={() => setSelectedServiceModal(null)}
             className="w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer border"
             style={{
-              backgroundColor: isDarkMode ? '#2B2A2A' : '#EDE1D1',
-              borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.15)' : 'rgba(43, 42, 42, 0.15)',
+              backgroundColor: isDarkMode ? '#101331' : '#F0E9DC',
+              borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.15)' : 'rgba(16, 19, 49, 0.15)',
             }}
           >
             <X className="w-5 h-5" />
@@ -87,10 +87,10 @@ export const ServiceDetailModal: React.FC = () => {
         {/* Modal Body */}
         <div className="p-6 overflow-y-auto space-y-5 flex-1">
           <div>
-            <h4 className="text-xs font-black uppercase tracking-wider mb-1.5" style={{ color: '#FF7A30' }}>
+            <h4 className="text-xs font-black uppercase tracking-wider mb-1.5" style={{ color: '#A45510' }}>
               {isPhysical ? 'Description du produit' : 'Description de l’accès'}
             </h4>
-            <p className="text-xs sm:text-sm font-medium leading-relaxed" style={{ color: isDarkMode ? '#C4B9AA' : '#5A5451' }}>
+            <p className="text-xs sm:text-sm font-medium leading-relaxed" style={{ color: isDarkMode ? '#CED1E4' : '#44485E' }}>
               {service.description}
             </p>
           </div>
@@ -98,8 +98,8 @@ export const ServiceDetailModal: React.FC = () => {
           <div
             className="p-4 rounded-2xl border flex items-center justify-between gap-4 text-xs font-bold"
             style={{
-              backgroundColor: isDarkMode ? '#343333' : '#FFFFFF',
-              borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.12)' : 'rgba(43, 42, 42, 0.12)',
+              backgroundColor: isDarkMode ? '#202443' : '#FFFFFF',
+              borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.12)' : 'rgba(16, 19, 49, 0.12)',
             }}
           >
             <div>
@@ -108,13 +108,13 @@ export const ServiceDetailModal: React.FC = () => {
             </div>
             <div className="text-right">
               <span className="block text-[10px] text-slate-400">Délai moyen :</span>
-              <span style={{ color: '#FF7A30' }}>{service.deliveryTime}</span>
+              <span style={{ color: '#A45510' }}>{service.deliveryTime}</span>
             </div>
           </div>
 
           {/* Durées */}
           <div>
-            <label className="block text-xs font-black uppercase tracking-wider mb-2" style={{ color: '#465C88' }}>
+            <label className="block text-xs font-black uppercase tracking-wider mb-2" style={{ color: '#39467E' }}>
               {isPhysical ? 'Unité de vente' : 'Choisir la formule'}
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -128,16 +128,16 @@ export const ServiceDetailModal: React.FC = () => {
                     className="py-2.5 px-3 rounded-xl border text-xs font-black transition-all cursor-pointer"
                     style={{
                       backgroundColor: isSelected
-                        ? '#FF7A30'
+                        ? '#A45510'
                         : isDarkMode
-                        ? '#343333'
+                        ? '#202443'
                         : '#FFFFFF',
-                      color: isSelected ? '#FFFFFF' : isDarkMode ? '#F5EBDD' : '#2B2A2A',
+                      color: isSelected ? '#FFFFFF' : isDarkMode ? '#F9F4E9' : '#101331',
                       borderColor: isSelected
-                        ? '#FF7A30'
+                        ? '#A45510'
                         : isDarkMode
-                        ? 'rgba(245, 235, 221, 0.15)'
-                        : 'rgba(43, 42, 42, 0.15)',
+                        ? 'rgba(249, 244, 233, 0.15)'
+                        : 'rgba(16, 19, 49, 0.15)',
                     }}
                   >
                     {opt.label}
@@ -149,7 +149,7 @@ export const ServiceDetailModal: React.FC = () => {
 
           {/* Inclus */}
           <div>
-            <h4 className="text-xs font-black uppercase tracking-wider mb-2.5" style={{ color: isDarkMode ? '#F5EBDD' : '#2B2A2A' }}>
+            <h4 className="text-xs font-black uppercase tracking-wider mb-2.5" style={{ color: isDarkMode ? '#F9F4E9' : '#101331' }}>
               Avantages inclus
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-medium">
@@ -157,7 +157,7 @@ export const ServiceDetailModal: React.FC = () => {
                 <div key={i} className="flex items-center gap-2">
                   <div
                     className="w-4 h-4 rounded-full flex items-center justify-center shrink-0"
-                    style={{ backgroundColor: 'rgba(70, 92, 136, 0.15)', color: '#465C88' }}
+                    style={{ backgroundColor: 'rgba(70, 92, 136, 0.15)', color: '#39467E' }}
                   >
                     <Check className="w-2.5 h-2.5 stroke-[3]" />
                   </div>
@@ -170,22 +170,22 @@ export const ServiceDetailModal: React.FC = () => {
           <div
             className="p-4 rounded-2xl border text-xs space-y-1.5"
             style={{
-              backgroundColor: isDarkMode ? '#343333' : '#FFFFFF',
-              borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.12)' : 'rgba(43, 42, 42, 0.12)',
+              backgroundColor: isDarkMode ? '#202443' : '#FFFFFF',
+              borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.12)' : 'rgba(16, 19, 49, 0.12)',
             }}
           >
-            <h5 className="font-black flex items-center gap-1.5" style={{ color: '#FF7A30' }}>
+            <h5 className="font-black flex items-center gap-1.5" style={{ color: '#A45510' }}>
               <Zap className="w-3.5 h-3.5" />
               Procédure de réception
             </h5>
-            <ol className="list-decimal list-inside space-y-1 text-xs" style={{ color: isDarkMode ? '#C4B9AA' : '#696360' }}>
+            <ol className="list-decimal list-inside space-y-1 text-xs" style={{ color: isDarkMode ? '#CED1E4' : '#55596D' }}>
               <li>Ajoutez au panier ou cliquez sur commande WhatsApp.</li>
               <li>Réglez par Wave, Orange Money ou Moov Money.</li>
               <li>Confirmez les modalités de réception avec JC Services avant tout règlement.</li>
             </ol>
           </div>
 
-          <div className="flex items-center gap-2 text-xs font-bold" style={{ color: '#465C88' }}>
+          <div className="flex items-center gap-2 text-xs font-bold" style={{ color: '#39467E' }}>
             <ShieldCheck className="w-4 h-4 shrink-0" />
             <span>Garantie : {service.guarantee}</span>
           </div>
@@ -195,13 +195,13 @@ export const ServiceDetailModal: React.FC = () => {
         <div
           className="p-6 border-t flex flex-col sm:flex-row items-center justify-between gap-4 shadow-lg"
           style={{
-            backgroundColor: isDarkMode ? '#343333' : '#FFFFFF',
-            borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.12)' : 'rgba(43, 42, 42, 0.12)',
+            backgroundColor: isDarkMode ? '#202443' : '#FFFFFF',
+            borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.12)' : 'rgba(16, 19, 49, 0.12)',
           }}
         >
           <div>
             <span className="text-xs text-slate-400 block font-bold">Total formule :</span>
-            <span className="text-2xl font-black font-mono tabular-nums" style={{ color: '#FF7A30' }}>
+            <span className="text-2xl font-black font-mono tabular-nums" style={{ color: '#A45510' }}>
               {formatFCFA(calculatedPrice)}
             </span>
           </div>
@@ -211,7 +211,7 @@ export const ServiceDetailModal: React.FC = () => {
               type="button"
               onClick={handleAddToCart}
               className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-black text-xs text-white shadow-md active:scale-95 cursor-pointer hover:opacity-95"
-              style={{ backgroundColor: '#FF7A30' }}
+              style={{ backgroundColor: '#A45510' }}
             >
               <ShoppingBag className="w-4 h-4" />
               Ajouter au panier
@@ -222,9 +222,9 @@ export const ServiceDetailModal: React.FC = () => {
               onClick={handleDirectWhatsApp}
               className="flex items-center justify-center gap-1.5 px-5 py-3.5 rounded-xl font-bold text-xs border cursor-pointer hover:opacity-90"
               style={{
-                backgroundColor: isDarkMode ? '#2B2A2A' : '#EDE1D1',
-                borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.2)' : 'rgba(43, 42, 42, 0.2)',
-                color: isDarkMode ? '#F5EBDD' : '#2B2A2A',
+                backgroundColor: isDarkMode ? '#101331' : '#F0E9DC',
+                borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.2)' : 'rgba(16, 19, 49, 0.2)',
+                color: isDarkMode ? '#F9F4E9' : '#101331',
               }}
             >
               <MessageCircle className="w-4 h-4 text-[#25D366]" />

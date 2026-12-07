@@ -5,7 +5,7 @@
 
 import { whatsappUrl } from './config/business';
 import React from 'react';
-import { AppProvider, useApp } from './context/AppContext';
+import { AppProvider } from './context/AppContext';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
 import { CatalogueSection } from './components/CatalogueSection';
@@ -20,21 +20,21 @@ import { Toast } from './components/Toast';
 import { MessageCircle } from 'lucide-react';
 
 function AppContent() {
-  const { isDarkMode } = useApp();
 
   return (
     <div
-      className="min-h-screen flex flex-col transition-colors duration-200"
+      className="min-h-screen flex flex-col transition-colors duration-200 pb-24 md:pb-0"
       style={{
-        backgroundColor: isDarkMode ? '#2B2A2A' : '#F5EBDD',
-        color: isDarkMode ? '#F5EBDD' : '#2B2A2A',
+        backgroundColor: 'var(--bg-main)',
+        color: 'var(--text-main)',
       }}
     >
       {/* Barre de navigation sans bandeau ticker */}
+      <a className="jc-skip" href="#contenu">Aller au contenu</a>
       <Navbar />
 
       {/* Contenu principal */}
-      <main className="flex-1">
+      <main id="contenu" className="flex-1">
         <HeroSection />
         <CatalogueSection />
         <PacksSection />

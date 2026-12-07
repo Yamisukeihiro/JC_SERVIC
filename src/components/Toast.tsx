@@ -12,12 +12,12 @@ export const Toast: React.FC = () => {
       <div
         className="flex items-center gap-2.5 px-5 py-3 rounded-full text-xs font-black shadow-2xl border backdrop-blur-md animate-in slide-in-from-bottom-4 duration-300"
         style={{
-          backgroundColor: '#2B2A2A',
-          color: '#F5EBDD',
-          borderColor: 'rgba(255, 122, 48, 0.4)',
+          backgroundColor: '#101331',
+          color: '#F9F4E9',
+          borderColor: 'rgba(164, 85, 16, 0.4)',
         }}
       >
-        <CheckCircle2 className="w-4 h-4 text-[#FF7A30] shrink-0" />
+        <CheckCircle2 className="w-4 h-4 text-[#A45510] shrink-0" />
         <span>{toastMessage}</span>
       </div>
     </div>
