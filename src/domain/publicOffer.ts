@@ -1,4 +1,5 @@
 import type {Service} from '../types/index.ts';
+import {commercialLabel} from './commercialReview.ts';
 const notes:Record<string,string>={
  chatgpt:'Préciser la formule exacte (Plus ou Pro), le mode d’accès, les fonctionnalités incluses et les conditions de partage.',
  'chatgpt-personal':'Préciser la formule exacte (Plus ou Pro), les fonctionnalités incluses et les conditions d’activation personnelle.',
@@ -25,7 +26,7 @@ const notes:Record<string,string>={
 };
 export function publicOffer(s:Service){
  const physical=s.category==='accessories';
- return {description:physical?'Comparez cette variante avec les autres écouteurs du catalogue. Demandez les photos réelles, la provenance et les caractéristiques avant achat.':notes[s.id]??'Confirmez le contenu et les modalités de cette offre.',
+ return {commercialStatus:commercialLabel(s.id),description:physical?'Comparez cette variante avec les autres écouteurs du catalogue. Demandez les photos réelles, la provenance et les caractéristiques avant achat.':notes[s.id]??'Confirmez le contenu et les modalités de cette offre.',
  type:physical?'Accessoire physique':s.category==='packs'?'Formule groupée':s.id.endsWith('-personal')?'Formule personnelle annoncée':s.id==='chatgpt'||s.id==='claude'?'Formule partagée annoncée':'Offre numérique',
  details:physical?['Photos réelles à demander','Autonomie et compatibilité à confirmer','Provenance et authenticité à vérifier']:['Formule et éligibilité à confirmer','Modalités d’activation à confirmer','Disponibilité à confirmer'],
  delivery:'À convenir avant règlement',guarantee:'Conditions à confirmer par écrit'};

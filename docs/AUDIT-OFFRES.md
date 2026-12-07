@@ -39,3 +39,5 @@ Sources officielles consultées:
 - Microsoft CSP : https://partner.microsoft.com/en-US/partnership/cloud-solution-provider-requirements
 
 Critère de lancement recommandé: registre d'autorisation par offre, preuves conservées hors dépôt public, statut de vente indépendant du prix, packs autorisés uniquement si toutes leurs composantes le sont. Ne pas effacer les références historiques. Toute modification de la disponibilité publique ou du modèle de vente doit être validée par le propriétaire. Les autres plateformes n'ont pas été auditées exhaustivement.
+
+Le registre machine correspondant est `src/domain/commercialReview.ts`. Les références de preuve doivent désigner un dossier privé, sans URL signée, secret, données personnelles ou copie de contrat dans le dépôt. L'approbation doit être effectuée par une personne habilitée, avec date et référence de preuve, après examen du document. Un statut logiciel ne constitue pas à lui seul une autorisation de vendre.

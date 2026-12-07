@@ -12,3 +12,6 @@ Sources : https://developers.cloudflare.com/pages/functions/pricing/ ; https://d
 
 Recette technique à effectuer après accord : connecter GitHub et créer un projet de test sans publication commerciale; branch refonte/jc-services-v2, Node 22, npm ci, npm run build, dist; porter les en-têtes de sécurité Vercel au format _headers; contrôler CSP, routes statiques, 404, canonicals/sitemap et URL de partage sur le domaine choisi. Exclure Manager de ce déploiement et ne pas exposer de données ni clés secrètes. Refaire tests Chromium sur l'URL réelle. Préparer plan de retour arrière. Si domaine différent, corriger métadonnées et QR/communication après décision. L'adresse vercel.app n'est pas transférable telle quelle vers Cloudflare.
 Aucun compte, domaine, forfait ou déploiement Cloudflare n'a été créé; aucune dépense engagée. Ne pas changer la production tant que le forfait autorisé et les droits des offres restent non confirmés.
+
+## Décision du propriétaire
+Vercel Hobby gratuit est conservé pour le développement et la prévisualisation non commerciale. Migration Cloudflare abandonnée. Pas de changement de forfait, pas de frais. Le lancement commercial demeure bloqué tant qu'un hébergement autorisant cet usage n'est pas retenu. Ne pas contourner cette restriction.
