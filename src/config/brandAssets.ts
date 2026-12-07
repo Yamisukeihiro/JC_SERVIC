@@ -17,6 +17,10 @@ export const brandAssetPaths: Partial<Record<string,string>> = {
   "capcut": "/brands/capcut.svg",
   "prime": "/brands/prime.svg",
   "google-one": "/brands/google-one.svg",
-  "microsoft-office": "/brands/microsoft-office.svg"
+  "microsoft-office": "/brands/microsoft-office.svg",
+  "moov": "/brands/moov.png",
+  "orange": "/brands/orange.png",
+  "wave": "/brands/wave.png",
+  "mtn": "/brands/mtn.png"
 };
 export const vectorBrandKeys = ['netflix','spotify','snapchat','claude','nordvpn','icloud','duolingo','notion','cursor','google','apple'] as const;

@@ -13,11 +13,11 @@ fs.mkdirSync('test-results/screenshots',{recursive:true});
   await brandImages.first().waitFor({state:'visible'});
   await page.waitForFunction(()=>Array.from(document.querySelectorAll('img[src="/brands/jc-services.webp"]')).every(img=>img.complete&&img.naturalWidth===160&&img.naturalHeight===160));
   assert.equal(await page.locator('link[rel="icon"]').getAttribute('href'),'/brands/jc-services.webp');
-  const brandAssets=["/brands/chatgpt.svg","/brands/canva.svg","/brands/capcut.svg","/brands/prime.svg","/brands/google-one.svg","/brands/microsoft-office.svg"];
+  const brandAssets=["/brands/chatgpt.svg","/brands/canva.svg","/brands/capcut.svg","/brands/prime.svg","/brands/google-one.svg","/brands/microsoft-office.svg","/brands/moov.png","/brands/orange.png","/brands/wave.png","/brands/mtn.png"];
   for(const path of brandAssets){
    const response=await page.request.get(new URL(path,page.url()).href);
    assert.ok(response.ok(),path);
-   assert.match(response.headers()['content-type'],/image\/svg\+xml/,path);
+   assert.match(response.headers()['content-type'],path.endsWith('.svg')?/image\/svg\+xml/:/image\/png/,path);
    assert.ok(await page.evaluate(async path=>{const img=new Image();img.src=path;await img.decode();return img.naturalWidth>0&&img.naturalHeight>0},path),path);
   }
   assert.ok((await page.request.get(new URL('/brands/jc-services.webp',page.url()).href)).ok());
