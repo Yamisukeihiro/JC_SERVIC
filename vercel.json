@@ -6,7 +6,9 @@
   "git": {
     "deploymentEnabled": {
       "validation/catalogue-v3": false,
-      "validation/brand-v1": false
+      "validation/brand-v1": false,
+      "validation/manager-v1": false,
+      "validation/brand-manager-v1": false
     }
   },
   "headers": [
