@@ -18,6 +18,8 @@ const assert=require('node:assert/strict');
   await cat.getByRole('button',{name:'Réinitialiser'}).click();
   const search=cat.getByRole('searchbox',{name:'Rechercher dans le catalogue'});
   await search.fill('airpods pro');await search.press('Escape');
+  assert.equal(await search.inputValue(),'airpods pro');
+  await page.waitForFunction(()=>document.querySelectorAll('#catalogue .store-product').length===1);
   assert.equal(await cat.locator('.store-product').count(),1);
   await cat.getByRole('button',{name:'Voir l’offre',exact:true}).click();
   let detail=page.locator('dialog[aria-labelledby="product-title"]');

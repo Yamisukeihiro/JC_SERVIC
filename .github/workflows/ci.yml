@@ -18,7 +18,7 @@ jobs:
       - name: Installer Chromium pour les tests de navigation
         run: |
           npm install --prefix "$RUNNER_TEMP/jc-browser" --no-save --no-package-lock playwright@1.58.2
-          "$RUNNER_TEMP/jc-browser/node_modules/.bin/playwright" install --with-deps chromium
+          "$RUNNER_TEMP/jc-browser/node_modules/.bin/playwright" install --with-deps --only-shell chromium
       - name: Tests navigateur (ordinateur et smartphone)
         env:
           NODE_PATH: ${{ runner.temp }}/jc-browser/node_modules
