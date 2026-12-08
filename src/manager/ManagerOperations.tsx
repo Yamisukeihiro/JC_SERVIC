@@ -19,9 +19,9 @@ type Data={customers:Customer[];products:Product[];prices:Price[];orders:Order[]
 const blank:Data={customers:[],products:[],prices:[],orders:[],payments:[],items:[],subscriptions:[]};
 const statusLabels:Record<string,string>={pending:'En attente',confirmed:'Confirmée',fulfilled:'Livrée',cancelled:'Annulée'};
 export type ManagerModule='clients'|'commandes'|'paiements'|'abonnements'|'catalogue';
-export function ManagerOperations({client,role,tab,onChanged,onDenied,prefillOrder,onOpenPayment,prefillRenewal,onRenewal}:{client:SupabaseClient;role:StaffRole;tab:ManagerModule;onChanged:()=>void;onDenied:()=>void;prefillOrder?:string;onOpenPayment:(id:string)=>void;prefillRenewal?:RenewalPrefill;onRenewal:(r:RenewalPrefill)=>void}){
+export function ManagerOperations({client,role,tab,initialFilter,onChanged,onDenied,prefillOrder,onOpenPayment,prefillRenewal,onRenewal}:{client:SupabaseClient;role:StaffRole;tab:ManagerModule;initialFilter?:string;onChanged:()=>void;onDenied:()=>void;prefillOrder?:string;onOpenPayment:(id:string)=>void;prefillRenewal?:RenewalPrefill;onRenewal:(r:RenewalPrefill)=>void}){
  const [data,setData]=useState<Data>(blank),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[failed,setFailed]=useState(false),[page,setPage]=useState(0);
- const [query,setQuery]=useState(''),[filter,setFilter]=useState(''),[count,setCount]=useState<number|null>(null),[detail,setDetail]=useState<{kind:'client'|'order';id:string}|null>(null);
+ const [query,setQuery]=useState(''),[filter,setFilter]=useState(initialFilter??''),[count,setCount]=useState<number|null>(null),[detail,setDetail]=useState<{kind:'client'|'order';id:string}|null>(null);
  const [lookup,setLookup]=useState(prefillRenewal?.customerName??''),[customerOptions,setCustomerOptions]=useState<Customer[]>([]),[lookupError,setLookupError]=useState(false);
  const [catalogueCounts,setCatalogueCounts]=useState<CatalogueCounts>({products:null,prices:null});
  const [name,setName]=useState(''),[phone,setPhone]=useState(''),[customer,setCustomer]=useState(prefillRenewal?.customerId??''),[product,setProduct]=useState(prefillRenewal?.productId??''),[duration,setDuration]=useState(prefillRenewal?.duration??''),[quantity,setQuantity]=useState('1');
@@ -42,7 +42,7 @@ export function ManagerOperations({client,role,tab,onChanged,onDenied,prefillOrd
   let customersQuery=client.from('jc_customers').select('id,name,phone',{count:'exact'}).order('created_at',{ascending:false}).order('id').range(offset,offset+PAGE_SIZE-1);
   if(tab==='clients'&&query.trim())customersQuery=customersQuery.ilike('name',searchPattern(query));
   let ordersQuery=client.from('jc_orders').select('id,customer_id,status,total,created_at,jc_customers(name,phone)',{count:'exact'}).order('created_at',{ascending:false}).order('id').range(offset,offset+PAGE_SIZE-1);
-  if(tab==='commandes'&&filter)ordersQuery=ordersQuery.eq('status',filter);
+  if(tab==='commandes'&&filter)ordersQuery=filter==='open'?ordersQuery.in('status',['pending','confirmed']):ordersQuery.eq('status',filter);
   let paymentsQuery=client.from('jc_payments').select('id,order_id,amount,method,reference,verified_at',{count:'exact'}).order('verified_at',{ascending:false}).order('id').range(offset,offset+PAGE_SIZE-1);
   if(tab==='paiements'&&filter)paymentsQuery=paymentsQuery.eq('method',filter);
   const today=new Date().toISOString().slice(0,10);const week=new Date(today+'T00:00:00Z');week.setUTCDate(week.getUTCDate()+7);
@@ -99,7 +99,7 @@ export function ManagerOperations({client,role,tab,onChanged,onDenied,prefillOrd
  const chosenItem=itemOptions.find(i=>i.id===item);
  const freeUnits=chosenItem?Array.from({length:chosenItem.quantity},(_,i)=>i+1).filter(n=>!chosenItem.jc_subscriptions?.some(s=>s.unit_number===n)):[];
  const orderTotal=lines.reduce((n,l)=>n+(data.prices.find(p=>p.product_id===l.product_id&&p.duration===l.duration)?.unit_price??0)*l.quantity,0);
- const filterOptions=tab==='commandes'?Object.entries(statusLabels):tab==='paiements'?['wave','orange','moov','mtn','card','cash'].map(m=>[m,m]):tab==='abonnements'?[['due','À renouveler sous 7 jours'],['active','Actifs'],['expired','Expirés']]:[];
+ const filterOptions=tab==='commandes'?[['open','À traiter'],...Object.entries(statusLabels)]:tab==='paiements'?['wave','orange','moov','mtn','card','cash'].map(m=>[m,m]):tab==='abonnements'?[['due','À renouveler sous 7 jours'],['active','Actifs'],['expired','Expirés']]:[];
  return <section className="manager-operations"><h2 className="sr-only">Gestion opérationnelle</h2>
  {failed&&<p role="alert">Chargement indisponible. Les listes ne sont pas utilisables.</p>}{message&&<p role="status" className="manager-message">{message}</p>}
  {tab!=='catalogue'&&<div className="manager-filterbar">{tab==='clients'?<form onSubmit={e=>{e.preventDefault();const v=new FormData(e.currentTarget).get('q');setPage(0);setQuery(String(v??''))}}><label>Rechercher un client <input name="q" placeholder="Nom du client" maxLength={100}/></label><button type="submit" disabled={busy}>Rechercher</button></form>:filterOptions.length>0&&<label>Filtrer la liste<select value={filter} disabled={busy} onChange={e=>{setPage(0);setFilter(e.target.value)}}><option value="">Tous</option>{filterOptions.map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>}<span>{count===null?'—':count} résultat(s)</span></div>}

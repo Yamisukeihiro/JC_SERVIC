@@ -23,3 +23,64 @@
 @media(max-width:700px){.manager-app{display:block}.manager-sidebar{position:static;height:auto;min-height:0;padding:14px;gap:10px}.manager-identity{padding:0 0 10px}.manager-identity img{width:36px;height:36px}.manager-nav-label{display:none}.manager-navigation{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.manager-navigation button{font-size:11px;padding:9px 6px;gap:5px;justify-content:center;flex-wrap:wrap;min-height:48px}.manager-navigation button svg{width:16px;height:16px}.manager-navigation button[aria-pressed=true]{box-shadow:inset 0 -2px #ffb536}.manager-sidebar-footer{grid-template-columns:minmax(0,1fr) auto;align-items:center}.manager-account{border:0;padding:3px}.manager-sidebar-footer>a{display:none}.manager-sidebar-footer button{padding:8px;font-size:11px}.manager-content{padding:16px}.manager-topbar{gap:6px}.manager-topbar h1{font-size:27px}.manager-env{font-size:10px;padding:6px 8px}.manager-app .manager-workspace{padding:13px}.manager-dashboard .manager-card{padding:12px}.manager-shortcuts button{font-size:11px;padding:10px 8px}.manager-access{display:flex;flex-direction:column;align-items:stretch;padding:16px;gap:16px}.manager-access-intro{min-height:0;padding:24px;border-radius:15px;gap:10px}.manager-access-intro img{width:44px;height:44px}.manager-access-intro h2{font-size:29px}.manager-access-intro p{font-size:13px}.manager-access-intro .manager-access-security{display:none}.manager-access-intro a{margin-top:3px}.manager-access .manager-panel{padding:22px}.manager-access .manager-panel h1{font-size:27px}}
 
 .manager-priorities{margin:20px 0}.manager-priorities h2{font-size:18px;font-weight:750;margin:0 0 10px}.manager-priorities>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.manager-priorities button{position:relative;min-width:0;display:grid;gap:6px;text-align:left;border:1px solid #e2e5ec;border-radius:10px;padding:15px 32px 15px 15px;background:white;cursor:pointer}.manager-priorities button span{font-size:12px;color:#596078}.manager-priorities button strong{font-size:19px;overflow-wrap:anywhere}.manager-priorities button svg{position:absolute;right:12px;top:14px;color:#596078}.manager-filterbar{display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 14px}.manager-filterbar form{display:flex;align-items:end;gap:8px;flex-wrap:wrap}.manager-filterbar label{display:grid;gap:5px;font-size:12px;font-weight:650}.manager-filterbar input,.manager-filterbar select{min-height:42px;border:1px solid #d8dbe5;background:#fff;border-radius:8px;padding:8px 10px;max-width:100%;font-size:13px}.manager-filterbar>span{font-size:12px;color:#596078}.manager-detail-panel{margin-top:16px;background:white;border:1px solid #e2e5ec;border-radius:12px;padding:20px;min-width:0}.manager-detail-panel header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:18px}.manager-detail-panel h4{font-size:15px;font-weight:750;margin:18px 0 8px}.manager-detail-panel p{font-size:13px;color:#596078}.manager-detail-panel .manager-action-link{display:inline-block;text-decoration:underline;font-weight:650;font-size:13px;margin-top:8px}.manager-detail-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:15px}.manager-detail-totals>div,.manager-order-total{display:grid;gap:5px;border-radius:9px;padding:13px;background:#f4f5f8}.manager-detail-totals strong,.manager-order-total strong{font-size:20px;font-weight:750;overflow-wrap:anywhere}.manager-order-total span,.manager-order-total small{font-size:12px;color:#596078}.manager-settings button{border:1px solid #c6c8d0;border-radius:8px;padding:10px 14px;margin-top:15px;background:white;font-weight:650}.manager-password-row{display:flex;align-items:center;gap:8px}.manager-password-row input{flex:1}.manager-password-row button{flex-shrink:0;padding:10px;font-size:12px}@media(max-width:700px){.manager-priorities>div{grid-template-columns:1fr}.manager-priorities button{grid-template-columns:1fr auto;align-items:center;padding:11px 30px 11px 12px}.manager-priorities button strong{font-size:15px}.manager-filterbar form{width:100%}.manager-filterbar form label{flex:1;min-width:0}.manager-detail-panel{padding:14px}}
+
+/* Shared typography and navigation for the private workspace. */
+@font-face {
+  font-family: 'Manager Sans';
+  src: url('/editorial/dm-sans.woff2') format('woff2');
+  font-weight: 100 1000;
+  font-display: swap;
+}
+.manager-app, .manager-shell {
+  font-family: 'Manager Sans', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.manager-app { background: #f7f6f2; --mgr-line: #dfded8; }
+.manager-sidebar { background: #172032; overflow-y: auto; }
+.manager-navigation button[aria-pressed=true] { background: #f5deac; color: #192339; box-shadow: none; }
+.manager-navigation button { min-height: 44px; }
+.manager-topbar { padding-bottom: 12px; border-bottom: 1px solid var(--mgr-line); }
+.manager-topbar h1 { letter-spacing: -.05em; }
+.manager-env { border-radius: 6px; }
+.manager-skip { position: fixed; left: 1rem; top: -8rem; z-index: 10; background: white; padding: 12px; }
+.manager-skip:focus { top: 1rem; }
+.manager-priorities { background: #202d43; color: white; border-radius: 16px; padding: clamp(16px,2.2vw,30px); }
+.manager-priorities h2 { margin-bottom: 14px; font-size: 22px; letter-spacing: -.025em; }
+.manager-priorities button { background: #2b3b53; color: white; border-color: #526178; min-height: 48px; }
+.manager-priorities button:hover { background: #384b65; }
+.manager-priorities button span { color: #e2e7ed; }
+.manager-priorities button svg { color: #f5cf86; }
+.manager-priorities button strong { font-size: clamp(18px,2.2vw,30px); }
+.manager-dashboard .manager-card { border-radius: 12px; }
+.manager-dashboard .manager-card svg { background: #f1e8d7; color: #795a1e; }
+.manager-bilan { display:grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.manager-bilan .manager-panel { min-width: 0; }
+.manager-access { background: #f6f4ef; }
+.manager-access-intro {
+  justify-content: flex-end; background-color: #2d2932;
+  background-image: linear-gradient(0deg,rgba(16,23,38,.97),rgba(16,23,38,.66) 44%,rgba(16,23,38,.18)),url('/editorial/message.webp');
+  background-position: center, center 46%; background-size: cover;
+}
+.manager-access-intro img { margin-bottom: auto; }
+.manager-access-intro p { color: #f4f2ec; }
+.manager-access .manager-panel { border-radius: 16px; }
+.manager-access-help summary { cursor: pointer; font-weight: 700; padding-block: 6px; }
+.manager-return-store { display: inline-block; margin-top: 16px; text-decoration: underline; }
+@media (max-width: 900px) { .manager-bilan { grid-template-columns: 1fr; gap: 0; } }
+@media (max-width: 700px) {
+  .manager-sidebar { display: grid; grid-template-columns: 1fr auto; gap: 6px; padding: 10px 14px 6px; overflow: visible; }
+  .manager-identity { padding: 0; border: 0; }
+  .manager-identity small,.manager-sidebar-footer .manager-account { display:none; }
+  .manager-sidebar-footer { grid-column: 2; grid-row: 1; display: block; margin: 0; }
+  .manager-sidebar-footer button { min-height: 44px; }
+  .manager-navigation { grid-column: 1/-1; display:flex; overflow-x:auto; gap: 4px; padding: 3px 2px 7px; }
+  .manager-navigation button { white-space: nowrap; flex: 0 0 auto; font-size: 13px; padding: 8px 12px; flex-wrap: nowrap; min-height: 44px; }
+  .manager-content { padding: 16px 12px 28px; }
+  .manager-priorities { margin: 14px 0; }
+  .manager-priorities>div { gap: 7px; }
+  .manager-bilan .manager-panel { margin-top: 12px; }
+  .manager-access { justify-content:center; }
+  .manager-access-intro { order: 2; min-height: auto; padding: 0; background: none; align-items:center; }
+  .manager-access-intro :is(img,h2,p) { display:none; }
+  .manager-access-intro a { color:#354158; padding: 10px; }
+}
