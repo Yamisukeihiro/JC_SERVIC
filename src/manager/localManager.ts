@@ -1,0 +1,36 @@
+export type LocalClient={id:string;name:string;phone:string;note:string};
+export type LocalSale={id:string;clientId:string;offer:string;amount:number;paid:number;due:string;renewalOf?:string};
+export type LocalData={version:1;clients:LocalClient[];sales:LocalSale[]};
+export const LOCAL_KEY='jc-manager-local-v1';
+export const emptyLocal=():LocalData=>({version:1,clients:[],sales:[]});
+const str=(v:unknown,min:number,max:number):v is string=>typeof v==='string'&&v.length>=min&&v.length<=max;
+const id=(v:unknown):v is string=>str(v,36,36)&&/^[a-f0-9-]+$/i.test(v);
+const money=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0&&v<=100000000;
+const date=(v:unknown):v is string=>typeof v==='string'&&(v===''||(/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v));
+export function parseLocal(v:unknown):LocalData{
+ if(!v||typeof v!=='object')throw Error('Format inconnu');
+ const d=v as LocalData;
+ if(d.version!==1||!Array.isArray(d.clients)||!Array.isArray(d.sales)||d.clients.length>1000||d.sales.length>5000)throw Error('Format ou capacité invalide');
+ const ids=new Set<string>();for(const c of d.clients){if(!c||!id(c.id)||ids.has(c.id)||!str(c.name,1,100)||!str(c.phone,0,24)||!str(c.note,0,500))throw Error('Client invalide');ids.add(c.id)}
+ const sales=new Set<string>();for(const s of d.sales){if(!s||!id(s.id)||sales.has(s.id)||!ids.has(s.clientId)||!str(s.offer,1,120)||!money(s.amount)||s.amount===0||!money(s.paid)||s.paid>s.amount||!date(s.due)||(s.renewalOf!==undefined&&!id(s.renewalOf)))throw Error('Vente invalide');sales.add(s.id)}
+ const byId=new Map(d.sales.map(s=>[s.id,s]));const renewed=new Set<string>();for(const s of d.sales){if(!s.renewalOf)continue;const prev=byId.get(s.renewalOf);if(!prev||prev.id===s.id||prev.clientId!==s.clientId||!prev.due||!s.due||s.due<=prev.due||renewed.has(prev.id))throw Error('Renouvellement invalide');renewed.add(prev.id)}
+ return {version:1,clients:d.clients.map(({id,name,phone,note})=>({id,name,phone,note})),sales:d.sales.map(({id,clientId,offer,amount,paid,due,renewalOf})=>({id,clientId,offer,amount,paid,due,...(renewalOf?{renewalOf}:{})}))};
+}
+export function localTotals(d:LocalData,today:string){
+ return {clients:d.clients.length,sales:d.sales.length,received:d.sales.reduce((n,s)=>n+s.paid,0),remaining:d.sales.reduce((n,s)=>n+s.amount-s.paid,0),due:currentSubscriptions(d).filter(s=>s.due<=today).length};
+}
+
+export type DueStatus='expired'|'due'|'active'|'none';
+export function dueStatus(due:string,today:string):DueStatus{
+ if(!due)return 'none';
+ if(due<today)return 'expired';
+ const end=new Date(today+'T00:00:00Z');end.setUTCDate(end.getUTCDate()+7);
+ return due<=end.toISOString().slice(0,10)?'due':'active';
+}
+export function nextMonth(due:string,months:number):string{
+ if(!date(due)||!due||!Number.isInteger(months)||months<1||months>24)throw Error('Invalid date');
+ const d=new Date(due+'T00:00:00Z'),day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+months);
+ const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,last));return d.toISOString().slice(0,10);
+}
+
+export function currentSubscriptions(d:LocalData){const renewed=new Set(d.sales.map(s=>s.renewalOf).filter(Boolean));return d.sales.filter(s=>s.due&&!renewed.has(s.id)).sort((a,b)=>a.due.localeCompare(b.due));}

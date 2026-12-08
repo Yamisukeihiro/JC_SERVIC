@@ -17,7 +17,8 @@
       "validation/store-editorial-v1": false,
       "validation/whatsapp-consolidation": false,
       "validation/finance-export-v1": false,
-      "validation/finance-costs-v1": false
+      "validation/finance-costs-v1": false,
+      "validation/mobile-production": false
     }
   },
   "headers": [
@@ -58,6 +59,15 @@
           "value": "no-store"
         }
       ]
+    },
+    {
+      "source": "/manager/local/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
     }
   ],
   "rewrites": [
@@ -68,6 +78,10 @@
     {
       "source": "/manager/",
       "destination": "/manager/index.html"
+    },
+    {
+      "source": "/manager/local",
+      "destination": "/manager/local/index.html"
     }
   ]
 }

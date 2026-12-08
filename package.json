@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
-    "build": "vite build && node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/generate-store-pages.mjs",
+    "build": "vite build && node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/generate-store-pages.mjs && node scripts/generate-manager-pwa.mjs",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",

@@ -1,0 +1,3 @@
+# Publication mobile isolée
+
+Base de production e1615d1b55282505fb40d4daae260d564900669f; fichiers PWA repris de feb83a09859c15d123db1a08d66953bb2374fafe, dont la recette de navigation mobile/hors ligne et les tests unitaires ont réussi. Aucun changement aux tarifs, au paiement, aux fonctions Supabase ou au registre distant. Le lien Manager historique reste protégé et le nouveau lien local ne nécessite aucun compte. Les données de l'application locale restent sur le navigateur/origine, ne sont pas copiées de la preview. La publication de cette version indépendante ne constitue pas une promotion des paiements directs ou de l'ensemble V2. Le mode local n'est pas une application Play Store et n'inclut pas de notification automatique.
