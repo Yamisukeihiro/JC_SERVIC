@@ -3,6 +3,7 @@ import React,{lazy,Suspense} from 'react';
 import App from './App.tsx';
 import './index.css';
 import {parseInvitation} from './manager/invitation';
+const PaymentPage=lazy(()=>import('./components/PaymentPage'));
 const Manager=lazy(()=>import('./manager/ManagerApp'));
 const root=createRoot(document.getElementById('root')!);
 if(['/manager','/manager/','/manager/index.html'].includes(location.pathname)){
@@ -15,6 +16,13 @@ if(['/manager','/manager/','/manager/index.html'].includes(location.pathname)){
  if(invitation)history.replaceState(history.state,'',location.pathname+location.search);
  window.addEventListener('hashchange',()=>{if(parseInvitation(location.hash))location.reload()});
  root.render(<Suspense fallback={<p>Chargement de JC Manager…</p>}><Manager initialInvite={invitation}/></Suspense>);
+}else if(new URLSearchParams(location.search).get('paiement')==='1'){
+ const token=location.hash.slice(1);
+ history.replaceState(history.state,'',location.pathname+location.search);
+ const robots=document.querySelector<HTMLMetaElement>('meta[name="robots"]')??document.createElement('meta');robots.name='robots';robots.content='noindex,nofollow';if(!robots.isConnected)document.head.append(robots);
+ const referrer=document.createElement('meta');referrer.name='referrer';referrer.content='no-referrer';document.head.append(referrer);
+ document.title='JC Services — règlement privé';
+ void import('./editorial.css').then(()=>root.render(<Suspense fallback={<p>Chargement…</p>}><PaymentPage token={token}/></Suspense>));
 }else{
  // Store-only CSS: keep Manager's private interface independent of the editorial theme.
  void import('./editorial.css').then(()=>root.render(<App/>));
