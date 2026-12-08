@@ -135,7 +135,7 @@ export const ContactSection: React.FC = () => {
                   className="text-sm font-black block"
                   style={{ color: isDarkMode ? '#F9F4E9' : '#101331' }}
                 >
-                  Moyens de règlement proposés
+                  Moyens de règlement à confirmer
                 </strong>
                 <p
                   className="text-xs font-medium"
@@ -160,7 +160,7 @@ export const ContactSection: React.FC = () => {
               }}
             >
               <ShieldCheck className="w-4 h-4 shrink-0" />
-              <span>Confirmez les conditions de votre offre avant règlement.</span>
+              <span>Attendez les instructions de règlement dans WhatsApp. Le numéro de contact n’est pas une instruction de transfert.</span>
             </div>
           </div>
 

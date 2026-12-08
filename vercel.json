@@ -10,7 +10,8 @@
       "validation/manager-v1": false,
       "validation/brand-manager-v1": false,
       "validation/store-release-v1": false,
-      "validation/store-editorial-v1": false
+      "validation/store-editorial-v1": false,
+      "validation/store-whatsapp-payment-v2": false
     }
   },
   "headers": [

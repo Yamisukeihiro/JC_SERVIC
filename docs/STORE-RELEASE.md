@@ -8,3 +8,7 @@
 
 ## Accès équipe
 Lien discret « Espace équipe · JC Manager » dans les pieds de page de la boutique et des pages statiques, vers la prévisualisation Manager protégée. Aucun accès automatique, aucun changement de rôle, aucun paiement sur Store. Le lien est nofollow ; Manager reste noindex. Vercel indique que refonte/jc-services-v2 est actuellement assigné au domaine de production : préparer sur validation/store-editorial-v1, ne pas promouvoir sans autorisation et recette. Ne pas remplacer par un accès de production non autorisé.
+
+## Parcours règlement WhatsApp V2
+
+Choix facultatif du moyen de règlement (aucun prestataire présélectionné), récapitulatif de demande, message transmis manuellement sur le numéro de contact officiel, confirmation du prix final, du destinataire, des frais et du moyen disponible dans WhatsApp. Le numéro de contact n'est pas un numéro de transfert certifié. Aucune promesse de frais ou de délai. Le propriétaire vérifie le paiement réel avant livraison dans Manager. Pas de passerelle, de QR de paiement, de collecte de carte, de commande ferme ou de justificatif sur Store. Les 26 références et leurs tarifs sont inchangés. Branche de validation dérivée de la dernière preview Store, à réconcilier avec la consolidation Manager après CI.
