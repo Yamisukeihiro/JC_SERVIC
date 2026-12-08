@@ -12,6 +12,7 @@ import { OrderSteps } from './components/OrderSteps';
 import { PacksSection } from './components/PacksSection';
 import { FAQSection } from './components/FAQSection';
 import { ContactSection } from './components/ContactSection';
+import { JournalSection } from './components/JournalSection';
 import { Footer } from './components/Footer';
 import { CartDrawer } from './components/CartDrawer';
 import { ServiceDetailModal } from './components/ServiceDetailModal';
@@ -37,6 +38,7 @@ function AppContent() {
         <HeroSection />
         <CatalogueSection />
         <PacksSection />
+        <JournalSection />
         <OrderSteps />
         <FAQSection />
         <ContactSection />

@@ -13,7 +13,9 @@
       "validation/manager-secure-v1": false,
       "validation/store-release-v1": false,
       "validation/store-manager-integration": false,
-      "validation/manager-catalogue-reconciliation": false
+      "validation/manager-catalogue-reconciliation": false,
+      "validation/store-editorial-v1": false,
+      "validation/whatsapp-consolidation": false
     }
   },
   "headers": [

@@ -15,4 +15,8 @@ if(['/manager','/manager/','/manager/index.html'].includes(location.pathname)){
  if(invitation)history.replaceState(history.state,'',location.pathname+location.search);
  window.addEventListener('hashchange',()=>{if(parseInvitation(location.hash))location.reload()});
  root.render(<Suspense fallback={<p>Chargement de JC Manager…</p>}><Manager initialInvite={invitation}/></Suspense>);
-}else root.render(<App/>);
+}else{
+ // Store-only CSS: keep Manager's private interface independent of the editorial theme.
+ void import('./editorial.css').then(()=>root.render(<App/>));
+}
+
