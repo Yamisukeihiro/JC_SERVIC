@@ -1,0 +1,3 @@
+# Manager local sans compte
+
+Accès direct /manager/?local=1 : aucune authentification, aucun appel Supabase, données séparées dans localStorage du navigateur. Clients, ventes, montants déclarés, soldes, échéances, modification/suppression et sauvegarde JSON. Données non chiffrées : appareil personnel verrouillé obligatoire, sauvegarde confidentielle régulière. Aucun partage, aucune synchronisation Store, aucune récupération des justificatifs ni accès Finance distant. L'accès synchronisé /manager/ reste protégé par le propriétaire unique et ses données ne sont pas modifiées. Aucune suppression du compte technique lié aux comptes de réception. Mode local explicitement sélectionné pour ne pas mélanger les deux registres.

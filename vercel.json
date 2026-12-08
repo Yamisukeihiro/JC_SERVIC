@@ -21,7 +21,8 @@
       "validation/finance-costs-v1": false,
       "validation/automation-v1": false,
       "validation/consolidated-v2": false,
-      "validation/store-whatsapp-payment-v2": false
+      "validation/store-whatsapp-payment-v2": false,
+      "validation/manager-local-v1": false
     }
   },
   "headers": [
