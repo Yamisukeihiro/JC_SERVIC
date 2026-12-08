@@ -47,3 +47,6 @@ Ajout du parcours de demande par e-mail avec réponse générique, traitement du
 
 ## Flux de vente V2
 Les requêtes de listes sont limitées au module actif ; recherche indépendante des commandes confirmées par nom de client, sélection des articles livrés par offre et unités restantes, solde vérifié avant saisie d'un paiement, passage direct de la fiche commande au règlement. Les sélecteurs sont plafonnés à 50 résultats et filtrables, les écritures utilisent toujours les RPC contrôlés. Pas de modification de schéma, prix ni production. Le renouvellement lié et l'idempotence globale des créations restent à développer ; recette navigateur complète nécessaire.
+
+## Flux V2 — renouvellement et espace catalogue
+Préparation d'une nouvelle commande à partir d'un abonnement existant, client/offre/formule préremplis à partir de relations Supabase vérifiées, refus de soumettre une formule inactive/indisponible, sans mutation ni prolongation automatique de l'abonnement. Le lien persistant et l'idempotence du renouvellement restent à développer ; l'interface le précise. Catalogue séparé en trois vues (actif, préparer tarifs, versions privées), accès owner pour les deux dernières. Aucun changement de schéma ni des tarifs. Tests unitaires du préremplissage ajoutés ; recette navigateur à confirmer.
