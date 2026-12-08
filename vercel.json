@@ -15,7 +15,8 @@
       "validation/store-manager-integration": false,
       "validation/manager-catalogue-reconciliation": false,
       "validation/store-editorial-v1": false,
-      "validation/whatsapp-consolidation": false
+      "validation/whatsapp-consolidation": false,
+      "validation/finance-export-v1": false
     }
   },
   "headers": [
