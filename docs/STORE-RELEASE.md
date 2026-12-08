@@ -5,3 +5,6 @@
 - Vidéo publicitaire : reportée, explicitement non bloquante sur décision du propriétaire. Ne pas intégrer dans cette version. Ne pas utiliser de fausse photo d'accessoire.
 - Avant fusion main : vérifier les tests métier, Chromium, audit npm, SEO, rendu mobile/desktop et thème sombre, lien WhatsApp, revue des actifs et conditions commerciales. Vérifier la conformité du forfait Vercel à l'exploitation commerciale et la séparation dev/prod. Aucune intégration de paiement ou synchronisation de stock n'est activée dans cette version.
 - La branche validation/store-release-v1 ne déploie pas automatiquement. Après réussite CI, promouvoir vers refonte/jc-services-v2 ; ne pas fusionner main avant validation commerciale et visuelle. Réconcilier ensuite avec Manager sans écraser les migrations et le code Auth.
+
+## Accès équipe
+Lien discret « Espace équipe · JC Manager » dans les pieds de page de la boutique et des pages statiques, vers la prévisualisation Manager protégée. Aucun accès automatique, aucun changement de rôle, aucun paiement sur Store. Le lien est nofollow ; Manager reste noindex. Vercel indique que refonte/jc-services-v2 est actuellement assigné au domaine de production : préparer sur validation/store-editorial-v1, ne pas promouvoir sans autorisation et recette. Ne pas remplacer par un accès de production non autorisé.
