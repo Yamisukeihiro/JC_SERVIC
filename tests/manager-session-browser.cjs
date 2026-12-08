@@ -48,6 +48,7 @@ module.exports = async function checkBrowser({email,password,localOrigin,inviteE
     await page.getByRole('button',{name:'Catalogue',exact:true}).click();
     await page.getByText('Netflix Premium UHD 4K',{exact:true}).waitFor();
     await page.getByText('Catalogue et tarifs concordants.',{exact:true}).waitFor();
+    await page.getByText(/^Instantané Store vérifié : [0-9a-f]{12}$/).waitFor();
     await page.getByLabel('Rechercher une référence').fill('Netflix');
     await page.locator('.manager-catalogue-detail').first().waitFor();
     assert.equal(await page.locator('.manager-catalogue-detail').count(),2);

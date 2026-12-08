@@ -1,4 +1,5 @@
 import {mkdirSync,writeFileSync} from 'node:fs';
+import {createPublicCatalogue} from '../src/domain/publicCatalogue.ts';
 import {join} from 'node:path';
 import {SERVICES_DATA,formatFCFA} from '../src/data/services.ts';
 import {guides,guidePath} from '../src/data/guides.ts';
@@ -38,4 +39,5 @@ for (const guide of guides) {
 }
 
 writeFileSync('dist/sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+[BUSINESS.siteUrl,...links].map(x=>'<url><loc>'+esc(x)+'</loc></url>').join('')+'</urlset>\n');
+writeFileSync('dist/catalogue-version.json',JSON.stringify(await createPublicCatalogue())+'\n');
 console.log('JC Store : '+links.length+' pages statiques générées.');
