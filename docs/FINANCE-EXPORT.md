@@ -1,0 +1,9 @@
+# JC Finance — journal étendu et ventilation V2
+
+Le journal garde 30 lignes par écran, mais le téléchargement complet couvre jusqu'à 3 000 écritures sur la période choisie (366 jours maximum). Au-delà, sélectionner une période plus courte. Il effectue deux lectures paginées bornées du RPC propriétaire existant et compare chaque ligne, le nombre d'écritures et les agrégats. Les doublons, erreurs, changements observables ou sommes incohérentes bloquent l'export. Ce mécanisme ne constitue pas un instantané PostgreSQL transactionnel : une modification suivie d'un retour au même état entre les lectures peut passer inaperçue. Un RPC d'instantané dédié sera préférable pour de grands volumes.
+
+La synthèse CSV est distincte. Le journal conserve les neutralisations. Le nouveau rapport de ventilation présente fournisseurs, hébergement, communication, marketing et autres, uniquement les dépenses réglées non neutralisées, avec totaux et nombre de lignes. L'export déclenche aussi un affichage de cette ventilation dans Manager. Les fichiers restent locaux et privés. L'accès propriétaire est revérifié avant téléchargement.
+
+Les coûts fournisseurs ne sont pas encore affectés aux lignes de commande. Une marge réelle exige une future allocation privée, vérifiée et historisée des dépenses fournisseurs aux ventes, le traitement des corrections et une couverture complète des coûts. Ne pas soustraire arbitrairement les dépenses d'une période des ventes de la même période pour appeler cela une marge. Aucun coût fictif, aucun paiement ni modification de schéma dans ce lot.
+
+CI : tests de 73 écritures, couverture, doublons, variations à total constant, plafond, période vide, neutralisations, ventilation et téléchargement Chromium. Les exports massifs peuvent générer jusqu'à 200 lectures de pages ; une migration dédiée est à étudier pour optimiser cela.
