@@ -18,7 +18,7 @@ if(['/manager','/manager/','/manager/index.html'].includes(location.pathname)){
  root.render(<Suspense fallback={<p>Chargement de JC Manager…</p>}><Manager initialInvite={invitation}/></Suspense>);
 }else if(new URLSearchParams(location.search).get('paiement')==='1'){
  const token=location.hash.slice(1);
- history.replaceState(history.state,'',location.pathname+location.search);
+ // Keep the capability in the URL fragment so a mobile customer can return after transfer.
  const robots=document.querySelector<HTMLMetaElement>('meta[name="robots"]')??document.createElement('meta');robots.name='robots';robots.content='noindex,nofollow';if(!robots.isConnected)document.head.append(robots);
  const referrer=document.createElement('meta');referrer.name='referrer';referrer.content='no-referrer';document.head.append(referrer);
  document.title='JC Services — règlement privé';

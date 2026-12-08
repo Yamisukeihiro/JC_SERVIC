@@ -5,15 +5,16 @@ import {ManagerDashboard,type DashboardState} from './ManagerDashboard';
 import {ManagerOperations,type ManagerModule} from './ManagerOperations';
 import type {StaffRole} from './dashboard';
 import {ManagerAudit} from './ManagerAudit';
+import {ManagerPaymentLinks} from './ManagerPaymentLinks';
 import {ManagerFinance} from './ManagerFinance';
 import type {RenewalPrefill} from './renewal';
-type View='overview'|ManagerModule|'activity'|'settings'|'finance';
-const modules=[{id:'overview',label:"Vue d'ensemble",icon:LayoutDashboard},{id:'clients',label:'Clients',icon:Users},{id:'commandes',label:'Commandes',icon:ShoppingBag},{id:'paiements',label:'Règlements',icon:Wallet},{id:'abonnements',label:'Abonnements',icon:CalendarClock},{id:'catalogue',label:'Catalogue',icon:Library},{id:'finance',label:'Finance',icon:Wallet},{id:'activity',label:'Activité',icon:History},{id:'settings',label:'Paramètres',icon:Settings}] as const;
+type View='overview'|ManagerModule|'activity'|'settings'|'finance'|'direct-payments';
+const modules=[{id:'overview',label:"Vue d'ensemble",icon:LayoutDashboard},{id:'clients',label:'Clients',icon:Users},{id:'commandes',label:'Commandes',icon:ShoppingBag},{id:'paiements',label:'Règlements',icon:Wallet},{id:'abonnements',label:'Abonnements',icon:CalendarClock},{id:'catalogue',label:'Catalogue',icon:Library},{id:'direct-payments',label:'Justificatifs',icon:Wallet},{id:'finance',label:'Finance',icon:Wallet},{id:'activity',label:'Activité',icon:History},{id:'settings',label:'Paramètres',icon:Settings}] as const;
 export function ManagerWorkspace({client,role,dashboard,busy,onRefresh,onSignOut,error}:{client:SupabaseClient;role:StaffRole;dashboard:DashboardState;busy:boolean;onRefresh:()=>void;onSignOut:()=>void;error:string}){
  const [view,setView]=useState<View>('overview');
  const [prefillOrder,setPrefillOrder]=useState<string|undefined>(undefined);
  const [prefillRenewal,setPrefillRenewal]=useState<RenewalPrefill|undefined>(undefined);
- const visible=modules.filter(m=>(m.id!=='activity'&&m.id!=='finance')||role==='owner');
+ const visible=modules.filter(m=>(m.id!=='activity'&&m.id!=='finance'&&m.id!=='direct-payments')||role==='owner');
  const current=visible.find(m=>m.id===view)??visible[0];
  const navigate=(v:View)=>{setPrefillOrder(undefined);setPrefillRenewal(undefined);setView(v);window.scrollTo({top:0,behavior:'instant'})};
  const metrics=dashboard.kind==='ready'?dashboard.aggregate:null;
@@ -29,8 +30,9 @@ export function ManagerWorkspace({client,role,dashboard,busy,onRefresh,onSignOut
  {error&&<p role="alert" className="manager-message">{error}</p>}
  {view==='overview'&&<>{metrics&&<section className="manager-priorities"><h2>À traiter</h2><div>{[{label:'Commandes à traiter',value:metrics.pendingCount,view:'commandes'},{label:'Solde à recouvrer',value:metrics.outstandingConfirmed.toLocaleString('fr-FR')+' FCFA',view:'paiements'},{label:'Échéances sous 7 jours',value:metrics.dueWithin7Days,view:'abonnements'}].map(t=><button key={t.view} type="button" onClick={()=>navigate(t.view as View)}><span>{t.label}</span><strong>{t.value}</strong><ArrowUpRight size={17}/></button>)}</div></section>}<ManagerDashboard state={dashboard} onRefresh={onRefresh} busy={busy} embedded/><section className="manager-shortcuts" aria-label="Actions rapides"><h2>Actions rapides</h2><p className="manager-footnote">Recevez la demande sur WhatsApp, enregistrez la vente dans Manager, vérifiez le règlement auprès du prestataire, puis livrez et suivez les échéances.</p><div>{visible.filter(m=>m.id!=='overview'&&m.id!=='settings'&&m.id!=='activity').map(({id,label,icon:Icon})=><button key={id} type="button" onClick={()=>navigate(id)}><Icon size={19}/><span>Ouvrir : {label}</span><ArrowUpRight size={15}/></button>)}</div></section></>}
  {view==='activity'&&role==='owner'&&<ManagerAudit client={client}/>}
+ {view==='direct-payments'&&role==='owner'&&<ManagerPaymentLinks client={client} onChanged={onRefresh}/>}
  {view==='finance'&&role==='owner'&&<ManagerFinance client={client} onDenied={onSignOut}/>}
  {view==='settings'&&<section className="manager-panel manager-settings"><h2>Compte et sécurité</h2><dl><div><dt>Rôle</dt><dd>{role==='owner'?'Propriétaire':'Opérateur'}</dd></div><div><dt>Connexion</dt><dd>E-mail et mot de passe</dd></div><div><dt>Session</dt><dd>Non persistante</dd></div><div><dt>Environnement</dt><dd>Développement</dd></div></dl><p>Ne partagez jamais votre mot de passe ni vos liens d’activation ou de récupération. La gestion des accès est réservée à l’administrateur Supabase.</p><button type="button" disabled={busy} onClick={onSignOut}>Fermer ma session</button></section>}
- {view!=='overview'&&view!=='activity'&&view!=='settings'&&view!=='finance'&&<div className="manager-module-body"><ManagerOperations key={view} client={client} role={role} tab={view} prefillOrder={prefillOrder} prefillRenewal={prefillRenewal} onRenewal={r=>{setPrefillRenewal(r);setPrefillOrder(undefined);setView('commandes');window.scrollTo({top:0,behavior:'instant'})}} onOpenPayment={id=>{setPrefillOrder(id);setView('paiements');window.scrollTo({top:0,behavior:'instant'})}} onChanged={onRefresh} onDenied={onSignOut}/></div>}
+ {view!=='overview'&&view!=='activity'&&view!=='settings'&&view!=='finance'&&view!=='direct-payments'&&<div className="manager-module-body"><ManagerOperations key={view} client={client} role={role} tab={view} prefillOrder={prefillOrder} prefillRenewal={prefillRenewal} onRenewal={r=>{setPrefillRenewal(r);setPrefillOrder(undefined);setView('commandes');window.scrollTo({top:0,behavior:'instant'})}} onOpenPayment={id=>{setPrefillOrder(id);setView('paiements');window.scrollTo({top:0,behavior:'instant'})}} onChanged={onRefresh} onDenied={onSignOut}/></div>}
  </main></div>;
 }

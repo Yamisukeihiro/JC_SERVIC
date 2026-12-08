@@ -1,22 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {validCheckoutUrl,isPaymentToken,parsePaymentStatus,encodeProof} from '../src/domain/paymentLink.ts';
-test('strict hosted URL and token checks',()=>{
- assert.ok(validCheckoutUrl('https://app.paydunya.com/sandbox-checkout/invoice/test_CI'));
- assert.ok(validCheckoutUrl('https://checkout.yengapay.com/123/test_CI'));
- for(const url of ['http://app.paydunya.com/checkout/invoice/x','https://app.paydunya.com.evil.test/checkout/invoice/x','https://app.paydunya.com@evil.test/checkout/invoice/x','https://app.paydunya.com/checkout/invoice/x?redirect=evil','javascript:alert(1)'])assert.equal(validCheckoutUrl(url),false);
- assert.ok(isPaymentToken('a'.repeat(64)));assert.ok(!isPaymentToken('a'.repeat(63)));
-});
-test('status hides checkout after proof and rejects arbitrary URLs',()=>{
- const status={amount:3000,currency:'XOF',reference:'12345678',expiresAt:'2026-12-08T12:00:00Z',proofSubmitted:false,checkoutUrl:'https://app.paydunya.com/sandbox-checkout/invoice/test_CI'};
- assert.deepEqual(parsePaymentStatus(status),status);
- assert.throws(()=>parsePaymentStatus({...status,proofSubmitted:true}));
- assert.throws(()=>parsePaymentStatus({...status,checkoutUrl:'https://evil.test'}));
- assert.equal(parsePaymentStatus({...status,proofSubmitted:true,checkoutUrl:null}).proofSubmitted,true);
-});
-test('image only, bounded upload',async()=>{
- const png=new File([Uint8Array.from([137,80,78,71,13,10,26,10])],'ci.png',{type:'image/png'});
- assert.equal((await encodeProof(png)).base64,'iVBORw0KGgo=');
- await assert.rejects(()=>encodeProof(new File(['<script>evil</script>'],'ci.png',{type:'image/png'})));
- await assert.rejects(()=>encodeProof(new File([new Uint8Array(524289)],'big.png',{type:'image/png'})));
-});
+import {isPhone,isDirectMethod,isPaymentToken,parsePaymentStatus,directMessage,encodeProof} from '../src/domain/paymentLink.ts';
+const status={id:'00000000-0000-4000-8000-000000000001',amount:3000,currency:'XOF',method:'orange',recipient:'+22670000014',holder:'CI fictif',expiresAt:'2026-12-08T12:00:00Z',proofSubmitted:false,verified:false,canPay:true};
+test('instructions strictes, téléphone confirmé, aucun prestataire',()=>{assert.deepEqual(parsePaymentStatus(status),status);assert.ok(isPhone(status.recipient));assert.ok(!isPhone('22670000014'));assert.ok(!isDirectMethod('card'));assert.ok(isPaymentToken('a'.repeat(64)));assert.throws(()=>parsePaymentStatus({...status,recipient:null}));assert.throws(()=>parsePaymentStatus({...status,verified:true}));});
+test('justificatif et suivi WhatsApp sans secret ni numéro de réception',()=>{const s=parsePaymentStatus({...status,proofSubmitted:true,canPay:false,recipient:null,holder:null});assert.match(directMessage(s),/justificatif déposé/);assert.ok(!directMessage(s).includes(status.recipient));assert.throws(()=>parsePaymentStatus({...s,recipient:status.recipient}));});
+test('image bornée',async()=>{const png=new File([Uint8Array.from([137,80,78,71,13,10,26,10])],'ci.png',{type:'image/png'});assert.equal((await encodeProof(png)).base64,'iVBORw0KGgo=');await assert.rejects(()=>encodeProof(new File(['<script>evil</script>'],'ci.png',{type:'image/png'})));await assert.rejects(()=>encodeProof(new File([new Uint8Array(524289)],'big.png',{type:'image/png'})));});

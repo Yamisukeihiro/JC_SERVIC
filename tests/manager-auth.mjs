@@ -106,19 +106,26 @@ assert.equal(success(await owner.from('jc_subscriptions').select('expires_on').e
 assert.equal(success(await owner.rpc('jc_dashboard')).receivedAllTime, 8550);
 assert.deepEqual(success(await operator.from('jc_audit').select('id')), []);
 assert.ok(success(await owner.from('jc_audit').select('id')).length >= 6);
-const proofCustomer=success(await owner.rpc('jc_create_customer',{p_name:'Payment proof CI',p_phone:'+22670000015'}));
-const proofOrder=success(await owner.rpc('jc_create_order',{p_customer:proofCustomer,p_items:[{product_id:'netflix',duration:'1 mois',quantity:1}]}));
-success(await owner.rpc('jc_set_order_status',{p_order:proofOrder,p_status:'confirmed'}));
-const linkArgs={p_order:proofOrder,p_url:'https://app.paydunya.com/sandbox-checkout/invoice/test_CI',p_expected_amount:3000};
-let issued;
-for(let attempt=0;attempt<10;attempt++){const q=await owner.rpc('jc_issue_payment_link',linkArgs);if(!q.error){issued=q.data;break}if(q.error.code!=='PGRST202')throw Error(q.error.message);await new Promise(resolve=>setTimeout(resolve,500))}
-assert.match(issued.token,/^[0-9a-f]{64}$/);
-assert.equal(success(await visitor.rpc('jc_payment_link_status',{p_token:issued.token})).amount,3000);
-const proofId=success(await visitor.rpc('jc_submit_payment_proof',{p_token:issued.token,p_reference:'CI-PROOF',p_mime:'image/png',p_base64:'iVBORw0KGgo='}));
-assert.equal(success(await owner.rpc('jc_list_payment_proofs',{p_order:proofOrder}))[0].id,proofId);
+sql("update public.jc_products set availability='available' where id='netflix'");
+let configured=false;
+for(let attempt=0;attempt<10;attempt++){const q=await owner.rpc('jc_set_direct_account',{p_method:'orange',p_recipient:'+22670000014',p_holder:'Compte CI fictif',p_enabled:true});if(!q.error){configured=true;break}if(q.error.code!=='PGRST202')throw Error(q.error.message);await new Promise(resolve=>setTimeout(resolve,500))}
+assert.ok(configured);
+const token=randomUUID().replaceAll('-','')+randomUUID().replaceAll('-','');
+const directArgs={p_token:token,p_method:'orange',p_name:'Direct CI',p_phone:'+22670000015',p_items:[{product_id:'netflix',duration:'1 mois',quantity:1}],p_expected_amount:3000};
+assert.ok((await visitor.rpc('jc_start_direct_payment',{...directArgs,p_expected_amount:1})).error);
+const req=success(await visitor.rpc('jc_start_direct_payment',directArgs));
+assert.equal(success(await visitor.rpc('jc_payment_link_status',{p_token:token})).id,req);
+assert.equal(success(await visitor.rpc('jc_payment_link_status',{p_token:token})).recipient,'+22670000014');
+const proofId=success(await visitor.rpc('jc_submit_payment_proof',{p_token:token,p_reference:'CI-DIRECT-'+randomUUID(),p_mime:'image/png',p_base64:'iVBORw0KGgo='}));
 assert.ok((await operator.rpc('jc_download_payment_proof',{p_id:proofId})).error);
 assert.ok((await visitor.rpc('jc_download_payment_proof',{p_id:proofId})).error);
-assert.equal(success(await owner.from('jc_payments').select('id').eq('order_id',proofOrder)).length,0);
+const row=success(await owner.rpc('jc_list_direct_requests',{p_offset:0})).rows.find(x=>x.id===proofId);
+assert.equal(row.orderId,null);
+assert.ok((await operator.rpc('jc_accept_direct_payment',{p_id:proofId,p_verified_reference:row.reference})).error);
+const directOrder=success(await owner.rpc('jc_accept_direct_payment',{p_id:proofId,p_verified_reference:row.reference}));
+assert.equal(success(await owner.rpc('jc_accept_direct_payment',{p_id:proofId,p_verified_reference:row.reference})),directOrder);
+assert.equal(success(await owner.from('jc_payments').select('id').eq('order_id',directOrder)).length,1);
+sql("update public.jc_products set availability='unknown' where id='netflix'");
 const financeDate=new Date().toISOString().slice(0,10);
 const financeRange={p_from:financeDate,p_to:financeDate,p_offset:0};
 const expense={p_request:randomUUID(),p_amount:2500,p_category:'supplier',p_paid_on:financeDate,p_description:'Fournisseur CI',p_reference:'CI-'+randomUUID()};
