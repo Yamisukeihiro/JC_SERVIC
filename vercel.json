@@ -63,6 +63,15 @@
           "value": "no-store"
         }
       ]
+    },
+    {
+      "source": "/manager/local/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
     }
   ],
   "rewrites": [
@@ -73,6 +82,10 @@
     {
       "source": "/manager/",
       "destination": "/manager/index.html"
+    },
+    {
+      "source": "/manager/local",
+      "destination": "/manager/local/index.html"
     }
   ]
 }

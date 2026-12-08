@@ -4,7 +4,6 @@ import App from './App.tsx';
 import './index.css';
 import {parseInvitation} from './manager/invitation';
 const PaymentPage=lazy(()=>import('./components/PaymentPage'));
-const LocalManager=lazy(()=>import('./manager/LocalManager'));
 const Manager=lazy(()=>import('./manager/ManagerApp'));
 const root=createRoot(document.getElementById('root')!);
 if(['/manager','/manager/','/manager/index.html'].includes(location.pathname)){
@@ -16,7 +15,8 @@ if(['/manager','/manager/','/manager/index.html'].includes(location.pathname)){
  const invitation=parseInvitation(location.hash);
  if(invitation)history.replaceState(history.state,'',location.pathname+location.search);
  window.addEventListener('hashchange',()=>{if(parseInvitation(location.hash))location.reload()});
- root.render(<Suspense fallback={<p>Chargement de JC Manager…</p>}>{!invitation&&new URLSearchParams(location.search).get('local')==='1'?<LocalManager/>:<Manager initialInvite={invitation}/>}</Suspense>);
+ if(!invitation&&new URLSearchParams(location.search).get('local')==='1')location.replace('/manager/local/');
+ else root.render(<Suspense fallback={<p>Chargement de JC Manager…</p>}><Manager initialInvite={invitation}/></Suspense>);
 }else if(new URLSearchParams(location.search).get('paiement')==='1'){
  const token=location.hash.slice(1);
  // Keep the capability in the URL fragment so a mobile customer can return after transfer.

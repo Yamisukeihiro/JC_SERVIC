@@ -18,3 +18,16 @@ export function parseLocal(v:unknown):LocalData{
 export function localTotals(d:LocalData,today:string){
  return {clients:d.clients.length,sales:d.sales.length,received:d.sales.reduce((n,s)=>n+s.paid,0),remaining:d.sales.reduce((n,s)=>n+s.amount-s.paid,0),due:d.sales.filter(s=>s.due!==''&&s.due<=today).length};
 }
+
+export type DueStatus='expired'|'due'|'active'|'none';
+export function dueStatus(due:string,today:string):DueStatus{
+ if(!due)return 'none';
+ if(due<today)return 'expired';
+ const end=new Date(today+'T00:00:00Z');end.setUTCDate(end.getUTCDate()+7);
+ return due<=end.toISOString().slice(0,10)?'due':'active';
+}
+export function nextMonth(due:string,months:number):string{
+ if(!date(due)||!due||!Number.isInteger(months)||months<1||months>24)throw Error('Invalid date');
+ const d=new Date(due+'T00:00:00Z'),day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+months);
+ const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,last));return d.toISOString().slice(0,10);
+}

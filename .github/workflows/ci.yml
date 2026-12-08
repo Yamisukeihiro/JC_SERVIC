@@ -30,6 +30,7 @@ jobs:
           node tests/store-release-browser.cjs
           node tests/store-final-browser.cjs
           node tests/manager-browser.cjs
+          node tests/manager-local-browser.cjs
       - name: Manager configure — test de connexion refusée sans réseau réel
         env:
           NODE_PATH: ${{ runner.temp }}/jc-browser/node_modules
