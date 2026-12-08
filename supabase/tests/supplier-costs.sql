@@ -1,0 +1,51 @@
+-- Supplier-cost proposal: all records and schema are rolled back with this fixture.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+select set_config('request.jwt.claims','{"aal":"aal1"}',true);
+do $$declare e uuid:=gen_random_uuid(); e2 uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); q uuid:=gen_random_uuid(); c uuid; o uuid; i uuid; j uuid; d date:=(now() at time zone 'UTC')::date; report jsonb; old_evidence jsonb;begin
+ select id into i from public.jc_order_items where order_id=current_setting('jc.test.order')::uuid;
+ c:=public.jc_create_customer('Fournisseur CI','+22670000011');
+ o:=public.jc_create_order(c,'[{"product_id":"netflix","duration":"1 mois","quantity":1}]');
+ select id into j from public.jc_order_items where order_id=o;
+ perform public.jc_record_expense(e,2500,'supplier',d,'Facture CI','CI-COST-1');
+ perform public.jc_record_expense(e2,100,'other',d,'Autre CI','CI-COST-2');
+ begin perform public.jc_allocate_supplier_cost(gen_random_uuid(),e,j,0,100,'Non livré');raise exception 'Pending item accepted';exception when raise_exception then if sqlerrm<>'Only fulfilled items' then raise;end if;end;
+ perform public.jc_set_order_status(o,'confirmed');
+ perform public.jc_record_payment(o,3000,'cash','CI-COST-PAY');
+ perform public.jc_set_order_status(o,'fulfilled');
+ report:=public.jc_supplier_cost_report(i);
+ if (report->>'complete')::boolean or report->'grossMargin'<>'null'::jsonb then raise exception 'Missing cost presented as margin';end if;
+ begin perform public.jc_allocate_supplier_cost(gen_random_uuid(),e2,i,0,100,'Autre');raise exception 'Non-supplier accepted';exception when raise_exception then if sqlerrm<>'Invalid supplier expense' then raise;end if;end;
+ if public.jc_allocate_supplier_cost(a,e,i,0,2000,'Facture répartie')<>a or public.jc_allocate_supplier_cost(a,e,i,0,2000,'Facture répartie')<>a then raise exception 'Allocation replay';end if;
+ begin perform public.jc_allocate_supplier_cost(gen_random_uuid(),e,j,0,501,'Dépassement');raise exception 'Double counted supplier cost';exception when raise_exception then if sqlerrm<>'Expense allocation exceeds paid amount' then raise;end if;end;
+ perform public.jc_allocate_supplier_cost(gen_random_uuid(),e,j,0,500,'Part restante');
+ report:=public.jc_supplier_cost_report(i);old_evidence:=report->'evidence';
+ if (report->>'allocatedCost')::int<>2000 or (report->>'complete')::boolean then raise exception 'Provisional cost';end if;
+ if public.jc_confirm_supplier_cost(q,i,old_evidence,'Coût complet vérifié')<>q or public.jc_confirm_supplier_cost(q,i,old_evidence,'Coût complet vérifié')<>q then raise exception 'Attestation replay';end if;
+ report:=public.jc_supplier_cost_report(i);
+ if not (report->>'complete')::boolean or (report->>'grossMargin')::bigint<>15100 then raise exception 'Confirmed gross margin';end if;
+ perform public.jc_allocate_supplier_cost(gen_random_uuid(),e,i,1,1800,'Correction affectation');
+ if (public.jc_supplier_cost_report(i)->>'complete')::boolean then raise exception 'Correction did not invalidate attestation';end if;
+ begin perform public.jc_confirm_supplier_cost(gen_random_uuid(),i,old_evidence,'Périmé');raise exception 'Stale evidence accepted';exception when serialization_failure then null;end;
+ begin perform public.jc_allocate_supplier_cost(gen_random_uuid(),e,i,1,1900,'Périmé');raise exception 'Stale allocation accepted';exception when serialization_failure then null;end;
+ perform public.jc_confirm_supplier_cost(gen_random_uuid(),i,public.jc_supplier_cost_report(i)->'evidence','Vérifié de nouveau');
+ perform public.jc_void_expense(e,'Facture neutralisée CI');
+ report:=public.jc_supplier_cost_report(i);
+ if (report->>'complete')::boolean or (report->>'invalidAllocations')::int<>1 or report->'grossMargin'<>'null'::jsonb then raise exception 'Void did not invalidate margin';end if;
+ perform public.jc_allocate_supplier_cost(gen_random_uuid(),e,i,2,0,'Retrait affectation');
+ if (public.jc_supplier_cost_report(i)->>'invalidAllocations')::int<>0 then raise exception 'Zero correction';end if;
+ begin perform * from jc_private.supplier_cost_revisions;raise exception 'Private cost table exposed';exception when insufficient_privilege then null;end;
+ perform set_config('jc.test.cost_item',i::text,true);
+end$$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+do $$begin
+ begin perform public.jc_supplier_cost_report(current_setting('jc.test.cost_item')::uuid);raise exception 'Operator margin read';exception when insufficient_privilege then null;end;
+ begin perform public.jc_allocate_supplier_cost(gen_random_uuid(),gen_random_uuid(),current_setting('jc.test.cost_item')::uuid,0,100,'Denied');raise exception 'Operator cost write';exception when insufficient_privilege then null;end;
+ begin perform public.jc_confirm_supplier_cost(gen_random_uuid(),current_setting('jc.test.cost_item')::uuid,'[]','Denied');raise exception 'Operator cost confirmation';exception when insufficient_privilege then null;end;
+end$$;
+reset role;
+set role anon;
+do $$begin
+ begin perform public.jc_supplier_cost_report(current_setting('jc.test.cost_item')::uuid);raise exception 'Anonymous margin read';exception when insufficient_privilege then null;end;
+end$$;
+reset role;

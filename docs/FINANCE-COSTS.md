@@ -1,0 +1,9 @@
+# JC Finance — coûts fournisseurs et marges, proposition V1
+
+Les coûts sont affectés aux lignes de commandes livrées, à partir d'une dépense fournisseur déjà enregistrée et payée. Une facture peut financer plusieurs ventes ; le total affecté ne peut dépasser son montant. Le prix de vente est celui de la ligne historique, jamais le tarif actuel. Les corrections sont des révisions append-only (0 = retrait). Rejeu identique, conflits de révision et contrôle du propriétaire sont traités côté serveur.
+
+Le rapport d'une ligne distingue le coût affecté et la marge brute confirmée. Tant que le propriétaire n'atteste pas avoir rattaché tous les coûts directs, aucune marge n'est calculée. Une nouvelle révision ou la neutralisation d'une dépense source invalide automatiquement l'attestation ; l'historique reste privé. Les ventes à coût réellement nul ne sont pas attestables dans cette V1 conservatrice. La marge brute ne représente pas un bénéfice comptable : frais indirects, remboursements, fiscalité et autres coûts restent à traiter.
+
+Ce fichier SQL est une proposition testée dans une transaction sur la base jetable de la CI via le fixture manager.sql, puis annulée. Il ne se trouve pas dans migrations/ et n'est ni appliqué à Supabase hébergé ni exposé dans Manager. Le CLI Supabase n'est pas disponible dans l'environnement de rédaction ; générer la migration avec le CLI, vérifier l'identité du SQL, réaliser une recette PostgREST réelle, ajouter l'écran propriétaire et un rapport consolidé avant intégration. Aucun coût réel ni commande n'est ajouté.
+
+Les trois opérations sont accessibles uniquement aux propriétaires via les wrappers contrôlés. Teste les refus anonymes/opérateur, vente non livrée, dépense non fournisseur, dépassement, idempotence, conflit, attestation périmée, neutralisation et absence d'accès direct.
