@@ -10,8 +10,15 @@ export const collectionList=[
  {id:'professional',title:'Productivité professionnelle',description:'IA, code et organisation',categories:['ai','office'],ids:['pack-ia']},
 ] as const;
 export type CollectionId=typeof collectionList[number]['id']|'all';
-const families:Record<string,{id:string;title:string}>={chatgpt:{id:'chatgpt',title:'ChatGPT'},claude:{id:'claude',title:'Claude'},snapchat:{id:'snapchat',title:'Snapchat+'},airpods:{id:'airpods',title:'AirPods / écouteurs'}};
-export const familyOf=(s:Service)=>families[s.iconKey]??{id:s.id,title:s.name};
+const families: Record<string, { id: string; title: string; description: string }> = {
+ chatgpt: { id: 'chatgpt', title: 'ChatGPT', description: 'Préparez un exposé, reformulez un message ou explorez une idée avec ChatGPT. Consultez les modalités d’accès de chaque variante.' },
+ claude: { id: 'claude', title: 'Claude', description: 'Avec Claude, passez d’un document à une synthèse ou d’un brouillon à un texte structuré. Comparez les variantes et leurs conditions d’accès.' },
+ snapchat: { id: 'snapchat', title: 'Snapchat+', description: 'Personnalisez votre expérience sur Snapchat. Choisissez la formule mensuelle pour découvrir les options ou la formule annuelle pour un usage régulier.' },
+ airpods: { id: 'airpods', title: 'AirPods / écouteurs', description: 'Comparez les variantes Pro 2 et 4, en versions Standard et Premium, pour vos appels, vos cours ou vos trajets en musique.' },
+};
+export const familyOf = (service: Service) => families[service.iconKey] ?? {
+ id: service.id, title: service.name, description: service.description,
+};
 export const variantLabel=(s:Service)=>s.id==='chatgpt'?'Compte partagé':s.id==='chatgpt-personal'?'Compte personnel':s.id==='claude'?'Compte partagé':s.id==='claude-personal'?'Compte personnel':s.id==='snapchat'?'Mensuel':s.id==='snapchat-annual'?'Annuel':s.name;
 export const variantsFor=(services:Service[],s:Service)=>services.filter(x=>familyOf(x).id===familyOf(s).id);
 export function durationKey(o:DurationOption):DurationFilter {
@@ -19,7 +26,7 @@ export function durationKey(o:DurationOption):DurationFilter {
  if(o.label.startsWith('1 mois'))return '1m';if(o.label.startsWith('3 mois'))return '3m';if(o.label.startsWith('6 mois'))return '6m';if(o.label.startsWith('1 an'))return '1y';if(o.label.startsWith('2 ans'))return '2y';return 'all';
 }
 export interface Match {service:Service;option:DurationOption;price:number}
-export interface StoreGroup {id:string;title:string;matches:Match[];first:Match;variantCount:number}
+export interface StoreGroup {id:string;title:string;description:string;matches:Match[];first:Match;variantCount:number}
 export interface StoreFilters {category:ServiceCategory;collection:CollectionId;query:string;sort:SortOrder;duration:DurationFilter;budget:number|null;favoritesOnly:boolean;favorites:string[]}
 export const defaultFilters:StoreFilters={category:'all',collection:'all',query:'',sort:'default',duration:'all',budget:null,favoritesOnly:false,favorites:[]};
 export function browseStore(services:Service[],filter:StoreFilters):StoreGroup[]{

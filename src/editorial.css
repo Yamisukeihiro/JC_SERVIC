@@ -141,3 +141,5 @@ html { font-family: var(--font-sans); }
 [data-theme="dark"] .edition-primary { background: #dbe7bb; color: #203b30; }
 [data-theme="dark"] .edition-primary:hover { background: #edf4d9; }
 #faq h2, #contact h2 { font-family: var(--edition-serif); font-weight: 400; letter-spacing: -.045em; }
+
+.store-product-variants { margin-bottom: 8px; font-size: 13px; color: var(--text-muted); }

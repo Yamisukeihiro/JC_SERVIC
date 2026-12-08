@@ -2,7 +2,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
 const base='http://127.0.0.1:4174';
 const origin='https://iuhepuyfkplgznrqmxyn.supabase.co';
 (async()=>{const browser=await chromium.launch({headless:true});try{
- for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+ for(const viewport of [320,390,768,1440].map(width=>({width,height:900}))){
   const page=await browser.newPage({viewport});const unexpected=[];const errors=[];let logins=0;
   page.on('pageerror',e=>errors.push(e.message));
   await page.route(origin+'/**',async route=>{

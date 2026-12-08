@@ -68,6 +68,19 @@ module.exports = async function checkBrowser({email,password,localOrigin,inviteE
     await page.getByRole('button',{name:"Vue d'ensemble",exact:true}).click();
     await page.getByRole('heading',{name:"Vue d'ensemble",exact:true}).waitFor();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    for (const width of [320, 390, 768, 1440]) {
+      await page.setViewportSize({width,height:900});
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    }
+    await page.getByRole('button',{name:/Échéances sous 7 jours/}).click();
+    assert.equal(await page.getByLabel('Filtrer la liste').inputValue(),'due');
+    await page.goBack();
+    await page.getByRole('heading',{name:"Vue d'ensemble",exact:true}).waitFor();
+    await page.getByRole('button',{name:/Commandes à traiter/}).click();
+    assert.equal(await page.getByLabel('Filtrer la liste').inputValue(),'open');
+    await page.goBack();
+    await page.getByRole('button',{name:/Solde à recouvrer/}).click();
+    assert.equal(await page.getByLabel('Filtrer la liste').inputValue(),'confirmed');
     const loggedOut=page.waitForResponse(res=>res.url().startsWith(projectOrigin+'/auth/v1/logout') && res.request().method()==='POST');
     await page.getByRole('button',{name:'Se déconnecter'}).click();
     assert.ok((await loggedOut).ok());
