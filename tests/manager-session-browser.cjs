@@ -44,6 +44,7 @@ module.exports = async function checkBrowser({email,password,localOrigin,inviteE
     await page.getByRole('button',{name:'Paramètres',exact:true}).click();
     await page.getByRole('heading',{name:'Compte et sécurité'}).waitFor();
     assert.equal(await page.getByRole('button',{name:'Activité',exact:true}).count(),0);
+    assert.equal(await page.getByRole('button',{name:'Finance',exact:true}).count(),0);
     await page.getByRole('button',{name:'Catalogue',exact:true}).click();
     await page.getByText('Netflix Premium UHD 4K',{exact:true}).waitFor();
     await page.getByText('Catalogue et tarifs concordants.',{exact:true}).waitFor();

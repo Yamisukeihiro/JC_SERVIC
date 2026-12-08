@@ -36,7 +36,7 @@ for (const role of ['owner', 'operator', 'nonstaff']) {
   assert.equal(success(await session.rpc('jc_my_role')),expectedRole);
   assert.equal(success(await session.from('jc_products').select('id')).length,expectedRole?26:0);
   if(!expectedRole)assert.ok((await session.rpc('jc_create_customer',{p_name:'Client CI',p_phone:'+22670000000'})).error);
-  actors[role] = {session, id:user.id};
+  actors[role] = {session, id:user.id, email, password};
 }
 const operator = actors.operator.session;
 const owner = actors.owner.session;
@@ -148,6 +148,8 @@ if (process.env.JC_MANAGER_TEST_BROWSER === '1') {
   const recoveryLanding=new URL(recoveryResponse.headers.get('location'));assert.equal(recoveryLanding.origin,'http://127.0.0.1:4173');assert.equal(recoveryLanding.pathname,'/manager/');assert.equal(new URLSearchParams(recoveryLanding.hash.slice(1)).get('type'),'recovery');
   const recoveryPassword=randomUUID();
   await checkBrowser({email,password,localOrigin:settings.API_URL,inviteEmail,invitePassword,inviteLanding:landing.href,recoveryEmail,recoveryPassword,recoveryLanding:recoveryLanding.href});
+  const {default:checkFinanceBrowser}=await import('./manager-finance-browser.cjs');
+  await checkFinanceBrowser({email:actors.owner.email,password:actors.owner.password,localOrigin:settings.API_URL,reference:'CI-BROWSER-'+randomUUID()});
   const recovered=client(settings.ANON_KEY);success(await recovered.auth.signInWithPassword({email:recoveryEmail,password:recoveryPassword}));assert.equal(success(await recovered.rpc('jc_my_role')),null);
   const invited=client(settings.ANON_KEY);
   success(await invited.auth.signInWithPassword({email:inviteEmail,password:invitePassword}));

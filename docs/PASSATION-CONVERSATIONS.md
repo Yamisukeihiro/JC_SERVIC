@@ -71,3 +71,5 @@ Store lien Manager : CI 48024555792 3/3, branche preview/store-manager-link cré
 
 ## Consolidation Store + Manager
 Fusion explicite des arbres de 361720f (Manager Finance) et 24c368a (Store éditorial et lien), parents conservés. Deux chevauchements résolus : entrée React avec chargement CSS réservé au Store, configuration Vercel conservant les protections Manager et les branches de validation désactivées. Lien interne `/manager/` pour la version combinée ; recette navigateur étendue à la navigation effective et au refus d'accès sans configuration. Branche isolée validation/whatsapp-consolidation, pas de modification des branches sources, ni de promotion publique. La CI complète reste obligatoire avant toute prévisualisation consolidée.
+
+Recette consolidée supplémentaire : contrôle de l'absence de Finance côté opérateur ; propriétaire de test local, saisie d'une dépense vérifiée, total, neutralisation, historique, déconnexion et largeur smartphone/desktop. Aucun accès au projet hébergé.
