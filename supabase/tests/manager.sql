@@ -2,6 +2,8 @@
 begin;
 \ir ../proposals/payment_links.sql
 insert into jc_private.staff(user_id,role) values('00000000-0000-0000-0000-000000000001','owner'),('00000000-0000-0000-0000-000000000002','operator');
+-- Explicitly enable team mode for the legacy role regression suite, in this rolled-back fixture only.
+insert into jc_private.manager_access(singleton,mode,owner_id) values(true,'team',null);
 set role anon;
 do $$begin
  begin perform * from public.jc_customers; raise exception 'Anonymous read allowed'; exception when insufficient_privilege then null; end;
@@ -221,5 +223,6 @@ do $$begin
 end$$;
 reset role;
 \ir payment-links.sql
+\ir manager-single-owner.sql
 rollback;
 select 'Manager SQL checks passed' as result;

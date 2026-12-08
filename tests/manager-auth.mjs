@@ -26,6 +26,8 @@ assert.ok((await visitor.rpc('jc_my_role')).error);
 const signup = await visitor.auth.signUp({email:randomUUID()+'@example.invalid',password:randomUUID()});
 assert.ok(signup.error);
 assert.equal(signup.data.user, null);
+// Legacy role and invitation regression: opt into team mode only in this disposable stack.
+sql("insert into jc_private.manager_access(singleton,mode,owner_id) values(true,'team',null)");
 const actors = {};
 for (const role of ['owner', 'operator', 'nonstaff']) {
   const email = role + '-' + randomUUID() + '@example.invalid';
@@ -183,3 +185,15 @@ if (process.env.JC_MANAGER_TEST_BROWSER === '1') {
   assert.equal(success(await invited.rpc('jc_my_role')),null);
   console.log('Manager sur smartphone : connexion sans second facteur, invitation, récupération, client, catalogue et déconnexion vérifiés.');
 }
+
+// Verify the deployed owner-only policy against actual authenticated sessions.
+sql(`update jc_private.manager_access set mode='owner_only',owner_id='${actors.owner.id}'; update jc_private.staff set enabled=true where user_id='${actors.operator.id}'; insert into jc_private.staff(user_id,role) values('${actors.nonstaff.id}','owner')`);
+assert.equal(success(await owner.rpc('jc_my_role')),'owner');
+assert.equal(success(await operator.rpc('jc_my_role')),null);
+assert.equal(success(await nonstaff.rpc('jc_my_role')),null);
+assert.deepEqual(success(await operator.from('jc_products').select('id')),[]);
+assert.deepEqual(success(await nonstaff.from('jc_orders').select('id')),[]);
+assert.ok((await nonstaff.rpc('jc_direct_accounts')).error);
+assert.ok((await owner.from('manager_access').select('*')).error);
+assert.ok((await operator.rpc('jc_create_customer',{p_name:'Denied',p_phone:'+22670000000'})).error);
+console.log('Propriétaire unique : sessions opérateur et second propriétaire refusées par le serveur.');
