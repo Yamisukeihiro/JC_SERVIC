@@ -1,0 +1,32 @@
+-- Disposable transaction only.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+select set_config('request.jwt.claims','{"aal":"aal1"}',true);
+do $$declare c uuid; o uuid; i uuid; s uuid; rn uuid; d date:=(now() at time zone 'UTC')::date; q jsonb;begin
+ c:=public.jc_create_customer('Priorités CI','+22670000013');
+ o:=public.jc_create_order(c,'[{"product_id":"netflix","duration":"1 mois","quantity":1}]');
+ if not exists(select 1 from jsonb_array_elements(public.jc_automation_queue('pending',0)->'rows') x where x->>'id'=o::text) then raise exception 'Pending absent';end if;
+ perform public.jc_set_order_status(o,'confirmed');
+ perform public.jc_record_payment(o,1000,'cash','CI-AUTO-1');
+ q:=public.jc_automation_queue('balance',0);
+ if not exists(select 1 from jsonb_array_elements(q->'rows') x where x->>'id'=o::text and (x->>'balance')::int=2000) then raise exception 'Balance absent';end if;
+ perform public.jc_record_payment(o,2000,'cash','CI-AUTO-2');
+ if not exists(select 1 from jsonb_array_elements(public.jc_automation_queue('delivery',0)->'rows') x where x->>'id'=o::text) then raise exception 'Delivery absent';end if;
+ perform public.jc_set_order_status(o,'fulfilled');
+ select id into i from public.jc_order_items where order_id=o;
+ s:=public.jc_activate_subscription(i,1,d-28);
+ if not exists(select 1 from jsonb_array_elements(public.jc_automation_queue('renewal',0)->'rows') x where x->>'id'=s::text) then raise exception 'Renewal absent';end if;
+ rn:=public.jc_submit_operation(gen_random_uuid(),'renewal',jsonb_build_object('subscription_id',s));
+ if exists(select 1 from jsonb_array_elements(public.jc_automation_queue('renewal',0)->'rows') x where x->>'id'=s::text) then raise exception 'Duplicate renewal priority';end if;
+ perform public.jc_set_order_status(rn,'cancelled');
+ if not exists(select 1 from jsonb_array_elements(public.jc_automation_queue('renewal',0)->'rows') x where x->>'id'=s::text) then raise exception 'Cancelled renewal should reopen priority';end if;
+ begin perform public.jc_automation_queue('other',0);raise exception 'Invalid kind accepted';exception when raise_exception then if sqlerrm<>'Invalid queue' then raise;end if;end;
+end$$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+do $$begin if public.jc_automation_queue('pending',0)->>'kind'<>'pending' then raise exception 'Operator queue';end if;end$$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
+do $$begin begin perform public.jc_automation_queue('pending',0);raise exception 'Nonstaff queue';exception when insufficient_privilege then null;end;end$$;
+reset role;
+set role anon;
+do $$begin begin perform public.jc_automation_queue('pending',0);raise exception 'Anonymous queue';exception when insufficient_privilege then null;end;end$$;
+reset role;

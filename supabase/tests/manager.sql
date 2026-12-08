@@ -1,5 +1,6 @@
 \set ON_ERROR_STOP on
 begin;
+\ir ../proposals/automation_queue.sql
 insert into jc_private.staff(user_id,role) values('00000000-0000-0000-0000-000000000001','owner'),('00000000-0000-0000-0000-000000000002','operator');
 set role anon;
 do $$begin
@@ -219,5 +220,6 @@ do $$begin
  begin perform public.jc_record_expense(gen_random_uuid(),100,'other',current_date,'Denied','Denied');raise exception 'Operator expense write';exception when insufficient_privilege then null;end;
 end$$;
 reset role;
+\ir automation-queue.sql
 rollback;
 select 'Manager SQL checks passed' as result;

@@ -27,6 +27,11 @@ module.exports = async function checkBrowser({email,password,localOrigin,inviteE
     await page.getByRole('button',{name:'Se connecter'}).click();
     await page.getByRole('heading',{name:"Vue d'ensemble",exact:true}).waitFor();
     assert.equal(await page.getByRole('navigation',{name:'Modules administratifs'}).count(),1);
+    await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:'Priorités',exact:true}).click();
+    await page.getByRole('heading',{name:'Priorités opérationnelles'}).waitFor();
+    await page.getByRole('navigation',{name:'Files de priorités'}).getByRole('button',{name:'Soldes à recouvrer',exact:true}).click();
+    await page.getByText('Aucune priorité dans cette page.',{exact:true}).waitFor();
+    await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:"Vue d'ensemble",exact:true}).click();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     await page.getByRole('button',{name:'Règlements',exact:true}).click();
     await page.getByText('Seul le propriétaire peut enregistrer les règlements.').waitFor();

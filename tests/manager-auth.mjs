@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
 import {createClient} from '@supabase/supabase-js';
 
 const settings = JSON.parse(execFileSync('supabase', ['status', '--output', 'json'], {encoding: 'utf8'}));
@@ -10,6 +11,8 @@ const database = new URL(settings.DB_URL);
 assert.equal(database.hostname, '127.0.0.1');
 assert.equal(database.port, '54322');
 const sql = (query) => execFileSync('psql', [settings.DB_URL, '-v', 'ON_ERROR_STOP=1', '-c', query], {stdio: 'pipe'});
+execFileSync('psql',[settings.DB_URL,'-v','ON_ERROR_STOP=1','-1','-f',fileURLToPath(new URL('../supabase/proposals/automation_queue.sql',import.meta.url))],{stdio:'pipe'});
+sql("notify pgrst, 'reload schema'");
 const client = key => createClient(settings.API_URL, key, {auth: {persistSession: false, autoRefreshToken: false, detectSessionInUrl: false}});
 const admin = client(settings.SERVICE_ROLE_KEY);
 const visitor = client(settings.ANON_KEY);
@@ -103,6 +106,13 @@ assert.equal(success(await owner.from('jc_subscriptions').select('expires_on').e
 assert.equal(success(await owner.rpc('jc_dashboard')).receivedAllTime, 8550);
 assert.deepEqual(success(await operator.from('jc_audit').select('id')), []);
 assert.ok(success(await owner.from('jc_audit').select('id')).length >= 6);
+let priority;
+for(let attempt=0;attempt<10;attempt++){
+ const q=await operator.rpc('jc_automation_queue',{p_kind:'pending',p_offset:0});if(!q.error){priority=q.data;break}if(q.error.code!=='PGRST202')throw Error(q.error.message);await new Promise(resolve=>setTimeout(resolve,500));
+}
+assert.equal(priority?.kind,'pending');
+assert.ok((await visitor.rpc('jc_automation_queue',{p_kind:'pending',p_offset:0})).error);
+assert.ok((await nonstaff.rpc('jc_automation_queue',{p_kind:'pending',p_offset:0})).error);
 const financeDate=new Date().toISOString().slice(0,10);
 const financeRange={p_from:financeDate,p_to:financeDate,p_offset:0};
 const expense={p_request:randomUUID(),p_amount:2500,p_category:'supplier',p_paid_on:financeDate,p_description:'Fournisseur CI',p_reference:'CI-'+randomUUID()};
