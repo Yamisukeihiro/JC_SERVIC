@@ -10,7 +10,7 @@ alter table jc_private.direct_proofs add constraint direct_proof_removal_consist
  (image is not null and removed_at is null and removed_by is null and removal_reason is null)
  or (image is null and removed_at is not null and removed_by is not null and removal_reason is not null)
 );
-create function jc_private.jc_direct_safety_status() returns jsonb
+create or replace function jc_private.jc_direct_safety_status() returns jsonb
 language plpgsql stable security definer set search_path='' as $$
 begin
  if auth.uid() is null or coalesce(jc_private.staff_role(),'')<>'owner' then raise exception 'Access denied' using errcode='42501';end if;
@@ -20,7 +20,7 @@ begin
  'imageBytes',(select coalesce(sum(octet_length(image)),0) from jc_private.direct_proofs),
  'imagesRemoved',(select count(*) from jc_private.direct_proofs where removed_at is not null));
 end $$;
-create function jc_private.jc_pause_direct_checkout() returns void
+create or replace function jc_private.jc_pause_direct_checkout() returns void
 language plpgsql security definer set search_path='' as $$
 declare changed boolean;
 begin
@@ -54,8 +54,8 @@ begin
 end $$;
 revoke all on function jc_private.jc_direct_safety_status(),jc_private.jc_pause_direct_checkout(),jc_private.jc_remove_verified_proof_image(uuid,text,text) from public,anon,authenticated;
 grant execute on function jc_private.jc_direct_safety_status(),jc_private.jc_pause_direct_checkout(),jc_private.jc_remove_verified_proof_image(uuid,text,text) to authenticated;
-create function public.jc_direct_safety_status() returns jsonb language sql stable security invoker set search_path='' as $$select jc_private.jc_direct_safety_status()$$;
-create function public.jc_pause_direct_checkout() returns void language sql security invoker set search_path='' as $$select jc_private.jc_pause_direct_checkout()$$;
+create or replace function public.jc_direct_safety_status() returns jsonb language sql stable security invoker set search_path='' as $$select jc_private.jc_direct_safety_status()$$;
+create or replace function public.jc_pause_direct_checkout() returns void language sql security invoker set search_path='' as $$select jc_private.jc_pause_direct_checkout()$$;
 create function public.jc_remove_verified_proof_image(p_id uuid,p_reference text,p_reason text) returns void language sql security invoker set search_path='' as $$select jc_private.jc_remove_verified_proof_image(p_id,p_reference,p_reason)$$;
 revoke all on function public.jc_direct_safety_status(),public.jc_pause_direct_checkout(),public.jc_remove_verified_proof_image(uuid,text,text) from public,anon,authenticated;
 grant execute on function public.jc_direct_safety_status(),public.jc_pause_direct_checkout(),public.jc_remove_verified_proof_image(uuid,text,text) to authenticated;
