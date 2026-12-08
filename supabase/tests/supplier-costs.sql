@@ -2,7 +2,7 @@
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
 select set_config('request.jwt.claims','{"aal":"aal1"}',true);
-do $$declare e uuid:=gen_random_uuid(); e2 uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); q uuid:=gen_random_uuid(); c uuid; o uuid; i uuid; j uuid; d date:=(now() at time zone 'UTC')::date; report jsonb; old_evidence jsonb;begin
+do $$declare e uuid:=gen_random_uuid(); e2 uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); q uuid:=gen_random_uuid(); c uuid; o uuid; i uuid; j uuid; d date:=(now() at time zone 'UTC')::date; report jsonb; old_evidence jsonb; aggregate_report jsonb;begin
  select id into i from public.jc_order_items where order_id=current_setting('jc.test.order')::uuid;
  c:=public.jc_create_customer('Fournisseur CI','+22670000011');
  o:=public.jc_create_order(c,'[{"product_id":"netflix","duration":"1 mois","quantity":1}]');
@@ -24,8 +24,12 @@ do $$declare e uuid:=gen_random_uuid(); e2 uuid:=gen_random_uuid(); a uuid:=gen_
  if public.jc_confirm_supplier_cost(q,i,old_evidence,'Coût complet vérifié')<>q or public.jc_confirm_supplier_cost(q,i,old_evidence,'Coût complet vérifié')<>q then raise exception 'Attestation replay';end if;
  report:=public.jc_supplier_cost_report(i);
  if not (report->>'complete')::boolean or (report->>'grossMargin')::bigint<>15100 then raise exception 'Confirmed gross margin';end if;
+ aggregate_report:=public.jc_profitability_report(d,d);
+ if (aggregate_report->>'coveredLines')::int<>1 or (aggregate_report->>'coveredRevenue')::bigint<>17100 or (aggregate_report->>'coveredCost')::bigint<>2000 or (aggregate_report->>'coveredMargin')::bigint<>15100 or aggregate_report->'grossMargin'<>'null'::jsonb then raise exception 'Partial profitability report';end if;
  perform public.jc_allocate_supplier_cost(gen_random_uuid(),e,i,1,1800,'Correction affectation');
  if (public.jc_supplier_cost_report(i)->>'complete')::boolean then raise exception 'Correction did not invalidate attestation';end if;
+ aggregate_report:=public.jc_profitability_report(d,d);
+ if (aggregate_report->>'coveredLines')::int<>0 or aggregate_report->'coveredMargin'<>'null'::jsonb then raise exception 'Corrected margin still counted';end if;
  begin perform public.jc_confirm_supplier_cost(gen_random_uuid(),i,old_evidence,'Périmé');raise exception 'Stale evidence accepted';exception when serialization_failure then null;end;
  begin perform public.jc_allocate_supplier_cost(gen_random_uuid(),e,i,1,1900,'Périmé');raise exception 'Stale allocation accepted';exception when serialization_failure then null;end;
  perform public.jc_confirm_supplier_cost(gen_random_uuid(),i,public.jc_supplier_cost_report(i)->'evidence','Vérifié de nouveau');
@@ -39,6 +43,7 @@ do $$declare e uuid:=gen_random_uuid(); e2 uuid:=gen_random_uuid(); a uuid:=gen_
 end$$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
 do $$begin
+ begin perform public.jc_profitability_report(current_date,current_date);raise exception 'Operator profitability read';exception when insufficient_privilege then null;end;
  begin perform public.jc_supplier_cost_report(current_setting('jc.test.cost_item')::uuid);raise exception 'Operator margin read';exception when insufficient_privilege then null;end;
  begin perform public.jc_allocate_supplier_cost(gen_random_uuid(),gen_random_uuid(),current_setting('jc.test.cost_item')::uuid,0,100,'Denied');raise exception 'Operator cost write';exception when insufficient_privilege then null;end;
  begin perform public.jc_confirm_supplier_cost(gen_random_uuid(),current_setting('jc.test.cost_item')::uuid,'[]','Denied');raise exception 'Operator cost confirmation';exception when insufficient_privilege then null;end;
@@ -46,6 +51,7 @@ end$$;
 reset role;
 set role anon;
 do $$begin
+ begin perform public.jc_profitability_report(current_date,current_date);raise exception 'Anonymous profitability read';exception when insufficient_privilege then null;end;
  begin perform public.jc_supplier_cost_report(current_setting('jc.test.cost_item')::uuid);raise exception 'Anonymous margin read';exception when insufficient_privilege then null;end;
 end$$;
 reset role;

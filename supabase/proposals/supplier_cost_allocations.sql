@@ -113,3 +113,37 @@ create function public.jc_supplier_cost_report(p_item uuid) returns jsonb langua
 create function public.jc_confirm_supplier_cost(p_request uuid,p_item uuid,p_expected jsonb,p_reason text) returns uuid language sql security invoker set search_path='' as $$select jc_private.jc_confirm_supplier_cost(p_request,p_item,p_expected,p_reason)$$;
 revoke all on function public.jc_allocate_supplier_cost(uuid,uuid,uuid,integer,integer,text),public.jc_supplier_cost_report(uuid),public.jc_confirm_supplier_cost(uuid,uuid,jsonb,text) from public,anon,authenticated;
 grant execute on function public.jc_allocate_supplier_cost(uuid,uuid,uuid,integer,integer,text),public.jc_supplier_cost_report(uuid),public.jc_confirm_supplier_cost(uuid,uuid,jsonb,text) to authenticated;
+
+-- Cohort by order creation date UTC, fulfilled at query time; not cash accounting.
+-- Single stable read, capped before expensive per-item evidence checks.
+create function jc_private.jc_profitability_report(p_from date,p_to date) returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare answer jsonb; n bigint;
+begin
+ if auth.uid() is null or coalesce(jc_private.staff_role(),'')<>'owner' then raise exception 'Access denied' using errcode='42501';end if;
+ if p_from is null or p_to is null or p_from<'2000-01-01'::date or p_to<p_from or p_to-p_from>365 or p_to>(now() at time zone 'UTC')::date then raise exception 'Invalid finance period';end if;
+ select count(*) into n from (select i.id from public.jc_order_items i join public.jc_orders o on o.id=i.order_id where o.status='fulfilled' and o.created_at>=p_from::timestamp at time zone 'UTC' and o.created_at<(p_to+1)::timestamp at time zone 'UTC' limit 3001) bounded;
+ if n>3000 then raise exception 'Too many sale lines; narrow period';end if;
+ with sale_lines as materialized (
+  select i.id,i.product_id,i.product_name,i.line_total,jc_private.jc_supplier_cost_report(i.id) as report
+  from public.jc_order_items i join public.jc_orders o on o.id=i.order_id
+  where o.status='fulfilled' and o.created_at>=p_from::timestamp at time zone 'UTC' and o.created_at<(p_to+1)::timestamp at time zone 'UTC'
+ ), grouped as (
+  select product_id,min(product_name) as product_name,count(*) as lines,
+   count(*) filter(where (report->>'complete')::boolean) as covered_lines,
+   sum(line_total::bigint) as revenue,
+   coalesce(sum(line_total::bigint) filter(where (report->>'complete')::boolean),0) as covered_revenue,
+   coalesce(sum((report->>'allocatedCost')::bigint) filter(where (report->>'complete')::boolean),0) as covered_cost
+  from sale_lines group by product_id
+ ), totals as (
+  select coalesce(sum(lines),0) as lines,coalesce(sum(covered_lines),0) as covered_lines,coalesce(sum(revenue),0) as revenue,coalesce(sum(covered_revenue),0) as covered_revenue,coalesce(sum(covered_cost),0) as covered_cost from grouped
+ )
+ select jsonb_build_object('from',p_from,'to',p_to,'basis','created_utc_fulfilled_now','currency','XOF','lines',t.lines,'coveredLines',t.covered_lines,'revenue',t.revenue,'coveredRevenue',t.covered_revenue,'coveredCost',t.covered_cost,'coveredMargin',case when t.covered_lines>0 then t.covered_revenue-t.covered_cost else null end,'grossMargin',case when t.lines>0 and t.lines=t.covered_lines then t.covered_revenue-t.covered_cost else null end,
+ 'products',coalesce((select jsonb_agg(jsonb_build_object('productId',g.product_id,'productName',g.product_name,'lines',g.lines,'coveredLines',g.covered_lines,'revenue',g.revenue,'coveredRevenue',g.covered_revenue,'coveredCost',g.covered_cost,'coveredMargin',case when g.covered_lines>0 then g.covered_revenue-g.covered_cost else null end,'grossMargin',case when g.lines=g.covered_lines then g.covered_revenue-g.covered_cost else null end) order by g.product_id) from grouped g),'[]'::jsonb)) into answer from totals t;
+ return answer;
+end $$;
+revoke all on function jc_private.jc_profitability_report(date,date) from public,anon,authenticated;
+grant execute on function jc_private.jc_profitability_report(date,date) to authenticated;
+create function public.jc_profitability_report(p_from date,p_to date) returns jsonb language sql stable security invoker set search_path='' as $$select jc_private.jc_profitability_report(p_from,p_to)$$;
+revoke all on function public.jc_profitability_report(date,date) from public,anon,authenticated;
+grant execute on function public.jc_profitability_report(date,date) to authenticated;
