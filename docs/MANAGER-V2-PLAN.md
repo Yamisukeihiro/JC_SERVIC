@@ -48,3 +48,6 @@ Vérifier les quatre jobs CI de b2e9395, corriger tout échec puis déployer la 
 
 ## Révision de la décision d'accès — 8 décembre 2026
 Demande explicite du propriétaire : supprimer la double authentification. Cette décision remplace les exigences MFA/AAL2 des sections précédentes : connexion e-mail/mot de passe et compte staff activé, AAL1 ou AAL2 non anonyme, invitation et récupération conservées, pas d'inscription publique. La sécurité des rôles, RLS, restrictions de production et protections Vercel restent inchangées. Tester les refus et la révocation avec une session AAL1. Mot de passe unique et robuste recommandé.
+
+## Recentrage du périmètre — ventes via WhatsApp
+Voir `ARCHITECTURE-WHATSAPP.md`. Le canal WhatsApp est central, le règlement reste vérifié chez le prestataire. Manager concentre CRM, ventes, finance et suivi ; portail client facultatif différé. Aucun checkout bancaire intégré, aucun envoi automatique prévu dans la recette V2.
