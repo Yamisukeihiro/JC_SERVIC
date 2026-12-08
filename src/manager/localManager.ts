@@ -34,3 +34,17 @@ export function nextMonth(due:string,months:number):string{
 }
 
 export function currentSubscriptions(d:LocalData){const renewed=new Set(d.sales.map(s=>s.renewalOf).filter(Boolean));return d.sales.filter(s=>s.due&&!renewed.has(s.id)).sort((a,b)=>a.due.localeCompare(b.due));}
+
+/** Local reminders never contain client names, phone numbers or credentials. */
+export function subscriptionCalendar(s:LocalSale,stamp=new Date()):string{
+ if(!id(s.id)||!s.due||!date(s.due)||!Number.isFinite(stamp.getTime()))throw Error('Échéance invalide');
+ const next=new Date(s.due+'T00:00:00Z');next.setUTCDate(next.getUTCDate()+1);
+ const end=next.toISOString().slice(0,10).replaceAll('-','');
+ const start=s.due.replaceAll('-','');
+ return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//JC Services//JC Manager//FR','CALSCALE:GREGORIAN','BEGIN:VEVENT','UID:jc-'+s.id+'@jc-manager.local','DTSTAMP:'+stamp.toISOString().replace(/[-:]|\.\d{3}/g,''),'DTSTART;VALUE=DATE:'+start,'DTEND;VALUE=DATE:'+end,'SUMMARY:JC Manager - Renouvellement '+s.id.slice(0,8),'DESCRIPTION:Consultez JC Manager sur votre appareil.','BEGIN:VALARM','TRIGGER:-P3D','ACTION:DISPLAY','DESCRIPTION:Échéance dans trois jours','END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n');
+}
+export function localRenewalMessage(s:LocalSale,c:LocalClient):string|null{
+ if(s.clientId!==c.id||!s.due||!date(s.due)||!/^\+[1-9][0-9]{7,14}$/.test(c.phone))return null;
+ const text='Bonjour '+c.name+', votre abonnement '+s.offer+' arrive à échéance le '+s.due+'. Souhaitez-vous le renouveler ? JC Services.';
+ return 'https://wa.me/'+c.phone.slice(1)+'?text='+encodeURIComponent(text);
+}

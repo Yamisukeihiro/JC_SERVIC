@@ -11,3 +11,7 @@ Les renouvellements sont liés à la vente précédente : un seul successeur par
 ## Production
 
 Le chemin stable /manager/local/ a été publié sur jcservic.vercel.app dans la livraison isolée 83c3eb3. Ne pas importer automatiquement les données de préproduction : les origines sont séparées. La consolidation préserve ce chemin et la clé de stockage.
+
+## Rappels locaux
+
+Depuis Abonnements : export individuel d’un événement calendrier ICS avec une alarme à J-3 (date de journée entière), à importer explicitement dans l’application calendrier. Aucune donnée de client, montant, téléphone ou nom d'offre n'est insérée dans le fichier. Les anciens événements doivent être supprimés ou mis à jour manuellement ; le calendrier peut synchroniser les événements selon ses propres réglages. L'application n'envoie pas de push et ne tourne pas en arrière-plan. Lien WhatsApp préparé uniquement si le numéro du client est au format international ; le propriétaire vérifie le consentement et envoie manuellement. Ces actions ne modifient pas le registre local.
