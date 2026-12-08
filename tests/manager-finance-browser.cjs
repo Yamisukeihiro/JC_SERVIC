@@ -18,6 +18,13 @@ module.exports=async function checkFinanceBrowser({email,password,localOrigin,re
   await page.getByLabel('Mot de passe').fill(password);
   await page.getByRole('button',{name:'Se connecter',exact:true}).click();
   await page.getByRole('heading',{name:"Vue d'ensemble",exact:true}).waitFor();
+  await page.reload();
+  await page.getByRole('heading',{name:"Vue d'ensemble",exact:true}).waitFor();
+  assert.equal(await page.getByLabel('Adresse e-mail').count(),0);
+  await page.goto(uiOrigin+'/');
+  await page.goto(uiOrigin+'/manager/');
+  await page.getByRole('heading',{name:"Vue d'ensemble",exact:true}).waitFor();
+  assert.equal(await page.getByLabel('Mot de passe',{exact:true}).count(),0);
   await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:'Finance',exact:true}).click();
   await page.getByRole('heading',{name:'Finance · Trésorerie'}).waitFor();
   const spent=page.locator('.manager-card').filter({hasText:'Dépenses réglées'}).locator('strong');
@@ -45,6 +52,7 @@ module.exports=async function checkFinanceBrowser({email,password,localOrigin,re
   await page.getByRole('button',{name:'Se déconnecter',exact:true}).click();
   await page.getByRole('button',{name:'Se connecter',exact:true}).waitFor();
   assert.equal(await page.getByText(reference,{exact:false}).count(),0);
+  await page.reload();await page.getByRole('button',{name:'Se connecter',exact:true}).waitFor();assert.equal(await page.getByRole('heading',{name:"Vue d'ensemble",exact:true}).count(),0);
   assert.deepEqual(errors,[]);
  }finally{await browser.close()}
 };

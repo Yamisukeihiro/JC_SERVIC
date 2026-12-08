@@ -10,9 +10,9 @@ import type {Invite} from './invitation';
 
 type Screen='login'|'ready'|'denied'|'loading'|'recovery';
 export default function ManagerApp({initialInvite=null}:{initialInvite?:Invite|null}){
- const [client]=useState(()=>createManagerClient());
+ const [client]=useState(()=>createManagerClient(!initialInvite));
  const [invite,setInvite]=useState(initialInvite);
- const [screen,setScreen]=useState<Screen>('login');
+ const [screen,setScreen]=useState<Screen>(initialInvite?'login':'loading');
  const [dashboard,setDashboard]=useState<DashboardState>({kind:'loading'});
  const [error,setError]=useState('');
  const [recoveryMessage,setRecoveryMessage]=useState('');
@@ -41,6 +41,8 @@ export default function ManagerApp({initialInvite=null}:{initialInvite?:Invite|n
   setRole(data);setDashboard({kind:'ready',aggregate:metrics});setScreen('ready');
  };
  const run=async(action:(token:number)=>Promise<void>)=>{if(busyRef.current||logoutRef.current)return;const token=epoch.current;busyRef.current=true;setBusy(true);setError('');try{await action(token)}catch{if(token===epoch.current)setError('Opération impossible. Vérifiez vos informations et réessayez.')}finally{if(token===epoch.current&&!logoutRef.current){busyRef.current=false;setBusy(false)}}};
+ // Resume only a real session; server authorization and aggregates are always rechecked.
+ useEffect(()=>{if(!client||initialInvite)return;let active=true;const token=epoch.current;busyRef.current=true;setBusy(true);void(async()=>{try{const session=await client.auth.getSession();if(!active||token!==epoch.current)return;if(session.error||!session.data.session){setScreen('login');return}const identity=await client.auth.getUser();if(!active||token!==epoch.current)return;if(identity.error||!identity.data.user){setScreen('denied');return}await authorize(client,token)}catch{if(active&&token===epoch.current){setRole(null);setDashboard({kind:'error'});setScreen('denied');setError('Session indisponible. Reconnectez-vous.')}}finally{if(active&&token===epoch.current){busyRef.current=false;setBusy(false)}}})();return()=>{active=false}},[client,initialInvite]);
  const login=(e:React.FormEvent)=>{e.preventDefault();if(!client)return;void run(async token=>{const r=await client.auth.signInWithPassword({email:email.trim(),password});if(token!==epoch.current)return;setPassword('');if(r.error)throw Error('Login failed');await authorize(client,token)})};
  const requestRecovery=(e:React.FormEvent)=>{e.preventDefault();if(!client)return;void run(async token=>{try{await client.auth.resetPasswordForEmail(email.trim(),{redirectTo:window.location.origin+'/manager/'})}catch{}if(token===epoch.current)setRecoveryMessage('Si cette adresse peut recevoir un lien de récupération, consultez sa boîte de réception. Vérifiez aussi les courriers indésirables.');})};
  const refresh=()=>{if(!client||screen!=='ready')return;void run(async token=>{try{await authorize(client,token)}catch{if(token===epoch.current){setRole(null);setDashboard({kind:'error'});setScreen('denied')}throw Error('Refresh failed')}})};
@@ -51,13 +53,14 @@ export default function ManagerApp({initialInvite=null}:{initialInvite?:Invite|n
  }}/>;
  if(screen==='ready'&&role)return <ManagerWorkspace client={client} role={role} dashboard={dashboard} busy={busy} onRefresh={refresh} onSignOut={()=>void logout()} error={error}/>;
  return <main className="manager-shell manager-login manager-access"><aside className="manager-access-intro"><img src="/brands/jc-services.webp" alt="JC Services" width={64} height={64}/><span className="manager-access-kicker">ESPACE DE GESTION</span><h2>Pilotez votre activité.</h2><p>Votre espace personnel pour gérer les clients, commandes, règlements, abonnements et catalogue.</p><div className="manager-access-security"><span>Accès personnel</span><span>Compte propriétaire habilité</span></div><a href="/">← Boutique JC Services</a></aside><section className="manager-panel"><span className="manager-brand">JC SERVICES / ESPACE PRIVÉ</span><h1>JC Manager</h1><p>Environnement de développement · accès réservé</p>
+ {screen==='loading'&&<p role="status">Vérification de votre accès personnel…</p>}
  {screen==='login'&&<form onSubmit={login} className="manager-form"><label>Adresse e-mail<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)}/></label><label htmlFor="manager-password">Mot de passe</label><div className="manager-password-row"><input id="manager-password" type={showPassword?"text":"password"} autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/><button type="button" aria-pressed={showPassword} onClick={()=>setShowPassword(v=>!v)}>{showPassword?"Masquer":"Afficher"}</button></div><button disabled={busy} type="submit">{busy?'Connexion en cours…':'Se connecter'}</button></form>}
  {screen==='login'&&<button type="button" disabled={busy} onClick={()=>{setScreen('recovery');setError('');setRecoveryMessage('');setPassword('');setShowPassword(false)}}>Mot de passe oublié ?</button>}
  {screen==='recovery'&&<form className="manager-form" onSubmit={requestRecovery}><h2>Récupérer mon accès</h2><label>Adresse e-mail<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)}/></label><button type="submit" disabled={busy}>Envoyer un lien de récupération</button><button type="button" disabled={busy} onClick={()=>{setScreen('login');setRecoveryMessage('')}}>Retour à la connexion</button></form>}
  {recoveryMessage&&<p role="status" className="manager-message">{recoveryMessage}</p>}
- {screen==='login'&&<div className="manager-access-help"><strong>Espace réservé au propriétaire</strong><p>Connectez-vous avec votre compte autorisé. Aucun compte n’est créé automatiquement. La récupération de mot de passe reste disponible.</p></div>}
+ {screen==='login'&&<div className="manager-access-help"><strong>Espace réservé au propriétaire</strong><p>Identifiez-vous une première fois sur cet appareil personnel. La session est mémorisée pour ouvrir directement votre tableau de bord lors des prochaines visites. Sur un appareil partagé, déconnectez-vous après utilisation.</p></div>}
  {screen==='denied'&&<p role="alert">Accès refusé. Ce compte n’est pas autorisé à accéder à JC Manager.</p>}
- {screen!=='login'&&screen!=='recovery'&&<button type="button" disabled={busy} onClick={()=>void logout()}>Se déconnecter</button>}
+ {screen!=='login'&&screen!=='recovery'&&screen!=='loading'&&<button type="button" disabled={busy} onClick={()=>void logout()}>Se déconnecter</button>}
  {error&&<p role="alert" className="manager-message">{error}</p>}
  </section></main>;
 }
