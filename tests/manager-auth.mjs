@@ -88,6 +88,13 @@ assert.equal(success(await owner.rpc('jc_create_catalogue_candidate',candidateAr
 assert.deepEqual(success(await owner.rpc('jc_catalogue_candidate_read',{p_id:candidateId})),snapshot);
 assert.equal(success(await owner.rpc('jc_catalogue_candidate_history')).length,1);
 assert.equal(success(await owner.from('jc_prices').select('unit_price').eq('product_id','netflix').eq('duration','1 mois').single()).unit_price,3000);
+const groupedExpected=await Promise.all(['1 mois','3 mois (-5%)','6 mois (-10%)'].map(async duration=>{const h=success(await owner.rpc('jc_price_draft_history',{p_product:'netflix',p_duration:duration}));return {duration,live_price:h.activePrice,revision:h.history[0]?.revision??0}}));
+const groupArgs={p_request:randomUUID(),p_product:'netflix',p_base:3600,p_expected:groupedExpected,p_reason:'Groupe REST CI'};
+assert.ok((await operator.rpc('jc_save_price_group',groupArgs)).error);
+assert.equal(success(await owner.rpc('jc_save_price_group',groupArgs)).changed,3);
+assert.equal(success(await owner.rpc('jc_save_price_group',groupArgs)).changed,3);
+assert.ok((await owner.rpc('jc_save_price_group',{...groupArgs,p_request:randomUUID(),p_base:3700})).error);
+assert.equal(success(await owner.rpc('jc_price_draft_history',{p_product:'netflix',p_duration:'3 mois (-5%)'})).history[0].proposedPrice,10260);
 const customerRequest={p_request:randomUUID(),p_action:'customer',p_payload:{name:'Test CI',phone:'+22670000000'}};
 const customer=success(await operator.rpc('jc_submit_operation',customerRequest));
 assert.equal(success(await operator.rpc('jc_submit_operation',customerRequest)),customer);

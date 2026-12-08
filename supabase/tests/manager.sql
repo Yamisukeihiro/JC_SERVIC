@@ -167,5 +167,27 @@ do $$begin
  begin perform public.jc_submit_operation(gen_random_uuid(),'customer','{"name":"Denied","phone":"+22670000009"}');raise exception 'MFA bypass';exception when insufficient_privilege then null;end;
 end$$;
 reset role;
+-- Atomic grouped draft preparation.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+select set_config('request.jwt.claims','{"aal":"aal2"}',true);
+do $$declare req uuid:=gen_random_uuid(); expected jsonb; answer jsonb; current_expected jsonb;begin
+ select jsonb_agg(jsonb_build_object('duration',duration,'live_price',unit_price,'revision',coalesce((public.jc_price_draft_history('netflix',duration)->'history'->0->>'revision')::int,0)) order by duration) into expected from public.jc_prices where product_id='netflix';
+ answer:=public.jc_save_price_group(req,'netflix',3500,expected,'Groupe CI');
+ if answer->>'changed'<>'3' or public.jc_save_price_group(req,'netflix',3500,expected,'Groupe CI')<>answer then raise exception 'Grouped replay';end if;
+ if (public.jc_price_draft_history('netflix','3 mois (-5%)')->'history'->0->>'proposedPrice')::int<>9975 or (public.jc_price_draft_history('netflix','6 mois (-10%)')->'history'->0->>'proposedPrice')::int<>18900 then raise exception 'Grouped amounts';end if;
+ begin perform public.jc_save_price_group(gen_random_uuid(),'netflix',4000,expected,'Stale CI');raise exception 'Stale group accepted';exception when serialization_failure then null;end;
+ if (public.jc_price_draft_history('netflix','1 mois')->'history'->0->>'proposedPrice')::int<>3500 then raise exception 'Atomic conflict';end if;
+ select jsonb_agg(jsonb_build_object('duration',duration,'live_price',unit_price,'revision',coalesce((public.jc_price_draft_history('netflix',duration)->'history'->0->>'revision')::int,0)) order by duration) into current_expected from public.jc_prices where product_id='netflix';
+ if public.jc_save_price_group(gen_random_uuid(),'netflix',3000,current_expected,'Abandon groupe CI')->>'changed'<>'3' then raise exception 'Grouped discard';end if;
+ if exists(select 1 from public.jc_prices where product_id='netflix' and (public.jc_price_draft_history('netflix',duration)->'history'->0->>'proposedPrice') is not null) then raise exception 'Draft not discarded';end if;
+ if (select unit_price from public.jc_prices where product_id='netflix' and duration='1 mois')<>3000 then raise exception 'Live price changed';end if;
+end$$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+do $$begin
+ begin perform public.jc_save_price_group(gen_random_uuid(),'netflix',3500,'[]','Denied');raise exception 'Operator group accepted';exception when insufficient_privilege then null;end;
+ begin perform * from jc_private.price_draft_batches;raise exception 'Batch ledger exposed';exception when insufficient_privilege then null;end;
+end$$;
+reset role;
 rollback;
 select 'Manager SQL checks passed' as result;
