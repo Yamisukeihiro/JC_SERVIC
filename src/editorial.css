@@ -134,3 +134,10 @@ html { font-family: var(--font-sans); }
   .edition-actions a { font-size: 13px; }
   .edition-primary { padding-inline: 10px; }
 }
+[data-theme="dark"] .edition-cover { background: #283b31; color: #fff9e9; }
+[data-theme="dark"] .edition-cover h1 em { color: #c1d49c; }
+[data-theme="dark"] .edition-cover .edition-intro { color: #d6dfd2; }
+[data-theme="dark"] .edition-eyebrow span { background: #dba77d; }
+[data-theme="dark"] .edition-primary { background: #dbe7bb; color: #203b30; }
+[data-theme="dark"] .edition-primary:hover { background: #edf4d9; }
+#faq h2, #contact h2 { font-family: var(--edition-serif); font-weight: 400; letter-spacing: -.045em; }

@@ -19,4 +19,10 @@ h1{max-width:19ch;font-size:clamp(2.55rem,5vw,4.7rem);line-height:1.06;margin:.3
 .guide-copy p{font-size:1.06rem;line-height:1.75;margin-top:.6em}.guide-copy .primary{margin-top:1em}
 .guide-related{border-top:1px solid #c8cdbe;padding:20px 0;display:grid;gap:9px}
 @media(max-width:700px){.guide-list,.guide-heading{grid-template-columns:1fr}.guide-card .guide-image{max-height:215px}.guide-heading .guide-image{max-height:220px}.guide-intro{font-size:1rem}header img{width:34px;height:34px}header nav{gap:12px}}
-@media(prefers-color-scheme:dark){:root{background:#171e1d;color:#f7f5e9}article,.option{background:#202926;color:inherit;border-color:#4c594f}nav,.eyebrow{color:#c3d0bf}.note,.guide-heading{background:#2f3c32}.secondary{border-color:#b9caba}.primary{background:#dce6be;color:#1d332a}.skip:focus{color:#1c3328}}
+[data-theme="dark"]{background:#171e1d;color:#f7f5e9}
+[data-theme="dark"] :is(article,.option){background:#202926;color:inherit;border-color:#4c594f}
+[data-theme="dark"] :is(nav,.eyebrow){color:#c3d0bf}
+[data-theme="dark"] :is(.note,.guide-heading){background:#2f3c32}
+[data-theme="dark"] .secondary{border-color:#b9caba}
+[data-theme="dark"] .primary{background:#dce6be;color:#1d332a}
+[data-theme="dark"] .skip:focus{color:#1c3328}
