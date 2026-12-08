@@ -1,5 +1,18 @@
 -- Direct transfer proposal, no payment gateway, no anonymous order or receipt writes.
 -- Prerequisite: migration 20261208170320_direct_accounts_private_configuration.
+-- Public checkout remains disabled even if a reception account is enabled.
+create table jc_private.direct_checkout_control (
+ singleton boolean primary key default true check(singleton),
+ public_enabled boolean not null default false
+);
+insert into jc_private.direct_checkout_control(singleton) values(true);
+alter table jc_private.direct_checkout_control enable row level security;
+revoke all on jc_private.direct_checkout_control from public,anon,authenticated;
+create function jc_private.direct_checkout_enabled() returns boolean
+language sql stable set search_path='' as $
+ select coalesce((select public_enabled from jc_private.direct_checkout_control where singleton),false)
+$;
+revoke all on function jc_private.direct_checkout_enabled() from public,anon,authenticated;
 create table jc_private.direct_requests (
  id uuid primary key default gen_random_uuid(),
  token_hash bytea not null unique,
@@ -12,6 +25,8 @@ create table jc_private.direct_requests (
  expires_at timestamptz not null default now()+interval '48 hours',
  order_id uuid unique references public.jc_orders(id)
 );
+create index direct_request_phone_date_idx on jc_private.direct_requests(customer_phone,created_at desc);
+create index direct_request_date_idx on jc_private.direct_requests(created_at);
 create table jc_private.direct_proofs (
  id uuid primary key default gen_random_uuid(),
  request_id uuid not null unique references jc_private.direct_requests(id),
@@ -39,7 +54,7 @@ begin
  return coalesce((select jsonb_agg(jsonb_build_object('method',method,'recipient',recipient,'holder',holder,'enabled',enabled) order by method) from jc_private.direct_accounts),'[]'::jsonb);
 end $$;
 create function public.jc_direct_methods() returns jsonb language sql stable security definer set search_path='' as $$
- select coalesce(jsonb_agg(method order by method),'[]'::jsonb) from jc_private.direct_accounts where enabled
+ select coalesce(jsonb_agg(method order by method),'[]'::jsonb) from jc_private.direct_accounts where enabled and jc_private.direct_checkout_enabled()
 $$;
 -- Only exact active, available prices can be quoted. No browser prices trusted.
 create function jc_private.direct_quote(p_items jsonb) returns jsonb language plpgsql security definer set search_path='' as $$
@@ -62,8 +77,9 @@ language plpgsql security definer set search_path='' as $$
 declare account jc_private.direct_accounts%rowtype; quote jsonb; prior jc_private.direct_requests%rowtype; rid uuid;
 begin
  if p_token is null or p_token !~ '^[0-9a-f]{64}$' or p_name is null or length(trim(p_name)) not between 1 and 100 or p_name ~ '[[:cntrl:]]' or p_phone is null or p_phone !~ '^\+[1-9][0-9]{7,14}$' or p_expected_amount is null or p_expected_amount<=0 then raise exception 'Invalid request';end if;
- -- Coarse global ceiling for disposable development only; deploy real abuse controls before public release.
+ -- Serialize admission to protect quotas and cleanup. The phone is not verified; external abuse controls are still required.
  perform pg_advisory_xact_lock(hashtextextended('jc-direct-request',0));
+ if not jc_private.direct_checkout_enabled() then raise exception 'Checkout disabled';end if;
  select * into account from jc_private.direct_accounts where method=p_method and enabled for share;
  if not found then raise exception 'Method unavailable';end if;
  quote:=jc_private.direct_quote(p_items);
@@ -73,7 +89,11 @@ begin
   if prior.method=p_method and prior.customer_name=trim(p_name) and prior.customer_phone=p_phone and prior.items=quote->'items' and prior.amount=p_expected_amount and prior.recipient=account.recipient and prior.holder=account.holder and prior.expires_at>now() then return prior.id;end if;
   raise exception 'Request already used';
  end if;
+ -- Purge only stale, unpaid, proof-less requests after the extra proof submission window.
+ delete from jc_private.direct_requests r where r.id in (select x.id from jc_private.direct_requests x where x.expires_at+interval '7 days'<=now() and x.order_id is null and not exists(select 1 from jc_private.direct_proofs p where p.request_id=x.id) order by x.created_at limit 200 for update skip locked);
+ if (select count(*) from jc_private.direct_requests where customer_phone=p_phone and created_at>now()-interval '24 hours')>=3 then raise exception 'Phone request limit';end if;
  if (select count(*) from jc_private.direct_requests where created_at>now()-interval '24 hours')>=200 then raise exception 'Checkout temporarily unavailable';end if;
+ if (select count(*) from jc_private.direct_requests)>=3000 then raise exception 'Checkout temporarily unavailable';end if;
  insert into jc_private.direct_requests(token_hash,method,recipient,holder,amount,customer_name,customer_phone,items) values(sha256(convert_to(p_token,'UTF8')),account.method,account.recipient,account.holder,p_expected_amount,trim(p_name),p_phone,quote->'items') returning id into rid;
  return rid;
 end $$;
@@ -84,7 +104,7 @@ begin
  select * into r from jc_private.direct_requests where token_hash=sha256(convert_to(p_token,'UTF8'));
  if not found then return null;end if;
  select * into p from jc_private.direct_proofs where request_id=r.id;
- usable:=r.expires_at>now() and exists(select 1 from jc_private.direct_accounts a where a.method=r.method and a.enabled and a.recipient=r.recipient and a.holder=r.holder);
+ usable:=jc_private.direct_checkout_enabled() and r.expires_at>now() and exists(select 1 from jc_private.direct_accounts a where a.method=r.method and a.enabled and a.recipient=r.recipient and a.holder=r.holder);
  return jsonb_build_object('id',r.id,'amount',r.amount,'currency','XOF','method',r.method,'recipient',case when p.id is null and usable then r.recipient else null end,'holder',case when p.id is null and usable then r.holder else null end,'expiresAt',r.expires_at,'proofSubmitted',p.id is not null,'verified',r.order_id is not null,'canPay',usable and p.id is null);
 end $$;
 create function public.jc_submit_payment_proof(p_token text,p_reference text,p_mime text,p_base64 text) returns uuid language plpgsql security definer set search_path='' as $$
@@ -103,6 +123,9 @@ begin
  -- Allow a customer who already transferred to submit after account deactivation,
  -- for seven days after the quote expires; no further transfer instructions shown.
  if r.expires_at+interval '7 days'<=now() then raise exception 'Request unavailable';end if;
+ -- Bound retained binary storage and serialize admissions. Existing proofs remain reviewable.
+ perform pg_advisory_xact_lock(hashtextextended('jc-direct-proof-capacity',0));
+ if (select count(*) from jc_private.direct_proofs)>=250 or (select coalesce(sum(octet_length(image)),0) from jc_private.direct_proofs)+octet_length(content)>100*1024*1024 then raise exception 'Proof storage capacity';end if;
  insert into jc_private.direct_proofs(request_id,reference,mime,image) values(r.id,trim(p_reference),p_mime,content) returning id into pid;
  return pid;
 end $$;

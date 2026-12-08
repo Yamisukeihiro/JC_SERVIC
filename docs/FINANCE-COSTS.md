@@ -15,3 +15,7 @@ Vue propriétaire Finance → Coûts et marges. Commandes livrées paginées, li
 ## Rentabilité V1
 
 Rapport propriétaire par période de création UTC des commandes livrées au moment de la lecture (cohorte, et non date d'encaissement ou de livraison). Les coûts sont ceux confirmés au moment du rapport. Le RPC stable effectue une lecture cohérente, limitée à 3 000 lignes de vente et 366 jours ; au-delà, il refuse et demande de réduire la période. Groupement par identifiant produit, nom historique déterministe, prix de vente historiques. Les agrégats exposent toutes les ventes livrées, le nombre de lignes couvertes, le chiffre d'affaires couvert, ses coûts directs et sa marge. La marge globale n'est fournie que si toutes les lignes sont attestées ; une période vide n'a pas de marge. Les données du CSV sont recalculées au téléchargement, avec neutralisation des formules textuelles et revalidation du rôle propriétaire. Aucun rapport ne constitue une clôture comptable ni une mesure de bénéfice. Tests SQL, API, navigateur et validation des agrégats. La proposition reste hors migrations et n'est pas appliquée à la base hébergée.
+
+## Migration
+
+Le SQL Finance est installé sur le projet de développement dans la migration 20261208172049_finance_costs_and_automation_queue. Les tests de rapport vide et de refus des accès non habilités ont été exécutés sur la base distante. Aucun coût réel créé.

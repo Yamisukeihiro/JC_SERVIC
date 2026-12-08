@@ -5,3 +5,7 @@ Quatre files privées, recalculées à l'ouverture et à la demande : commandes 
 Owner et operator habilités uniquement, contrôle du rôle serveur, aucun accès direct au registre privé. Les liens WhatsApp sont des brouillons individuels, jamais un envoi ni un règlement. Vérifier les données et le consentement du client, ne pas envoyer de campagnes. La navigation réutilise les écrans existants et le règlement reste réservé au propriétaire.
 
 Proposition SQL chargée exclusivement dans les tests de base jetable et Auth local. Aucun cron, notification push, changement hébergé, accès aux conversations WhatsApp ni création de commande automatique. L'intégration à la migration et la recette distante restent nécessaires. Étape suivante : historique interne des rappels, suivi de traitement et éventuellement notification consentie avec planification autorisée.
+
+## Migration
+
+La file privée est installée dans 20261208172049_finance_costs_and_automation_queue. Les quatre catégories ont été vérifiées avec le compte propriétaire simulé en transaction et refusées à une identité non habilitée. Aucun envoi ni tâche planifiée.

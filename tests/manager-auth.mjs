@@ -12,7 +12,6 @@ assert.equal(database.hostname, '127.0.0.1');
 assert.equal(database.port, '54322');
 const sql = (query) => execFileSync('psql', [settings.DB_URL, '-v', 'ON_ERROR_STOP=1', '-c', query], {stdio: 'pipe'});
 execFileSync('psql',[settings.DB_URL,'-v','ON_ERROR_STOP=1','-1','-f',fileURLToPath(new URL('../supabase/proposals/payment_links.sql',import.meta.url))],{stdio:'pipe'});
-for(const proposal of ['supplier_cost_allocations.sql','automation_queue.sql'])execFileSync('psql',[settings.DB_URL,'-v','ON_ERROR_STOP=1','-1','-f',fileURLToPath(new URL('../supabase/proposals/'+proposal,import.meta.url))],{stdio:'pipe'});
 sql("notify pgrst, 'reload schema'");
 const client = key => createClient(settings.API_URL, key, {auth: {persistSession: false, autoRefreshToken: false, detectSessionInUrl: false}});
 const admin = client(settings.SERVICE_ROLE_KEY);
@@ -113,6 +112,8 @@ sql("update public.jc_products set availability='available' where id='netflix'")
 let configured=false;
 for(let attempt=0;attempt<10;attempt++){const q=await owner.rpc('jc_set_direct_account',{p_method:'orange',p_recipient:'+22670000014',p_holder:'Compte CI fictif',p_enabled:true});if(!q.error){configured=true;break}if(q.error.code!=='PGRST202')throw Error(q.error.message);await new Promise(resolve=>setTimeout(resolve,500))}
 assert.ok(configured);
+assert.deepEqual(success(await visitor.rpc('jc_direct_methods')),[]);
+sql("update jc_private.direct_checkout_control set public_enabled=true");
 const token=randomUUID().replaceAll('-','')+randomUUID().replaceAll('-','');
 const directArgs={p_token:token,p_method:'orange',p_name:'Direct CI',p_phone:'+22670000015',p_items:[{product_id:'netflix',duration:'1 mois',quantity:1}],p_expected_amount:3000};
 assert.ok((await visitor.rpc('jc_start_direct_payment',{...directArgs,p_expected_amount:1})).error);

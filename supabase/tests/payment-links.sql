@@ -6,13 +6,23 @@ select set_config('request.jwt.claims','{"aal":"aal1"}',true);
 select public.jc_set_direct_account('orange','+22670000014','Compte CI fictif',true);
 reset role;
 set role anon;
-do $$declare t text:=repeat('a',64); r uuid; p uuid; items jsonb:='[{"product_id":"netflix","duration":"1 mois","quantity":1}]';begin
+do $begin
+ if public.jc_direct_methods()<>'[]'::jsonb then raise exception 'Closed gate lists methods';end if;
+ begin perform public.jc_start_direct_payment(repeat('c',64),'orange','Closed CI','+22670000015','[{"product_id":"netflix","duration":"1 mois","quantity":1}]',3000);raise exception 'Closed gate accepted';exception when raise_exception then if sqlerrm<>'Checkout disabled' then raise;end if;end;
+end$;
+reset role;
+update jc_private.direct_checkout_control set public_enabled=true;
+set role anon;
+do $declare t text:=repeat('a',64); r uuid; p uuid; items jsonb:='[{"product_id":"netflix","duration":"1 mois","quantity":1}]';begin
  if public.jc_direct_methods()<>'["orange"]'::jsonb then raise exception 'Method list';end if;
  begin perform public.jc_start_direct_payment(t,'orange','Client direct CI','+22670000015',items,1);raise exception 'Wrong amount accepted';exception when raise_exception then if sqlerrm<>'Price changed' then raise;end if;end;
  r:=public.jc_start_direct_payment(t,'orange','Client direct CI','+22670000015',items,3000);
  if public.jc_start_direct_payment(t,'orange','Client direct CI','+22670000015',items,3000)<>r then raise exception 'Replay';end if;
  if public.jc_payment_link_status(t)->>'recipient'<>'+22670000014' or public.jc_payment_link_status(t)->>'amount'<>'3000' then raise exception 'Instructions';end if;
  if public.jc_payment_link_status(repeat('b',64)) is not null then raise exception 'Unknown token';end if;
+ perform public.jc_start_direct_payment(repeat('b',64),'orange','Client direct CI','+22670000015',items,3000);
+ perform public.jc_start_direct_payment(repeat('c',64),'orange','Client direct CI','+22670000015',items,3000);
+ begin perform public.jc_start_direct_payment(repeat('d',64),'orange','Client direct CI','+22670000015',items,3000);raise exception 'Phone quota bypassed';exception when raise_exception then if sqlerrm<>'Phone request limit' then raise;end if;end;
  p:=public.jc_submit_payment_proof(t,'CI-DIRECT','image/png','iVBORw0KGgo=');
  if public.jc_submit_payment_proof(t,'CI-DIRECT','image/png','iVBORw0KGgo=')<>p then raise exception 'Proof replay';end if;
  if public.jc_payment_link_status(t)->>'proofSubmitted'<>'true' or public.jc_payment_link_status(t)->'recipient'<>'null'::jsonb then raise exception 'Proof state';end if;
