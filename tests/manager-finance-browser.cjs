@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {chromium}=require('playwright');
-module.exports=async function checkFinanceBrowser({email,password,localOrigin,reference}){
+module.exports=async function checkFinanceBrowser({email,password,localOrigin,reference,itemId,orderId}){
  assert.equal(localOrigin,'http://127.0.0.1:54321');
  const uiOrigin='http://127.0.0.1:4173',projectOrigin='https://iuhepuyfkplgznrqmxyn.supabase.co';
  const browser=await chromium.launch({headless:true});
@@ -49,6 +49,36 @@ module.exports=async function checkFinanceBrowser({email,password,localOrigin,re
   await page.getByRole('button',{name:'Confirmer la neutralisation'}).click();
   await row.getByText('Neutralisée : Correction navigateur CI',{exact:true}).waitFor();
   assert.equal((await spent.textContent()).replace(/[^0-9]/g,''),'0');
+  await page.getByLabel('Montant (FCFA)',{exact:true}).fill('1800');
+  await page.getByLabel('Catégorie',{exact:true}).selectOption('supplier');
+  await page.getByLabel('Libellé',{exact:true}).fill('Coût fournisseur navigateur');
+  await page.getByLabel('Référence unique du justificatif').fill(reference+'-cost');
+  await page.getByRole('checkbox',{name:'J’ai vérifié que cette dépense a réellement été réglée.'}).check();
+  await save.click();
+  await page.locator('.manager-list article').filter({hasText:reference+'-cost'}).waitFor();
+  await page.getByRole('button',{name:'Coûts et marges',exact:true}).click();
+  const orders=page.getByLabel('Commande livrée',{exact:true});await orders.locator('option[value="'+orderId+'"]').waitFor({state:'attached'});await orders.selectOption(orderId);
+  const lines=page.getByLabel('Ligne de vente',{exact:true});await lines.locator('option[value="'+itemId+'"]').waitFor({state:'attached'});await lines.selectOption(itemId);
+  await page.getByText('Non confirmée',{exact:true}).waitFor();
+  const costs=page.getByLabel('Dépense fournisseur',{exact:true});
+  await costs.locator('option').filter({hasText:reference+'-cost'}).waitFor({state:'attached'});
+  const costId=await costs.locator('option').filter({hasText:reference+'-cost'}).getAttribute('value');
+  await costs.selectOption(costId);
+  await page.getByLabel('Montant affecté (FCFA)',{exact:true}).fill('1800');
+  await page.getByLabel('Motif d’affectation',{exact:true}).fill('Coût direct CI');
+  await page.getByRole('button',{name:'Enregistrer l’affectation',exact:true}).click();
+  const allocated=page.locator('.manager-card').filter({hasText:'Coûts affectés valides'}).locator('strong');
+  await page.waitForFunction(()=>[...document.querySelectorAll('.manager-card')].some(c=>c.textContent.includes('Coûts affectés valides')&&c.querySelector('strong').textContent.replace(/[^0-9]/g,'')==='1800'));
+  assert.equal((await allocated.textContent()).replace(/[^0-9]/g,''),'1800');
+  await page.getByRole('checkbox',{name:'Tous les coûts directs de cette ligne ont été vérifiés et affectés.'}).check();
+  await page.getByLabel('Motif de confirmation',{exact:true}).fill('Vérification CI');
+  await page.getByRole('button',{name:'Confirmer les coûts complets',exact:true}).click();
+  await page.waitForFunction(()=>[...document.querySelectorAll('.manager-card')].some(c=>c.textContent.includes('Marge brute confirmée')&&c.querySelector('strong').textContent.replace(/[^0-9]/g,'')==='6750'));
+  await page.getByRole('button',{name:'Modifier cette affectation',exact:true}).click();
+  await page.getByLabel('Montant affecté (FCFA)',{exact:true}).fill('1600');
+  await page.getByLabel('Motif d’affectation',{exact:true}).fill('Correction CI');
+  await page.getByRole('button',{name:'Enregistrer l’affectation',exact:true}).click();
+  await page.getByText('Non confirmée',{exact:true}).waitFor();
   await page.setViewportSize({width:1440,height:900});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.getByRole('button',{name:'Se déconnecter',exact:true}).click();
