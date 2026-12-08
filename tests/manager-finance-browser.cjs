@@ -1,0 +1,50 @@
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+module.exports=async function checkFinanceBrowser({email,password,localOrigin,reference}){
+ assert.equal(localOrigin,'http://127.0.0.1:54321');
+ const uiOrigin='http://127.0.0.1:4173',projectOrigin='https://iuhepuyfkplgznrqmxyn.supabase.co';
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',async route=>{
+   const req=route.request(),url=new URL(req.url());
+   if(url.origin===uiOrigin||url.protocol==='data:')return route.continue();
+   if(url.origin!==projectOrigin)return route.abort();
+   return route.fulfill({response:await route.fetch({url:localOrigin+url.pathname+url.search,maxRedirects:0})});
+  });
+  await page.goto(uiOrigin+'/manager/');
+  await page.getByLabel('Adresse e-mail').fill(email);
+  await page.getByLabel('Mot de passe').fill(password);
+  await page.getByRole('button',{name:'Se connecter',exact:true}).click();
+  await page.getByRole('heading',{name:"Vue d'ensemble",exact:true}).waitFor();
+  await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:'Finance',exact:true}).click();
+  await page.getByRole('heading',{name:'Finance · Trésorerie'}).waitFor();
+  const spent=page.locator('.manager-card').filter({hasText:'Dépenses réglées'}).locator('strong');
+  await spent.waitFor();
+  assert.equal((await spent.textContent()).replace(/[^0-9]/g,''),'0');
+  await page.getByLabel('Montant (FCFA)',{exact:true}).fill('1750');
+  await page.getByLabel('Catégorie',{exact:true}).selectOption('communication');
+  await page.getByLabel('Libellé',{exact:true}).fill('Dépense navigateur CI');
+  await page.getByLabel('Référence unique du justificatif').fill(reference);
+  const save=page.getByRole('button',{name:'Enregistrer la dépense',exact:true});
+  assert.ok(await save.isDisabled());
+  await page.getByRole('checkbox',{name:'J’ai vérifié que cette dépense a réellement été réglée.'}).check();
+  await save.click();
+  const row=page.locator('.manager-list article').filter({hasText:reference});
+  await row.waitFor();
+  assert.equal((await spent.textContent()).replace(/[^0-9]/g,''),'1750');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await row.getByRole('button',{name:'Corriger une saisie'}).click();
+  await page.getByLabel('Motif de correction').fill('Correction navigateur CI');
+  await page.getByRole('button',{name:'Confirmer la neutralisation'}).click();
+  await row.getByText('Neutralisée : Correction navigateur CI',{exact:true}).waitFor();
+  assert.equal((await spent.textContent()).replace(/[^0-9]/g,''),'0');
+  await page.setViewportSize({width:1440,height:900});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.getByRole('button',{name:'Se déconnecter',exact:true}).click();
+  await page.getByRole('button',{name:'Se connecter',exact:true}).waitFor();
+  assert.equal(await page.getByText(reference,{exact:false}).count(),0);
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close()}
+};

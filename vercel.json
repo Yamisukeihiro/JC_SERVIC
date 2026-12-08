@@ -9,8 +9,13 @@
       "validation/brand-v1": false,
       "validation/manager-v1": false,
       "validation/brand-manager-v1": false,
+      "validation/manager-dashboard-v1": false,
+      "validation/manager-secure-v1": false,
       "validation/store-release-v1": false,
-      "validation/store-editorial-v1": false
+      "validation/store-manager-integration": false,
+      "validation/manager-catalogue-reconciliation": false,
+      "validation/store-editorial-v1": false,
+      "validation/whatsapp-consolidation": false
     }
   },
   "headers": [
@@ -35,9 +40,32 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests"
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://iuhepuyfkplgznrqmxyn.supabase.co; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests"
         }
       ]
+    },
+    {
+      "source": "/manager/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/manager",
+      "destination": "/manager/index.html"
+    },
+    {
+      "source": "/manager/",
+      "destination": "/manager/index.html"
     }
   ]
 }

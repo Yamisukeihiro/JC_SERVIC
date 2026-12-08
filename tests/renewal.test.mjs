@@ -1,0 +1,5 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {prepareRenewal} from '../src/manager/renewal.ts';
+const id='00000000-0000-0000-0000-000000000001',customer='00000000-0000-0000-0000-000000000002';
+const example={id,expires_on:'2026-12-09',jc_order_items:{product_id:'netflix',duration:'1 mois',months:1,jc_orders:{customer_id:customer,jc_customers:{name:'Client CI'}}}};
+test('renouvellement prépare seulement une ligne et un client',()=>assert.deepEqual(prepareRenewal(example,'2026-12-08'),{subscriptionId:id,customerId:customer,customerName:'Client CI',productId:'netflix',duration:'1 mois',expiresOn:'2026-12-09'}));
+test('refuse les relations absentes et les articles sans abonnement',()=>{assert.equal(prepareRenewal({...example,jc_order_items:null},'2026-12-08'),null);assert.equal(prepareRenewal({...example,jc_order_items:{...example.jc_order_items,months:null}},'2026-12-08'),null);assert.equal(prepareRenewal({...example,expires_on:'2026-02-30'},'2026-12-08'),null)});

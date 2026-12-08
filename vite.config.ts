@@ -6,6 +6,7 @@ import { defineConfig } from 'vite';
 export default defineConfig(() => {
   return {
     publicDir: 'Public',
+    build: {rolldownOptions: {input: ['index.html', 'manager/index.html']}},
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {

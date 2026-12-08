@@ -1,0 +1,5 @@
+# Contrat public de version tarifaire V1
+
+Chaque compilation génère `/catalogue-version.json` depuis la même source que les fiches statiques, le panier et les tarifs de Store. Le document ne contient que des informations déjà publiques : 26 références, 66 formules, devise et empreinte SHA-256 du contenu canonique. Aucun brouillon, client, paiement, rôle ou preuve commerciale. Le module Manager compare l'instantané servi par le même domaine avec sa propre compilation puis les données internes déjà lues. Un fichier absent ou divergent est indiqué comme non certifié.
+
+Cette empreinte est un contrôle de cohérence et non une signature d'autorisation ; elle n'est pas un mécanisme de mise à jour des prix. Les lectures internes restent séparées et ne constituent pas un instantané transactionnel. Le Store statique reste la source effective des tarifs publics. Une source dynamique unique, avec activation et historique atomiques, implique un changement de modèle et une recette couvrant le panier, les fiches, les commandes et la restauration. Aucun prix actif, aucune disponibilité ni migration modifiés par ce lot.

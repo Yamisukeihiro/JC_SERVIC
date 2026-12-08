@@ -1,14 +1,13 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {SERVICES_DATA} from '../src/data/services.ts';
 import {durationOptions,unitPriceFor} from '../src/domain/catalogue.ts';
-const sql=readFileSync(new URL('../supabase/migrations/20261207000200_catalogue.sql',import.meta.url),'utf8');
-const q=x=>"'"+x.replaceAll("'","''")+"'";
-test('migration catalogue: 26 produits et tous les prix exacts du site',()=>{
- const products=SERVICES_DATA.map(s=>`(${q(s.id)},${q(s.name)},${q(s.category)},${q(s.duration)},${s.basePrice})`);
- const prices=SERVICES_DATA.flatMap(s=>durationOptions(s).map(o=>{const months={'1 mois':1,'3 mois (-5%)':3,'6 mois (-10%)':6,'1 an (365 jours)':12,'2 ans (Remise)':24}[o.label]??'null';return `(${q(s.id)},${q(o.label)},${unitPriceFor(s,o)},${months})`}));
- assert.equal(products.length,26);assert.equal(prices.length,66);
- assert.ok(sql.includes(products.join(',\n')+';'));
- assert.ok(sql.includes(prices.join(',\n')+';'));
-});
+import {reconcileCatalogue} from '../src/manager/catalogueReconciliation.ts';
+const products=SERVICES_DATA.map(s=>({id:s.id,name:s.name,category:s.category,base_duration:s.duration,base_price:s.basePrice,active:true,availability:'unknown'}));
+const months={'1 mois':1,'3 mois (-5%)':3,'6 mois (-10%)':6,'1 an (365 jours)':12,'2 ans (Remise)':24};
+const prices=SERVICES_DATA.flatMap(s=>durationOptions(s).map(o=>({product_id:s.id,duration:o.label,unit_price:unitPriceFor(s,o),months:months[o.label]??null,active:true})));
+const report=(p=products,r=prices,c={products:p.length,prices:r.length})=>reconcileCatalogue(p,r,c);
+test('rapprochement complet de 26 références et 66 formules sans présumer des autorisations',()=>{const r=report();assert.equal(r.parity,true);assert.equal(r.expectedProducts,26);assert.equal(r.expectedPrices,66);assert.equal(r.matchedPrices,66);assert.equal(r.approvedCount,0)});
+test('prix, durée, nom et catégorie divergents détectés',()=>{const p=products.map((x,i)=>i===0?{...x,name:'Autre',category:'packs',base_price:x.base_price+1}:x);const r=prices.map((x,i)=>i===0?{...x,months:9,unit_price:x.unit_price+1}:x);const result=report(p,r);assert.equal(result.parity,false);assert.equal(result.mismatches,1);assert.equal(result.matchedPrices,65);assert.equal(result.rows[0].differences.length,4)});
+test('comptage exact indispensable et détection des données absentes ou excédentaires',()=>{assert.equal(report(products,prices,{products:27,prices:66}).complete,false);assert.equal(report(products,prices,{products:null,prices:66}).parity,false);assert.equal(report(products.slice(1),prices).parity,false);assert.equal(report(products,prices.slice(1)).parity,false);assert.equal(report([...products,{...products[0],id:'extra'}],prices).extraProducts.length,1);assert.equal(report(products,[...prices,{...prices[0],duration:'extra'}]).extraPrices.length,1);assert.equal(report([...products,products[0]],prices).duplicateProducts,1);assert.equal(report(products,[...prices,prices[0]]).duplicatePrices,1)});
+test('états de disponibilité et activité indépendants de la parité tarifaire',()=>{const r=report(products.map((p,i)=>i===0?{...p,active:false,availability:'unavailable'}:p),prices.map((p,i)=>i===0?{...p,active:false}:p));assert.equal(r.parity,true);assert.equal(r.rows[0].product.active,false);assert.equal(r.rows[0].product.availability,'unavailable');assert.equal(r.rows[0].formulas[0].actual.active,false)});

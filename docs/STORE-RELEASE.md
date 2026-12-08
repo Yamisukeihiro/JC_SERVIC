@@ -8,3 +8,6 @@
 
 ## Accès équipe
 Lien discret « Espace équipe · JC Manager » dans les pieds de page de la boutique et des pages statiques, vers la prévisualisation Manager protégée. Aucun accès automatique, aucun changement de rôle, aucun paiement sur Store. Le lien est nofollow ; Manager reste noindex. Vercel indique que refonte/jc-services-v2 est actuellement assigné au domaine de production : préparer sur validation/store-editorial-v1, ne pas promouvoir sans autorisation et recette. Ne pas remplacer par un accès de production non autorisé.
+
+## Version consolidée
+Dans la branche validation/whatsapp-consolidation, les deux applications sont réunies. Le lien équipe est relatif (`/manager/`) et ouvre le Manager du même environnement. Configuration et contrôle d'accès restent obligatoires. La branche n'est pas déployée automatiquement ; aucun changement de production.
