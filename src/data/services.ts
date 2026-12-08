@@ -1,5 +1,4 @@
 import type { Service, PaymentMethod, FAQItem } from '../types/index.ts';
-import { BUSINESS } from '../config/business.ts';
 
 export const SERVICES_DATA: Service[] = [
   // 1. Intelligence Artificielle
@@ -537,33 +536,65 @@ export const PAYMENT_METHODS: PaymentMethod[] = [
     id: 'wave',
     name: 'Wave Mobile Money',
     iconKey: 'wave',
-    description: 'Transfert instantané sans frais additionnels',
-    number: BUSINESS.whatsappDisplay,
-    fee: '0% de frais',
+    description: 'Moyen de règlement à confirmer sur WhatsApp',
+    number: 'À confirmer sur WhatsApp',
+    fee: 'À confirmer',
   },
   {
     id: 'orange',
     name: 'Orange Money',
     iconKey: 'orange',
-    description: 'Paiement direct sécurisé Burkina & sous-région',
-    number: BUSINESS.whatsappDisplay,
-    fee: 'Rapide',
+    description: 'Moyen de règlement à confirmer sur WhatsApp',
+    number: 'À confirmer sur WhatsApp',
+    fee: 'À confirmer',
   },
   {
     id: 'moov',
     name: 'Moov Money',
     iconKey: 'moov',
-    description: 'Transfert national et international Moov Africa',
-    number: BUSINESS.whatsappDisplay,
-    fee: 'Instantané',
+    description: 'Moyen de règlement à confirmer sur WhatsApp',
+    number: 'À confirmer sur WhatsApp',
+    fee: 'À confirmer',
   },
   {
     id: 'mtn',
     name: 'MTN Mobile Money',
     iconKey: 'mtn',
-    description: 'Pour nos clients Côte d\'Ivoire, Bénin et sous-région',
-    number: 'Disponible sur demande',
-    fee: 'Standard',
+    description: 'Disponibilité à confirmer sur WhatsApp',
+    number: 'À confirmer sur WhatsApp',
+    fee: 'À confirmer',
+  },
+  {
+    id: 'card',
+    name: 'Carte bancaire (Visa / Mastercard)',
+    iconKey: 'card',
+    description: 'Disponibilité d’un canal de paiement à confirmer. Ne communiquez aucune donnée de carte.',
+    number: 'À confirmer sur WhatsApp',
+    fee: 'À confirmer',
+  },
+  {
+    id: 'cash',
+    name: 'Espèces',
+    iconKey: 'cash',
+    description: 'Lieu et modalités de remise à convenir.',
+    number: 'À confirmer sur WhatsApp',
+    fee: 'À confirmer',
+  },
+  {
+    id: 'bank',
+    name: 'Virement bancaire',
+    iconKey: 'bank',
+    description: 'Disponibilité et coordonnées bancaires à confirmer.',
+    number: 'À confirmer sur WhatsApp',
+    fee: 'À confirmer',
+  },
+  {
+    id: 'other',
+    name: 'Autre moyen de règlement',
+    iconKey: 'other',
+    description: 'Précisez votre préférence dans la discussion WhatsApp.',
+    number: 'À confirmer sur WhatsApp',
+    fee: 'À confirmer',
   },
 ];
 

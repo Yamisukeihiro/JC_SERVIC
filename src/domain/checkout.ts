@@ -5,16 +5,16 @@ import {cartTotals} from './cart.ts';
 
 export interface OrderContact {name:string;phone:string}
 const clean=(text:string,max:number)=>text.replace(/[\r\n\t]+/g,' ').trim().slice(0,max);
-export function prepareOrder(cart:CartItem[],payment:PaymentMethodId,contact:OrderContact):string|null {
+export function prepareOrder(cart:CartItem[],payment:PaymentMethodId|null,contact:OrderContact):string|null {
  if(!cart.length)return null;
  const method=PAYMENT_METHODS.find(m=>m.id===payment);
- if(!method)return null;
+ if(payment!==null&&!method)return null;
  const name=clean(contact.name,100),phone=clean(contact.phone,40);
  const lines=[`Bonjour ${BUSINESS.name}, je souhaite demander une commande :`,''];
  cart.forEach((item,i)=>lines.push(`${i+1}. ${item.service.name} (${item.selectedDuration})`,`Quantité : ${item.quantity} × ${formatFCFA(item.unitPrice)} = ${formatFCFA(item.quantity*item.unitPrice)}`,''));
- lines.push(`TOTAL INDICATIF : ${formatFCFA(cartTotals(cart).amount)}`,`Moyen de règlement préféré : ${method.name}`);
+ lines.push(`TOTAL INDICATIF : ${formatFCFA(cartTotals(cart).amount)}`,`Moyen de règlement préféré : ${method?.name??'À convenir sur WhatsApp'}`);
  if(name)lines.push(`Nom : ${name}`);
  if(phone)lines.push(`Contact : ${phone}`);
- lines.push('','Merci de confirmer les prix, disponibilités, frais éventuels et modalités avant tout règlement.');
+ lines.push('','Merci de confirmer les prix, disponibilités, frais éventuels et modalités avant tout règlement, puis de m’indiquer le moyen, le destinataire et le montant exact à régler. Je n’ai effectué aucun paiement depuis le site.');
  return lines.join('\n');
 }
