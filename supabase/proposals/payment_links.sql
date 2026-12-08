@@ -9,9 +9,9 @@ insert into jc_private.direct_checkout_control(singleton) values(true);
 alter table jc_private.direct_checkout_control enable row level security;
 revoke all on jc_private.direct_checkout_control from public,anon,authenticated;
 create function jc_private.direct_checkout_enabled() returns boolean
-language sql stable set search_path='' as $
+language sql stable set search_path='' as $$
  select coalesce((select public_enabled from jc_private.direct_checkout_control where singleton),false)
-$;
+$$;
 revoke all on function jc_private.direct_checkout_enabled() from public,anon,authenticated;
 create table jc_private.direct_requests (
  id uuid primary key default gen_random_uuid(),
