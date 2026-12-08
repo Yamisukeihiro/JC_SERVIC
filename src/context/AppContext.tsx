@@ -17,8 +17,8 @@ interface AppContextType {
   cartTotal: number;
   isCartOpen: boolean;
   setIsCartOpen: (open: boolean) => void;
-  selectedPayment: PaymentMethodId;
-  setSelectedPayment: (method: PaymentMethodId) => void;
+  selectedPayment: PaymentMethodId | null;
+  setSelectedPayment: (method: PaymentMethodId | null) => void;
   selectedServiceModal: Service | null;
   setSelectedServiceModal: (service: Service | null, duration?: string) => void;
   initialProductDuration: string | undefined;
@@ -58,7 +58,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => { writeStorage('jc_cart', serializeCart(cart)); }, [cart]);
 
   const [isCartOpen, setIsCartOpen] = useState(false);
-  const [selectedPayment, setSelectedPayment] = useState<PaymentMethodId>('wave');
+  const [selectedPayment, setSelectedPayment] = useState<PaymentMethodId | null>(null);
+  useEffect(() => {
+    if (cart.length === 0) setSelectedPayment(null);
+  }, [cart.length]);
   const [selectedServiceModal, setProduct] = useState<Service | null>(()=>{const id=new URLSearchParams(window.location.search).get('offre');return SERVICES_DATA.find(s=>s.id===id)??null});
   const [initialProductDuration, setInitialProductDuration] = useState<string>(()=>{const params=new URLSearchParams(window.location.search);const service=SERVICES_DATA.find(s=>s.id===params.get('offre'));return service?resolveDuration(service,params.get('duree')??undefined)?.label??'':''});
   const setSelectedServiceModal = (service: Service | null, duration?: string) => {setInitialProductDuration(duration??'');setProduct(service);const url=new URL(window.location.href);if(url.searchParams.has('offre')){url.searchParams.delete('offre');url.searchParams.delete('duree');window.history.replaceState(null,'',url.pathname+url.search+url.hash)}};

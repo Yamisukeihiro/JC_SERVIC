@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SERVICES_DATA } from '../src/data/services.ts';
+import { SERVICES_DATA, PAYMENT_METHODS, formatFCFA } from '../src/data/services.ts';
 import { durationOptions, productKind, unitPriceFor } from '../src/domain/catalogue.ts';
 import { makeCartItem, restoreCart, serializeCart, addCartItem, updateCartQuantity, cartTotals } from '../src/domain/cart.ts';
 import { BUSINESS, whatsappUrl } from '../src/config/business.ts';
@@ -72,3 +72,31 @@ import {prepareOrder} from '../src/domain/checkout.ts';
 test('demande de commande avec total, quantité et paiement',()=>{const item=makeCartItem(get('netflix'),undefined,2);const msg=prepareOrder([item],'wave',{name:'Client',phone:'+226 12345678'});assert.ok(msg.includes('Quantité : 2'));assert.ok(msg.includes('Wave Mobile Money'));assert.ok(msg.includes('TOTAL INDICATIF'));assert.ok(msg.includes('avant tout règlement'));assert.ok(msg.includes('Client'));});
 test('demande vide ou moyen de paiement inconnu refusé',()=>{assert.equal(prepareOrder([],'wave',{name:'',phone:''}),null);assert.equal(prepareOrder([makeCartItem(get('netflix'))],'invalid',{name:'',phone:''}),null);});
 test('coordonnées facultatives, retours ligne neutralisés',()=>{const item=makeCartItem(get('netflix'));const msg=prepareOrder([item],'orange',{name:' A\nB ',phone:''});assert.ok(msg.includes('Nom : A B'));assert.ok(!msg.includes('Contact :'));});
+
+
+test('les 66 formules donnent leur tarif et leur total dans la demande sans préférence de règlement', () => {
+ let checked = 0;
+ for (const service of SERVICES_DATA) {
+  for (const option of durationOptions(service)) {
+   const item = makeCartItem(service, option.label, 2);
+   const lines = prepareOrder([item], null).split('\n');
+   const unit = unitPriceFor(service, option);
+   assert.ok(lines.includes(`1. ${service.name} (${option.label})`));
+   assert.ok(lines.includes(`Quantité : 2 × ${formatFCFA(unit)} = ${formatFCFA(2 * unit)}`));
+   assert.ok(lines.includes(`TOTAL INDICATIF : ${formatFCFA(2 * unit)}`));
+   assert.ok(lines.includes('Règlement à convenir sur WhatsApp.'));
+   assert.ok(!lines.some(line => line.startsWith('Moyen de règlement préféré')));
+   checked++;
+  }
+ }
+ assert.equal(checked, 66);
+});
+
+test('chaque moyen de règlement explicite est repris dans la demande', () => {
+ const cart = [makeCartItem(get('spotify'))];
+ for (const method of PAYMENT_METHODS) {
+  const message = prepareOrder(cart, method.id);
+  assert.ok(message.includes('Moyen de règlement préféré : ' + method.name));
+  assert.ok(!message.includes('Règlement à convenir'));
+ }
+});

@@ -4,6 +4,8 @@ import {useApp} from '../context/AppContext';
 import {BrandIconBadge} from './ServiceIcons';
 import {familyOf,variantsFor,variantLabel,relatedServices} from '../domain/storeCatalogue';
 import {SERVICES_DATA,formatFCFA} from '../data/services';
+import {makeCartItem} from '../domain/cart';
+import {prepareOrder} from '../domain/checkout';
 import {durationOptions,productKind,unitPriceFor} from '../domain/catalogue';
 import {publicOffer,offerPath} from '../domain/publicOffer';
 import {lockDialogScroll} from '../domain/dialogScroll';
@@ -26,7 +28,9 @@ export const ServiceDetailModal:React.FC=()=>{
  const selected=options.find(o=>choice?.id===service?.id&&choice?.label===o.label)??options.find(o=>o.label===initialProductDuration)??options[0];
  const variants=service?variantsFor(SERVICES_DATA,service):[];
  const related=service?relatedServices(SERVICES_DATA,service):[];
- const price=service&&selected?unitPriceFor(service,selected):0;
+ const item = service && selected ? makeCartItem(service, selected.label) : undefined;
+ const price = item?.unitPrice ?? 0;
+ const request = item ? prepareOrder([item], null) : null;
  const physical=service?productKind(service)==='physical':false;
  const display=service?publicOffer(service):null;
  const copyOffer=async()=>{if(!service)return;try{await navigator.clipboard.writeText(new URL(offerPath(service.id),window.location.origin).href);setShareStatus('Lien copié.')}catch{setShareStatus('Ouvrez la fiche pour copier son adresse.')}};
@@ -42,7 +46,7 @@ export const ServiceDetailModal:React.FC=()=>{
    {related.length>0&&<div><h3 className="font-bold text-sm mb-3">À découvrir aussi</h3><div className="space-y-2">{related.map(s=><button key={s.id} type="button" className="store-related" onClick={()=>{setChoice(null);setSelectedServiceModal(s)}}><BrandIconBadge iconKey={s.iconKey} size="sm"/><span>{familyOf(s).title}</span><strong>{formatFCFA(s.basePrice)}</strong></button>)}</div></div>}
   </div>
   <div className="px-5 pb-3 flex flex-wrap items-center gap-3"><a className="text-sm underline" href={offerPath(service.id)}>Ouvrir la fiche partageable</a><button type="button" className="jc-secondary flex items-center gap-2 rounded-lg p-2 text-xs font-bold" onClick={copyOffer}><Copy size={15}/> Copier le lien</button><span role="status" className="text-xs text-[var(--text-muted)]">{shareStatus}</span></div>
-  <footer className="border-t border-[var(--border-subtle)] p-5 sm:p-6 flex flex-col gap-3"><div className="flex justify-between items-baseline gap-2"><span className="text-xs text-[var(--text-muted)]">Total indicatif</span><strong className="text-2xl font-extrabold tabular-nums">{formatFCFA(price)}</strong></div><div className="grid grid-cols-2 gap-2"><button type="button" className="jc-primary rounded-lg py-3 px-2 text-xs sm:text-sm font-bold flex justify-center items-center gap-1" onClick={()=>{addToCart(service,selected.label);close();setIsCartOpen(true)}}><ShoppingBag size={16}/> Ajouter au panier</button><a href={whatsappUrl(`Bonjour JC Services, je souhaite commander ${service.name} (${selected.label}) pour ${formatFCFA(price)}. Merci de confirmer les modalités.`)} target="_blank" rel="noopener noreferrer" className="jc-secondary rounded-lg py-3 px-2 text-xs sm:text-sm font-bold flex justify-center items-center gap-1"><MessageCircle size={16}/> WhatsApp</a></div></footer>
+  <footer className="border-t border-[var(--border-subtle)] p-5 sm:p-6 flex flex-col gap-3"><div className="flex justify-between items-baseline gap-2"><span className="text-xs text-[var(--text-muted)]">Total indicatif</span><strong className="text-2xl font-extrabold tabular-nums">{formatFCFA(price)}</strong></div><div className="grid grid-cols-2 gap-2"><button type="button" className="jc-primary rounded-lg py-3 px-2 text-xs sm:text-sm font-bold flex justify-center items-center gap-1" onClick={()=>{addToCart(service,selected.label);close();setIsCartOpen(true)}}><ShoppingBag size={16}/> Ajouter au panier</button>{request && <a href={whatsappUrl(request)} target="_blank" rel="noopener noreferrer" className="jc-secondary rounded-lg py-3 px-2 text-xs sm:text-sm font-bold flex justify-center items-center gap-1"><MessageCircle size={16}/> WhatsApp</a>}</div></footer>
  </div>}
  </dialog>
 };
