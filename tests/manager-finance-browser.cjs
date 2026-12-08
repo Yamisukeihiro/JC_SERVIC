@@ -39,6 +39,10 @@ module.exports=async function checkFinanceBrowser({email,password,localOrigin,re
   assert.match(summary.suggestedFilename(),/-synthese\.csv$/);const summaryText=fs.readFileSync(await summary.path(),'utf8');assert.match(summaryText,/Mouvement net/);assert.match(summaryText,/"1750"/);
   const [journal]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Exporter le journal complet CSV',exact:true}).click()]);
   assert.match(journal.suggestedFilename(),/-journal-complet\.csv$/);const journalText=fs.readFileSync(await journal.path(),'utf8');assert.ok(journalText.includes(reference));assert.match(journalText,/Dépense navigateur CI/);
+  const [categories]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Exporter les dépenses par catégorie',exact:true}).click()]);
+  assert.match(categories.suggestedFilename(),/-categories\.csv$/);
+  assert.match(fs.readFileSync(await categories.path(),'utf8'),/Communication/);
+  await page.getByRole('heading',{name:'Dépenses par catégorie · période exportée'}).waitFor();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await row.getByRole('button',{name:'Corriger une saisie'}).click();
   await page.getByLabel('Motif de correction').fill('Correction navigateur CI');

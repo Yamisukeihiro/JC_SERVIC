@@ -2,12 +2,15 @@ import React,{useEffect,useRef,useState} from 'react';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {formatFCFA} from '../data/services';
 import {expenseCategories,validPeriod,validExpenseAmount,parseFinance,type ExpenseCategory,type FinanceSnapshot} from './finance';
-import {buildFinanceExport,type FinanceExportKind} from './financeExport';
+import {collectFinanceJournal,expenseBreakdown,MAX_FINANCE_EXPORT_ROWS} from './financeFullJournal';
+import {buildFinanceExport,buildCompleteFinanceExport,type FinanceExportKind} from './financeExport';
 export function ManagerFinance({client,onDenied}:{client:SupabaseClient;onDenied:()=>void}){
  const today=new Date().toISOString().slice(0,10);
  const [from,setFrom]=useState(today.slice(0,7)+'-01'),[to,setTo]=useState(today),[page,setPage]=useState(0),[refresh,setRefresh]=useState(0);
  const [snapshot,setSnapshot]=useState<FinanceSnapshot|null>(null),[busy,setBusy]=useState(true),[saving,setSaving]=useState(false),[message,setMessage]=useState('');
  const [amount,setAmount]=useState(''),[category,setCategory]=useState<ExpenseCategory>('supplier'),[paidOn,setPaidOn]=useState(today),[description,setDescription]=useState(''),[reference,setReference]=useState(''),[verified,setVerified]=useState(false);
+ const [breakdown,setBreakdown]=useState<ReturnType<typeof expenseBreakdown>|null>(null);
+ useEffect(()=>setBreakdown(null),[from,to,refresh]);
  const [correction,setCorrection]=useState(''),[reason,setReason]=useState('');
  const lock=useRef(false),alive=useRef(true),pending=useRef<{signature:string;id:string}|null>(null);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[]);
@@ -20,11 +23,24 @@ export function ManagerFinance({client,onDenied}:{client:SupabaseClient;onDenied
    const role=await client.rpc('jc_my_role');
    if(role.error||role.data!=='owner'){if(alive.current)onDenied();return}
    if(!alive.current)return;
-   const file=buildFinanceExport(kind,snapshot,page*30);
+   let file;
+   if(kind==='summary')file=buildFinanceExport('summary',snapshot,page*30);
+   else{
+    const full=await collectFinanceJournal(async offset=>{
+     const r=await client.rpc('jc_finance_snapshot',{p_from:from,p_to:to,p_offset:offset});
+     if(r.error)throw Error('Lecture indisponible');return r.data;
+    },from,to,()=>alive.current);
+    const check=await client.rpc('jc_my_role');
+    if(check.error||check.data!=='owner'){if(alive.current)onDenied();return}
+    if(!alive.current)return;
+    file=buildCompleteFinanceExport(kind,full);
+    setBreakdown(expenseBreakdown(full));
+   }
+   if(!alive.current)return;
    const url=URL.createObjectURL(new Blob([file.content],{type:'text/csv;charset=utf-8'}));
    const a=document.createElement('a');a.href=url;a.download=file.filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
    setMessage('Export préparé sur cet appareil. Conservez les données financières dans un espace privé.');
-  }catch{if(alive.current)setMessage('Export indisponible. Actualisez et réessayez.')}
+  }catch{if(alive.current)setMessage('Export indisponible ou données modifiées. Réduisez la période ou actualisez et réessayez.')}
   finally{lock.current=false;if(alive.current)setSaving(false)}
  };
  const save=(e:React.FormEvent)=>{e.preventDefault();if(!verified||!validExpenseAmount(amount)||!validPeriod(paidOn,paidOn,today)||description.trim().length<3||reference.trim().length<3)return;const payload={p_amount:Number(amount),p_category:category,p_paid_on:paidOn,p_description:description.trim(),p_reference:reference.trim()};void run(async()=>{const signature=JSON.stringify(payload);const id=pending.current?.signature===signature?pending.current.id:crypto.randomUUID();pending.current={signature,id};const r=await client.rpc('jc_record_expense',{p_request:id,...payload});if(r.error||r.data!==id)throw Error();pending.current=null;if(alive.current){setAmount('');setDescription('');setReference('');setVerified(false);setMessage('Dépense enregistrée. Aucun transfert déclenché.')}})};
@@ -32,7 +48,8 @@ export function ManagerFinance({client,onDenied}:{client:SupabaseClient;onDenied
  return <section className="manager-operations"><div className="manager-workspace"><h2>Finance · Trésorerie</h2><p className="manager-footnote">Encaissements vérifiés selon leur date de vérification UTC, dépenses effectivement réglées selon leur date de paiement. Le mouvement net n’est ni le solde bancaire ni le bénéfice comptable.</p>
  <div className="manager-filterbar"><label>Du<input type="date" value={from} max={to} disabled={saving} onChange={e=>{setFrom(e.target.value);setPage(0);setCorrection('')}}/></label><label>Au<input type="date" value={to} min={from} max={today} disabled={saving} onChange={e=>{setTo(e.target.value);setPage(0);setCorrection('')}}/></label><button type="button" disabled={busy||saving} onClick={()=>setRefresh(n=>n+1)}>Actualiser</button></div>
  {!validPeriod(from,to,today)?<p role="alert">Choisissez une période de 366 jours maximum, jusqu’à aujourd’hui.</p>:busy?<p role="status">Chargement des mouvements…</p>:snapshot&&snapshot.from===from&&snapshot.to===to?<><div className="manager-grid">{[{label:'Encaissements vérifiés',value:snapshot.received},{label:'Dépenses réglées',value:snapshot.spent},{label:'Mouvement net',value:snapshot.net}].map(x=><article className="manager-card" key={x.label}><p>{x.label}</p><strong>{formatFCFA(x.value)}</strong></article>)}</div>
- <div className="manager-panel"><h3>Exports financiers</h3><p className="manager-footnote">Synthèse de toute la période ; journal complet uniquement si toutes les écritures tiennent sur la première page. Sinon, export de la page affichée. Les écritures neutralisées restent dans l’historique. Les fichiers CSV sont privés et ne constituent pas des comptes certifiés.</p><div className="manager-line"><button type="button" disabled={saving} onClick={()=>void exportCsv('summary')}>Exporter la synthèse CSV</button><button type="button" disabled={saving||!snapshot.rows.length} onClick={()=>void exportCsv('journal')}>{page===0&&snapshot.rows.length===snapshot.count?'Exporter le journal complet CSV':'Exporter cette page CSV'}</button></div></div>
+ <div className="manager-panel"><h3>Exports financiers</h3><p className="manager-footnote">Synthèse de toute la période et journal complet jusqu’à {MAX_FINANCE_EXPORT_ROWS.toLocaleString('fr-FR')} écritures. Les écritures neutralisées restent dans l’historique. Le journal est vérifié par deux lectures ; si les données changent, l’export est refusé. Au-delà de la limite, réduisez la période. Fichiers privés.</p><div className="manager-line"><button type="button" disabled={saving} onClick={()=>void exportCsv('summary')}>Exporter la synthèse CSV</button><button type="button" disabled={saving||snapshot.count>MAX_FINANCE_EXPORT_ROWS} onClick={()=>void exportCsv('journal')}>Exporter le journal complet CSV</button><button type="button" disabled={saving||snapshot.count>MAX_FINANCE_EXPORT_ROWS} onClick={()=>void exportCsv('categories')}>Exporter les dépenses par catégorie</button></div></div>
+ {breakdown&&<div className="manager-panel"><h3>Dépenses par catégorie · période exportée</h3><div className="manager-grid">{breakdown.map(c=><article className="manager-card" key={c.category}><p>{c.label}</p><strong>{formatFCFA(c.amount)}</strong><p>{c.count} écriture(s)</p></article>)}</div><p className="manager-footnote">Les dépenses fournisseurs réglées ne sont pas encore affectées aux ventes. Aucun bénéfice ni marge comptable n’est calculé.</p></div>}
  <h3>Journal des dépenses ({snapshot.count})</h3><div className="manager-list">{snapshot.rows.map(r=><article key={r.id}><strong>{formatFCFA(r.amount)} · {expenseCategories[r.category]}</strong><span>{r.paid_on} · {r.description}</span><span>Référence : {r.reference}</span>{r.voided_at?<span>Neutralisée : {r.void_reason}</span>:<button type="button" disabled={saving} onClick={()=>{setCorrection(r.id);setReason('')}}>Corriger une saisie</button>}</article>)}</div>{!snapshot.rows.length&&<p>Aucune dépense sur cette page.</p>}<div className="manager-line"><button disabled={saving||page===0} onClick={()=>{setPage(n=>n-1);setCorrection('')}}>Précédente</button><span>Page {page+1}</span><button disabled={saving||(page+1)*30>=snapshot.count} onClick={()=>{setPage(n=>n+1);setCorrection('')}}>Suivante</button></div>
  {correction&&snapshot.rows.some(r=>r.id===correction&&!r.voided_at)&&<form className="manager-form" onSubmit={voidExpense}><h3>Neutraliser une erreur de saisie</h3><p>Ne pas utiliser pour un remboursement réel. La dépense reste visible dans l’historique et cesse de compter dans les totaux.</p><label>Motif de correction<input value={reason} required minLength={3} maxLength={200} disabled={saving} onChange={e=>setReason(e.target.value)}/></label><button type="submit" disabled={saving||reason.trim().length<3}>Confirmer la neutralisation</button><button type="button" disabled={saving} onClick={()=>setCorrection('')}>Annuler</button></form>}</>:<p role="alert">Bilan indisponible.</p>}
  <form className="manager-form" onSubmit={save}><h3>Enregistrer une dépense réglée</h3><label>Montant (FCFA)<input required inputMode="numeric" value={amount} maxLength={10} disabled={saving} onChange={e=>{setAmount(e.target.value);setVerified(false)}}/></label><label><span id="manager-expense-category-label">Catégorie</span><select aria-labelledby="manager-expense-category-label" value={category} disabled={saving} onChange={e=>{setCategory(e.target.value as ExpenseCategory);setVerified(false)}}>{Object.entries(expenseCategories).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label><label>Date du règlement<input required type="date" value={paidOn} max={today} disabled={saving} onChange={e=>{setPaidOn(e.target.value);setVerified(false)}}/></label><label>Libellé<input required minLength={3} maxLength={200} value={description} disabled={saving} onChange={e=>{setDescription(e.target.value);setVerified(false)}}/></label><label>Référence unique du justificatif<input required minLength={3} maxLength={120} value={reference} disabled={saving} onChange={e=>{setReference(e.target.value);setVerified(false)}}/></label><label className="manager-checkbox"><input type="checkbox" checked={verified} disabled={saving} onChange={e=>setVerified(e.target.checked)}/> J’ai vérifié que cette dépense a réellement été réglée.</label><button type="submit" disabled={saving||!verified||!validExpenseAmount(amount)||!validPeriod(paidOn,paidOn,today)||description.trim().length<3||reference.trim().length<3}>Enregistrer la dépense</button></form>{message&&<p role="status" className="manager-message">{message}</p>}</div></section>
