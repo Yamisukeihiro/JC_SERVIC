@@ -1,0 +1,28 @@
+:root{font-family:system-ui,sans-serif;background:#f9f4e9;color:#101331;line-height:1.65}*{box-sizing:border-box}body{margin:0}header,main,footer{max-width:980px;margin:auto;padding:20px clamp(16px,4vw,36px)}header,footer{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}header a:first-child{display:flex;align-items:center;gap:10px}header img{border-radius:9px}a{color:inherit;text-underline-offset:4px}a:focus-visible{outline:3px solid #a45510;outline-offset:4px}main{min-height:65vh}nav{font-size:.9rem;color:#55596d}article{border:1px solid #e1dbcf;border-radius:18px;padding:clamp(18px,4vw,36px);background:white;margin-top:20px}h1{font-size:clamp(2rem,5vw,3.1rem);line-height:1.13;letter-spacing:-.035em;overflow-wrap:anywhere}h2{font-size:1.25rem;margin-top:1.6rem}.eyebrow{text-transform:uppercase;font-weight:700;letter-spacing:.1em;font-size:.75rem;color:#85450f}.price{font-size:2rem;font-weight:800}.price small{font-size:.9rem;font-weight:500}.options,.listing{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}.option{display:grid;border:1px solid #ded9cd;border-radius:10px;padding:15px;background:#fff;text-decoration:none}.option:hover{border-color:#a45510}.note{padding:14px;background:#f2eee5;border-radius:9px;font-size:.9rem}.primary,.secondary{display:inline-block;padding:12px 18px;border-radius:9px;margin:5px 4px 5px 0;text-decoration:none;font-weight:700}.primary{background:#101331;color:white}.secondary{border:1px solid #101331}footer{border-top:1px solid #ded9cd;font-size:.9rem}.skip{position:absolute;top:-100px}.skip:focus{top:10px;background:white;padding:10px}
+@font-face{font-family:"DM Sans";src:url("/editorial/dm-sans.woff2") format("woff2");font-weight:100 1000;font-display:swap}
+:root{background:#f9f8f2;color:#1c3328;font-family:"DM Sans",Arial,sans-serif}
+header,main,footer{max-width:1160px}
+header{border-bottom:1px solid #c8cdbe}header nav{display:flex;align-items:center;gap:20px}
+header a:first-child{text-decoration:none;font-size:1.35rem;letter-spacing:-.04em}header nav a:first-child,header nav a{font-size:.95rem;letter-spacing:0;text-decoration:underline}
+article{border-radius:4px;border-color:#d8dbcd;background:#fffef9}
+h1,.guide-card h2,.guide-copy h2{font-family:Georgia,"Times New Roman",serif;font-weight:400;letter-spacing:-.045em}
+h1{max-width:19ch;font-size:clamp(2.55rem,5vw,4.7rem);line-height:1.06;margin:.3em 0}
+.eyebrow{color:#586346;font-family:"DM Sans",Arial,sans-serif;letter-spacing:.14em;font-size:.77rem}
+.primary{background:#203b30;border-radius:40px}.secondary{border-radius:40px}
+.guide-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin:32px 0 60px}
+.guide-card{text-decoration:none;min-width:0}.guide-card:hover h2{text-decoration:underline}.guide-card h2{font-size:clamp(1.5rem,2.8vw,2.2rem);line-height:1.1;margin:.3em 0}
+.guide-card .eyebrow{margin:1.1em 0 0}.guide-image{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
+.guide-article{background:transparent;border:0;padding:0;margin:24px 0 0}
+.guide-heading{display:grid;grid-template-columns:1.25fr .75fr;align-items:center;gap:clamp(20px,4vw,60px);background:#efeedf;padding:clamp(22px,3.5vw,44px)}
+.guide-heading .guide-image{max-height:335px}.guide-intro{font-size:1.12rem;line-height:1.6;max-width:55ch}
+.guide-copy{max-width:68ch;margin:2em auto}.guide-copy h2{font-size:clamp(1.6rem,3vw,2.4rem);line-height:1.1;margin-bottom:.3em}
+.guide-copy p{font-size:1.06rem;line-height:1.75;margin-top:.6em}.guide-copy .primary{margin-top:1em}
+.guide-related{border-top:1px solid #c8cdbe;padding:20px 0;display:grid;gap:9px}
+@media(max-width:700px){.guide-list,.guide-heading{grid-template-columns:1fr}.guide-card .guide-image{max-height:215px}.guide-heading .guide-image{max-height:220px}.guide-intro{font-size:1rem}header img{width:34px;height:34px}header nav{gap:12px}}
+[data-theme="dark"]{background:#171e1d;color:#f7f5e9}
+[data-theme="dark"] :is(article,.option){background:#202926;color:inherit;border-color:#4c594f}
+[data-theme="dark"] :is(nav,.eyebrow){color:#c3d0bf}
+[data-theme="dark"] :is(.note,.guide-heading){background:#2f3c32}
+[data-theme="dark"] .secondary{border-color:#b9caba}
+[data-theme="dark"] .primary{background:#dce6be;color:#1d332a}
+[data-theme="dark"] .skip:focus{color:#1c3328}

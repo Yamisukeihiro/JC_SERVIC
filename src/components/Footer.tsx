@@ -1,103 +1,15 @@
 import React from 'react';
-import { ShieldCheck } from 'lucide-react';
-import { BrandIconBadge } from './ServiceIcons';
-import { SiteLogo } from './SiteLogo';
-import { useApp } from '../context/AppContext';
-
-export const Footer: React.FC = () => {
-  const { isDarkMode } = useApp();
-
-  return (
-    <footer
-      className="border-t pt-14 pb-10 transition-colors duration-200"
-      style={{
-        backgroundColor: isDarkMode ? '#222121' : '#E8DBC9',
-        borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.12)' : 'rgba(43, 42, 42, 0.12)',
-        color: isDarkMode ? '#F5EBDD' : '#2B2A2A',
-      }}
-    >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-12">
-          {/* Marque */}
-          <div className="md:col-span-2 space-y-4">
-            <SiteLogo size="md" showText={true} />
-
-            <p className="text-xs leading-relaxed max-w-sm font-medium" style={{ color: isDarkMode ? '#C4B9AA' : '#5A5451' }}>
-              Votre destination de confiance pour l'accès aux technologies d'intelligence artificielle, licences de design pro et plateformes de streaming en Afrique de l'Ouest.
-            </p>
-
-            <div className="flex items-center gap-2 pt-1 font-bold text-xs" style={{ color: '#465C88' }}>
-              <ShieldCheck className="w-4 h-4 shrink-0" />
-              <span>Paiement sécurisé par Wave & Mobile Money · Remplacement garanti 7j/7</span>
-            </div>
-          </div>
-
-          {/* Navigation */}
-          <div className="space-y-3">
-            <h4 className="text-xs font-black uppercase tracking-wider" style={{ color: '#FF7A30' }}>
-              Navigation
-            </h4>
-            <ul className="space-y-2.5 text-xs font-bold" style={{ color: isDarkMode ? '#C4B9AA' : '#5A5451' }}>
-              <li>
-                <a href="#accueil" className="hover:opacity-80 transition-opacity">
-                  Accueil
-                </a>
-              </li>
-              <li>
-                <a href="#catalogue" className="hover:opacity-80 transition-opacity">
-                  Catalogue officiel
-                </a>
-              </li>
-              <li>
-                <a href="#tarifs" className="hover:opacity-80 transition-opacity">
-                  Packs & Promotions
-                </a>
-              </li>
-              <li>
-                <a href="#faq" className="hover:opacity-80 transition-opacity">
-                  Foire Aux Questions
-                </a>
-              </li>
-              <li>
-                <a href="#contact" className="hover:opacity-80 transition-opacity">
-                  Assistance WhatsApp
-                </a>
-              </li>
-            </ul>
-          </div>
-
-          {/* Règlements */}
-          <div className="space-y-3">
-            <h4 className="text-xs font-black uppercase tracking-wider" style={{ color: '#465C88' }}>
-              Règlements Acceptés
-            </h4>
-            <p className="text-xs font-medium" style={{ color: isDarkMode ? '#C4B9AA' : '#5A5451' }}>
-              Sans carte bancaire internationale requise :
-            </p>
-            <div className="flex items-center gap-2 pt-1 flex-wrap">
-              <BrandIconBadge iconKey="wave" size="sm" />
-              <BrandIconBadge iconKey="orange" size="sm" />
-              <BrandIconBadge iconKey="moov" size="sm" />
-              <BrandIconBadge iconKey="mtn" size="sm" />
-            </div>
-            <p className="text-[11px] pt-1" style={{ color: isDarkMode ? '#968D81' : '#7A7470' }}>
-              Activation dès réception de la confirmation de transfert.
-            </p>
-          </div>
-        </div>
-
-        {/* Copyright */}
-        <div
-          className="pt-6 border-t flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-bold"
-          style={{
-            borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.1)' : 'rgba(43, 42, 42, 0.1)',
-            color: isDarkMode ? '#968D81' : '#7A7470',
-          }}
-        >
-          <p>© {new Date().getFullYear()} JC SERVICES · Tous droits réservés.</p>
-          <p>Abonnements & Services Numériques Sécurisés</p>
-        </div>
-      </div>
-    </footer>
-  );
-};
+import {SiteLogo} from './SiteLogo';
+import {BrandIconBadge} from './ServiceIcons';
+import {BUSINESS,whatsappUrl} from '../config/business';
+export const Footer:React.FC=()=> <footer className="bg-[#101331] text-[#F9F4E9] pt-12 pb-8">
+ <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+  <div className="grid sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr] gap-8 pb-8">
+   <div className="space-y-4"><SiteLogo/><p className="text-xl font-bold">{BUSINESS.slogan}</p><p className="text-sm text-[#C7CADD] max-w-sm leading-relaxed">Découvrez nos abonnements numériques, logiciels et accessoires. Les demandes et modalités de commande sont confirmées directement avec JC Services.</p></div>
+   <div><h2 className="text-sm font-bold text-[#FFB536] mb-4">Navigation</h2><nav aria-label="Pied de page" className="grid gap-3 text-sm text-[#D6D8E8]">{[['Accueil','#accueil'],['Catalogue','#catalogue'],['Packs','#tarifs'],['Le journal','/guides/'],['Questions fréquentes','#faq'],['Contact','#contact']].map(([name,href])=><a key={href} className="hover:underline" href={href}>{name}</a>)}</nav></div>
+   <div className="space-y-4"><h2 className="text-sm font-bold text-[#FFB536]">Contact et règlement</h2><a className="text-sm font-semibold hover:underline" href={whatsappUrl('Bonjour JC Services, je souhaite des renseignements.')} target="_blank" rel="noopener noreferrer">{BUSINESS.whatsappDisplay}</a><div className="flex gap-2 flex-wrap">{['wave','orange','moov','mtn'].map(k=><BrandIconBadge key={k} iconKey={k} size="sm"/>)}</div><p className="text-xs text-[#C7CADD]">Modalités de règlement à confirmer avant tout transfert.</p></div>
+  </div>
+  <nav aria-label="Informations commerciales" className="flex flex-wrap gap-4 pb-5 text-sm text-[#D6D8E8]"><a href="/offres/" className="hover:underline">Toutes les fiches</a><a href="/informations/" className="hover:underline">Informations commerciales</a><a href="/confidentialite/" className="hover:underline">Confidentialité et données</a><a href={BUSINESS.managerUrl} rel="nofollow noreferrer" className="hover:underline">Espace équipe · JC Manager</a></nav>
+  <div className="border-t border-white/15 pt-6 text-xs text-[#C7CADD]">© {new Date().getFullYear()} JC Services. Tous droits réservés.</div>
+ </div>
+ </footer>;

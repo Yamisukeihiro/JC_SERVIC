@@ -1,283 +1,48 @@
-import React, { useState, useEffect } from 'react';
-import { X, Check, ShoppingBag, MessageCircle, ShieldCheck, Zap } from 'lucide-react';
-import { useApp } from '../context/AppContext';
-import { BrandIconBadge } from './ServiceIcons';
-import { formatFCFA } from '../data/services';
-
-export const ServiceDetailModal: React.FC = () => {
-  const { selectedServiceModal, setSelectedServiceModal, addToCart, setIsCartOpen, isDarkMode } = useApp();
-
-  const [selectedDurationOption, setSelectedDurationOption] = useState<{
-    label: string;
-    multiplier: number;
-    discountPercent: number;
-  }>({
-    label: '1 mois',
-    multiplier: 1,
-    discountPercent: 0,
-  });
-
-  useEffect(() => {
-    if (selectedServiceModal) {
-      if (selectedServiceModal.duration.includes('an')) {
-        setSelectedDurationOption({
-          label: '1 an',
-          multiplier: 1,
-          discountPercent: 0,
-        });
-      } else if (selectedServiceModal.duration === 'Pack') {
-        setSelectedDurationOption({
-          label: 'Pack Formule',
-          multiplier: 1,
-          discountPercent: 0,
-        });
-      } else {
-        setSelectedDurationOption({
-          label: '1 mois',
-          multiplier: 1,
-          discountPercent: 0,
-        });
-      }
-    }
-  }, [selectedServiceModal]);
-
-  if (!selectedServiceModal) return null;
-
-  const service = selectedServiceModal;
-
-  const durationOptions = service.duration.includes('an')
-    ? [
-        { label: '1 an (365 jours)', multiplier: 1, discountPercent: 0 },
-        { label: '2 ans (Remise)', multiplier: 1.8, discountPercent: 10 },
-      ]
-    : service.duration === 'Pack'
-    ? [{ label: 'Formule Complète', multiplier: 1, discountPercent: 0 }]
-    : [
-        { label: '1 mois', multiplier: 1, discountPercent: 0 },
-        { label: '3 mois (-5%)', multiplier: 2.85, discountPercent: 5 },
-        { label: '6 mois (-10%)', multiplier: 5.4, discountPercent: 10 },
-      ];
-
-  const calculatedPrice = Math.round(service.basePrice * selectedDurationOption.multiplier);
-
-  const handleAddToCart = () => {
-    addToCart(
-      service,
-      selectedDurationOption.label,
-      selectedDurationOption.multiplier,
-      calculatedPrice
-    );
-    setSelectedServiceModal(null);
-    setIsCartOpen(true);
-  };
-
-  const handleDirectWhatsApp = () => {
-    const msg = encodeURIComponent(
-      `Bonjour J-C PREMIUM HOLDING, je souhaite commander l'abonnement : *${service.name}* en formule *${selectedDurationOption.label}* pour un montant de *${formatFCFA(calculatedPrice)}*. Merci de me donner la procédure de paiement.`
-    );
-    window.open(`https://wa.me/22660084067?text=${msg}`, '_blank');
-    setSelectedServiceModal(null);
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
-      {/* Backdrop */}
-      <div
-        onClick={() => setSelectedServiceModal(null)}
-        className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity animate-in fade-in cursor-pointer"
-      />
-
-      {/* Modal Dialog */}
-      <div
-        className="relative w-full max-w-xl rounded-3xl shadow-2xl border overflow-hidden z-10 animate-in zoom-in-95 duration-200 max-h-[90vh] flex flex-col"
-        style={{
-          backgroundColor: isDarkMode ? '#2B2A2A' : '#F5EBDD',
-          borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.15)' : 'rgba(43, 42, 42, 0.15)',
-          color: isDarkMode ? '#F5EBDD' : '#2B2A2A',
-        }}
-      >
-        {/* Header */}
-        <div
-          className="flex items-center justify-between p-6 border-b"
-          style={{
-            backgroundColor: isDarkMode ? '#343333' : '#FFFFFF',
-            borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.12)' : 'rgba(43, 42, 42, 0.12)',
-          }}
-        >
-          <div className="flex items-center gap-3.5">
-            <BrandIconBadge iconKey={service.iconKey} size="lg" />
-            <div>
-              <span className="text-[11px] font-black uppercase tracking-widest block" style={{ color: '#FF7A30' }}>
-                {service.tag || 'Service Premium'}
-              </span>
-              <h3 className="text-lg font-black leading-tight" style={{ color: isDarkMode ? '#F5EBDD' : '#2B2A2A' }}>
-                {service.name}
-              </h3>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setSelectedServiceModal(null)}
-            className="w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer border"
-            style={{
-              backgroundColor: isDarkMode ? '#2B2A2A' : '#EDE1D1',
-              borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.15)' : 'rgba(43, 42, 42, 0.15)',
-            }}
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Modal Body */}
-        <div className="p-6 overflow-y-auto space-y-5 flex-1">
-          <div>
-            <h4 className="text-xs font-black uppercase tracking-wider mb-1.5" style={{ color: '#FF7A30' }}>
-              Description de l'accès
-            </h4>
-            <p className="text-xs sm:text-sm font-medium leading-relaxed" style={{ color: isDarkMode ? '#C4B9AA' : '#5A5451' }}>
-              {service.description}
-            </p>
-          </div>
-
-          <div
-            className="p-4 rounded-2xl border flex items-center justify-between gap-4 text-xs font-bold"
-            style={{
-              backgroundColor: isDarkMode ? '#343333' : '#FFFFFF',
-              borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.12)' : 'rgba(43, 42, 42, 0.12)',
-            }}
-          >
-            <div>
-              <span className="block text-[10px] text-slate-400">Type d'accès :</span>
-              <span>{service.accountType}</span>
-            </div>
-            <div className="text-right">
-              <span className="block text-[10px] text-slate-400">Délai moyen :</span>
-              <span style={{ color: '#FF7A30' }}>{service.deliveryTime}</span>
-            </div>
-          </div>
-
-          {/* Durées */}
-          <div>
-            <label className="block text-xs font-black uppercase tracking-wider mb-2" style={{ color: '#465C88' }}>
-              Choisir la formule de durée
-            </label>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {durationOptions.map((opt, i) => {
-                const isSelected = selectedDurationOption.label === opt.label;
-                return (
-                  <button
-                    key={i}
-                    type="button"
-                    onClick={() => setSelectedDurationOption(opt)}
-                    className="py-2.5 px-3 rounded-xl border text-xs font-black transition-all cursor-pointer"
-                    style={{
-                      backgroundColor: isSelected
-                        ? '#FF7A30'
-                        : isDarkMode
-                        ? '#343333'
-                        : '#FFFFFF',
-                      color: isSelected ? '#FFFFFF' : isDarkMode ? '#F5EBDD' : '#2B2A2A',
-                      borderColor: isSelected
-                        ? '#FF7A30'
-                        : isDarkMode
-                        ? 'rgba(245, 235, 221, 0.15)'
-                        : 'rgba(43, 42, 42, 0.15)',
-                    }}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Inclus */}
-          <div>
-            <h4 className="text-xs font-black uppercase tracking-wider mb-2.5" style={{ color: isDarkMode ? '#F5EBDD' : '#2B2A2A' }}>
-              Avantages inclus
-            </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-medium">
-              {service.features.map((feat, i) => (
-                <div key={i} className="flex items-center gap-2">
-                  <div
-                    className="w-4 h-4 rounded-full flex items-center justify-center shrink-0"
-                    style={{ backgroundColor: 'rgba(70, 92, 136, 0.15)', color: '#465C88' }}
-                  >
-                    <Check className="w-2.5 h-2.5 stroke-[3]" />
-                  </div>
-                  <span>{feat}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div
-            className="p-4 rounded-2xl border text-xs space-y-1.5"
-            style={{
-              backgroundColor: isDarkMode ? '#343333' : '#FFFFFF',
-              borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.12)' : 'rgba(43, 42, 42, 0.12)',
-            }}
-          >
-            <h5 className="font-black flex items-center gap-1.5" style={{ color: '#FF7A30' }}>
-              <Zap className="w-3.5 h-3.5" />
-              Procédure de réception
-            </h5>
-            <ol className="list-decimal list-inside space-y-1 text-xs" style={{ color: isDarkMode ? '#C4B9AA' : '#696360' }}>
-              <li>Ajoutez au panier ou cliquez sur commande WhatsApp.</li>
-              <li>Réglez par Wave, Orange Money ou Moov Money.</li>
-              <li>Recevez vos identifiants sécurisés en moins de 15 minutes.</li>
-            </ol>
-          </div>
-
-          <div className="flex items-center gap-2 text-xs font-bold" style={{ color: '#465C88' }}>
-            <ShieldCheck className="w-4 h-4 shrink-0" />
-            <span>Garantie : {service.guarantee}</span>
-          </div>
-        </div>
-
-        {/* Footer Modal */}
-        <div
-          className="p-6 border-t flex flex-col sm:flex-row items-center justify-between gap-4 shadow-lg"
-          style={{
-            backgroundColor: isDarkMode ? '#343333' : '#FFFFFF',
-            borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.12)' : 'rgba(43, 42, 42, 0.12)',
-          }}
-        >
-          <div>
-            <span className="text-xs text-slate-400 block font-bold">Total formule :</span>
-            <span className="text-2xl font-black font-mono tabular-nums" style={{ color: '#FF7A30' }}>
-              {formatFCFA(calculatedPrice)}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2.5 w-full sm:w-auto">
-            <button
-              type="button"
-              onClick={handleAddToCart}
-              className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-black text-xs text-white shadow-md active:scale-95 cursor-pointer hover:opacity-95"
-              style={{ backgroundColor: '#FF7A30' }}
-            >
-              <ShoppingBag className="w-4 h-4" />
-              Ajouter au panier
-            </button>
-
-            <button
-              type="button"
-              onClick={handleDirectWhatsApp}
-              className="flex items-center justify-center gap-1.5 px-5 py-3.5 rounded-xl font-bold text-xs border cursor-pointer hover:opacity-90"
-              style={{
-                backgroundColor: isDarkMode ? '#2B2A2A' : '#EDE1D1',
-                borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.2)' : 'rgba(43, 42, 42, 0.2)',
-                color: isDarkMode ? '#F5EBDD' : '#2B2A2A',
-              }}
-            >
-              <MessageCircle className="w-4 h-4 text-[#25D366]" />
-              WhatsApp
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+import React,{useEffect,useRef,useState} from 'react';
+import {X,Check,ShoppingBag,MessageCircle,Copy} from 'lucide-react';
+import {useApp} from '../context/AppContext';
+import {BrandIconBadge} from './ServiceIcons';
+import {familyOf,variantsFor,variantLabel,relatedServices} from '../domain/storeCatalogue';
+import {SERVICES_DATA,formatFCFA} from '../data/services';
+import {durationOptions,productKind,unitPriceFor} from '../domain/catalogue';
+import {publicOffer,offerPath} from '../domain/publicOffer';
+import {lockDialogScroll} from '../domain/dialogScroll';
+import {whatsappUrl} from '../config/business';
+export const ServiceDetailModal:React.FC=()=>{
+ const {selectedServiceModal:service,initialProductDuration,setSelectedServiceModal,addToCart,setIsCartOpen}=useApp();
+ const dialog=useRef<HTMLDialogElement>(null);
+ const [shareStatus,setShareStatus]=useState('');
+ useEffect(()=>setShareStatus(''),[service]);
+ const [choice,setChoice]=useState<{id:string;label:string}|null>(null);
+ useEffect(()=>{
+  const el=dialog.current;
+  if(service&&el&&!el.open)el.showModal();
+  if(!service&&el?.open)el.close();
+  if(!service)return;
+  return lockDialogScroll();
+ },[service]);
+ const close=()=>{dialog.current?.close();setSelectedServiceModal(null);setChoice(null)};
+ const options=service?durationOptions(service):[];
+ const selected=options.find(o=>choice?.id===service?.id&&choice?.label===o.label)??options.find(o=>o.label===initialProductDuration)??options[0];
+ const variants=service?variantsFor(SERVICES_DATA,service):[];
+ const related=service?relatedServices(SERVICES_DATA,service):[];
+ const price=service&&selected?unitPriceFor(service,selected):0;
+ const physical=service?productKind(service)==='physical':false;
+ const display=service?publicOffer(service):null;
+ const copyOffer=async()=>{if(!service)return;try{await navigator.clipboard.writeText(new URL(offerPath(service.id),window.location.origin).href);setShareStatus('Lien copié.')}catch{setShareStatus('Ouvrez la fiche pour copier son adresse.')}};
+ return <dialog ref={dialog} aria-labelledby="product-title" onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===e.currentTarget)close()}} className="jc-product-dialog w-[calc(100%-24px)] max-w-xl max-h-[90dvh] p-0 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-main)]">
+ {service&&selected&&<div className="flex flex-col max-h-[90dvh]">
+  <header className="flex items-start gap-4 p-5 sm:p-6 border-b border-[var(--border-subtle)]"><BrandIconBadge iconKey={service.iconKey} size="xl"/><div className="flex-1 min-w-0"><p className="jc-eyebrow">{physical?'Accessoire':service.category==='packs'?'Pack':'Offre numérique'}</p><h2 id="product-title" className="font-extrabold text-xl leading-snug mt-2">{service?familyOf(service).title:''}</h2><p className="text-sm text-[var(--text-muted)] mt-2">{service.name}</p></div><button autoFocus aria-label="Fermer la fiche produit" type="button" className="jc-icon-btn" onClick={close}><X size={20}/></button></header>
+  <div className="overflow-y-auto p-5 sm:p-6 space-y-6">
+   {variants.length>1&&<fieldset><legend className="font-bold text-sm mb-3">Choisissez votre variante</legend><div className="store-variant-grid">{variants.map(v=><label key={v.id} className={'store-variant '+(v.id===service.id?'is-selected':'')}><input type="radio" name="product-variant" checked={v.id===service.id} onChange={()=>{setChoice(null);setSelectedServiceModal(v)}}/><span><strong>{variantLabel(v)}</strong><small>{formatFCFA(v.basePrice)} / {v.duration}</small></span></label>)}</div></fieldset>}
+   <div><h3 className="font-bold text-sm mb-2">Présentation</h3><p className="text-sm leading-relaxed text-[var(--text-muted)]">{display?.description}</p>{service.category==='accessories'&&<p className="mt-2 text-xs text-[var(--text-muted)]">Photos, provenance et authenticité à confirmer auprès de JC Services.</p>}</div>
+   <fieldset><legend className="font-bold text-sm mb-3">{physical?'Unité de vente':'Choisissez votre formule'}</legend><div className="grid sm:grid-cols-2 gap-2">{options.map(o=><label key={o.label} className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer ${selected.label===o.label?'border-[#C58B28] bg-[var(--bg-elevated)]':'border-[var(--border-subtle)]'}`}><input type="radio" name="product-duration" checked={selected.label===o.label} onChange={()=>setChoice({id:service.id,label:o.label})} className="mt-1 accent-[#A45510]"/><span><span className="text-sm font-bold block">{o.label}</span><span className="text-xs text-[var(--text-muted)]">{formatFCFA(unitPriceFor(service,o))}</span></span></label>)}</div></fieldset>
+   <div><h3 className="font-bold text-sm mb-3">Informations à vérifier</h3><ul className="space-y-2 text-sm text-[var(--text-muted)]">{(display?.details??[]).map((feature,i)=><li key={i} className="flex gap-2"><Check size={16} className="shrink-0 text-[var(--text-main)]"/>{feature}</li>)}</ul></div>
+   <div className="rounded-xl bg-[var(--bg-elevated)] p-4 text-xs leading-relaxed text-[var(--text-muted)]"><p className="font-bold text-[var(--text-main)] mb-1">Conditions à confirmer</p><p className="font-semibold mb-1">{display?.commercialStatus}</p><p>Délai : {display?.delivery}. Garantie : {display?.guarantee}. Confirmez les modalités et la disponibilité avec JC Services avant tout règlement.</p></div>
+   {related.length>0&&<div><h3 className="font-bold text-sm mb-3">À découvrir aussi</h3><div className="space-y-2">{related.map(s=><button key={s.id} type="button" className="store-related" onClick={()=>{setChoice(null);setSelectedServiceModal(s)}}><BrandIconBadge iconKey={s.iconKey} size="sm"/><span>{familyOf(s).title}</span><strong>{formatFCFA(s.basePrice)}</strong></button>)}</div></div>}
+  </div>
+  <div className="px-5 pb-3 flex flex-wrap items-center gap-3"><a className="text-sm underline" href={offerPath(service.id)}>Ouvrir la fiche partageable</a><button type="button" className="jc-secondary flex items-center gap-2 rounded-lg p-2 text-xs font-bold" onClick={copyOffer}><Copy size={15}/> Copier le lien</button><span role="status" className="text-xs text-[var(--text-muted)]">{shareStatus}</span></div>
+  <footer className="border-t border-[var(--border-subtle)] p-5 sm:p-6 flex flex-col gap-3"><div className="flex justify-between items-baseline gap-2"><span className="text-xs text-[var(--text-muted)]">Total indicatif</span><strong className="text-2xl font-extrabold tabular-nums">{formatFCFA(price)}</strong></div><div className="grid grid-cols-2 gap-2"><button type="button" className="jc-primary rounded-lg py-3 px-2 text-xs sm:text-sm font-bold flex justify-center items-center gap-1" onClick={()=>{addToCart(service,selected.label);close();setIsCartOpen(true)}}><ShoppingBag size={16}/> Ajouter au panier</button><a href={whatsappUrl(`Bonjour JC Services, je souhaite commander ${service.name} (${selected.label}) pour ${formatFCFA(price)}. Merci de confirmer les modalités.`)} target="_blank" rel="noopener noreferrer" className="jc-secondary rounded-lg py-3 px-2 text-xs sm:text-sm font-bold flex justify-center items-center gap-1"><MessageCircle size={16}/> WhatsApp</a></div></footer>
+ </div>}
+ </dialog>
 };

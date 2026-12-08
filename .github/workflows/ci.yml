@@ -1,0 +1,85 @@
+name: Validation JC Services
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - name: Installer Chromium pour les tests de navigation
+        run: |
+          npm install --prefix "$RUNNER_TEMP/jc-browser" --no-save --no-package-lock playwright@1.58.2
+          "$RUNNER_TEMP/jc-browser/node_modules/.bin/playwright" install --with-deps --only-shell chromium
+      - name: Tests navigateur (ordinateur et smartphone)
+        env:
+          NODE_PATH: ${{ runner.temp }}/jc-browser/node_modules
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 > "$RUNNER_TEMP/jc-preview.log" 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node tests/browser-smoke.cjs
+          node tests/store-release-browser.cjs
+          node tests/store-final-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: catalogue-screenshots
+          path: test-results/screenshots/
+          if-no-files-found: warn
+  dependency-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Audit npm — rapport et contrôle bloquant
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e 'const r=require("./npm-audit.json"); if(r.error || !r.metadata) { console.error(r.error || "Audit indisponible"); process.exit(1); } console.log(JSON.stringify({metadata:r.metadata,vulnerabilities:r.vulnerabilities},null,2));'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: npm-audit
+          path: npm-audit.json
+      - name: Bloquer les vulnérabilités modérées ou supérieures
+        run: npm audit --audit-level=moderate
+  manager-db:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: jc_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d jc_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: ci-only
+      PGHOST: localhost
+      PGUSER: postgres
+      PGDATABASE: jc_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Appliquer les migrations sur une base jetable
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/auth-fixture.sql
+          for f in supabase/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -f "$f"; done
+      - name: Tester les rôles, les prix et les commandes
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/manager.sql

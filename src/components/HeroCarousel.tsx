@@ -25,16 +25,16 @@ const SLIDES: CarouselSlide[] = [
     badge: 'Intelligence Artificielle',
     badgeIcon: <Sparkles className="w-3.5 h-3.5 text-[#00E5FF]" />,
     title: 'ChatGPT Plus & Claude Pro',
-    subtitle: 'Modèles avancés GPT-4o, génération d\'images & Claude 3.5 Sonnet pour coder et créer sans limite.',
+    subtitle: 'Explorez les offres d’intelligence artificielle du catalogue.',
     serviceId: 'chatgpt',
   },
   {
     id: 'cinema-vip',
     image: cinemaImage,
     badge: 'Cinéma & Séries HDR',
-    badgeIcon: <Play className="w-3.5 h-3.5 fill-[#FF7A30] text-[#FF7A30]" />,
-    title: 'Netflix UHD 4K & Prime Video',
-    subtitle: 'Votre profil 100% privé verrouillé par code PIN secret. Dolby Atmos et 2160p Ultra HD.',
+    badgeIcon: <Play className="w-3.5 h-3.5 fill-[#A45510] text-[#A45510]" />,
+    title: 'Netflix & Prime Video',
+    subtitle: 'Découvrez les offres de streaming et leurs formules.',
     serviceId: 'netflix',
   },
   {
@@ -42,8 +42,8 @@ const SLIDES: CarouselSlide[] = [
     image: mobileImage,
     badge: 'Paiement Mobile Money',
     badgeIcon: <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />,
-    title: 'Activation Garantie en 15 Min',
-    subtitle: 'Paiement sans carte bancaire par Wave, Orange Money, Moov ou MTN avec garantie 100% 7j/7.',
+    title: 'Découvrez nos packs',
+    subtitle: 'Choisissez un pack et confirmez les modalités de règlement avec JC Services.',
     serviceId: 'pack-cinema',
   },
 ];
@@ -51,7 +51,7 @@ const SLIDES: CarouselSlide[] = [
 export const HeroCarousel: React.FC = () => {
   const { addToCart, setIsCartOpen, isDarkMode } = useApp();
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
+  const [isPaused, setIsPaused] = useState(true);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   const currentSlide = SLIDES[currentIndex];
@@ -78,11 +78,11 @@ export const HeroCarousel: React.FC = () => {
     <div
       className="rounded-3xl p-4 sm:p-5 border shadow-2xl relative overflow-hidden transition-all duration-300"
       style={{
-        backgroundColor: isDarkMode ? '#1e1e24' : '#FFFFFF',
-        borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.14)' : 'rgba(43, 42, 42, 0.12)',
+        backgroundColor: isDarkMode ? '#171A37' : '#FFFFFF',
+        borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.14)' : 'rgba(16, 19, 49, 0.12)',
       }}
       onMouseEnter={() => setIsPaused(true)}
-      onMouseLeave={() => setIsPaused(false)}
+      onMouseLeave={() => setIsPaused(true)}
     >
       {/* Top Slide Tab Navigation */}
       <div className="flex items-center justify-between gap-2 mb-3">
@@ -97,11 +97,11 @@ export const HeroCarousel: React.FC = () => {
                 className="px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5"
                 style={{
                   backgroundColor: isActive
-                    ? '#FF7A30'
+                    ? '#A45510'
                     : isDarkMode
                     ? 'rgba(255, 255, 255, 0.06)'
-                    : '#EDE1D1',
-                  color: isActive ? '#FFFFFF' : isDarkMode ? '#F5EBDD' : '#2B2A2A',
+                    : '#F0E9DC',
+                  color: isActive ? '#FFFFFF' : isDarkMode ? '#F9F4E9' : '#101331',
                 }}
               >
                 <span>{slide.badge}</span>
@@ -118,9 +118,9 @@ export const HeroCarousel: React.FC = () => {
             aria-label="Diapositive précédente"
             className="w-7 h-7 rounded-lg flex items-center justify-center transition-all hover:scale-105 active:scale-95 border cursor-pointer"
             style={{
-              backgroundColor: isDarkMode ? 'rgba(255, 255, 255, 0.05)' : '#F5EBDD',
-              borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.1)' : 'rgba(43, 42, 42, 0.1)',
-              color: isDarkMode ? '#F5EBDD' : '#2B2A2A',
+              backgroundColor: isDarkMode ? 'rgba(255, 255, 255, 0.05)' : '#F9F4E9',
+              borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.1)' : 'rgba(16, 19, 49, 0.1)',
+              color: isDarkMode ? '#F9F4E9' : '#101331',
             }}
           >
             <ChevronLeft className="w-4 h-4" />
@@ -131,9 +131,9 @@ export const HeroCarousel: React.FC = () => {
             aria-label="Diapositive suivante"
             className="w-7 h-7 rounded-lg flex items-center justify-center transition-all hover:scale-105 active:scale-95 border cursor-pointer"
             style={{
-              backgroundColor: isDarkMode ? 'rgba(255, 255, 255, 0.05)' : '#F5EBDD',
-              borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.1)' : 'rgba(43, 42, 42, 0.1)',
-              color: isDarkMode ? '#F5EBDD' : '#2B2A2A',
+              backgroundColor: isDarkMode ? 'rgba(255, 255, 255, 0.05)' : '#F9F4E9',
+              borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.1)' : 'rgba(16, 19, 49, 0.1)',
+              color: isDarkMode ? '#F9F4E9' : '#101331',
             }}
           >
             <ChevronRight className="w-4 h-4" />
@@ -189,7 +189,7 @@ export const HeroCarousel: React.FC = () => {
               className="h-1 flex-1 rounded-full overflow-hidden bg-white/25 cursor-pointer transition-all"
             >
               <div
-                className="h-full bg-[#FF7A30] transition-all duration-300"
+                className="h-full bg-[#A45510] transition-all duration-300"
                 style={{
                   width: idx === currentIndex ? '100%' : '0%',
                 }}
@@ -202,19 +202,19 @@ export const HeroCarousel: React.FC = () => {
       {/* Product Quick-Order Bar */}
       <div
         className="mt-4 pt-3.5 border-t flex items-center justify-between gap-3"
-        style={{ borderColor: isDarkMode ? 'rgba(245, 235, 221, 0.1)' : 'rgba(43, 42, 42, 0.1)' }}
+        style={{ borderColor: isDarkMode ? 'rgba(249, 244, 233, 0.1)' : 'rgba(16, 19, 49, 0.1)' }}
       >
         <div className="flex items-center gap-3 min-w-0">
           <BrandIconBadge iconKey={activeService.iconKey} size="md" />
           <div className="min-w-0">
             <h4
               className="text-xs sm:text-sm font-black truncate"
-              style={{ color: isDarkMode ? '#F5EBDD' : '#2B2A2A' }}
+              style={{ color: isDarkMode ? '#F9F4E9' : '#101331' }}
             >
               {activeService.name}
             </h4>
             <div className="flex items-baseline gap-1.5">
-              <span className="text-base sm:text-lg font-black font-mono tabular-nums text-[#FF7A30]">
+              <span className="text-base sm:text-lg font-black font-mono tabular-nums text-[#A45510]">
                 {formatFCFA(activeService.basePrice)}
               </span>
               <span className="text-[11px] text-slate-400">/ {activeService.duration}</span>
@@ -229,7 +229,7 @@ export const HeroCarousel: React.FC = () => {
             setIsCartOpen(true);
           }}
           className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-black text-white shadow-md transition-transform active:scale-95 cursor-pointer whitespace-nowrap"
-          style={{ backgroundColor: '#FF7A30', boxShadow: '0 4px 14px rgba(255, 122, 48, 0.35)' }}
+          style={{ backgroundColor: '#A45510', boxShadow: '0 4px 14px rgba(164, 85, 16, 0.35)' }}
         >
           <Zap className="w-3.5 h-3.5 fill-white" />
           <span>Ajouter au panier</span>
