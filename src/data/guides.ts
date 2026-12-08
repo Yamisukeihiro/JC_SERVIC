@@ -39,7 +39,7 @@ export const guides: StoreGuide[] = [
     sections: [
       { title: 'Choisissez la bonne ligne du panier', text: 'Ouvrez une fiche, sélectionnez votre variante et sa durée, puis ajoutez-la au panier. Pour un accessoire, vérifiez aussi la quantité. Relisez chaque ligne et son montant avant de passer au récapitulatif.' },
       { title: 'Relisez le message préparé', text: 'Le bouton « Vérifier ma demande » affiche le texte qui accompagnera votre sélection. Contrôlez les références et le montant en FCFA. En ouvrant WhatsApp, vous pouvez encore modifier le texte, par exemple pour préciser le modèle de votre appareil, puis décider de l’envoyer.' },
-      { title: 'Attendez la confirmation', text: 'Demandez au conseiller de confirmer la disponibilité, le montant final, le destinataire, le moyen de règlement, les frais éventuels et le délai. Le panier prépare une demande et ne débite aucun compte. Réglez seulement après confirmation ; JC Services vérifie le règlement auprès du prestataire avant livraison. Gardez pour vous tout mot de passe, code PIN ou code de validation reçu par SMS.' },
+      { title: 'Attendez la confirmation', text: 'Demandez au conseiller de confirmer la disponibilité, le montant final, le destinataire, le moyen de règlement, les frais éventuels et le délai. Le panier prépare une demande et ne débite aucun compte. Réglez seulement après confirmation ; JC Services vérifie le règlement auprès du prestataire ou constate la remise d’espèces avant livraison. Ne transmettez aucune donnée de carte. Gardez pour vous tout mot de passe, code PIN ou code de validation reçu par SMS.' },
     ],
     next: { label: 'Revoir les étapes de commande', href: '/#commande' },
   },

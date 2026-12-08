@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SERVICES_DATA } from '../src/data/services.ts';
+import { SERVICES_DATA, PAYMENT_METHODS } from '../src/data/services.ts';
 import { durationOptions, productKind, unitPriceFor } from '../src/domain/catalogue.ts';
 import { makeCartItem, restoreCart, serializeCart, addCartItem, updateCartQuantity, cartTotals } from '../src/domain/cart.ts';
 import { BUSINESS, whatsappUrl } from '../src/config/business.ts';
@@ -74,3 +74,9 @@ test('demande vide ou moyen de paiement inconnu refusé',()=>{assert.equal(prepa
 test('coordonnées facultatives, retours ligne neutralisés',()=>{const item=makeCartItem(get('netflix'));const msg=prepareOrder([item],'orange',{name:' A\nB ',phone:''});assert.ok(msg.includes('Nom : A B'));assert.ok(!msg.includes('Contact :'));});
 
 test('préférence facultative et demande sans instructions de transfert inventées',()=>{const item=makeCartItem(get('netflix'));const text=prepareOrder([item],null,{name:'',phone:''});assert.ok(text.includes('À convenir sur WhatsApp'));assert.ok(text.includes('montant exact à régler'));assert.ok(!text.includes('Wave Mobile Money'));assert.ok(text.includes('aucun paiement depuis le site'));});
+
+test('huit préférences uniques, choix facultatif, aucun compte de transfert ni frais inventés',()=>{
+ const item=makeCartItem(get('netflix'));assert.deepEqual(PAYMENT_METHODS.map(m=>m.id),['wave','orange','moov','mtn','card','cash','bank','other']);
+ assert.equal(new Set(PAYMENT_METHODS.map(m=>m.id)).size,8);
+ for(const m of PAYMENT_METHODS){assert.ok(brandLabels[m.iconKey]);assert.equal(m.number,'À confirmer sur WhatsApp');assert.equal(m.fee,'À confirmer');const text=prepareOrder([item],m.id,{name:'',phone:''});assert.ok(text.includes('Moyen de règlement préféré : '+m.name));assert.ok(text.includes('aucun paiement depuis le site'));assert.ok(!text.includes(BUSINESS.whatsappDisplay));}
+});

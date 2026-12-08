@@ -47,12 +47,12 @@ export interface CartItem {
   unitPrice: number;
 }
 
-export type PaymentMethodId = 'wave' | 'orange' | 'moov' | 'mtn' | 'card';
+export type PaymentMethodId = 'wave' | 'orange' | 'moov' | 'mtn' | 'card' | 'cash' | 'bank' | 'other';
 
 export interface PaymentMethod {
   id: PaymentMethodId;
   name: string;
-  iconKey: 'wave' | 'orange' | 'moov' | 'mtn' | 'card';
+  iconKey: PaymentMethodId;
   description: string;
   number: string;
   fee: string;
