@@ -30,6 +30,6 @@ export function prepareOrder(
   const phone = clean(contact.phone, 40);
   if (name) lines.push(`Nom : ${name}`);
   if (phone) lines.push(`Contact : ${phone}`);
-  lines.push('', 'Merci de confirmer les prix, disponibilités, frais éventuels et modalités avant tout règlement.');
+  lines.push('', 'Merci de confirmer les prix, disponibilités, frais éventuels et modalités avant tout règlement, puis de m’indiquer le destinataire et le montant exact à régler. Je n’ai effectué aucun paiement depuis le site.');
   return lines.join('\n');
 }

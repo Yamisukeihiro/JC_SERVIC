@@ -1,3 +1,4 @@
+import { PAYMENT_METHODS } from '../data/services';
 import { BUSINESS, whatsappUrl } from '../config/business';
 import React, { useState } from 'react';
 import { MessageCircle, Clock, Smartphone, Send, CheckCircle2, ShieldCheck } from 'lucide-react';
@@ -135,19 +136,16 @@ export const ContactSection: React.FC = () => {
                   className="text-sm font-black block"
                   style={{ color: isDarkMode ? '#F9F4E9' : '#101331' }}
                 >
-                  Moyens de règlement proposés
+                  Moyens de règlement à confirmer
                 </strong>
                 <p
                   className="text-xs font-medium"
                   style={{ color: isDarkMode ? '#CED1E4' : '#55596D' }}
                 >
-                  Wave Mobile Money, Orange Money, Moov Money, MTN
+                  {PAYMENT_METHODS.filter(m=>m.id!=='other').map(m=>m.name).join(', ')}. Autres moyens sur demande.
                 </p>
                 <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <BrandIconBadge iconKey="wave" size="sm" />
-                  <BrandIconBadge iconKey="orange" size="sm" />
-                  <BrandIconBadge iconKey="moov" size="sm" />
-                  <BrandIconBadge iconKey="mtn" size="sm" />
+                  {PAYMENT_METHODS.map(m=><BrandIconBadge key={m.id} iconKey={m.iconKey} size="sm"/>)}
                 </div>
               </div>
             </div>
@@ -160,7 +158,7 @@ export const ContactSection: React.FC = () => {
               }}
             >
               <ShieldCheck className="w-4 h-4 shrink-0" />
-              <span>Confirmez les conditions de votre offre avant règlement.</span>
+              <span>Attendez les instructions de règlement dans WhatsApp. Le numéro de contact n’est pas une instruction de transfert.</span>
             </div>
           </div>
 

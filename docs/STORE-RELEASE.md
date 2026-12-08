@@ -11,3 +11,11 @@ Lien discret « Espace équipe · JC Manager » dans les pieds de page de la bou
 
 ## Version consolidée
 Dans la branche validation/whatsapp-consolidation, les deux applications sont réunies. Le lien équipe est relatif (`/manager/`) et ouvre le Manager du même environnement. Configuration et contrôle d'accès restent obligatoires. La branche n'est pas déployée automatiquement ; aucun changement de production.
+
+## Parcours règlement WhatsApp V2
+
+Choix facultatif du moyen de règlement (aucun prestataire présélectionné), récapitulatif de demande, message transmis manuellement sur le numéro de contact officiel, confirmation du prix final, du destinataire, des frais et du moyen disponible dans WhatsApp. Le numéro de contact n'est pas un numéro de transfert certifié. Aucune promesse de frais ou de délai. Le propriétaire vérifie le paiement réel avant livraison dans Manager. Pas de passerelle, de QR de paiement, de collecte de carte, de commande ferme ou de justificatif sur Store. Les 26 références et leurs tarifs sont inchangés. Branche de validation dérivée de la dernière preview Store, à réconcilier avec la consolidation Manager après CI.
+
+## Préférences de règlement élargies
+
+Huit choix dans le panier : Wave, Orange Money, Moov Money, MTN MoMo, carte bancaire (Visa / Mastercard), espèces, virement bancaire, autre moyen. Le choix « À convenir sur WhatsApp » reste par défaut. Les nouveaux moyens sont des préférences à confirmer, pas des moyens certifiés acceptés ni des prestataires intégrés. Aucune donnée de carte ou coordonnée bancaire à saisir. Carte et espèces correspondent aux valeurs `card` et `cash` déjà autorisées par Manager. Un virement ou un autre moyen ne doit pas être enregistré sous un moyen fictif : étendre séparément le registre Manager et sa contrainte SQL avant d'accepter ces règlements. Les tarifs et produits restent inchangés. Les frais, la disponibilité, le destinataire et les conditions de règlement restent à confirmer par JC Services.

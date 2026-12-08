@@ -8,7 +8,7 @@ export const brandLabels: Record<string,string> = {
  icloud:'iCloud', duolingo:'Duolingo', notion:'Notion', cursor:'Cursor',
  'microsoft-office':'Microsoft 365', microsoft:'Microsoft 365',
  'microsoft-365':'Microsoft 365', microsoft365:'Microsoft 365',
- wave:'Wave', orange:'Orange Money', moov:'Moov Money', mtn:'MTN MoMo', card:'Carte',
+ wave:'Wave', orange:'Orange Money', moov:'Moov Money', mtn:'MTN MoMo', card:'Carte bancaire', cash:'Espèces', bank:'Virement bancaire', other:'Autre moyen',
  'pack-cinema':'Pack cinéma', 'pack-crea':'Pack création', 'pack-ia':'Pack IA',
 };
 export const brandAssetPaths: Partial<Record<string,string>> = {

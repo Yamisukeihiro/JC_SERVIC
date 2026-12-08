@@ -18,7 +18,8 @@
       "validation/whatsapp-consolidation": false,
       "validation/finance-export-v1": false,
       "validation/finance-costs-v1": false,
-      "validation/store-whatsapp-demande": false
+      "validation/store-whatsapp-demande": false,
+      "validation/store-whatsapp-payment-v2": false
     }
   },
   "headers": [

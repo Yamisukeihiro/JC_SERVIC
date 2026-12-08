@@ -15,6 +15,15 @@ await cart.getByRole('radio',{name:'Orange Money',exact:true}).check();
 await cart.getByRole('button',{name:'Vérifier ma demande'}).click();
 assert.match(await cart.locator('textarea').inputValue(),/Moyen de règlement préféré : Orange Money/);
 await cart.getByRole('button',{name:'Modifier ma sélection'}).click();
+for (const method of ['Carte bancaire (Visa / Mastercard)', 'Espèces', 'Virement bancaire', 'Autre moyen de règlement']) {
+ await cart.getByRole('radio',{name:method,exact:true}).check();
+ await cart.getByRole('button',{name:'Vérifier ma demande'}).click();
+ const message = await cart.locator('textarea').inputValue();
+ assert.ok(message.includes('Moyen de règlement préféré : '+method));
+ const href = await cart.getByRole('link',{name:'Ouvrir WhatsApp'}).getAttribute('href');
+ assert.equal(new URL(href).searchParams.get('text'),message);
+ await cart.getByRole('button',{name:'Modifier ma sélection'}).click();
+}
 await undecided.check();
 await cart.getByLabel('Nom',{exact:true}).fill('TEST CI');await cart.getByRole('button',{name:'Vérifier ma demande'}).click();assert.match(await cart.locator('textarea').inputValue(),/TEST CI/);const wa=cart.getByRole('link',{name:'Ouvrir WhatsApp'});const u=new URL(await wa.getAttribute('href'));assert.equal(u.hostname,'wa.me');assert.equal(u.pathname,'/22660084067');await cart.getByRole('button',{name:'Fermer le panier'}).click();await cart.waitFor({state:'hidden'});await page.waitForFunction(()=>document.body.style.overflow!=='hidden');
 assert.equal(await page.evaluate(()=>JSON.stringify(localStorage).includes('TEST CI')),false);

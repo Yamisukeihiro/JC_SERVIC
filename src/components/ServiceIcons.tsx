@@ -1,10 +1,10 @@
 import React, {useState} from 'react';
 import {siNetflix,siSpotify,siSnapchat,siClaude,siNordvpn,siIcloud,siDuolingo,siNotion,siCursor,siGoogle,siApple} from 'simple-icons';
-import {Headphones, Tv, Package, CreditCard, Cable, Plug} from 'lucide-react';
+import {Headphones, Tv, Package, CreditCard, Cable, Plug, Banknote, Landmark, Wallet} from 'lucide-react';
 import {brandLabels,brandAssetPaths} from '../config/brandAssets';
 const vectors = {netflix:siNetflix,spotify:siSpotify,snapchat:siSnapchat,claude:siClaude,nordvpn:siNordvpn,icloud:siIcloud,duolingo:siDuolingo,notion:siNotion,cursor:siCursor,google:siGoogle,apple:siApple};
 type IconProps = {className?:string;size?:number};
-const generic: Record<string,typeof Headphones>={airpods:Headphones,earbuds:Headphones,iptv:Tv,card:CreditCard,cable:Cable,charger:Plug,'pack-cinema':Package,'pack-crea':Package,'pack-ia':Package};
+const generic: Record<string,typeof Headphones>={airpods:Headphones,earbuds:Headphones,iptv:Tv,card:CreditCard,cash:Banknote,bank:Landmark,other:Wallet,cable:Cable,charger:Plug,'pack-cinema':Package,'pack-crea':Package,'pack-ia':Package};
 const BrandMark:React.FC<IconProps & {iconKey:string}> = ({iconKey,className='',size})=>{
  const [failedPath,setFailedPath]=useState<string|null>(null);
  const path=brandAssetPaths[iconKey];

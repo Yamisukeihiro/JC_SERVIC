@@ -100,3 +100,11 @@ test('chaque moyen de règlement explicite est repris dans la demande', () => {
   assert.ok(!message.includes('Règlement à convenir'));
  }
 });
+
+test('préférence facultative et demande sans instructions de transfert inventées',()=>{const item=makeCartItem(get('netflix'));const text=prepareOrder([item],null,{name:'',phone:''});assert.ok(text.includes('Règlement à convenir sur WhatsApp.'));assert.ok(text.includes('montant exact à régler'));assert.ok(!text.includes('Wave Mobile Money'));assert.ok(text.includes('aucun paiement depuis le site'));});
+
+test('huit préférences uniques, choix facultatif, aucun compte de transfert ni frais inventés',()=>{
+ const item=makeCartItem(get('netflix'));assert.deepEqual(PAYMENT_METHODS.map(m=>m.id),['wave','orange','moov','mtn','card','cash','bank','other']);
+ assert.equal(new Set(PAYMENT_METHODS.map(m=>m.id)).size,8);
+ for(const m of PAYMENT_METHODS){assert.ok(brandLabels[m.iconKey]);assert.equal(m.number,'À confirmer sur WhatsApp');assert.equal(m.fee,'À confirmer');const text=prepareOrder([item],m.id,{name:'',phone:''});assert.ok(text.includes('Moyen de règlement préféré : '+m.name));assert.ok(text.includes('aucun paiement depuis le site'));assert.ok(!text.includes(BUSINESS.whatsappDisplay));}
+});
