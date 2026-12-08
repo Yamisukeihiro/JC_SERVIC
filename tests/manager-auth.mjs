@@ -103,6 +103,17 @@ assert.equal(success(await owner.from('jc_subscriptions').select('expires_on').e
 assert.equal(success(await owner.rpc('jc_dashboard')).receivedAllTime, 8550);
 assert.deepEqual(success(await operator.from('jc_audit').select('id')), []);
 assert.ok(success(await owner.from('jc_audit').select('id')).length >= 6);
+const financeDate=new Date().toISOString().slice(0,10);
+const financeRange={p_from:financeDate,p_to:financeDate,p_offset:0};
+const expense={p_request:randomUUID(),p_amount:2500,p_category:'supplier',p_paid_on:financeDate,p_description:'Fournisseur CI',p_reference:'CI-'+randomUUID()};
+assert.ok((await operator.rpc('jc_finance_snapshot',financeRange)).error);
+assert.ok((await operator.rpc('jc_record_expense',expense)).error);
+assert.equal(success(await owner.rpc('jc_record_expense',expense)),expense.p_request);
+assert.equal(success(await owner.rpc('jc_record_expense',expense)),expense.p_request);
+const finance=success(await owner.rpc('jc_finance_snapshot',financeRange));
+assert.equal(finance.spent,2500);assert.equal(finance.net,finance.received-2500);assert.equal(finance.count,1);
+assert.equal(success(await owner.rpc('jc_void_expense',{p_id:expense.p_request,p_reason:'Correction CI'})),expense.p_request);
+assert.equal(success(await owner.rpc('jc_finance_snapshot',financeRange)).spent,0);
 sql(`update jc_private.staff set enabled = false where user_id = '${actors.operator.id}'`);
 assert.equal(success(await operator.rpc('jc_my_role')), null);
 assert.deepEqual(success(await operator.from('jc_orders').select('id')), []);

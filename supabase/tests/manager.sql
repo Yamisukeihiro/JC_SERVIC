@@ -197,5 +197,27 @@ do $$begin
  begin perform * from jc_private.price_draft_batches;raise exception 'Batch ledger exposed';exception when insufficient_privilege then null;end;
 end$$;
 reset role;
+-- Private finance ledger.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+select set_config('request.jwt.claims','{"aal":"aal1"}',true);
+do $$declare req uuid:=gen_random_uuid(); d date:=(now() at time zone 'UTC')::date; a jsonb; b jsonb;begin
+ a:=public.jc_finance_snapshot(d,d,0);
+ if public.jc_record_expense(req,2500,'supplier',d,'Fournisseur CI','CI-EXP-1')<>req or public.jc_record_expense(req,2500,'supplier',d,'Fournisseur CI','CI-EXP-1')<>req then raise exception 'Expense replay';end if;
+ b:=public.jc_finance_snapshot(d,d,0);
+ if (b->>'spent')::bigint<>2500 or (b->>'count')::int<>1 or (b->>'net')::bigint<>(a->>'received')::bigint-2500 then raise exception 'Finance totals';end if;
+ begin perform public.jc_record_expense(req,3000,'supplier',d,'Fournisseur CI','CI-EXP-1');raise exception 'Changed expense accepted';exception when raise_exception then if sqlerrm<>'Request already used' then raise;end if;end;
+ begin perform public.jc_record_expense(gen_random_uuid(),2500,'supplier',d,'Fournisseur CI','CI-EXP-1');raise exception 'Duplicate reference accepted';exception when unique_violation then null;end;
+ if public.jc_void_expense(req,'Erreur de saisie CI')<>req or public.jc_void_expense(req,'Erreur de saisie CI')<>req then raise exception 'Void replay';end if;
+ b:=public.jc_finance_snapshot(d,d,0);
+ if (b->>'spent')::bigint<>0 or (b->>'count')::int<>1 or b->'rows'->0->>'void_reason'<>'Erreur de saisie CI' then raise exception 'Void totals';end if;
+ begin perform * from jc_private.expenses;raise exception 'Private expenses exposed';exception when insufficient_privilege then null;end;
+end$$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+do $$begin
+ begin perform public.jc_finance_snapshot(current_date,current_date,0);raise exception 'Operator finance read';exception when insufficient_privilege then null;end;
+ begin perform public.jc_record_expense(gen_random_uuid(),100,'other',current_date,'Denied','Denied');raise exception 'Operator expense write';exception when insufficient_privilege then null;end;
+end$$;
+reset role;
 rollback;
 select 'Manager SQL checks passed' as result;
