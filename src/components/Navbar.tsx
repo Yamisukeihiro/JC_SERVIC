@@ -3,7 +3,7 @@ import {Sun,Moon,ShoppingBag,Menu,X,Search,MessageCircle} from 'lucide-react';
 import {useApp} from '../context/AppContext';
 import {SiteLogo} from './SiteLogo';
 import {BUSINESS,whatsappUrl} from '../config/business';
-const links=[['Catalogue','#catalogue'],['Packs','#tarifs'],['Comment commander','#commande'],['Aide','#faq']];
+const links=[['Catalogue','#catalogue'],['Packs','#tarifs'],['Le journal','#journal'],['Commander','#commande'],['Aide','#faq']];
 export const Navbar:React.FC=()=>{
  const {isDarkMode,toggleDarkMode,cartCount,setIsCartOpen}=useApp();
  const [open,setOpen]=useState(false);
@@ -12,7 +12,7 @@ export const Navbar:React.FC=()=>{
  return <header className="store-header">
   <div className="store-utility"><div className="store-shell"><span>Services numériques & accessoires · Burkina Faso</span><a href={whatsappUrl('Bonjour JC Services, je souhaite des renseignements.')} target="_blank" rel="noopener noreferrer"><MessageCircle size={14}/> {BUSINESS.whatsappDisplay}</a></div></div>
   <div className="store-shell store-nav">
-   <a href="#accueil" aria-label="JC Services — Accueil" onClick={()=>setOpen(false)}><SiteLogo/></a>
+   <a href="#accueil" aria-label="JC Services — Accueil" onClick={()=>setOpen(false)}><SiteLogo store/></a>
    <nav className="store-nav-links" aria-label="Navigation principale">{links.map(([label,href])=><a key={href} href={href}>{label}</a>)}</nav>
    <div className="store-nav-actions">
     <button type="button" className="store-icon" aria-label="Rechercher une offre" onClick={search}><Search size={21}/></button>
