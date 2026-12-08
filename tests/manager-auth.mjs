@@ -88,8 +88,13 @@ assert.equal(success(await owner.rpc('jc_create_catalogue_candidate',candidateAr
 assert.deepEqual(success(await owner.rpc('jc_catalogue_candidate_read',{p_id:candidateId})),snapshot);
 assert.equal(success(await owner.rpc('jc_catalogue_candidate_history')).length,1);
 assert.equal(success(await owner.from('jc_prices').select('unit_price').eq('product_id','netflix').eq('duration','1 mois').single()).unit_price,3000);
-const customer = success(await operator.rpc('jc_create_customer', {p_name:'Test CI', p_phone:'+22670000000'}));
-const order = success(await operator.rpc('jc_create_order', {p_customer:customer, p_items:[{product_id:'netflix', duration:'3 mois (-5%)', quantity:1}]}));
+const customerRequest={p_request:randomUUID(),p_action:'customer',p_payload:{name:'Test CI',phone:'+22670000000'}};
+const customer=success(await operator.rpc('jc_submit_operation',customerRequest));
+assert.equal(success(await operator.rpc('jc_submit_operation',customerRequest)),customer);
+assert.ok((await nonstaff.rpc('jc_submit_operation',customerRequest)).error);
+const orderRequest={p_request:randomUUID(),p_action:'order',p_payload:{customer_id:customer,items:[{product_id:'netflix',duration:'3 mois (-5%)',quantity:1}]}};
+const order=success(await operator.rpc('jc_submit_operation',orderRequest));
+assert.equal(success(await operator.rpc('jc_submit_operation',orderRequest)),order);
 assert.equal(success(await operator.from('jc_orders').select('total').eq('id',order).single()).total, 8550);
 success(await operator.rpc('jc_set_order_status', {p_order:order, p_status:'confirmed'}));
 const payment = {p_order:order, p_amount:8550, p_method:'cash', p_reference:randomUUID()};

@@ -138,5 +138,34 @@ do $$declare s jsonb; old_s jsonb; req uuid:=gen_random_uuid();req2 uuid:=gen_ra
  if (select count(*) from public.jc_audit where action='catalogue.candidate_created')<>2 then raise exception 'Candidate audit';end if;
 end$$;
 reset role;
+-- Request deduplication and linked renewals (rollback fixture only).
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+select set_config('request.jwt.claims','{"aal":"aal2"}',true);
+do $$declare req uuid:=gen_random_uuid(); c uuid; o uuid; r uuid; s uuid; old_o uuid:=current_setting('jc.test.order')::uuid; payload jsonb;begin
+ c:=public.jc_submit_operation(req,'customer','{"name":"Idempotence CI","phone":"+22670000009"}');
+ if c<>public.jc_submit_operation(req,'customer','{"phone":"+22670000009","name":"Idempotence CI"}') then raise exception 'Customer replay';end if;
+ begin perform public.jc_submit_operation(req,'customer','{"name":"Other","phone":"+22670000009"}');raise exception 'Changed replay accepted';exception when raise_exception then if sqlerrm<>'Request already used' then raise;end if;end;
+ req:=gen_random_uuid();payload:=jsonb_build_object('customer_id',c,'items',jsonb_build_array(jsonb_build_object('product_id','netflix','duration','1 mois','quantity',1)));
+ o:=public.jc_submit_operation(req,'order',payload);
+ if o<>public.jc_submit_operation(req,'order',payload) or (select total from public.jc_orders where id=o)<>3000 then raise exception 'Order replay';end if;
+ select s0.id into s from public.jc_subscriptions s0 join public.jc_order_items i on i.id=s0.order_item_id where i.order_id=old_o;
+ -- Fixture date is fixed; create a second delivered unit in the past for portability.
+ if not exists(select 1 from public.jc_subscriptions where id=s and starts_on<=(now() at time zone 'UTC')::date) then
+  select id into r from public.jc_order_items where order_id=old_o;
+  s:=public.jc_activate_subscription(r,2,(now() at time zone 'UTC')::date-1);
+ end if;
+ req:=gen_random_uuid();payload:=jsonb_build_object('subscription_id',s);r:=public.jc_submit_operation(req,'renewal',payload);
+ if r<>public.jc_submit_operation(req,'renewal',payload) or (select total from public.jc_orders where id=r)<>8550 then raise exception 'Renewal replay';end if;
+ begin perform public.jc_submit_operation(gen_random_uuid(),'renewal',payload);raise exception 'Duplicate renewal accepted';exception when unique_violation then null;end;
+ perform public.jc_set_order_status(r,'cancelled');
+ if public.jc_submit_operation(gen_random_uuid(),'renewal',payload)=r then raise exception 'Cancelled renewal reused';end if;
+ begin perform * from jc_private.operation_requests;raise exception 'Request ledger exposed';exception when insufficient_privilege then null;end;
+end$$;
+select set_config('request.jwt.claims','{"aal":"aal1"}',true);
+do $$begin
+ begin perform public.jc_submit_operation(gen_random_uuid(),'customer','{"name":"Denied","phone":"+22670000009"}');raise exception 'MFA bypass';exception when insufficient_privilege then null;end;
+end$$;
+reset role;
 rollback;
 select 'Manager SQL checks passed' as result;

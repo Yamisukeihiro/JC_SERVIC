@@ -1,0 +1,2 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {requestFor} from '../src/manager/operationRequest.ts';
+test('une nouvelle tentative conserve le même identifiant si le contenu est identique',()=>{const a=requestFor(null,'customer',{name:'CI',phone:'+22670000000'},()=> 'first');assert.equal(requestFor(a,'customer',{name:'CI',phone:'+22670000000'},()=> 'second'),a);assert.equal(requestFor(a,'customer',{name:'Autre',phone:'+22670000000'},()=> 'second').id,'second')});
