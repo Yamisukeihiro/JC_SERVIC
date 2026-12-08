@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {parseProfitReport,buildProfitCsv} from '../src/manager/profitability.ts';
+const from='2026-12-01',to='2026-12-08';
+const covered={lines:1,coveredLines:1,revenue:3000,coveredRevenue:3000,coveredCost:1800,coveredMargin:1200,grossMargin:1200};
+const pending={lines:1,coveredLines:0,revenue:2000,coveredRevenue:0,coveredCost:0,coveredMargin:null,grossMargin:null};
+const report={from,to,basis:'created_utc_fulfilled_now',currency:'XOF',lines:2,coveredLines:1,revenue:5000,coveredRevenue:3000,coveredCost:1800,coveredMargin:1200,grossMargin:null,products:[{productId:'a',productName:'Netflix',...covered},{productId:'b',productName:' =SUM(1;2)',...pending}]};
+test('marge partielle, produit confirmé et produit non couvert',()=>{assert.deepEqual(parseProfitReport(report,from,to),report);assert.equal(report.grossMargin,null);const f=buildProfitCsv(report);assert.match(f.filename,/jc-rentabilite/);assert.ok(f.content.includes("' =SUM(1;2)"));assert.ok(f.content.includes('1200;1200'));});
+test('refuse total trompeur, doublon, couverture ou agrégat incohérents',()=>{for(const x of [{...report,grossMargin:1200},{...report,coveredCost:1900,coveredMargin:1100},{...report,products:[report.products[0],report.products[0]]},{...report,coveredLines:3},{...report,lines:3001},{...report,basis:'payment'}])assert.throws(()=>parseProfitReport(x,from,to));});
+test('marge négative complète et période vide',()=>{const loss={...covered,coveredCost:3500,coveredMargin:-500,grossMargin:-500};const r={...report,...loss,products:[{productId:'a',productName:'Netflix',...loss}]};assert.equal(parseProfitReport(r,from,to).grossMargin,-500);const empty={...report,...pending,lines:0,revenue:0,products:[]};assert.equal(parseProfitReport(empty,from,to).grossMargin,null);});

@@ -1,6 +1,8 @@
 \set ON_ERROR_STOP on
 begin;
 \ir ../proposals/payment_links.sql
+\ir ../proposals/supplier_cost_allocations.sql
+\ir ../proposals/automation_queue.sql
 insert into jc_private.staff(user_id,role) values('00000000-0000-0000-0000-000000000001','owner'),('00000000-0000-0000-0000-000000000002','operator');
 -- Explicitly enable team mode for the legacy role regression suite, in this rolled-back fixture only.
 insert into jc_private.manager_access(singleton,mode,owner_id) values(true,'team',null);
@@ -222,6 +224,8 @@ do $$begin
  begin perform public.jc_record_expense(gen_random_uuid(),100,'other',current_date,'Denied','Denied');raise exception 'Operator expense write';exception when insufficient_privilege then null;end;
 end$$;
 reset role;
+\ir supplier-costs.sql
+\ir automation-queue.sql
 \ir payment-links.sql
 \ir manager-single-owner.sql
 rollback;

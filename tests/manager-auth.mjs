@@ -12,6 +12,7 @@ assert.equal(database.hostname, '127.0.0.1');
 assert.equal(database.port, '54322');
 const sql = (query) => execFileSync('psql', [settings.DB_URL, '-v', 'ON_ERROR_STOP=1', '-c', query], {stdio: 'pipe'});
 execFileSync('psql',[settings.DB_URL,'-v','ON_ERROR_STOP=1','-1','-f',fileURLToPath(new URL('../supabase/proposals/payment_links.sql',import.meta.url))],{stdio:'pipe'});
+for(const proposal of ['supplier_cost_allocations.sql','automation_queue.sql'])execFileSync('psql',[settings.DB_URL,'-v','ON_ERROR_STOP=1','-1','-f',fileURLToPath(new URL('../supabase/proposals/'+proposal,import.meta.url))],{stdio:'pipe'});
 sql("notify pgrst, 'reload schema'");
 const client = key => createClient(settings.API_URL, key, {auth: {persistSession: false, autoRefreshToken: false, detectSessionInUrl: false}});
 const admin = client(settings.SERVICE_ROLE_KEY);
@@ -128,7 +129,31 @@ const directOrder=success(await owner.rpc('jc_accept_direct_payment',{p_id:proof
 assert.equal(success(await owner.rpc('jc_accept_direct_payment',{p_id:proofId,p_verified_reference:row.reference})),directOrder);
 assert.equal(success(await owner.from('jc_payments').select('id').eq('order_id',directOrder)).length,1);
 sql("update public.jc_products set availability='unknown' where id='netflix'");
+let priority;
+for(let attempt=0;attempt<10;attempt++){
+ const q=await operator.rpc('jc_automation_queue',{p_kind:'pending',p_offset:0});if(!q.error){priority=q.data;break}if(q.error.code!=='PGRST202')throw Error(q.error.message);await new Promise(resolve=>setTimeout(resolve,500));
+}
+assert.equal(priority?.kind,'pending');
+assert.ok((await visitor.rpc('jc_automation_queue',{p_kind:'pending',p_offset:0})).error);
+assert.ok((await nonstaff.rpc('jc_automation_queue',{p_kind:'pending',p_offset:0})).error);
+// Confirm the proposal is accessible via real local PostgREST.
+let costReport;
+for(let attempt=0;attempt<10;attempt++){
+ const q=await owner.rpc('jc_supplier_cost_report',{p_item:item.id});
+ if(!q.error){costReport=q.data;break}
+ if(q.error.code!=='PGRST202')throw Error(q.error.message);
+ await new Promise(resolve=>setTimeout(resolve,500));
+}
+assert.equal(costReport?.complete,false);
+assert.ok((await operator.rpc('jc_supplier_cost_report',{p_item:item.id})).error);
+assert.ok((await visitor.rpc('jc_supplier_cost_report',{p_item:item.id})).error);
 const financeDate=new Date().toISOString().slice(0,10);
+const profitRange={p_from:financeDate,p_to:financeDate};
+const initialProfit=success(await owner.rpc('jc_profitability_report',profitRange));
+assert.equal(initialProfit.coveredLines,0);assert.equal(initialProfit.grossMargin,null);
+assert.ok((await operator.rpc('jc_profitability_report',profitRange)).error);
+assert.ok((await visitor.rpc('jc_profitability_report',profitRange)).error);
+
 const financeRange={p_from:financeDate,p_to:financeDate,p_offset:0};
 const expense={p_request:randomUUID(),p_amount:2500,p_category:'supplier',p_paid_on:financeDate,p_description:'Fournisseur CI',p_reference:'CI-'+randomUUID()};
 assert.ok((await operator.rpc('jc_finance_snapshot',financeRange)).error);
@@ -174,7 +199,7 @@ if (process.env.JC_MANAGER_TEST_BROWSER === '1') {
   const recoveryPassword=randomUUID();
   await checkBrowser({email,password,localOrigin:settings.API_URL,inviteEmail,invitePassword,inviteLanding:landing.href,recoveryEmail,recoveryPassword,recoveryLanding:recoveryLanding.href});
   const {default:checkFinanceBrowser}=await import('./manager-finance-browser.cjs');
-  await checkFinanceBrowser({email:actors.owner.email,password:actors.owner.password,localOrigin:settings.API_URL,reference:'CI-BROWSER-'+randomUUID()});
+  await checkFinanceBrowser({email:actors.owner.email,password:actors.owner.password,localOrigin:settings.API_URL,reference:'CI-BROWSER-'+randomUUID(),itemId:item.id,orderId:order});
   const {default:checkDirectBrowser}=await import('./direct-payment-browser.cjs');
   sql("update public.jc_products set availability='available' where id='netflix'");
   await checkDirectBrowser({email:actors.owner.email,password:actors.owner.password,localOrigin:settings.API_URL,reference:'CI-DIRECT-BROWSER-'+randomUUID()});
@@ -194,6 +219,8 @@ assert.equal(success(await nonstaff.rpc('jc_my_role')),null);
 assert.deepEqual(success(await operator.from('jc_products').select('id')),[]);
 assert.deepEqual(success(await nonstaff.from('jc_orders').select('id')),[]);
 assert.ok((await nonstaff.rpc('jc_direct_accounts')).error);
+assert.ok((await nonstaff.rpc('jc_profitability_report',profitRange)).error);
+assert.ok((await operator.rpc('jc_automation_queue',{p_kind:'pending',p_offset:0})).error);
 assert.ok((await owner.from('manager_access').select('*')).error);
 assert.ok((await operator.rpc('jc_create_customer',{p_name:'Denied',p_phone:'+22670000000'})).error);
 console.log('Propriétaire unique : sessions opérateur et second propriétaire refusées par le serveur.');
