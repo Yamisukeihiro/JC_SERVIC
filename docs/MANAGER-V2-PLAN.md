@@ -45,3 +45,6 @@ Bleu nuit #101331, indigo #252858, ambre #FFB536, fond #F4F5F8, surfaces #FFFFFF
 
 ## Priorité immédiate
 Vérifier les quatre jobs CI de b2e9395, corriger tout échec puis déployer la nouvelle interface en preview. Configurer l'accès propriétaire réellement. Ensuite livrer le lot 2, puis la gestion métier par flux (lot 3). Ne pas lancer plusieurs refontes concurrentes ni qualifier Manager V2 de terminé avant recette réelle.
+
+## Révision de la décision d'accès — 8 décembre 2026
+Demande explicite du propriétaire : supprimer la double authentification. Cette décision remplace les exigences MFA/AAL2 des sections précédentes : connexion e-mail/mot de passe et compte staff activé, AAL1 ou AAL2 non anonyme, invitation et récupération conservées, pas d'inscription publique. La sécurité des rôles, RLS, restrictions de production et protections Vercel restent inchangées. Tester les refus et la révocation avec une session AAL1. Mot de passe unique et robuste recommandé.

@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 
-module.exports = async function checkBrowser({email,password,totp,localOrigin,inviteEmail,invitePassword,inviteLanding,recoveryEmail,recoveryPassword,recoveryLanding}) {
+module.exports = async function checkBrowser({email,password,localOrigin,inviteEmail,invitePassword,inviteLanding,recoveryEmail,recoveryPassword,recoveryLanding}) {
   assert.equal(localOrigin,'http://127.0.0.1:54321');
   const uiOrigin = 'http://127.0.0.1:4173';
   const projectOrigin = 'https://iuhepuyfkplgznrqmxyn.supabase.co';
@@ -12,27 +12,19 @@ module.exports = async function checkBrowser({email,password,totp,localOrigin,in
     page.on('pageerror',e=>errors.push(e.message));
     // Route the exact project origin to this runner's Auth and REST services.
     // No test identity or business request should reach the hosted project.
-    let factorSecret;
     await page.route('**/*',async route=>{
       const req = route.request();
       const url = new URL(req.url());
       if (url.origin === uiOrigin || url.protocol === 'data:') return route.continue();
       if (url.origin !== projectOrigin) return route.abort();
       const response = await route.fetch({url:localOrigin+url.pathname+url.search,maxRedirects:0});
-      if (req.method()==='POST' && url.pathname==='/auth/v1/factors' && response.ok()) {
-        factorSecret = (await response.json()).totp.secret;
-      }
+      assert.ok(!url.pathname.startsWith('/auth/v1/factors'),'Unexpected MFA request');
       return route.fulfill({response});
     });
     await page.goto(uiOrigin+'/manager/');
     await page.getByLabel('Adresse e-mail').fill(email);
     await page.getByLabel('Mot de passe').fill(password);
     await page.getByRole('button',{name:'Se connecter'}).click();
-    await page.getByRole('button',{name:'Configurer un authentificateur'}).click();
-    await page.getByLabel('Code à 6 chiffres').waitFor();
-    assert.ok(factorSecret);
-    await page.getByLabel('Code à 6 chiffres').fill(totp(factorSecret));
-    await page.getByRole('button',{name:'Vérifier',exact:true}).click();
     await page.getByRole('heading',{name:"Vue d'ensemble",exact:true}).waitFor();
     assert.equal(await page.getByRole('navigation',{name:'Modules administratifs'}).count(),1);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
@@ -85,8 +77,14 @@ module.exports = async function checkBrowser({email,password,totp,localOrigin,in
     await page.getByLabel('Nouveau mot de passe').fill(invitePassword);
     await page.getByLabel('Confirmer le mot de passe').fill(invitePassword);
     await page.getByRole('button',{name:'Enregistrer mon mot de passe'}).click();
-    await page.getByRole('button',{name:'Configurer un authentificateur'}).waitFor();
+    await page.getByRole('button',{name:'Se connecter',exact:true}).waitFor();
+    await page.getByLabel('Adresse e-mail').fill(inviteEmail);
+    await page.getByLabel('Mot de passe').fill(invitePassword);
+    await page.getByRole('button',{name:'Se connecter',exact:true}).click();
+    await page.getByRole('alert').filter({hasText:'Accès refusé'}).waitFor();
     assert.equal(await page.getByRole('heading',{name:'Gestion opérationnelle'}).count(),0);
+    await page.getByRole('button',{name:'Se déconnecter',exact:true}).click();
+    await page.getByRole('button',{name:'Se connecter',exact:true}).waitFor();
     await page.goto(recoveryLanding);
     await page.getByRole('heading',{name:'Réinitialiser mon mot de passe'}).waitFor();
     await page.getByText(recoveryEmail,{exact:true}).waitFor();

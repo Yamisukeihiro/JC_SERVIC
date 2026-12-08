@@ -36,7 +36,7 @@ export function ManagerInvitation({client,invite,onComplete}:{client:SupabaseCli
     try {
       const {error}=await client.auth.updateUser({password});
       if (error) throw error;
-      if(recovery){const r=await client.auth.signOut({scope:'local'});if(r.error)throw Error('Logout failed');}
+      const r=await client.auth.signOut({scope:'local'});if(r.error)throw Error('Logout failed');
       onComplete();
     } catch {setError('Le mot de passe n’a pas été enregistré. Vérifiez sa longueur et réessayez.');}
     finally {setBusy(false);}

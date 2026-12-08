@@ -8,21 +8,21 @@ do $$begin
 end$$;
 reset role;
 set role authenticated;
-select set_config('request.jwt.claims','{"aal":"aal2"}',true);
+select set_config('request.jwt.claims','{"aal":"aal1"}',true);
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
 do $$begin
  if (select count(*) from public.jc_products)<>0 then raise exception 'Non-staff read allowed'; end if;
  begin perform public.jc_create_customer('Test','+22670000000'); raise exception 'Non-staff write allowed'; exception when insufficient_privilege then null; end;
 end$$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
-select set_config('request.jwt.claims','{"aal":"aal1"}',true);
+select set_config('request.jwt.claims','{"aal":"aal1","is_anonymous":true}',true);
 do $$begin
- if public.jc_my_role() is not null or (select count(*) from public.jc_products)<>0 then raise exception 'MFA bypass'; end if;
- begin perform public.jc_create_customer('Test','+22670000000'); raise exception 'MFA write allowed'; exception when insufficient_privilege then null; end;
- begin perform jc_private.jc_create_customer('Test','+22670000000'); raise exception 'Private MFA bypass'; exception when insufficient_privilege then null; end;
- begin perform public.jc_dashboard(); raise exception 'Dashboard MFA bypass'; exception when insufficient_privilege then null; end;
+ if public.jc_my_role() is not null or (select count(*) from public.jc_products)<>0 then raise exception 'Anonymous session bypass'; end if;
+ begin perform public.jc_create_customer('Test','+22670000000'); raise exception 'Anonymous session write allowed'; exception when insufficient_privilege then null; end;
+ begin perform jc_private.jc_create_customer('Test','+22670000000'); raise exception 'Private Anonymous session bypass'; exception when insufficient_privilege then null; end;
+ begin perform public.jc_dashboard(); raise exception 'Dashboard Anonymous session bypass'; exception when insufficient_privilege then null; end;
 end$$;
-select set_config('request.jwt.claims','{"aal":"aal2"}',true);
+select set_config('request.jwt.claims','{"aal":"aal1"}',true);
 do $$declare c uuid; o uuid; i uuid; begin
  if (public.jc_dashboard()->>'customerCount')::int<>0 then raise exception 'Dashboard initial count'; end if;
  if public.jc_my_role()<>'operator' or (select count(*) from public.jc_products)<>26 then raise exception 'Catalogue/role';end if;
@@ -78,17 +78,17 @@ end$$;
 reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
-select set_config('request.jwt.claims','{"aal":"aal2"}',true);
+select set_config('request.jwt.claims','{"aal":"aal1"}',true);
 do $$begin
  begin perform public.jc_price_draft_history('netflix','1 mois');raise exception 'Operator history allowed';exception when insufficient_privilege then null;end;
  begin perform public.jc_save_price_draft(gen_random_uuid(),'netflix','1 mois',0,3000,3500,'Test CI');raise exception 'Operator draft allowed';exception when insufficient_privilege then null;end;
 end$$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
-select set_config('request.jwt.claims','{"aal":"aal1"}',true);
+select set_config('request.jwt.claims','{"aal":"aal1","is_anonymous":true}',true);
 do $$begin
- begin perform public.jc_save_price_draft(gen_random_uuid(),'netflix','1 mois',0,3000,3500,'Test CI');raise exception 'AAL1 draft allowed';exception when insufficient_privilege then null;end;
+ begin perform public.jc_save_price_draft(gen_random_uuid(),'netflix','1 mois',0,3000,3500,'Test CI');raise exception 'Anonymous session draft allowed';exception when insufficient_privilege then null;end;
 end$$;
-select set_config('request.jwt.claims','{"aal":"aal2"}',true);
+select set_config('request.jwt.claims','{"aal":"aal1"}',true);
 do $$declare req uuid:=gen_random_uuid(); rev integer; h jsonb;begin
  begin perform * from jc_private.price_draft_revisions;raise exception 'Direct private read allowed';exception when insufficient_privilege then null;end;
  begin perform public.jc_save_price_draft(gen_random_uuid(),'netflix','1 mois',0,3000,0,'Test CI');raise exception 'Invalid price accepted';exception when raise_exception then if sqlerrm<>'Invalid draft' then raise;end if;end;
@@ -107,7 +107,7 @@ reset role;
 -- Candidate snapshots are immutable and never activate prices.
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
-select set_config('request.jwt.claims','{"aal":"aal2"}',true);
+select set_config('request.jwt.claims','{"aal":"aal1"}',true);
 do $$begin
  begin perform public.jc_catalogue_candidate_preview();raise exception 'Operator candidate allowed';exception when insufficient_privilege then null;end;
 end$$;
@@ -141,7 +141,7 @@ reset role;
 -- Request deduplication and linked renewals (rollback fixture only).
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
-select set_config('request.jwt.claims','{"aal":"aal2"}',true);
+select set_config('request.jwt.claims','{"aal":"aal1"}',true);
 do $$declare req uuid:=gen_random_uuid(); c uuid; o uuid; r uuid; s uuid; old_o uuid:=current_setting('jc.test.order')::uuid; payload jsonb;begin
  c:=public.jc_submit_operation(req,'customer','{"name":"Idempotence CI","phone":"+22670000009"}');
  if c<>public.jc_submit_operation(req,'customer','{"phone":"+22670000009","name":"Idempotence CI"}') then raise exception 'Customer replay';end if;
@@ -162,15 +162,23 @@ do $$declare req uuid:=gen_random_uuid(); c uuid; o uuid; r uuid; s uuid; old_o 
  if public.jc_submit_operation(gen_random_uuid(),'renewal',payload)=r then raise exception 'Cancelled renewal reused';end if;
  begin perform * from jc_private.operation_requests;raise exception 'Request ledger exposed';exception when insufficient_privilege then null;end;
 end$$;
-select set_config('request.jwt.claims','{"aal":"aal1"}',true);
+select set_config('request.jwt.claims','{"aal":"aal1","is_anonymous":true}',true);
 do $$begin
- begin perform public.jc_submit_operation(gen_random_uuid(),'customer','{"name":"Denied","phone":"+22670000009"}');raise exception 'MFA bypass';exception when insufficient_privilege then null;end;
+ begin perform public.jc_submit_operation(gen_random_uuid(),'customer','{"name":"Denied","phone":"+22670000009"}');raise exception 'Anonymous session bypass';exception when insufficient_privilege then null;end;
 end$$;
+reset role;
+-- Existing AAL2 sessions remain valid; password-only AAL1 is used for the rest of this fixture.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+select set_config('request.jwt.claims','{"aal":"aal2"}',true);
+do $$begin if public.jc_my_role() is distinct from 'owner' then raise exception 'Existing AAL2 session rejected';end if;end$$;
+select set_config('request.jwt.claims','{}',true);
+do $$begin if public.jc_my_role() is not null then raise exception 'Missing assurance claim accepted';end if;end$$;
 reset role;
 -- Atomic grouped draft preparation.
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
-select set_config('request.jwt.claims','{"aal":"aal2"}',true);
+select set_config('request.jwt.claims','{"aal":"aal1"}',true);
 do $$declare req uuid:=gen_random_uuid(); expected jsonb; answer jsonb; current_expected jsonb;begin
  select jsonb_agg(jsonb_build_object('duration',duration,'live_price',unit_price,'revision',coalesce((public.jc_price_draft_history('netflix',duration)->'history'->0->>'revision')::int,0)) order by duration) into expected from public.jc_prices where product_id='netflix';
  answer:=public.jc_save_price_group(req,'netflix',3500,expected,'Groupe CI');

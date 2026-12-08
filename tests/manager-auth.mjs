@@ -1,7 +1,7 @@
 // Integration test for the disposable local stack only.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {createHmac, randomUUID} from 'node:crypto';
+import {randomUUID} from 'node:crypto';
 import {createClient} from '@supabase/supabase-js';
 
 const settings = JSON.parse(execFileSync('supabase', ['status', '--output', 'json'], {encoding: 'utf8'}));
@@ -16,15 +16,6 @@ const visitor = client(settings.ANON_KEY);
 function success(result) {
   assert.equal(result.error?.message, undefined);
   return result.data;
-}
-function totp(secret) {
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-  const bits = Array.from(secret, letter => alphabet.indexOf(letter).toString(2).padStart(5, '0')).join('');
-  const key = Buffer.from(bits.match(/.{8}/g).map(byte => parseInt(byte, 2)));
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
-  const mac = createHmac('sha1', key).update(counter).digest();
-  return String((mac.readUInt32BE(mac.at(-1) & 15) & 0x7fffffff) % 1000000).padStart(6, '0');
 }
 
 assert.ok((await visitor.from('jc_products').select('id')).error);
@@ -41,12 +32,10 @@ for (const role of ['owner', 'operator', 'nonstaff']) {
   if (role !== 'nonstaff') sql(`insert into jc_private.staff(user_id,role) values ('${user.id}','${role}')`);
   const session = client(settings.ANON_KEY);
   success(await session.auth.signInWithPassword({email, password}));
-  assert.equal(success(await session.rpc('jc_my_role')), null);
-  assert.deepEqual(success(await session.from('jc_products').select('id')), []);
-  assert.ok((await session.rpc('jc_create_customer', {p_name:'Client CI', p_phone:'+22670000000'})).error);
-  const factor = success(await session.auth.mfa.enroll({factorType:'totp'}));
-  success(await session.auth.mfa.challengeAndVerify({factorId:factor.id, code:totp(factor.totp.secret)}));
-  assert.equal(success(await session.rpc('jc_my_role')), role === 'nonstaff' ? null : role);
+  const expectedRole=role==='nonstaff'?null:role;
+  assert.equal(success(await session.rpc('jc_my_role')),expectedRole);
+  assert.equal(success(await session.from('jc_products').select('id')).length,expectedRole?26:0);
+  if(!expectedRole)assert.ok((await session.rpc('jc_create_customer',{p_name:'Client CI',p_phone:'+22670000000'})).error);
   actors[role] = {session, id:user.id};
 }
 const operator = actors.operator.session;
@@ -117,7 +106,7 @@ assert.ok(success(await owner.from('jc_audit').select('id')).length >= 6);
 sql(`update jc_private.staff set enabled = false where user_id = '${actors.operator.id}'`);
 assert.equal(success(await operator.rpc('jc_my_role')), null);
 assert.deepEqual(success(await operator.from('jc_orders').select('id')), []);
-console.log('Auth, MFA, quatre profils, catalogue, cycle de commande et révocation validés sur Supabase local.');
+console.log('Auth par mot de passe, quatre profils, catalogue, cycle de commande et révocation validés sur Supabase local.');
 
 if (process.env.JC_MANAGER_TEST_BROWSER === '1') {
   const {default:checkBrowser} = await import('./manager-session-browser.cjs');
@@ -147,10 +136,10 @@ if (process.env.JC_MANAGER_TEST_BROWSER === '1') {
   const recoveryResponse=await fetch(recoveryUrl,{redirect:'manual'});assert.ok([302,303].includes(recoveryResponse.status));
   const recoveryLanding=new URL(recoveryResponse.headers.get('location'));assert.equal(recoveryLanding.origin,'http://127.0.0.1:4173');assert.equal(recoveryLanding.pathname,'/manager/');assert.equal(new URLSearchParams(recoveryLanding.hash.slice(1)).get('type'),'recovery');
   const recoveryPassword=randomUUID();
-  await checkBrowser({email,password,totp,localOrigin:settings.API_URL,inviteEmail,invitePassword,inviteLanding:landing.href,recoveryEmail,recoveryPassword,recoveryLanding:recoveryLanding.href});
+  await checkBrowser({email,password,localOrigin:settings.API_URL,inviteEmail,invitePassword,inviteLanding:landing.href,recoveryEmail,recoveryPassword,recoveryLanding:recoveryLanding.href});
   const recovered=client(settings.ANON_KEY);success(await recovered.auth.signInWithPassword({email:recoveryEmail,password:recoveryPassword}));assert.equal(success(await recovered.rpc('jc_my_role')),null);
   const invited=client(settings.ANON_KEY);
   success(await invited.auth.signInWithPassword({email:inviteEmail,password:invitePassword}));
   assert.equal(success(await invited.rpc('jc_my_role')),null);
-  console.log('Manager sur smartphone : connexion, second facteur, client, catalogue et déconnexion vérifiés.');
+  console.log('Manager sur smartphone : connexion sans second facteur, invitation, récupération, client, catalogue et déconnexion vérifiés.');
 }
