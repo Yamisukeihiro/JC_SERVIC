@@ -84,3 +84,19 @@
   .manager-access-intro :is(img,h2,p) { display:none; }
   .manager-access-intro a { color:#354158; padding: 10px; }
 }
+
+.local-office { max-width: 1120px; background: #f7f6f2; }
+.local-office .manager-header { border-bottom: 2px solid #b69051; }
+.local-summary { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; margin-block: 16px; padding: 12px; border-radius: 14px; background: #162337; }
+.local-summary article,.local-office .local-summary button { display: grid; align-content: start; gap: 8px; min-width: 0; padding: 12px; color: #fff; text-align: left; }
+.local-office .local-summary button { background: #2c4059; border: 1px solid #687c95; border-radius: 8px; }
+.local-office .local-summary button:hover { background: #38516d; }
+.local-summary span { color: #f2dfbc; font-size: .8rem; }
+.local-summary strong { font-size: clamp(1.12rem,2.2vw,1.7rem); overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.local-office :is(button,select,input) { min-height: 44px; }
+.local-office :focus-visible { outline: 3px solid #b07819; outline-offset: 2px; }
+@media(max-width:720px) {
+ .local-summary { grid-template-columns: repeat(2,minmax(0,1fr)); }
+ .local-office .manager-tabs { display: grid; grid-template-columns: 1fr 1fr; }
+ .local-office .manager-tabs button { justify-content:center; }
+}
