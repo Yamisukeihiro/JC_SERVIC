@@ -6,6 +6,20 @@ await page.getByRole('button',{name:'Ajouter une vente'}).click();await page.get
 await page.getByRole('button',{name:/Soldes à recevoir/}).click();
 assert.equal(await page.getByLabel('Afficher les ventes').inputValue(),'outstanding');
 await page.getByText('Client PWA CI · Netflix',{exact:true}).waitFor();
+const record=page.getByRole('button',{name:'Saisir un versement'});
+await record.click();
+const received=page.getByLabel('Versement reçu (FCFA)',{exact:true});
+await received.fill('2001');
+await page.getByRole('button',{name:'Enregistrer le versement'}).click();
+assert.equal(await received.evaluate(el=>el.validity.rangeOverflow),true);
+await received.fill('500');
+await page.getByRole('button',{name:'Enregistrer le versement'}).click();
+await page.getByText(/Versement de 500 FCFA enregistré/).waitFor();
+assert.match(await page.getByRole('button',{name:/Soldes à recevoir/}).textContent(),/1\s500/);
+await record.click();
+await received.fill('1500');
+await page.getByRole('button',{name:'Enregistrer le versement'}).click();
+await page.getByText('Tous les soldes sont réglés.').waitFor();
 await page.getByRole('button',{name:/Échéances arrivées/}).click();
 assert.equal(await page.getByLabel('Filtrer les abonnements',{exact:true}).inputValue(),'arrived');
 for (const width of [320,390,768,1440]) {
