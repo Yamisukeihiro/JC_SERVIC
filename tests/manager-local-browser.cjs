@@ -7,7 +7,7 @@ await page.getByRole('button',{name:/Soldes à recevoir/}).click();
 assert.equal(await page.getByLabel('Afficher les ventes').inputValue(),'outstanding');
 await page.getByText('Client PWA CI · Netflix',{exact:true}).waitFor();
 await page.getByRole('button',{name:/Échéances arrivées/}).click();
-assert.equal(await page.getByLabel('Filtrer',{exact:true}).inputValue(),'arrived');
+assert.equal(await page.getByLabel('Filtrer les abonnements',{exact:true}).inputValue(),'arrived');
 for (const width of [320,390,768,1440]) {
  await page.setViewportSize({width,height:844});
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
