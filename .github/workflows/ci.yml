@@ -103,6 +103,17 @@ jobs:
         run: cmp docs/sql/manager-v2-p0c-read.candidate.sql supabase/migrations/20261210115647_manager_v2_p0c.sql
       - name: Vérifier la migration P0-D versionnée
         run: cmp docs/sql/manager-v2-p0d-import.candidate.sql supabase/migrations/20261210142219_manager_v2_p0d.sql
+      - uses: supabase/setup-cli@afb1b15109756ea5cf9d8985a359d9095235ca2b
+        with:
+          version: 2.75.3
+      - name: Générer la migration P1 versionnée
+        run: |
+          supabase migration new manager_v2_p1
+          file=$(find supabase/migrations -maxdepth 1 -name '*_manager_v2_p1.sql')
+          test -f "$file"
+          cat docs/sql/manager-v2-p1-finance.candidate.sql docs/sql/manager-v2-p1-dashboard.candidate.sql > "$file"
+          echo "P1_MIGRATION=$file" >> "$GITHUB_ENV"
+          echo "Migration P1: $file"
       - name: Recette SQL P0-B (base jetable)
         run: |
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0b-security.test.sql
@@ -112,11 +123,16 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0c-read.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0d-import.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0d-local.test.sql
-          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p1-finance.candidate.sql
-          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p1-dashboard.candidate.sql
+          psql -v ON_ERROR_STOP=1 -f "$P1_MIGRATION"
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p1-dashboard.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p1-finance.test.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p1-adjustments.test.sql
           bash docs/sql/manager-v2-p0b-concurrency.test.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manager-v2-p1-versioned-migration
+          path: ${{ env.P1_MIGRATION }}
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: manager-v2-p0d-versioned-migration
