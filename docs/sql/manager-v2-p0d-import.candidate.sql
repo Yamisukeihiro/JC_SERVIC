@@ -56,6 +56,9 @@ begin
  if hash<>p_hash then raise exception 'Source changed' using errcode='40001';end if;
  c:=case when p_source='store_subscription' then (x->>'customer_id')::uuid else p_customer end;
  if c is null or (p_source='store_subscription' and p_customer is not null and p_customer<>c) then raise exception 'Customer must be verified';end if;
+ -- Serialize imports for the same verified client across the two sources.
+ perform 1 from public.jc_customers where id=c for update;
+ if not found then raise exception 'Customer not found';end if;
  activated:=p_source='store_subscription' or p_confirm_activation;
  select * into existing from jc_private.subscription_import_ledger_v2 where source=p_source and legacy_id=p_legacy;
  if found then
