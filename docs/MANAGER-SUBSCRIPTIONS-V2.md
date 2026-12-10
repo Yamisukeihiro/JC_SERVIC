@@ -80,3 +80,11 @@ Le registre charge les données du catalogue et des contacts seulement à l'ouve
 
 ### P4 — porte de recette générale
 Le job `release-gate` ne s'exécute qu'après la réussite de `check`, `dependency-audit`, `manager-db` et `manager-auth`. Il vérifie aussi le périmètre des modifications contre la référence de production 50d818b18ae2146900069d91c31e08e24031ab48; tout fichier hors périmètre V2 bloque la recette. Les tests existants couvrent la boutique, les parcours anciens, les données synthétiques, l'authentification, les migrations, les droits, les périodes, les paiements, les remboursements constatés, les alertes simulées et les nouveaux parcours P3. Les cinq jobs doivent réussir sur le même commit avant d'annoncer la clôture P4. Une validation sur base locale n'est pas une validation réelle de la production. P5 demeure séparé : sauvegarde vérifiable, revue des avertissements Supabase, migration cible et bascule contrôlée.
+
+### P5 — installation hébergée
+Le 10 décembre 2026, les quatre migrations validées ont été appliquées via Supabase MCP après décision de démarrer un registre neuf sans import des anciennes fiches ni sauvegarde complète. La plateforme a attribué des horodatages de publication différents. Les fichiers SQL sont renommés sans modification du contenu, la CI est alignée sur les identifiants effectivement installés. Correspondance :
+- 20261210112341 → 20261210183601 (manager_v2_p0b)
+- 20261210115647 → 20261210183619 (manager_v2_p0c)
+- 20261210142219 → 20261210183624 (manager_v2_p0d)
+- 20261210143915 → 20261210183629 (manager_v2_p1)
+Empreintes catalogue identiques avant/après chaque migration, 26 offres, 66 prix, compte propriétaire conservé; aucune table V2 sans RLS, aucun accès direct anon/authenticated, aucune RPC publique V2 exécutable par anon. Les avertissements historiques Store et Auth restent à surveiller. Ne pas rejouer les anciennes versions des fichiers SQL.

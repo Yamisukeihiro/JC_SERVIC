@@ -98,13 +98,13 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/manager.sql
       - name: Vérifier la migration P0-B versionnée et ses sources
         run: |
-          cat docs/sql/manager-v2-p0b-schema.candidate.sql docs/sql/manager-v2-p0b-operations.candidate.sql docs/sql/manager-v2-p0b-closure.candidate.sql docs/sql/manager-v2-p0b-relations.candidate.sql | cmp - supabase/migrations/20261210112341_manager_v2_p0b.sql
+          cat docs/sql/manager-v2-p0b-schema.candidate.sql docs/sql/manager-v2-p0b-operations.candidate.sql docs/sql/manager-v2-p0b-closure.candidate.sql docs/sql/manager-v2-p0b-relations.candidate.sql | cmp - supabase/migrations/20261210183601_manager_v2_p0b.sql
       - name: Vérifier la migration P0-C et ses sources
-        run: cmp docs/sql/manager-v2-p0c-read.candidate.sql supabase/migrations/20261210115647_manager_v2_p0c.sql
+        run: cmp docs/sql/manager-v2-p0c-read.candidate.sql supabase/migrations/20261210183619_manager_v2_p0c.sql
       - name: Vérifier la migration P0-D versionnée
-        run: cmp docs/sql/manager-v2-p0d-import.candidate.sql supabase/migrations/20261210142219_manager_v2_p0d.sql
+        run: cmp docs/sql/manager-v2-p0d-import.candidate.sql supabase/migrations/20261210183624_manager_v2_p0d.sql
       - name: Vérifier la migration P1 versionnée
-        run: cat docs/sql/manager-v2-p1-finance.candidate.sql docs/sql/manager-v2-p1-dashboard.candidate.sql | cmp - supabase/migrations/20261210143915_manager_v2_p1.sql
+        run: cat docs/sql/manager-v2-p1-finance.candidate.sql docs/sql/manager-v2-p1-dashboard.candidate.sql | cmp - supabase/migrations/20261210183629_manager_v2_p1.sql
       - name: Recette SQL P0-B (base jetable)
         run: |
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0b-security.test.sql
@@ -121,22 +121,22 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: manager-v2-p1-versioned-migration
-          path: supabase/migrations/20261210143915_manager_v2_p1.sql
+          path: supabase/migrations/20261210183629_manager_v2_p1.sql
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: manager-v2-p0d-versioned-migration
-          path: supabase/migrations/20261210142219_manager_v2_p0d.sql
+          path: supabase/migrations/20261210183624_manager_v2_p0d.sql
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: manager-v2-p0c-versioned-migration
-          path: supabase/migrations/20261210115647_manager_v2_p0c.sql
+          path: supabase/migrations/20261210183619_manager_v2_p0c.sql
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: manager-v2-p0b-versioned-migration
-          path: supabase/migrations/20261210112341_manager_v2_p0b.sql
+          path: supabase/migrations/20261210183601_manager_v2_p0b.sql
           if-no-files-found: error
   manager-auth:
     runs-on: ubuntu-24.04
