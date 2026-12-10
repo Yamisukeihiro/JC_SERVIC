@@ -26,10 +26,10 @@ module.exports=async function checkFinanceBrowser({email,password,localOrigin,re
   await page.getByLabel('Rechercher par',{exact:true}).selectOption('product');await page.getByLabel('Rechercher un abonnement').fill('Netflix');await page.getByRole('button',{name:'Rechercher',exact:true}).click();await sub.waitFor();
   const register=page.locator('.jc-register');await register.getByText('Chargement du registre…').waitFor({state:'hidden'});
   await register.getByLabel('Nom',{exact:true}).fill('Client registre CI');await register.getByLabel('Prénom',{exact:true}).fill('Mobile');
-  await register.getByLabel('Téléphone (facultatif)',{exact:true}).fill('+22670000021');await register.getByLabel('Adresse e-mail confiée au client (facultative)',{exact:true}).fill('registre@example.invalid');
+  await register.getByLabel('Téléphone (facultatif)',{exact:true}).fill('70 00 00 21');await register.getByLabel('Adresse e-mail confiée au client (facultative)',{exact:true}).fill('registre@example.invalid');
   await register.getByLabel('Abonnement concerné',{exact:true}).fill('Service registre CI');await register.getByLabel('Date d’abonnement',{exact:true}).fill('2026-01-31');await register.getByLabel('Durée en mois',{exact:true}).fill('3');
   await register.getByText('2026-04-30',{exact:true}).waitFor();await register.getByRole('button',{name:'Enregistrer l’abonnement',exact:true}).click();
-  const registered=register.locator('article').filter({hasText:'Service registre CI'});await registered.waitFor();assert.match(await registered.textContent(),/registre@example.invalid/);
+  const registered=register.locator('article').filter({hasText:'Service registre CI'});await registered.waitFor();assert.match(await registered.textContent(),/registre@example.invalid/);assert.match(await registered.textContent(),/\+22670000021/);
   await page.reload();await registered.waitFor();await page.setViewportSize({width:1440,height:900});await registered.waitFor();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.setViewportSize({width:390,height:844});
   const manifest=await page.request.get(uiOrigin+'/manager/manifest.webmanifest');assert.equal(manifest.status(),200);assert.equal((await manifest.json()).start_url,'/manager/');
   page.once('dialog',d=>d.accept());await registered.getByRole('button',{name:'Archiver',exact:true}).click();await register.getByText('Abonnement archivé.',{exact:true}).waitFor();await register.getByLabel('Statut du registre').selectOption('archived');await registered.waitFor();

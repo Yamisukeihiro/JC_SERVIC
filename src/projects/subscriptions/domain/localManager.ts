@@ -55,3 +55,6 @@ export function searchLocalSubscription(s:LocalSale,c:LocalClient|undefined,quer
 
 /** Only known dates are proposed; contact email is not necessarily an assigned account. */
 export function localTransferCandidates(data:LocalData){const clients=new Map(data.clients.map(c=>[c.id,c]));return currentSubscriptions(data).filter(s=>/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(s.id)).map(s=>{const c=clients.get(s.clientId)!;return {id:s.id,last_name:c.name,first_name:c.firstName??'',phone:/^\+[1-9][0-9]{7,14}$/.test(c.phone)?c.phone:'',assigned_email:'',service:s.offer,starts_on:s.startsOn??'',months:s.months??0,note:'',originalExpiry:s.due}})}
+
+/** Accept a Burkina Faso local number or an explicitly international number. */
+export function normalizeRegisterPhone(input:string):string|null{const v=input.trim().replace(/[\s().-]/g,'');if(!v)return '';if(/^\d{8}$/.test(v))return '+226'+v;const n=v.startsWith('00')?'+'+v.slice(2):v;if(/^\+226\d{8}$/.test(n))return n;if(n.startsWith('+226'))return null;return /^\+[1-9][0-9]{7,14}$/.test(n)?n:null}

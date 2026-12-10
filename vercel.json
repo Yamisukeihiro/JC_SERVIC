@@ -29,7 +29,8 @@
       "validation/manager-unified": false,
       "validation/store-four-payments": false,
       "validation/store-final-ux": false,
-      "validation/project-architecture": false
+      "validation/project-architecture": false,
+      "validation/register-usability": false
     }
   },
   "headers": [
