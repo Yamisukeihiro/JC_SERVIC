@@ -193,3 +193,30 @@ jobs:
           psql "$db" -v ON_ERROR_STOP=1 -c "notify pgrst, 'reload schema'"
           node tests/manager-v2-browser.mjs
           node tests/manager-v2-migration-browser.mjs
+
+  release-gate:
+    name: P4 — Porte de recette générale
+    needs: [check, dependency-audit, manager-db, manager-auth]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Vérifier le périmètre V2 et préserver JC Store
+        shell: bash
+        run: |
+          set -euo pipefail
+          baseline=50d818b18ae2146900069d91c31e08e24031ab48
+          git fetch --no-tags --depth=1 origin "$baseline"
+          git diff --name-only "$baseline" HEAD > "$RUNNER_TEMP/jc-release-changes.txt"
+          while IFS= read -r file; do
+            case "$file" in
+              .github/workflows/ci.yml|docs/*|tests/*|src/manager/manager.css|src/projects/manager/*|src/projects/subscriptions/*|src/projects/projects.json|supabase/migrations/*_manager_v2_*.sql) ;;
+              *) echo "Modification hors périmètre V2 : $file"; exit 1 ;;
+            esac
+          done < "$RUNNER_TEMP/jc-release-changes.txt"
+          echo "P4 : périmètre V2 vérifié ; fichiers Store et tarifs inchangés par rapport à la référence."
+      - name: Confirmer la recette générale
+        run: |
+          echo "P4 : compilation, non-régression Store, audit dépendances, SQL et parcours navigateur ont réussi."
+          echo "Aucune mise en production ne découle automatiquement de cette validation."
