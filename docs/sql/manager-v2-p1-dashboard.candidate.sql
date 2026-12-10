@@ -29,10 +29,13 @@ begin
  select
  (select coalesce(sum(amount),0) from public.jc_payments where verified_by is not null) as store_verified,
  (select coalesce(sum(manual_amount_xof),0) from jc_private.payment_events_v2 e where store_payment_id is null and not exists(select 1 from jc_private.payment_corrections_v2 v where v.event_id=e.id)) as manual_verified,
- (select coalesce(sum(a.amount_xof),0) from jc_private.payment_allocations_v2 a join jc_private.payment_events_v2 e on e.id=a.event_id where e.store_payment_id is not null) as store_allocated,
- (select coalesce(sum(a.amount_xof),0) from jc_private.payment_allocations_v2 a join jc_private.payment_events_v2 e on e.id=a.event_id where e.store_payment_id is null and not exists(select 1 from jc_private.payment_corrections_v2 v where v.event_id=e.id)) as manual_allocated,
+ (select coalesce(sum(a.amount_xof),0) from jc_private.effective_allocations_v2 a join jc_private.payment_events_v2 e on e.id=a.event_id where e.store_payment_id is not null) as store_allocated,
+ (select coalesce(sum(a.amount_xof),0) from jc_private.effective_allocations_v2 a join jc_private.payment_events_v2 e on e.id=a.event_id where e.store_payment_id is null and not exists(select 1 from jc_private.payment_corrections_v2 v where v.event_id=e.id)) as manual_allocated,
+ (select coalesce(sum(r.amount_xof),0) from jc_private.payment_refunds_v2 r join jc_private.payment_events_v2 e on e.id=r.event_id where e.store_payment_id is null) as manual_refunded,
+ (select coalesce(sum(r.amount_xof),0) from jc_private.payment_refunds_v2 r join jc_private.payment_events_v2 e on e.id=r.event_id where e.store_payment_id is not null) as store_refunded,
+ (select count(*) from jc_private.payment_events_v2 e where e.store_payment_id is null and not exists(select 1 from jc_private.payment_corrections_v2 v where v.event_id=e.id) and exists(select 1 from public.jc_payments p where p.method::text=e.manual_method and lower(trim(p.reference))=lower(trim(e.manual_reference)))) as reference_conflicts,
  (select count(*) from jc_private.subscription_periods_v2 where agreed_price_xof is null) as unknown_price_periods,
- (select count(*) from jc_private.subscription_periods_v2 p where not exists(select 1 from jc_private.payment_allocations_v2 a where a.period_id=p.id and not exists(select 1 from jc_private.payment_corrections_v2 v where v.event_id=a.event_id))) as unallocated_periods
+ (select count(*) from jc_private.subscription_periods_v2 p where not exists(select 1 from jc_private.effective_allocations_v2 a where a.period_id=p.id and not exists(select 1 from jc_private.payment_corrections_v2 v where v.event_id=a.event_id))) as unallocated_periods
  )
  select jsonb_build_object('today',d,'counts',to_jsonb(counts),'upcoming',to_jsonb(upcoming),'finance',to_jsonb(finance)) into result from counts cross join upcoming cross join finance;
  return result;
