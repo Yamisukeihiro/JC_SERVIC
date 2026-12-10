@@ -29,7 +29,7 @@ begin
 end$$;
 reset role;
 insert into jc_private.subscription_register(id,last_name,first_name,phone,assigned_email,service,starts_on,months,note,archived,created_by)
-values('00000000-0000-4000-8000-000000000099','Client migration','CI','','','Spotify CI',(now() at time zone 'UTC')::date,1,'',false,'00000000-0000-0000-0000-000000000001');
+values('00000000-0000-4000-8000-000000000099','Client migration','CI','','migration-ci@example.invalid','Spotify CI',(now() at time zone 'UTC')::date,1,'Note historique CI',false,'00000000-0000-0000-0000-000000000001');
 set role authenticated;
 do $$declare c uuid:=current_setting('jc.test.migration_customer')::uuid; row_data jsonb; result jsonb; s uuid; h text; id uuid;
 begin
@@ -51,6 +51,7 @@ begin
 end$$;
 reset role;
 do $$begin
+ if not exists(select 1 from jc_private.subscriptions_v2 where source='migration' and assigned_email='migration-ci@example.invalid' and note='Note historique CI') then raise exception 'Historical metadata lost';end if;
  if (select count(*) from jc_private.subscription_import_ledger_v2)<>3 or (select count(*) from jc_private.subscription_periods_v2)<>3 then raise exception 'Duplicate imports';end if;
  if (select count(*) from jc_private.subscription_periods_v2 where activation_state='activated')<>2 then raise exception 'Manual activation invented';end if;
  if (select count(*) from public.jc_payments)<>1 or (select count(*) from public.jc_subscriptions)<>2 or (select count(*) from jc_private.subscription_register)<>1 then raise exception 'Source or finance mutated';end if;
