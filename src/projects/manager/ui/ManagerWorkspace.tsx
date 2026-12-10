@@ -4,6 +4,7 @@ import {LayoutDashboard,Users,ShoppingBag,Wallet,CalendarClock,Library,LogOut,Sh
 import {ManagerDashboard,type DashboardState} from './ManagerDashboard';
 import {ManagerOperations,type ManagerModule} from './ManagerOperations';
 import type {StaffRole} from '../domain/dashboard';
+import {ManagerMigrationV2} from '../../subscriptions/ui/ManagerMigrationV2';
 import {ManagerSubscriptionsV2} from '../../subscriptions/ui/ManagerSubscriptionsV2';
 import {ManagerSubscriptionRegister} from '../../subscriptions/ui/ManagerSubscriptionRegister';
 import {ManagerAudit} from './ManagerAudit';
@@ -51,6 +52,7 @@ export function ManagerWorkspace({client,role,dashboard,busy,onRefresh,onSignOut
  {error&&<p role="alert" className="manager-message">{error}</p>}
  {view==='overview'&&<>{registerAlerts&&<section className="jc-register-alerts" aria-label="Rappels du registre"><button type="button" onClick={()=>navigate('abonnements','register-expired')}><CalendarClock size={18}/> Échéances atteintes (registre) <strong>{registerAlerts.expired}</strong></button><button type="button" onClick={()=>navigate('abonnements','register-due')}>Sous 7 jours (registre) <strong>{registerAlerts.due}</strong></button></section>}{metrics&&<section className="manager-priorities"><h2>À traiter</h2><div>{[{label:'Commandes à traiter',value:metrics.pendingCount,view:'commandes',filter:'open'},{label:'Solde à recouvrer',value:metrics.outstandingConfirmed.toLocaleString('fr-FR')+' FCFA',view:'commandes',filter:'confirmed'},{label:'Échéances sous 7 jours',value:metrics.dueWithin7Days,view:'abonnements',filter:'due'}].map(t=><button key={t.label} type="button" onClick={()=>navigate(t.view as View,t.filter)}><span>{t.label}</span><strong>{t.value}</strong><ArrowUpRight size={17}/></button>)}</div></section>}<ManagerDashboard state={dashboard} onRefresh={onRefresh} busy={busy} embedded/><section className="manager-shortcuts"><h2>Actions rapides</h2><div>{[{id:'clients',label:'Nouveau client',Icon:Users},{id:'commandes',label:'Nouvelle commande',Icon:ShoppingBag},{id:'abonnements',label:'Gérer les abonnements',Icon:CalendarClock}].map(({id,label,Icon})=><button key={id} type="button" onClick={()=>navigate(id as View)}><Icon size={18}/>{label}<ArrowUpRight size={15}/></button>)}</div></section></>}
  {view==='abonnements'&&role==='owner'&&import.meta.env.VITE_MANAGER_V2==='true'&&<ManagerSubscriptionsV2 client={client}/>}
+ {view==='abonnements'&&role==='owner'&&import.meta.env.VITE_MANAGER_V2==='true'&&import.meta.env.VITE_MANAGER_V2_MIGRATION==='true'&&<ManagerMigrationV2 client={client}/>}
  {view==='abonnements'&&role==='owner'&&<ManagerSubscriptionRegister key={initialFilter} client={client} initialFilter={initialFilter==='register-expired'?'expired':initialFilter==='register-due'?'due':'all'}/>}
  {view==='activity'&&role==='owner'&&<ManagerAudit client={client}/>}
  {view==='automation'&&<ManagerAutomation client={client} role={role} onDenied={onSignOut} onOrders={()=>navigate('commandes')} onPayment={id=>{navigate('paiements');setPrefillOrder(id)}} onSubscriptions={()=>navigate('abonnements')}/>}
