@@ -113,3 +113,15 @@
 .jc-install-control{display:grid;gap:7px;justify-items:end;flex-shrink:0}.jc-install-control>button{border:1px solid #dce2eb;background:#fff;color:#101331;border-radius:8px;font-weight:650;font-size:12px;padding:8px 10px}.jc-register-alerts button{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid #eedcba;border-radius:10px;background:#fff5e4;padding:12px;color:#765015;font-weight:650;cursor:pointer}
 
 .jc-transfer{border:1px solid #dce2eb;border-radius:12px;padding:14px;margin:14px 0;background:#f8faff}.jc-transfer summary{cursor:pointer;font-weight:750;color:#283657}.jc-transfer label{display:grid;gap:5px;font-size:13px;min-width:0;max-width:100%}.jc-transfer input[type=file]{max-width:100%}.jc-register-form .manager-checkbox{grid-column:1/-1}
+
+/* V2: keep intrinsic control widths (notably the JSON file picker) inside narrow panels. */
+.manager-app :is([aria-label="Rapprochement des anciens abonnements"],[aria-label="Registre canonique V2"],[aria-label="Règlements de la période"],[aria-label="Tableau de bord des abonnements V2"],[aria-label="Rapprochement financier V2"]){min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+.manager-app :is([aria-label="Rapprochement des anciens abonnements"],[aria-label="Registre canonique V2"],[aria-label="Règlements de la période"]) :is(.manager-form,.manager-list,.manager-line,label,article,section){min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+.manager-app :is([aria-label="Rapprochement des anciens abonnements"],[aria-label="Registre canonique V2"],[aria-label="Règlements de la période"]) .manager-form{grid-template-columns:minmax(0,1fr)}
+.manager-app :is([aria-label="Rapprochement des anciens abonnements"],[aria-label="Registre canonique V2"],[aria-label="Règlements de la période"]) :is(input:not([type=checkbox]),select){display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+.manager-app :is([aria-label="Rapprochement des anciens abonnements"],[aria-label="Registre canonique V2"],[aria-label="Règlements de la période"]) input[type=file]{font-size:12px;white-space:normal}
+.manager-app :is([aria-label="Rapprochement des anciens abonnements"],[aria-label="Registre canonique V2"],[aria-label="Règlements de la période"],[aria-label="Tableau de bord des abonnements V2"],[aria-label="Rapprochement financier V2"]) button{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left}
+@media(max-width:400px){
+ .manager-app :is([aria-label="Rapprochement des anciens abonnements"],[aria-label="Registre canonique V2"],[aria-label="Règlements de la période"],[aria-label="Tableau de bord des abonnements V2"],[aria-label="Rapprochement financier V2"]){padding:12px}
+ .manager-app :is([aria-label="Tableau de bord des abonnements V2"],[aria-label="Rapprochement financier V2"]) .manager-grid{grid-template-columns:minmax(0,1fr)}
+}
