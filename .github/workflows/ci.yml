@@ -112,8 +112,10 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0c-read.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0d-import.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0d-local.test.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p1-finance.candidate.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p1-dashboard.candidate.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p1-dashboard.test.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p1-finance.test.sql
           bash docs/sql/manager-v2-p0b-concurrency.test.sh
       - uses: actions/upload-artifact@v4
         with:
@@ -169,6 +171,7 @@ jobs:
           VITE_MANAGER_V2: 'true'
           VITE_MANAGER_V2_MIGRATION: 'true'
           VITE_MANAGER_V2_DASHBOARD: 'true'
+          VITE_MANAGER_V2_FINANCE: 'true'
           NODE_PATH: ${{ runner.temp }}/jc-browser/node_modules
         run: |
           export VITE_SUPABASE_URL=https://iuhepuyfkplgznrqmxyn.supabase.co
@@ -181,6 +184,7 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4175/manager/ >/dev/null && break; sleep 1; done
           db=$(supabase status --output json | jq -er '.DB_URL')
           case "$db" in postgresql://*@127.0.0.1:54322/*) ;; *) exit 1 ;; esac
+          psql "$db" -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p1-finance.candidate.sql
           psql "$db" -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p1-dashboard.candidate.sql
           psql "$db" -v ON_ERROR_STOP=1 -c "notify pgrst, 'reload schema'"
           node tests/manager-v2-browser.mjs
