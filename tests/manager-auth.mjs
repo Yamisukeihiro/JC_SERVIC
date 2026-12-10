@@ -116,7 +116,11 @@ assert.ok((await operator.rpc('jc_resume_direct_checkout',{p_confirmed:true})).e
 assert.ok((await owner.rpc('jc_resume_direct_checkout',{p_confirmed:false})).error);
 success(await owner.rpc('jc_resume_direct_checkout',{p_confirmed:true}));
 assert.ok(success(await visitor.rpc('jc_direct_methods')).includes('orange'));
+assert.ok((await visitor.rpc('jc_pause_direct_checkout')).error);
+assert.ok((await operator.rpc('jc_pause_direct_checkout')).error);
+assert.equal(success(await owner.rpc('jc_direct_safety_status')).publicEnabled,true);
 success(await owner.rpc('jc_pause_direct_checkout'));
+assert.equal(success(await owner.rpc('jc_direct_safety_status')).publicEnabled,false);
 assert.deepEqual(success(await visitor.rpc('jc_direct_methods')),[]);
 success(await owner.rpc('jc_resume_direct_checkout',{p_confirmed:true}));
 const token=randomUUID().replaceAll('-','')+randomUUID().replaceAll('-','');
