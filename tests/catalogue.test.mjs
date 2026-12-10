@@ -74,4 +74,6 @@ test('demande vide ou moyen de paiement inconnu refusé',()=>{assert.equal(prepa
 test('coordonnées facultatives, retours ligne neutralisés',()=>{const item=makeCartItem(get('netflix'));const msg=prepareOrder([item],'orange',{name:' A\nB ',phone:''});assert.ok(msg.includes('Nom : A B'));assert.ok(!msg.includes('Contact :'));});
 
 import {PAYMENT_METHODS} from '../src/data/services.ts';
-test('huit préférences, aucun numéro de transfert embarqué et choix facultatif',()=>{assert.deepEqual(PAYMENT_METHODS.map(m=>m.id),['wave','orange','moov','mtn','card','cash','bank','other']);for(const m of PAYMENT_METHODS){assert.equal(m.number,'À confirmer sur WhatsApp');assert.equal(m.fee,'À confirmer');}const msg=prepareOrder([makeCartItem(get('netflix'))],null,{name:'',phone:''});assert.ok(msg.includes('À convenir sur WhatsApp'));});
+test('quatre moyens Mobile Money, aucun numéro de transfert embarqué et choix facultatif',()=>{assert.deepEqual(PAYMENT_METHODS.map(m=>m.id),['wave','orange','moov','mtn']);for(const m of PAYMENT_METHODS){assert.equal(m.number,'À confirmer sur WhatsApp');assert.equal(m.fee,'À confirmer');}const msg=prepareOrder([makeCartItem(get('netflix'))],null,{name:'',phone:''});assert.ok(msg.includes('À convenir sur WhatsApp'));});
+
+test('anciens moyens supplémentaires refusés dans la demande publique',()=>{for(const method of ['card','cash','bank','other'])assert.equal(prepareOrder([makeCartItem(get('netflix'))],method,{name:'',phone:''}),null)});

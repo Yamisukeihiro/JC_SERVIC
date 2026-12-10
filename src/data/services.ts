@@ -538,38 +538,6 @@ export const PAYMENT_METHODS: PaymentMethod[] = [
     number: 'À confirmer sur WhatsApp',
     fee: 'À confirmer',
   },
-  {
-    id: 'card',
-    name: 'Carte bancaire (Visa / Mastercard)',
-    iconKey: 'card',
-    description: 'Disponibilité d’un canal de paiement à confirmer. Ne communiquez aucune donnée de carte.',
-    number: 'À confirmer sur WhatsApp',
-    fee: 'À confirmer',
-  },
-  {
-    id: 'cash',
-    name: 'Espèces',
-    iconKey: 'cash',
-    description: 'Lieu et modalités de remise à convenir.',
-    number: 'À confirmer sur WhatsApp',
-    fee: 'À confirmer',
-  },
-  {
-    id: 'bank',
-    name: 'Virement bancaire',
-    iconKey: 'bank',
-    description: 'Disponibilité et coordonnées bancaires à confirmer.',
-    number: 'À confirmer sur WhatsApp',
-    fee: 'À confirmer',
-  },
-  {
-    id: 'other',
-    name: 'Autre moyen de règlement',
-    iconKey: 'other',
-    description: 'Précisez votre préférence dans la discussion WhatsApp.',
-    number: 'À confirmer sur WhatsApp',
-    fee: 'À confirmer',
-  },
 ];
 
 export const FAQ_DATA: FAQItem[] = [
@@ -601,7 +569,7 @@ export const FAQ_DATA: FAQItem[] = [
     id: 'faq-5',
     category: 'payment',
     question: 'Quels sont les moyens de paiement acceptés ?',
-    answer: 'Nous acceptons Wave, Orange Money, Moov Money et MTN Mobile Money. Aucun besoin de disposer d\'une carte bancaire internationale Visa ou Mastercard pour commander chez nous.',
+    answer: 'Nous acceptons uniquement Wave, Orange Money, Moov Money et MTN Mobile Money.',
   },
   {
     id: 'faq-6',
