@@ -23,7 +23,7 @@ export function localTotals(d:LocalData,today:string){
 export type DueStatus='expired'|'due'|'active'|'none';
 export function dueStatus(due:string,today:string):DueStatus{
  if(!due)return 'none';
- if(due<today)return 'expired';
+ if(due<=today)return 'expired';
  const end=new Date(today+'T00:00:00Z');end.setUTCDate(end.getUTCDate()+7);
  return due<=end.toISOString().slice(0,10)?'due':'active';
 }
@@ -50,7 +50,7 @@ export function localRenewalMessage(s:LocalSale,c:LocalClient):string|null{
 }
 
 export const clientDisplayName=(c:LocalClient)=>[c.name,c.firstName].filter(Boolean).join(' ');
-export const localSubscriptionStatus=(s:LocalSale,today:string)=>s.due&&s.due<today?'expired':s.startsOn&&s.startsOn>today?'planned':dueStatus(s.due,today);
+export const localSubscriptionStatus=(s:LocalSale,today:string)=>s.due&&s.due<=today?'expired':s.startsOn&&s.startsOn>today?'planned':dueStatus(s.due,today);
 export function searchLocalSubscription(s:LocalSale,c:LocalClient|undefined,query:string){const normalized=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();return normalized([s.offer,c?clientDisplayName(c):'',c?.phone??'',c?.email??''].join(' ')).includes(normalized(query.trim()))}
 
 /** Only known dates are proposed; contact email is not necessarily an assigned account. */
