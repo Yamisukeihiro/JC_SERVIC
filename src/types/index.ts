@@ -1,9 +1,9 @@
-export type ServiceCategory = 'all' | 'ai' | 'design' | 'streaming' | 'music' | 'packs' | 'accessories' | 'storage' | 'training' | 'office';
+export type ServiceCategory = 'all' | 'ai' | 'design' | 'streaming' | 'music' | 'packs' | 'accessories' | 'storage' | 'training' | 'office' | 'other';
 
 export interface Service {
   id: string;
   name: string;
-  category: 'ai' | 'design' | 'streaming' | 'music' | 'packs' | 'accessories' | 'storage' | 'training' | 'office';
+  category: 'ai' | 'design' | 'streaming' | 'music' | 'packs' | 'accessories' | 'storage' | 'training' | 'office' | 'other';
   iconKey:
     | 'netflix'
     | 'prime'
@@ -27,7 +27,10 @@ export interface Service {
     | 'duolingo'
     | 'notion'
     | 'microsoft-office'
-    | 'cursor';
+    | 'cursor'
+    | 'custom';
+  logoUrl?: string;
+  customFormulas?: {label:string;months:number;price:number}[];
   basePrice: number; // in FCFA
   oldPrice?: number;
   duration: string;
