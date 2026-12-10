@@ -33,3 +33,31 @@ create function public.jc_list_subscriptions_v2(p_query text,p_status text,p_off
 returns jsonb language sql stable security invoker set search_path='' as $$select jc_private.list_subscriptions_v2(p_query,p_status,p_offset)$$;
 revoke all on function public.jc_list_subscriptions_v2(text,text,integer) from public,anon,authenticated;
 grant execute on function public.jc_list_subscriptions_v2(text,text,integer) to authenticated;
+
+
+-- Owner-only bounded detail: no credentials or payment references exposed.
+create function jc_private.subscription_detail_v2(p_subscription uuid,p_offset integer)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare result jsonb;
+begin
+ if auth.uid() is null or jc_private.staff_role() is distinct from 'owner' then raise exception 'Owner required' using errcode='42501';end if;
+ if p_subscription is null or p_offset is null or p_offset<0 or p_offset>100000 then raise exception 'Invalid detail';end if;
+ select jsonb_build_object(
+ 'id',s.id,'customer',jsonb_build_object('id',c.id,'name',c.name,'phone',c.phone),
+ 'label',s.historical_label,'source',s.source,'state',s.state,'note',s.note,'assigned_email',s.assigned_email,
+ 'count',(select count(*) from jc_private.subscription_periods_v2 p where p.subscription_id=s.id),
+ 'periods',coalesce((select jsonb_agg(to_jsonb(q) order by q.starts_on desc,q.id) from (
+ select p.id,p.starts_on,p.ends_on,p.activation_state,p.activated_at,p.previous_period_id,p.agreed_price_xof from jc_private.subscription_periods_v2 p where p.subscription_id=s.id order by p.starts_on desc,p.id limit 20 offset p_offset) q),'[]'::jsonb),
+ 'events',coalesce((select jsonb_agg(to_jsonb(e) order by e.occurred_at desc,e.id) from (
+ select id,kind,period_id,occurred_at from jc_private.subscription_events_v2 where subscription_id=s.id order by occurred_at desc,id limit 20) e),'[]'::jsonb),
+ 'customer_subscription_count',(select count(*) from jc_private.subscriptions_v2 x where x.customer_id=c.id))
+ into result from jc_private.subscriptions_v2 s join public.jc_customers c on c.id=s.customer_id where s.id=p_subscription;
+ if result is null then raise exception 'Subscription not found';end if;
+ return result;
+end $$;
+revoke all on function jc_private.subscription_detail_v2(uuid,integer) from public,anon,authenticated;
+grant execute on function jc_private.subscription_detail_v2(uuid,integer) to authenticated;
+create function public.jc_subscription_detail_v2(p_subscription uuid,p_offset integer)
+returns jsonb language sql stable security invoker set search_path='' as $$select jc_private.subscription_detail_v2(p_subscription,p_offset)$$;
+revoke all on function public.jc_subscription_detail_v2(uuid,integer) from public,anon,authenticated;
+grant execute on function public.jc_subscription_detail_v2(uuid,integer) to authenticated;
