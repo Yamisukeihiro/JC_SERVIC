@@ -29,6 +29,7 @@ const browser=await chromium.launch({headless:true});
 try{
  const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const editorReads=[];page.on('request',r=>{if(/\/rest\/v1\/(rpc\/jc_find_customers_v2|jc_products|jc_prices)(\?|$)/.test(r.url()))editorReads.push(r.url().split('?')[0])});
  await page.route('**/*',async route=>{const u=new URL(route.request().url());if(u.origin===uiOrigin||u.protocol==='data:')return route.continue();if(u.origin!==projectOrigin)return route.abort();return route.fulfill({response:await route.fetch({url:settings.API_URL+u.pathname+u.search,maxRedirects:0})})});
  await page.goto(uiOrigin+'/manager/');
  await page.getByLabel('Adresse e-mail').fill(email);
@@ -43,9 +44,17 @@ try{
  assert.equal(await sections.getByRole('button',{name:'Registre V2',exact:true}).getAttribute('aria-pressed'),'true');
  assert.equal(await page.getByRole('region',{name:'Rapprochement des anciens abonnements'}).count(),0);
  assert.equal(await panel.getByRole('checkbox',{name:'Nouveau client'}).isVisible(),false);
+ const baselineReads=editorReads.length;
+ await page.waitForTimeout(350);
+ assert.equal(editorReads.length,baselineReads,'Closed editor must not load contacts or catalogue');
  await panel.getByRole('button',{name:'Nouvel abonnement',exact:true}).click();
  await panel.getByRole('heading',{name:'Nouvel abonnement',exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>document.activeElement?.textContent),'Nouvel abonnement');
+ await page.keyboard.press('Escape');
+ await panel.getByRole('button',{name:'Nouvel abonnement',exact:true}).waitFor();
+ await page.waitForFunction(()=>document.activeElement?.textContent==='Nouvel abonnement');
+ assert.equal(await panel.getByRole('heading',{name:'Nouvel abonnement',exact:true}).isVisible(),false);
+ await panel.getByRole('button',{name:'Nouvel abonnement',exact:true}).click();
  const name='Client P0C '+randomUUID().slice(0,8);
  await panel.getByRole('checkbox',{name:'Nouveau client'}).check();
  await panel.getByLabel('Nom du client',{exact:true}).fill(name);
@@ -79,6 +88,10 @@ try{
  await detail.getByRole('heading',{name:'Historique des périodes (2)',exact:true}).waitFor();
 
  await detail.getByRole('button',{name:'Fermer la fiche'}).click();
+ await page.waitForFunction(()=>document.activeElement?.textContent==='Consulter la fiche');
+ await panel.getByRole('button',{name:'Effacer la recherche'}).click();
+ assert.equal(await panel.getByLabel('Rechercher dans V2').inputValue(),'');
+ assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('placeholder')),'Client, service, téléphone');
  const lookup=await owner.rpc('jc_find_customers_v2',{p_query:name});
  assert.ifError(lookup.error);
  assert.equal(lookup.data.filter(c=>c.name===name&&c.phone==='').length,1,'New customer must be searchable through real PostgREST after reload');
