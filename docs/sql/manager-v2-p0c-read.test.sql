@@ -39,7 +39,7 @@ begin
 
 end$$;
 
-do $declare c uuid; s uuid:=gen_random_uuid(); p uuid:=gen_random_uuid(); r uuid:=gen_random_uuid(); d date:=(now() at time zone 'UTC')::date; e date; x jsonb; price integer; renewal_price integer;
+do $catalogue_test$declare c uuid; s uuid:=gen_random_uuid(); p uuid:=gen_random_uuid(); r uuid:=gen_random_uuid(); d date:=(now() at time zone 'UTC')::date; e date; x jsonb; price integer; renewal_price integer;
 begin
  c:=public.jc_create_customer_v2(gen_random_uuid(),'Catalogue CI',null);
  select unit_price into strict price from public.jc_prices where product_id='netflix' and duration='1 mois';
@@ -58,5 +58,5 @@ begin
  x:=public.jc_subscription_detail_v2(s,0);
  if (x->>'count')::int<>2 or x->'periods'->0->>'agreed_price_xof' is not null then raise exception 'Inferred price or missing renewal';end if;
  if (x->'periods'->0->>'catalogue_price')::int<>renewal_price or (x->'periods'->1->>'catalogue_price')::int<>price then raise exception 'Historical plan price mismatch';end if;
-end$;
+end$catalogue_test$;
 rollback;
