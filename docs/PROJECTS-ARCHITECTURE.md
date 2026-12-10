@@ -21,3 +21,5 @@ Les anciennes adresses d’import sont des fichiers de réexportation, pas des c
 
 ## Maintenance
 Pour modifier un prix : données de référence et projet catalogue, avec réconciliation. Pour modifier la fiche client : subscriptions ou manager. Pour les preuves : payments. Pour les dépenses : finance. Pour les rappels : automation. Ne pas créer de nouveau stockage client ni de secret côté navigateur. Aucune modification du verrou public ou de la politique commerciale dans cette refonte.
+
+Les raccourcis d’échéances du tableau de bord ouvrent le registre sur le filtre pertinent, sans modifier le filtre des abonnements liés aux commandes. Les recettes navigateur couvrent les deux raccourcis, la recherche du bandeau d’accueil et le suivi du justificatif. Ne pas confondre tests de simulation et paiement réel.

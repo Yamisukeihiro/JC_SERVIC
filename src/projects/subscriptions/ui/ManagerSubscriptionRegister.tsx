@@ -6,8 +6,8 @@ import {CalendarClock,Plus,Search,Archive,Download} from 'lucide-react';
 type RecordRow={id:string;last_name:string;first_name:string;phone:string;assigned_email:string;service:string;starts_on:string;months:number;expires_on:string;note:string;archived:boolean;updated_at:string};
 type Result={today:string;count:number;expired:number;due:number;rows:RecordRow[]};
 const empty=()=>({last_name:'',first_name:'',phone:'',assigned_email:'',service:'',starts_on:new Date().toISOString().slice(0,10),months:1,note:''});
-export function ManagerSubscriptionRegister({client}:{client:SupabaseClient}){
- const [draft,setDraft]=useState(empty),[editing,setEditing]=useState<RecordRow|null>(null),[query,setQuery]=useState(''),[filter,setFilter]=useState('all'),[page,setPage]=useState(0),[revision,refresh]=useState(0),[result,setResult]=useState<Result|null>(null),[error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
+export function ManagerSubscriptionRegister({client,initialFilter='all'}:{client:SupabaseClient;initialFilter?:'all'|'expired'|'due'}){
+ const [draft,setDraft]=useState(empty),[editing,setEditing]=useState<RecordRow|null>(null),[query,setQuery]=useState(''),[filter,setFilter]=useState(initialFilter as string),[page,setPage]=useState(0),[revision,refresh]=useState(0),[result,setResult]=useState<Result|null>(null),[error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
  const [candidates,setCandidates]=useState<ReturnType<typeof localTransferCandidates>>([]),[candidateId,setCandidateId]=useState(''),[transferId,setTransferId]=useState(''),[originalExpiry,setOriginalExpiry]=useState(''),[transferConfirmed,setTransferConfirmed]=useState(false),[transferStatus,setTransferStatus]=useState('');
  const request=useRef<{id:string;signature:string}|null>(null),lock=useRef(false);
  const authorize=async()=>{const q=await client.rpc('jc_my_role');if(q.error||q.data!=='owner')throw Error('Accès refusé')};

@@ -19,6 +19,7 @@ module.exports=async function checkFinanceBrowser({email,password,localOrigin,re
   await page.getByLabel('Mot de passe').fill(password);
   await page.getByRole('button',{name:'Se connecter',exact:true}).click();
   await page.getByRole('heading',{name:"Vue d'ensemble",exact:true}).waitFor();
+  const reminder=page.getByRole('region',{name:'Rappels du registre'});await reminder.getByRole('button',{name:/Échéances atteintes/}).click();await page.getByLabel('Statut du registre').waitFor();assert.equal(await page.getByLabel('Statut du registre').inputValue(),'expired');await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:"Vue d'ensemble",exact:true}).click();await reminder.getByRole('button',{name:/Sous 7 jours/}).click();assert.equal(await page.getByLabel('Statut du registre').inputValue(),'due');await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:"Vue d'ensemble",exact:true}).click();
   await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:'Abonnements',exact:true}).click();
   const sub=page.locator('.jc-subscription-card').filter({hasText:'2027-03-07'}).first();
   await sub.waitFor();assert.match(await sub.textContent(),/2026-12-07/);assert.match(await sub.textContent(),/Téléphone : \+226/);
