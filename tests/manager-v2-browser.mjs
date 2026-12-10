@@ -72,7 +72,12 @@ try{
  await detail.getByRole('heading',{name:'Historique des périodes (2)',exact:true}).waitFor();
 
  await detail.getByRole('button',{name:'Fermer la fiche'}).click();
+ const lookup=await owner.rpc('jc_find_customers_v2',{p_query:name});
+ assert.ifError(lookup.error);
+ assert.equal(lookup.data.filter(c=>c.name===name&&c.phone==='').length,1,'New customer must be searchable through real PostgREST after reload');
+ const lookupResponse=page.waitForResponse(async res=>res.url().includes('/rest/v1/rpc/jc_find_customers_v2')&&res.request().postDataJSON()?.p_query===name);
  await panel.getByLabel('Rechercher un client',{exact:true}).fill(name);
+ assert.ok((await lookupResponse).ok(),'UI customer search RPC failed');
  const clientOption=panel.getByLabel('Client',{exact:true}).locator('option').filter({hasText:name});
  await clientOption.waitFor({state:'attached'});
  await panel.getByLabel('Client',{exact:true}).selectOption(await clientOption.getAttribute('value'));
