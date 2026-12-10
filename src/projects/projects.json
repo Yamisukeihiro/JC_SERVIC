@@ -24,7 +24,8 @@
     "description": "Registre synchronisé, échéances, renouvellements et reprise locale.",
     "tests": [
       "local-manager.test.mjs",
-      "renewal.test.mjs"
+      "renewal.test.mjs",
+      "subscription-lifecycle.test.mjs"
     ]
   },
   "finance": {
