@@ -62,15 +62,22 @@ end $correction$;
 
 create function jc_private.period_finance_v2(p_period uuid)
 returns jsonb language plpgsql stable security definer set search_path='' as $read$
-declare result jsonb; item uuid;
+declare result jsonb; item uuid; customer uuid;
 begin
  if auth.uid() is null or jc_private.staff_role() is distinct from 'owner' then raise exception 'Owner required' using errcode='42501';end if;
- select order_item_id into strict item from jc_private.subscription_periods_v2 where id=p_period;
+ select p.order_item_id,s.customer_id into strict item,customer from jc_private.subscription_periods_v2 p join jc_private.subscriptions_v2 s on s.id=p.subscription_id where p.id=p_period;
  select jsonb_build_object('period',p_period,'store',item is not null,
  'allocated',coalesce((select sum(a.amount_xof) from jc_private.payment_allocations_v2 a where a.period_id=p_period and not exists(select 1 from jc_private.payment_corrections_v2 v where v.event_id=a.event_id)),0),
  'receipts',coalesce((select jsonb_agg(to_jsonb(q) order by q.verified_at desc,q.id) from (
  select e.id,e.verified_at,e.store_payment_id is not null as store,coalesce(e.manual_method,r.method::text) as method,coalesce(e.manual_reference,r.reference) as reference,a.amount_xof,v.reason as correction
  from jc_private.payment_allocations_v2 a join jc_private.payment_events_v2 e on e.id=a.event_id left join public.jc_payments r on r.id=e.store_payment_id left join jc_private.payment_corrections_v2 v on v.event_id=e.id where a.period_id=p_period order by e.verified_at desc,e.id limit 100) q),'[]'::jsonb),
+ 'manual_receipts',coalesce((select jsonb_agg(to_jsonb(q) order by q.id) from (
+ select e.id,e.manual_reference as reference,e.manual_method as method,e.manual_amount_xof as amount,e.manual_amount_xof-coalesce((select sum(a.amount_xof) from jc_private.payment_allocations_v2 a where a.event_id=e.id),0) as remaining
+ from jc_private.payment_events_v2 e where item is null and e.customer_id=customer and e.store_payment_id is null
+ and not exists(select 1 from jc_private.payment_corrections_v2 v where v.event_id=e.id)
+ and not exists(select 1 from jc_private.payment_allocations_v2 a where a.event_id=e.id and a.period_id=p_period)
+ and e.manual_amount_xof>coalesce((select sum(a.amount_xof) from jc_private.payment_allocations_v2 a where a.event_id=e.id),0)
+ order by e.verified_at desc,e.id limit 100) q),'[]'::jsonb),
  'store_receipts',coalesce((select jsonb_agg(to_jsonb(q) order by q.id) from (
  select r.id,r.reference,r.amount from public.jc_payments r join public.jc_order_items i on i.order_id=r.order_id where i.id=item and r.verified_by is not null order by r.id limit 100) q),'[]'::jsonb))
  into result;
