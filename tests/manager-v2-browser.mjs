@@ -39,6 +39,13 @@ try{
  const panel=page.getByRole('region',{name:'Registre canonique V2'});
  await panel.getByRole('heading',{name:'Gestion des abonnements V2'}).waitFor();
  await panel.getByText('Chargement du registre V2…').waitFor({state:'hidden'});
+ const sections=page.getByRole('navigation',{name:'Sections des abonnements'});
+ assert.equal(await sections.getByRole('button',{name:'Registre V2',exact:true}).getAttribute('aria-pressed'),'true');
+ assert.equal(await page.getByRole('region',{name:'Rapprochement des anciens abonnements'}).count(),0);
+ assert.equal(await panel.getByRole('checkbox',{name:'Nouveau client'}).isVisible(),false);
+ await panel.getByRole('button',{name:'Nouvel abonnement',exact:true}).click();
+ await panel.getByRole('heading',{name:'Nouvel abonnement',exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>document.activeElement?.textContent),'Nouvel abonnement');
  const name='Client P0C '+randomUUID().slice(0,8);
  await panel.getByRole('checkbox',{name:'Nouveau client'}).check();
  await panel.getByLabel('Nom du client',{exact:true}).fill(name);
@@ -75,6 +82,7 @@ try{
  const lookup=await owner.rpc('jc_find_customers_v2',{p_query:name});
  assert.ifError(lookup.error);
  assert.equal(lookup.data.filter(c=>c.name===name&&c.phone==='').length,1,'New customer must be searchable through real PostgREST after reload');
+ await panel.getByRole('button',{name:'Nouvel abonnement',exact:true}).click();
  const lookupResponse=page.waitForResponse(async res=>res.url().includes('/rest/v1/rpc/jc_find_customers_v2')&&res.request().postDataJSON()?.p_query===name);
  await panel.getByLabel('Rechercher un client',{exact:true}).fill(name);
  const response=await lookupResponse;assert.ok(response.ok(),'UI customer search RPC failed');
@@ -98,6 +106,16 @@ try{
  assert.match(await catalogCard.textContent(),/Tarif de référence/);
  assert.match(await catalogCard.textContent(),/Règlement : non déterminé/);
  const after=await owner.rpc('jc_dashboard');assert.ifError(after.error);assert.equal(after.data.receivedAllTime,before.data.receivedAllTime);
+ for(const width of [320,390,768,1440]){
+  await page.setViewportSize({width,height:900});
+  for(const label of ['Reprise des données','Ancien registre','Commandes Store','Registre V2']){
+   await sections.getByRole('button',{name:label,exact:true}).click();
+   assert.equal(await sections.getByRole('button',{name:label,exact:true}).getAttribute('aria-pressed'),'true');
+   assert.equal(await page.getByRole('region',{name:'Registre canonique V2'}).count(),label==='Registre V2'?1:0);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'Section overflow '+label+' at '+width);
+  }
+ }
+ console.log('P3: section separation and focused editor at 320/390/768/1440px');
  assert.deepEqual(errors,[]);
  console.log('P0-C : création, activation, renouvellement, recherche, historique, persistance et responsive 320/390/768/1440 validés.');
 }catch(e){console.error('P0-C UI diagnostic:',await pageDiagnostic(browser));throw e}finally{await browser.close()}
