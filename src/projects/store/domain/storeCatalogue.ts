@@ -23,7 +23,7 @@ export const variantLabel=(s:Service)=>s.id==='chatgpt'?'Compte partagé':s.id==
 export const variantsFor=(services:Service[],s:Service)=>services.filter(x=>familyOf(x).id===familyOf(s).id);
 export function durationKey(o:DurationOption):DurationFilter {
  if(o.label==='1 article')return 'unit';if(o.label==='Formule Complète')return 'pack';
- if(o.label.startsWith('1 mois'))return '1m';if(o.label.startsWith('3 mois'))return '3m';if(o.label.startsWith('6 mois'))return '6m';if(o.label.startsWith('1 an'))return '1y';if(o.label.startsWith('2 ans'))return '2y';return 'all';
+ if(o.label.startsWith('1 mois'))return '1m';if(o.label.startsWith('3 mois'))return '3m';if(o.label.startsWith('6 mois'))return '6m';if(o.label.startsWith('1 an')||o.label==='12 mois')return '1y';if(o.label.startsWith('2 ans')||o.label==='24 mois')return '2y';return 'all';
 }
 export interface Match {service:Service;option:DurationOption;price:number}
 export interface StoreGroup {id:string;title:string;description:string;matches:Match[];first:Match;variantCount:number}
