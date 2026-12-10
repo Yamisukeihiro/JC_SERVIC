@@ -1,3 +1,5 @@
 # JC automation
 
-Implémentation du projet automation. Les anciens chemins dans src/manager ne sont que des réexportations de compatibilité. Exécuter npm run check après modification.
+Priorités et rappels opérationnels.
+
+`npm run test:project -- automation` pour les tests ciblés ; `npm run check` avant livraison. Les anciens chemins sont des réexportations de compatibilité. Les routes, droits et données restent communs.

@@ -1,3 +1,5 @@
 # JC payments
 
-Implémentation du projet payments. Les anciens chemins dans src/manager ne sont que des réexportations de compatibilité. Exécuter npm run check après modification.
+Règlement direct, statut, preuves et validation propriétaire.
+
+`npm run test:project -- payments` pour les tests ciblés ; `npm run check` avant livraison. Les anciens chemins sont des réexportations de compatibilité. Les routes, droits et données restent communs.

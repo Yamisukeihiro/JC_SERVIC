@@ -1,0 +1,64 @@
+{
+  "store": {
+    "description": "Interface publique, recherche, filtres, panier, contact et fiches.",
+    "tests": [
+      "catalogue.test.mjs",
+      "store-catalogue.test.mjs",
+      "store-release.test.mjs",
+      "public-catalogue.test.mjs",
+      "commercial-review.test.mjs",
+      "brand-assets.test.mjs"
+    ]
+  },
+  "manager": {
+    "description": "Authentification, espace propriétaire, commandes, clients, historique et navigation commune.",
+    "tests": [
+      "manager-aggregate.test.mjs",
+      "manager-dashboard.test.mjs",
+      "manager-operation-helpers.test.mjs",
+      "operation-request.test.mjs",
+      "invitation.test.mjs"
+    ]
+  },
+  "subscriptions": {
+    "description": "Registre synchronisé, échéances, renouvellements et reprise locale.",
+    "tests": [
+      "local-manager.test.mjs",
+      "renewal.test.mjs"
+    ]
+  },
+  "finance": {
+    "description": "Trésorerie, dépenses, rentabilité, coûts fournisseurs et exports.",
+    "tests": [
+      "finance.test.mjs",
+      "finance-export.test.mjs",
+      "finance-full-journal.test.mjs",
+      "profitability.test.mjs",
+      "supplier-costs.test.mjs"
+    ]
+  },
+  "automation": {
+    "description": "Priorités et rappels opérationnels.",
+    "tests": [
+      "automation.test.mjs",
+      "whatsapp-followup.test.mjs"
+    ]
+  },
+  "payments": {
+    "description": "Règlement direct, statut, preuves et validation propriétaire.",
+    "tests": [
+      "payment-link.test.mjs"
+    ]
+  },
+  "catalogue": {
+    "description": "Administration des offres, brouillons de tarifs et réconciliation.",
+    "tests": [
+      "manager-catalogue.test.mjs",
+      "catalogue-candidate.test.mjs",
+      "catalogue-transfer.test.mjs",
+      "catalogue-release-plan.test.mjs",
+      "grouped-price-draft.test.mjs",
+      "price-draft.test.mjs"
+    ]
+  }
+}

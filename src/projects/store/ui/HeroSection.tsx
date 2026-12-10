@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpRight, Headphones } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Headphones, Search } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { SERVICES_DATA } from '../../../data/services';
 import { BrandIconBadge } from '../../../components/ServiceIcons';
@@ -12,6 +12,7 @@ const featured = [
 
 export function HeroSection() {
   const { setSelectedServiceModal } = useApp();
+  function searchOffer() { const field=document.getElementById('catalogue-search');field?.scrollIntoView({block:'center'});field?.focus({preventScroll:true}); }
   function exploreMusic() {
     window.dispatchEvent(new CustomEvent('jc:category', { detail: 'music' }));
     document.getElementById('catalogue')?.scrollIntoView({ block: 'start' });
@@ -27,7 +28,7 @@ export function HeroSection() {
             <p className="edition-intro">Abonnements numériques et accessoires : cinéma, musique, intelligence artificielle et création. Comparez les formules en FCFA, puis commandez avec JC Services.</p>
             <div className="edition-actions">
               <a href="#catalogue" className="edition-primary">Trouver mon abonnement <ArrowRight size={18} /></a>
-              <a href="#journal" className="edition-text-link">Lire le journal <ArrowUpRight size={16} /></a>
+              <button type="button" className="edition-text-link jc-search-shortcut" onClick={searchOffer}><Search size={16}/> Rechercher une offre</button>
             </div>
           </div>
           <div className="edition-portrait">

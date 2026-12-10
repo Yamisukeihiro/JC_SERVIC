@@ -4,12 +4,12 @@ import {LayoutDashboard,Users,ShoppingBag,Wallet,CalendarClock,Library,LogOut,Sh
 import {ManagerDashboard,type DashboardState} from './ManagerDashboard';
 import {ManagerOperations,type ManagerModule} from './ManagerOperations';
 import type {StaffRole} from '../domain/dashboard';
-import {ManagerSubscriptionRegister} from '../../../manager/ManagerSubscriptionRegister';
+import {ManagerSubscriptionRegister} from '../../subscriptions/ui/ManagerSubscriptionRegister';
 import {ManagerAudit} from './ManagerAudit';
-import {ManagerAutomation} from '../../../manager/ManagerAutomation';
-import {ManagerPaymentLinks} from '../../../manager/ManagerPaymentLinks';
-import {ManagerFinance} from '../../../manager/ManagerFinance';
-import type {RenewalPrefill} from '../../../manager/renewal';
+import {ManagerAutomation} from '../../automation/ui/ManagerAutomation';
+import {ManagerPaymentLinks} from '../../payments/ui/ManagerPaymentLinks';
+import {ManagerFinance} from '../../finance/ui/ManagerFinance';
+import type {RenewalPrefill} from '../../subscriptions/domain/renewal';
 type View='overview'|ManagerModule|'activity'|'settings'|'finance'|'direct-payments'|'automation';
 const modules=[{id:'overview',label:"Vue d'ensemble",icon:LayoutDashboard},{id:'clients',label:'Clients',icon:Users},{id:'commandes',label:'Commandes',icon:ShoppingBag},{id:'paiements',label:'Règlements',icon:Wallet},{id:'abonnements',label:'Abonnements',icon:CalendarClock},{id:'automation',label:'Priorités',icon:CalendarClock},{id:'catalogue',label:'Catalogue',icon:Library},{id:'direct-payments',label:'Justificatifs',icon:Wallet},{id:'finance',label:'Finance',icon:Wallet},{id:'activity',label:'Activité',icon:History},{id:'settings',label:'Paramètres',icon:Settings}] as const;
 export function ManagerWorkspace({client,role,dashboard,busy,onRefresh,onSignOut,error}:{client:SupabaseClient;role:StaffRole;dashboard:DashboardState;busy:boolean;onRefresh:()=>void;onSignOut:()=>void;error:string}){

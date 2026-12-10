@@ -5,19 +5,19 @@
 
 import React from 'react';
 import { AppProvider } from './context/AppContext';
-import { Navbar } from '../../components/Navbar';
+import { Navbar } from './ui/Navbar';
 import { HeroSection } from './ui/HeroSection';
 import { CatalogueSection } from './ui/CatalogueSection';
-import { OrderSteps } from '../../components/OrderSteps';
-import { PacksSection } from '../../components/PacksSection';
+import { OrderSteps } from './ui/OrderSteps';
+import { PacksSection } from './ui/PacksSection';
 import { FAQSection } from './ui/FAQSection';
 import { ContactSection } from './ui/ContactSection';
 import { JournalSection } from './ui/JournalSection';
 import { Footer } from './ui/Footer';
 import { CartDrawer } from './ui/CartDrawer';
-import { ServiceDetailModal } from '../../components/ServiceDetailModal';
-import { MobileBottomBar } from '../../components/MobileBottomBar';
-import { Toast } from '../../components/Toast';
+import { ServiceDetailModal } from './ui/ServiceDetailModal';
+import { MobileBottomBar } from './ui/MobileBottomBar';
+import { Toast } from './ui/Toast';
 
 function AppContent() {
 

@@ -1,3 +1,5 @@
 # JC finance
 
-Implémentation du projet finance. Les anciens chemins dans src/manager ne sont que des réexportations de compatibilité. Exécuter npm run check après modification.
+Trésorerie, dépenses, rentabilité, coûts fournisseurs et exports.
+
+`npm run test:project -- finance` pour les tests ciblés ; `npm run check` avant livraison. Les anciens chemins sont des réexportations de compatibilité. Les routes, droits et données restent communs.

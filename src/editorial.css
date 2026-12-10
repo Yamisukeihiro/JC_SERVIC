@@ -143,3 +143,5 @@ html { font-family: var(--font-sans); }
 #faq h2, #contact h2 { font-family: var(--edition-serif); font-weight: 400; letter-spacing: -.045em; }
 
 .store-product-variants { margin-bottom: 8px; font-size: 13px; color: var(--text-muted); }
+
+.jc-search-shortcut{display:inline-flex;align-items:center;gap:6px;cursor:pointer;background:none;border:0}.jc-active-filters{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}.jc-active-filters button{display:flex;align-items:center;gap:6px;min-height:36px;padding:6px 10px;border:1px solid var(--border-subtle);border-radius:999px;color:var(--text-main);background:var(--bg-card);font-size:12px;font-weight:650;cursor:pointer}.jc-payment-progress{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;font-size:11px;line-height:1.4}.jc-payment-progress span{padding:8px;border-top:3px solid var(--border-subtle);color:var(--text-muted);overflow-wrap:anywhere}.jc-payment-progress span.is-done{border-color:#338052;color:var(--text-main);font-weight:750}.jc-search-shortcut:focus-visible,.jc-active-filters button:focus-visible{outline:2px solid #c58b28;outline-offset:2px}

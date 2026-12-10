@@ -10,9 +10,11 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test tests/*.test.mjs",
-    "check": "npm run lint && npm test && npm run build",
+    "check": "npm run check:projects && npm run lint && npm test && npm run build",
     "lock:complete": "node scripts/complete-lock.mjs",
-    "release:check": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/check-store-release.mjs"
+    "release:check": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/check-store-release.mjs",
+    "test:project": "node scripts/test-project.mjs",
+    "check:projects": "node scripts/check-projects.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

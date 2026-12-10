@@ -1,10 +1,10 @@
 import {createRoot} from 'react-dom/client';
 import React,{lazy,Suspense} from 'react';
-import App from './App.tsx';
+const Store=lazy(()=>import('./projects/store/App'));
 import './index.css';
-import {parseInvitation} from './manager/invitation';
-const PaymentPage=lazy(()=>import('./components/PaymentPage'));
-const Manager=lazy(()=>import('./manager/ManagerApp'));
+import {parseInvitation} from './projects/manager/domain/invitation';
+const PaymentPage=lazy(()=>import('./projects/payments/ui/PaymentPage'));
+const Manager=lazy(()=>import('./projects/manager/ui/ManagerApp'));
 const root=createRoot(document.getElementById('root')!);
 if(['/manager','/manager/','/manager/index.html'].includes(location.pathname)){
  const robots=document.querySelector<HTMLMetaElement>('meta[name="robots"]') ?? document.createElement('meta');
@@ -26,6 +26,6 @@ if(['/manager','/manager/','/manager/index.html'].includes(location.pathname)){
  void import('./editorial.css').then(()=>root.render(<Suspense fallback={<p>Chargement…</p>}><PaymentPage token={token}/></Suspense>));
 }else{
  // Store-only CSS: keep Manager's private interface independent of the editorial theme.
- void import('./editorial.css').then(()=>root.render(<App/>));
+ void import('./editorial.css').then(()=>root.render(<Suspense fallback={<p>Chargement de JC Store…</p>}><Store/></Suspense>));
 }
 
