@@ -1,6 +1,7 @@
 // Integration test for the disposable local stack only.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {randomUUID} from 'node:crypto';
 import {createClient} from '@supabase/supabase-js';
 
@@ -10,6 +11,7 @@ const database = new URL(settings.DB_URL);
 assert.equal(database.hostname, '127.0.0.1');
 assert.equal(database.port, '54322');
 const sql = (query) => execFileSync('psql', [settings.DB_URL, '-v', 'ON_ERROR_STOP=1', '-c', query], {stdio: 'pipe'});
+execFileSync('psql',[settings.DB_URL,'-v','ON_ERROR_STOP=1','-1','-f',fileURLToPath(new URL('../supabase/proposals/subscription_register.sql',import.meta.url))],{stdio:'pipe'});
 sql("notify pgrst, 'reload schema'");
 const client = key => createClient(settings.API_URL, key, {auth: {persistSession: false, autoRefreshToken: false, detectSessionInUrl: false}});
 const admin = client(settings.SERVICE_ROLE_KEY);

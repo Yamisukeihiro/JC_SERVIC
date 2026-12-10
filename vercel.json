@@ -25,7 +25,8 @@
       "validation/manager-local-v1": false,
       "validation/release-v3": false,
       "validation/mobile-production": false,
-      "validation/manager-subscription-ux": false
+      "validation/manager-subscription-ux": false,
+      "validation/manager-unified": false
     }
   },
   "headers": [
@@ -89,6 +90,18 @@
     {
       "source": "/manager/local",
       "destination": "/manager/local/index.html"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/manager/mobile",
+      "destination": "/manager/",
+      "permanent": false
+    },
+    {
+      "source": "/manager/mobile/",
+      "destination": "/manager/",
+      "permanent": false
     }
   ]
 }
