@@ -113,3 +113,47 @@
 .jc-install-control{display:grid;gap:7px;justify-items:end;flex-shrink:0}.jc-install-control>button{border:1px solid #dce2eb;background:#fff;color:#101331;border-radius:8px;font-weight:650;font-size:12px;padding:8px 10px}.jc-register-alerts button{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid #eedcba;border-radius:10px;background:#fff5e4;padding:12px;color:#765015;font-weight:650;cursor:pointer}
 
 .jc-transfer{border:1px solid #dce2eb;border-radius:12px;padding:14px;margin:14px 0;background:#f8faff}.jc-transfer summary{cursor:pointer;font-weight:750;color:#283657}.jc-transfer label{display:grid;gap:5px;font-size:13px;min-width:0;max-width:100%}.jc-transfer input[type=file]{max-width:100%}.jc-register-form .manager-checkbox{grid-column:1/-1}
+
+/* V2: keep intrinsic control widths (notably the JSON file picker) inside narrow panels. */
+.manager-app :is([aria-label="Rapprochement des anciens abonnements"],[aria-label="Registre canonique V2"],[aria-label="Règlements de la période"],[aria-label="Tableau de bord des abonnements V2"],[aria-label="Rapprochement financier V2"]){min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+.manager-app :is([aria-label="Rapprochement des anciens abonnements"],[aria-label="Registre canonique V2"],[aria-label="Règlements de la période"]) :is(.manager-form,.manager-list,.manager-line,label,article,section){min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+.manager-app :is([aria-label="Rapprochement des anciens abonnements"],[aria-label="Registre canonique V2"],[aria-label="Règlements de la période"]) .manager-form{grid-template-columns:minmax(0,1fr)}
+.manager-app :is([aria-label="Rapprochement des anciens abonnements"],[aria-label="Registre canonique V2"],[aria-label="Règlements de la période"]) :is(input:not([type=checkbox]),select){display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+.manager-app :is([aria-label="Rapprochement des anciens abonnements"],[aria-label="Registre canonique V2"],[aria-label="Règlements de la période"]) input[type=file]{font-size:12px;white-space:normal}
+.manager-app :is([aria-label="Rapprochement des anciens abonnements"],[aria-label="Registre canonique V2"],[aria-label="Règlements de la période"],[aria-label="Tableau de bord des abonnements V2"],[aria-label="Rapprochement financier V2"]) button{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left}
+@media(max-width:400px){
+ .manager-app :is([aria-label="Rapprochement des anciens abonnements"],[aria-label="Registre canonique V2"],[aria-label="Règlements de la période"],[aria-label="Tableau de bord des abonnements V2"],[aria-label="Rapprochement financier V2"]){padding:12px}
+ .manager-app :is([aria-label="Tableau de bord des abonnements V2"],[aria-label="Rapprochement financier V2"]) .manager-grid{grid-template-columns:minmax(0,1fr)}
+}
+
+/* P3 — the same daily workspace on phone and desktop; keep legacy sources separate. */
+.manager-app .jc-v2-section-navigation{display:grid;gap:14px;margin:16px 0;padding:20px;border:1px solid #dce2eb;border-radius:16px;background:#fff;min-width:0}
+.jc-v2-section-navigation h2,.jc-v2-register-head h2{font-size:clamp(19px,2.5vw,24px);font-weight:800;color:#151c35;letter-spacing:-.02em;margin:0 0 6px}
+.jc-v2-section-navigation p,.jc-v2-register-head p{font-size:13px;color:#52617a;line-height:1.55}
+.jc-v2-section-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;background:#f0f2f6;border-radius:12px;padding:5px}
+.manager-app .jc-v2-section-tabs button{min-width:0;min-height:44px;justify-content:center;text-align:center;white-space:normal;overflow-wrap:anywhere;background:transparent;border:1px solid transparent;color:#34445f;font-weight:700;border-radius:8px}
+.manager-app .jc-v2-section-tabs button[aria-pressed=true]{background:#101331;color:#fff;border-color:#101331;box-shadow:0 2px 6px #10133120}
+.jc-v2-muted{font-size:12px!important;color:#64718b}
+.jc-v2-register-head{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.manager-app .jc-v2-primary{background:#101331!important;color:#fff!important;border-color:#101331!important;min-height:44px;justify-content:center}
+.manager-app .jc-v2-secondary-toggle{margin:14px 0;border:1px solid #dce2eb;background:white;color:#283657;border-radius:9px;padding:12px 15px;font-weight:650;min-height:44px}
+.manager-app .jc-v2-editor{margin:16px 0;background:#f7f9fc;border:1px solid #dce2eb;border-radius:12px;padding:16px;min-width:0}
+.manager-app .jc-v2-editor .manager-form{margin:0}
+.manager-app .jc-v2-editor .manager-form h3{font-size:19px;color:#151c35;margin:0 0 6px}
+.manager-app .jc-v2-editor .manager-form label:has(input[type=checkbox]){display:flex;align-items:center;gap:9px;min-height:44px}
+.manager-app .jc-v2-editor input[type=checkbox]{width:20px;height:20px;min-height:0;flex-shrink:0;accent-color:#101331}
+.manager-app [aria-label="Registre canonique V2"] .jc-office-toolbar{align-items:flex-end;gap:10px}
+.manager-app [aria-label="Registre canonique V2"] .jc-office-toolbar :is(input,select){min-height:44px}
+.manager-app [aria-label="Registre canonique V2"] .jc-subscription-card .manager-line button{min-height:44px}
+.manager-app :is(.jc-v2-section-navigation,.jc-v2-editor,.jc-v2-register-head) :is(button,input,select):focus-visible{outline:3px solid #b07819;outline-offset:2px}
+@media(min-width:900px){
+ .manager-app .jc-v2-editor .manager-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .manager-app .jc-v2-editor .manager-form :is(h3,p,button[type=submit],label:has(input[type=checkbox])){grid-column:1/-1}
+}
+@media(max-width:700px){
+ .manager-app .jc-v2-section-navigation{padding:12px}
+ .jc-v2-section-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .jc-v2-register-head .jc-v2-primary{width:100%}
+ .manager-app .jc-v2-editor{padding:12px}
+ .manager-app [aria-label="Registre canonique V2"] .jc-office-toolbar>button{width:100%;justify-content:center}
+}

@@ -23,7 +23,7 @@ export function localTotals(d:LocalData,today:string){
 export type DueStatus='expired'|'due'|'active'|'none';
 export function dueStatus(due:string,today:string):DueStatus{
  if(!due)return 'none';
- if(due<today)return 'expired';
+ if(due<=today)return 'expired';
  const end=new Date(today+'T00:00:00Z');end.setUTCDate(end.getUTCDate()+7);
  return due<=end.toISOString().slice(0,10)?'due':'active';
 }
@@ -50,8 +50,26 @@ export function localRenewalMessage(s:LocalSale,c:LocalClient):string|null{
 }
 
 export const clientDisplayName=(c:LocalClient)=>[c.name,c.firstName].filter(Boolean).join(' ');
-export const localSubscriptionStatus=(s:LocalSale,today:string)=>s.due&&s.due<today?'expired':s.startsOn&&s.startsOn>today?'planned':dueStatus(s.due,today);
+export const localSubscriptionStatus=(s:LocalSale,today:string)=>s.due&&s.due<=today?'expired':s.startsOn&&s.startsOn>today?'planned':dueStatus(s.due,today);
 export function searchLocalSubscription(s:LocalSale,c:LocalClient|undefined,query:string){const normalized=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();return normalized([s.offer,c?clientDisplayName(c):'',c?.phone??'',c?.email??''].join(' ')).includes(normalized(query.trim()))}
 
 /** Only known dates are proposed; contact email is not necessarily an assigned account. */
 export function localTransferCandidates(data:LocalData){const clients=new Map(data.clients.map(c=>[c.id,c]));return currentSubscriptions(data).filter(s=>/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(s.id)).map(s=>{const c=clients.get(s.clientId)!;return {id:s.id,last_name:c.name,first_name:c.firstName??'',phone:/^\+[1-9][0-9]{7,14}$/.test(c.phone)?c.phone:'',assigned_email:'',service:s.offer,starts_on:s.startsOn??'',months:s.months??0,note:'',originalExpiry:s.due}})}
+
+/** V2 reconciliation preview: includes every historical period, not only the current sale.
+ * Read-only, no customer or payment is created; missing facts are not inferred.
+ */
+export function localMigrationPreview(raw:unknown){
+ const data=parseLocal(raw),clients=new Map(data.clients.map(c=>[c.id,c])),sales=new Map(data.sales.map(s=>[s.id,s]));
+ const uuid=(v:string)=>/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
+ return data.sales.map(s=>{
+  const c=clients.get(s.clientId)!;
+  const problems:string[]=[];
+  if(!uuid(s.id)||!uuid(c.id))problems.push('invalid_id');
+  if(!s.startsOn||!s.due)problems.push('missing_dates');
+  if(s.renewalOf&&s.startsOn&&s.startsOn<(sales.get(s.renewalOf)?.due??''))problems.push('overlap');
+  if(s.renewalOf&&sales.get(s.renewalOf)?.offer!==s.offer)problems.push('service_changed');
+  if(!/^\+[1-9][0-9]{7,14}$/.test(c.phone))problems.push('phone_review');
+  return {legacyId:s.id,legacyClientId:s.clientId,previousLegacyId:s.renewalOf??null,clientName:clientDisplayName(c),phone:c.phone,service:s.offer,startsOn:s.startsOn??null,endsOn:s.due||null,months:s.months??null,problems,paymentStatus:'unknown' as const};
+ }).sort((a,b)=>(a.endsOn??'').localeCompare(b.endsOn??'')||a.legacyId.localeCompare(b.legacyId));
+}

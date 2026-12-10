@@ -9,3 +9,14 @@ test('rappels calendrier privés et WhatsApp explicite',()=>{const sale={id:'000
 test('fiches enrichies compatibles avec les anciennes sauvegardes',()=>{const c={id,name:'Zéba',firstName:'Claude',email:'ci@example.invalid',phone:'+22670000000',note:''};const sale={id:'00000000-0000-4000-8000-000000000002',clientId:id,offer:'Netflix',amount:3000,paid:1000,startsOn:'2026-12-01',due:'2027-01-01',months:1};const d={version:1,clients:[c],sales:[sale]};assert.deepEqual(parseLocal(d),d);assert.equal(clientDisplayName(c),'Zéba Claude');assert.ok(searchLocalSubscription(sale,c,'zeba'));assert.ok(searchLocalSubscription(sale,c,'70000000'));assert.equal(localSubscriptionStatus(sale,'2026-11-30'),'planned');assert.throws(()=>parseLocal({...d,sales:[{...sale,startsOn:'2027-01-02'}]}));assert.throws(()=>parseLocal({...d,sales:[{...sale,months:25}]}));});
 
 test('transfert volontaire : pas de dates ou courriel attribué inventés',()=>{const c={id,name:'CI',firstName:'Prénom',email:'contact@example.invalid',phone:'70000000',note:'secret'};const sale={id:'00000000-0000-4000-8000-000000000002',clientId:id,offer:'Netflix',amount:3000,paid:1000,due:'2027-01-31'};const [row]=localTransferCandidates(parseLocal({version:1,clients:[c],sales:[sale]}));assert.equal(row.id,sale.id);assert.equal(row.starts_on,'');assert.equal(row.months,0);assert.equal(row.originalExpiry,sale.due);assert.equal(row.assigned_email,'');assert.equal(row.phone,'');assert.equal(row.note,'');assert.equal(localTransferCandidates(parseLocal({version:1,clients:[c],sales:[{...sale,due:''}]})).length,0)});
+
+ test('fin exclusive : échéance hier, aujourd’hui et demain',()=>{const today='2026-12-10';assert.equal(dueStatus('2026-12-09',today),'expired');assert.equal(dueStatus(today,today),'expired');assert.equal(dueStatus('2026-12-11',today),'due');assert.equal(localSubscriptionStatus({due:today,startsOn:'2026-11-10'},today),'expired');assert.equal(localSubscriptionStatus({due:'2027-01-11',startsOn:'2026-12-11'},today),'planned');});
+
+test('V2 local reconciliation preserves historical renewal links and missing facts',async()=>{
+ const {localMigrationPreview}=await import('../src/manager/localManager.ts');
+ const old={id:'00000000-0000-4000-8000-000000000002',clientId:id,offer:'Netflix',amount:3000,paid:3000,due:'2026-12-10'};
+ const renewed={...old,id:'00000000-0000-4000-8000-000000000003',startsOn:'2026-12-09',due:'2027-01-09',renewalOf:old.id};
+ const d={version:1,clients:[{id,name:'CI',phone:'',note:''}],sales:[old,renewed]};
+ const before=JSON.stringify(d),rows=localMigrationPreview(d);
+ assert.equal(rows.length,2);assert.equal(rows[0].startsOn,null);assert.ok(rows[0].problems.includes('missing_dates'));assert.ok(rows[0].problems.includes('phone_review'));assert.equal(rows[1].previousLegacyId,old.id);assert.ok(rows[1].problems.includes('overlap'));assert.ok(rows.every(r=>r.paymentStatus==='unknown'));assert.equal(JSON.stringify(d),before);
+});

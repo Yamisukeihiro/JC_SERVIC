@@ -223,3 +223,36 @@ assert.ok((await operator.rpc('jc_automation_queue',{p_kind:'pending',p_offset:0
 assert.ok((await owner.from('manager_access').select('*')).error);
 assert.ok((await operator.rpc('jc_create_customer',{p_name:'Denied',p_phone:'+22670000000'})).error);
 console.log('Propriétaire unique : sessions opérateur et second propriétaire refusées par le serveur.');
+
+
+// P0-B acceptance: actual Auth + PostgREST, not only PostgreSQL role simulation.
+// Runs after owner-only mode is enabled and before the disposable stack is destroyed.
+const v2Customer={p_id:randomUUID(),p_name:'Contact V2 sans téléphone',p_phone:null};
+for(const denied of [visitor,operator,nonstaff]){
+ assert.ok((await denied.rpc('jc_create_customer_v2',v2Customer)).error,'V2 contact: access denied');
+}
+const v2Before=success(await owner.rpc('jc_dashboard')).receivedAllTime;
+assert.equal(success(await owner.rpc('jc_create_customer_v2',v2Customer)),v2Customer.p_id);
+assert.equal(success(await owner.rpc('jc_create_customer_v2',v2Customer)),v2Customer.p_id);
+assert.equal(success(await owner.from('jc_customers').select('phone').eq('id',v2Customer.p_id).single()).phone,'');
+const dateAfter=days=>{const d=new Date();d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10)};
+const v2Create={p_id:randomUUID(),p_period:randomUUID(),p_customer:v2Customer.p_id,p_label:'Service V2 CI',p_start:dateAfter(0),p_end:dateAfter(30)};
+for(const denied of [visitor,operator,nonstaff]){
+ assert.ok((await denied.rpc('jc_create_manual_v2',v2Create)).error,'V2 creation: access denied');
+ assert.ok((await denied.rpc('jc_activate_period_v2',{p_period:v2Create.p_period})).error,'V2 activation: access denied');
+}
+assert.equal(success(await owner.rpc('jc_create_manual_v2',v2Create)),v2Create.p_id);
+assert.equal(success(await owner.rpc('jc_create_manual_v2',v2Create)),v2Create.p_id);
+assert.equal(success(await owner.rpc('jc_activate_period_v2',{p_period:v2Create.p_period})),v2Create.p_period);
+assert.equal(success(await owner.rpc('jc_activate_period_v2',{p_period:v2Create.p_period})),v2Create.p_period);
+const v2Renew={p_subscription:v2Create.p_id,p_previous:v2Create.p_period,p_period:randomUUID(),p_start:v2Create.p_end,p_end:dateAfter(60)};
+for(const denied of [visitor,operator,nonstaff])assert.ok((await denied.rpc('jc_renew_manual_v2',v2Renew)).error,'V2 renewal: access denied');
+assert.equal(success(await owner.rpc('jc_renew_manual_v2',v2Renew)),v2Renew.p_period);
+assert.equal(success(await owner.rpc('jc_renew_manual_v2',v2Renew)),v2Renew.p_period);
+assert.ok((await owner.schema('jc_private').from('subscriptions_v2').select('id')).error,'Private V2 schema must not be exposed');
+assert.equal(success(await owner.rpc('jc_dashboard')).receivedAllTime,v2Before,'V2 cannot create fictitious revenue');
+sql(`do $$begin
+ if (select count(*) from jc_private.subscription_periods_v2 where subscription_id='${v2Create.p_id}')<>2 then raise exception 'V2 period count';end if;
+ if (select count(*) from jc_private.subscription_events_v2 where subscription_id='${v2Create.p_id}')<>3 then raise exception 'V2 event count';end if;
+ end$$;`);
+console.log('P0-B V2 : Auth réel, PostgREST, propriétaire unique, répétitions idempotentes, historique et isolation financière validés.');

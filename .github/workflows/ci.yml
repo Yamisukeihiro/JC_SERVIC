@@ -96,6 +96,48 @@ jobs:
           for f in supabase/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -f "$f"; done
       - name: Tester les rôles, les prix et les commandes
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/manager.sql
+      - name: Vérifier la migration P0-B versionnée et ses sources
+        run: |
+          cat docs/sql/manager-v2-p0b-schema.candidate.sql docs/sql/manager-v2-p0b-operations.candidate.sql docs/sql/manager-v2-p0b-closure.candidate.sql docs/sql/manager-v2-p0b-relations.candidate.sql | cmp - supabase/migrations/20261210183601_manager_v2_p0b.sql
+      - name: Vérifier la migration P0-C et ses sources
+        run: cmp docs/sql/manager-v2-p0c-read.candidate.sql supabase/migrations/20261210183619_manager_v2_p0c.sql
+      - name: Vérifier la migration P0-D versionnée
+        run: cmp docs/sql/manager-v2-p0d-import.candidate.sql supabase/migrations/20261210183624_manager_v2_p0d.sql
+      - name: Vérifier la migration P1 versionnée
+        run: cat docs/sql/manager-v2-p1-finance.candidate.sql docs/sql/manager-v2-p1-dashboard.candidate.sql | cmp - supabase/migrations/20261210183629_manager_v2_p1.sql
+      - name: Recette SQL P0-B (base jetable)
+        run: |
+          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0b-security.test.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0b-operations.test.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0b-closure.test.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0b-relations.test.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0c-read.test.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0d-import.test.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0d-local.test.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p1-dashboard.test.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p1-finance.test.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p1-adjustments.test.sql
+          bash docs/sql/manager-v2-p0b-concurrency.test.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manager-v2-p1-versioned-migration
+          path: supabase/migrations/20261210183629_manager_v2_p1.sql
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manager-v2-p0d-versioned-migration
+          path: supabase/migrations/20261210183624_manager_v2_p0d.sql
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manager-v2-p0c-versioned-migration
+          path: supabase/migrations/20261210183619_manager_v2_p0c.sql
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manager-v2-p0b-versioned-migration
+          path: supabase/migrations/20261210183601_manager_v2_p0b.sql
+          if-no-files-found: error
   manager-auth:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -129,3 +171,52 @@ jobs:
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/manager/ >/dev/null && break; sleep 1; done
           node tests/manager-auth.mjs
+
+      - name: Recette V2 dédiée sur ordinateur et smartphone
+        env:
+          VITE_MANAGER_V2: 'true'
+          VITE_MANAGER_V2_MIGRATION: 'true'
+          VITE_MANAGER_V2_DASHBOARD: 'true'
+          VITE_MANAGER_V2_FINANCE: 'true'
+          NODE_PATH: ${{ runner.temp }}/jc-browser/node_modules
+        run: |
+          export VITE_SUPABASE_URL=https://iuhepuyfkplgznrqmxyn.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY=$(supabase status --output json | jq -er '.PUBLISHABLE_KEY')
+          export VITE_SUPABASE_PUBLISHABLE_KEY
+          npm run build
+          npm run preview -- --host 127.0.0.1 --port 4175 > "$RUNNER_TEMP/manager-v2-preview.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4175/manager/ >/dev/null && break; sleep 1; done
+          db=$(supabase status --output json | jq -er '.DB_URL')
+          case "$db" in postgresql://*@127.0.0.1:54322/*) ;; *) exit 1 ;; esac
+          psql "$db" -v ON_ERROR_STOP=1 -c "notify pgrst, 'reload schema'"
+          node tests/manager-v2-browser.mjs
+          node tests/manager-v2-migration-browser.mjs
+
+  release-gate:
+    name: P4 — Porte de recette générale
+    needs: [check, dependency-audit, manager-db, manager-auth]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Vérifier le périmètre V2 et préserver JC Store
+        shell: bash
+        run: |
+          set -euo pipefail
+          baseline=50d818b18ae2146900069d91c31e08e24031ab48
+          git fetch --no-tags --depth=1 origin "$baseline"
+          git diff --name-only "$baseline" HEAD > "$RUNNER_TEMP/jc-release-changes.txt"
+          while IFS= read -r file; do
+            case "$file" in
+              .github/workflows/ci.yml|docs/*|tests/*|src/manager/manager.css|src/projects/manager/*|src/projects/subscriptions/*|src/projects/projects.json|supabase/migrations/*_manager_v2_*.sql) ;;
+              *) echo "Modification hors périmètre V2 : $file"; exit 1 ;;
+            esac
+          done < "$RUNNER_TEMP/jc-release-changes.txt"
+          echo "P4 : périmètre V2 vérifié ; fichiers Store et tarifs inchangés par rapport à la référence."
+      - name: Confirmer la recette générale
+        run: |
+          echo "P4 : compilation, non-régression Store, audit dépendances, SQL et parcours navigateur ont réussi."
+          echo "Aucune mise en production ne découle automatiquement de cette validation."
