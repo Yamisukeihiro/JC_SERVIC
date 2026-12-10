@@ -124,3 +124,17 @@ begin
 end $$;
 revoke all on function jc_private.require_catalogue_plan_v2() from public,anon,authenticated;
 create trigger require_catalogue_plan_v2 before insert on jc_private.subscription_periods_v2 for each row execute function jc_private.require_catalogue_plan_v2();
+
+-- Search using literal substrings, not a URL-encoded PostgREST LIKE pattern.
+-- SECURITY INVOKER preserves the existing customer RLS, with an explicit owner gate.
+create function public.jc_find_customers_v2(p_query text)
+returns table(id uuid,name text,phone text) language plpgsql stable security invoker set search_path='' as $search$
+begin
+ if auth.uid() is null or public.jc_my_role() is distinct from 'owner' then raise exception 'Owner required' using errcode='42501';end if;
+ if p_query is null or length(p_query)>100 then raise exception 'Invalid customer search';end if;
+ return query select c.id,c.name,c.phone from public.jc_customers c
+ where trim(p_query)='' or strpos(lower(c.name),lower(trim(p_query)))>0 or strpos(c.phone,trim(p_query))>0
+ order by c.name,c.id limit 50;
+end $search$;
+revoke all on function public.jc_find_customers_v2(text) from public,anon,authenticated;
+grant execute on function public.jc_find_customers_v2(text) to authenticated;
