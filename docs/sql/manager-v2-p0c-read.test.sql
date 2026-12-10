@@ -5,6 +5,7 @@ insert into jc_private.manager_access(singleton,mode,owner_id) values(true,'team
 set role anon;
 do $$begin
  begin perform public.jc_list_subscriptions_v2('','all',0);raise exception 'Anonymous listing allowed';exception when insufficient_privilege then null;end;
+ begin perform public.jc_subscription_detail_v2(gen_random_uuid(),0);raise exception 'Anonymous detail allowed';exception when insufficient_privilege then null;end;
 end$$;
 reset role;
 set role authenticated;
@@ -12,6 +13,7 @@ select set_config('request.jwt.claims','{"aal":"aal1"}',true);
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
 do $$begin
  begin perform public.jc_list_subscriptions_v2('','all',0);raise exception 'Operator listing allowed';exception when insufficient_privilege then null;end;
+ begin perform public.jc_subscription_detail_v2(gen_random_uuid(),0);raise exception 'Operator detail allowed';exception when insufficient_privilege then null;end;
 end$$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
 do $$declare c uuid; s uuid:=gen_random_uuid(); p uuid:=gen_random_uuid(); r uuid:=gen_random_uuid(); d date:=(now() at time zone 'UTC')::date; x jsonb;
@@ -28,5 +30,10 @@ begin
  if x->'rows'->0->>'period_id'<>p::text or x->'rows'->0->>'latest_period_id'<>r::text then raise exception 'Current and renewal period mismatch';end if;
  if (public.jc_list_subscriptions_v2('other','all',0)->>'count')::int<>0 then raise exception 'Search mismatch';end if;
  if jsonb_array_length(public.jc_list_subscriptions_v2('','all',30)->'rows')<>0 then raise exception 'Pagination mismatch';end if;
+ x:=public.jc_subscription_detail_v2(s,0);
+ if (x->>'count')::integer<>2 or jsonb_array_length(x->'periods')<>2 or jsonb_array_length(x->'events')<>3 then raise exception 'Detail history mismatch';end if;
+ if x->'customer'->>'id'<>c::text or x->'periods'->0->>'previous_period_id'<>p::text then raise exception 'Detail relation mismatch';end if;
+ if jsonb_array_length(public.jc_subscription_detail_v2(s,20)->'periods')<>0 then raise exception 'Detail pagination mismatch';end if;
+
 end$$;
 rollback;
