@@ -124,7 +124,10 @@ try {
   const activeCard=dashboard.locator('article.manager-card').filter({hasText:'À renouveler sous 7 jours'});
   assert.equal(await activeCard.locator('strong').textContent(),stats.data.counts.due_soon.toLocaleString('fr-FR'));
   await dashboard.getByRole('button',{name:'Traiter les échéances'}).click();
-  assert.equal(await register.getByRole('combobox',{name:'Statut V2'}).inputValue(),'due_soon');
+  await register.getByRole('combobox',{name:'Statut V2',exact:true}).waitFor();
+  assert.equal(await page.getByRole('region',{name:'Registre canonique V2',exact:true}).count(),1,'Canonical register must not be duplicated after navigation');
+  assert.equal(await register.getByRole('combobox',{name:'Statut V2',exact:true}).count(),1,'Status filter must be unique');
+  assert.equal(await register.getByRole('combobox',{name:'Statut V2',exact:true}).inputValue(),'due_soon');
   await register.locator('article.jc-subscription-card').filter({hasText:name}).waitFor();
   await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:"Vue d'ensemble",exact:true}).click();
   await dashboard.getByRole('button',{name:'Ouvrir la finance'}).click();
