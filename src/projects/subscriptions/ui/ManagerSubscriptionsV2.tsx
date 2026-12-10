@@ -10,8 +10,8 @@ type Price={product_id:string;duration:string;months:number|null;unit_price:numb
 type Detail={id:string;customer:Customer;label:string;source:string;state:string;note:string;assigned_email:string;count:number;customer_subscription_count:number;periods:{id:string;starts_on:string;ends_on:string;activation_state:string;activated_at:string|null;previous_period_id:string|null;agreed_price_xof:number|null;formula_label:string|null;catalogue_price:number|null;formula_version:number|null}[];events:{id:string;kind:string;occurred_at:string}[]};
 const eventLabels:Record<string,string>={created:'Création',activated:'Activation',renewed:'Renouvellement',suspended:'Suspension',resumed:'Reprise',cancelled:'Annulation',archived:'Archivage',imported:'Importation',corrected:'Correction'};
 const today=()=>new Date().toISOString().slice(0,10);
-export function ManagerSubscriptionsV2({client}:{client:SupabaseClient}){
- const [query,setQuery]=useState(''),[status,setStatus]=useState('all'),[page,setPage]=useState(0),[rev,reload]=useState(0);
+export function ManagerSubscriptionsV2({client,initialStatus='all'}:{client:SupabaseClient;initialStatus?:string}){
+ const [query,setQuery]=useState(''),[status,setStatus]=useState(Object.hasOwn(labels,initialStatus)?initialStatus:'all'),[page,setPage]=useState(0),[rev,reload]=useState(0);
  const [result,setResult]=useState<Result|null>(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
  const [customerFilter,setCustomerFilter]=useState<Customer|null>(null);
  const detailHeading=useRef<HTMLHeadingElement>(null);
