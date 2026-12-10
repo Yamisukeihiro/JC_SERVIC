@@ -101,17 +101,8 @@ jobs:
           cat docs/sql/manager-v2-p0b-schema.candidate.sql docs/sql/manager-v2-p0b-operations.candidate.sql docs/sql/manager-v2-p0b-closure.candidate.sql docs/sql/manager-v2-p0b-relations.candidate.sql | cmp - supabase/migrations/20261210112341_manager_v2_p0b.sql
       - name: Vérifier la migration P0-C et ses sources
         run: cmp docs/sql/manager-v2-p0c-read.candidate.sql supabase/migrations/20261210115647_manager_v2_p0c.sql
-      - uses: supabase/setup-cli@afb1b15109756ea5cf9d8985a359d9095235ca2b
-        with:
-          version: 2.75.3
-      - name: Générer la migration P0-D versionnée
-        run: |
-          supabase migration new manager_v2_p0d
-          file=$(find supabase/migrations -maxdepth 1 -name '*_manager_v2_p0d.sql')
-          test -f "$file"
-          cp docs/sql/manager-v2-p0d-import.candidate.sql "$file"
-          echo "P0D_MIGRATION=$file" >> "$GITHUB_ENV"
-          echo "Migration P0-D: $file"
+      - name: Vérifier la migration P0-D versionnée
+        run: cmp docs/sql/manager-v2-p0d-import.candidate.sql supabase/migrations/20261210142219_manager_v2_p0d.sql
       - name: Recette SQL P0-B (base jetable)
         run: |
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0b-security.test.sql
@@ -119,7 +110,6 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0b-closure.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0b-relations.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0c-read.test.sql
-          psql -v ON_ERROR_STOP=1 -f "$P0D_MIGRATION"
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0d-import.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0d-local.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p1-dashboard.candidate.sql
@@ -128,7 +118,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: manager-v2-p0d-versioned-migration
-          path: ${{ env.P0D_MIGRATION }}
+          path: supabase/migrations/20261210142219_manager_v2_p0d.sql
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
@@ -191,7 +181,6 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4175/manager/ >/dev/null && break; sleep 1; done
           db=$(supabase status --output json | jq -er '.DB_URL')
           case "$db" in postgresql://*@127.0.0.1:54322/*) ;; *) exit 1 ;; esac
-          psql "$db" -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0d-import.candidate.sql
           psql "$db" -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p1-dashboard.candidate.sql
           psql "$db" -v ON_ERROR_STOP=1 -c "notify pgrst, 'reload schema'"
           node tests/manager-v2-browser.mjs
