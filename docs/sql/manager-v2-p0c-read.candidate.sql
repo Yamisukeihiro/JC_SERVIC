@@ -114,3 +114,12 @@ create function public.jc_save_catalogue_period_v2(p_id uuid,p_period uuid,p_cus
 returns uuid language sql security invoker set search_path='' as $$select jc_private.save_catalogue_period_v2(p_id,p_period,p_customer,p_product,p_duration,p_expected_price,p_start,p_end,p_previous)$$;
 revoke all on function public.jc_save_catalogue_period_v2(uuid,uuid,uuid,text,text,integer,date,date,uuid) from public,anon,authenticated;
 grant execute on function public.jc_save_catalogue_period_v2(uuid,uuid,uuid,text,text,integer,date,date,uuid) to authenticated;
+
+-- A catalogue-backed subscription must never silently lose its formula on renewal.
+create function jc_private.require_catalogue_plan_v2() returns trigger language plpgsql security invoker set search_path='' as $$
+begin
+ if new.plan_id is null and exists(select 1 from jc_private.subscriptions_v2 s join jc_private.services_v2 v on v.id=s.service_id where s.id=new.subscription_id and v.product_id is not null) then raise exception 'Catalogue plan required';end if;
+ return new;
+end $$;
+revoke all on function jc_private.require_catalogue_plan_v2() from public,anon,authenticated;
+create trigger require_catalogue_plan_v2 before insert on jc_private.subscription_periods_v2 for each row execute function jc_private.require_catalogue_plan_v2();
