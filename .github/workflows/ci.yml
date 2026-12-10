@@ -122,6 +122,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f "$P0D_MIGRATION"
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0d-import.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0d-local.test.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p1-dashboard.candidate.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p1-dashboard.test.sql
           bash docs/sql/manager-v2-p0b-concurrency.test.sh
       - uses: actions/upload-artifact@v4
         with:
@@ -176,6 +178,7 @@ jobs:
         env:
           VITE_MANAGER_V2: 'true'
           VITE_MANAGER_V2_MIGRATION: 'true'
+          VITE_MANAGER_V2_DASHBOARD: 'true'
           NODE_PATH: ${{ runner.temp }}/jc-browser/node_modules
         run: |
           export VITE_SUPABASE_URL=https://iuhepuyfkplgznrqmxyn.supabase.co
@@ -189,6 +192,7 @@ jobs:
           db=$(supabase status --output json | jq -er '.DB_URL')
           case "$db" in postgresql://*@127.0.0.1:54322/*) ;; *) exit 1 ;; esac
           psql "$db" -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0d-import.candidate.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p1-dashboard.candidate.sql
           psql "$db" -v ON_ERROR_STOP=1 -c "notify pgrst, 'reload schema'"
           node tests/manager-v2-browser.mjs
           node tests/manager-v2-migration-browser.mjs
