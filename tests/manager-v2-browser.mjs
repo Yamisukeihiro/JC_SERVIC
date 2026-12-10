@@ -11,7 +11,6 @@ assert.equal(settings.API_URL,'http://127.0.0.1:54321');
 const db=new URL(settings.DB_URL);
 assert.equal(db.hostname,'127.0.0.1');assert.equal(db.port,'54322');
 const sql=q=>execFileSync('psql',[settings.DB_URL,'-v','ON_ERROR_STOP=1','-c',q],{stdio:'pipe'});
-execFileSync('psql',[settings.DB_URL,'-v','ON_ERROR_STOP=1','-f','docs/sql/manager-v2-p0c-read.candidate.sql'],{stdio:'pipe'});
 sql("notify pgrst, 'reload schema'");
 const opts={auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}};
 const admin=createClient(settings.API_URL,settings.SERVICE_ROLE_KEY,opts);
