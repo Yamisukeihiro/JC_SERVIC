@@ -156,3 +156,25 @@ create function public.jc_import_local_period_v2(p_legacy uuid,p_legacy_customer
 returns uuid language sql security invoker set search_path='' as $local_wrapper$select jc_private.import_local_period_v2(p_legacy,p_legacy_customer,p_previous,p_customer,p_label,p_start,p_end,p_confirm_activation)$local_wrapper$;
 revoke all on function public.jc_import_local_period_v2(uuid,uuid,uuid,uuid,text,date,date,boolean) from public,anon,authenticated;
 grant execute on function public.jc_import_local_period_v2(uuid,uuid,uuid,uuid,text,date,date,boolean) to authenticated;
+
+-- Renew verified imported subscriptions without inventing past activation.
+create or replace function jc_private.renew_manual_v2(p_subscription uuid,p_previous uuid,p_period uuid,p_start date,p_end date)
+returns uuid language plpgsql security definer set search_path='' as $$
+declare s jc_private.subscriptions_v2%rowtype; p jc_private.subscription_periods_v2%rowtype; prev jc_private.subscription_periods_v2%rowtype; actor uuid:=auth.uid();
+begin
+ if actor is null or jc_private.staff_role() is distinct from 'owner' then raise exception 'Owner required' using errcode='42501'; end if;
+ if p_period is null or p_previous is null or p_start is null or p_end is null or p_end<=p_start then raise exception 'Invalid renewal'; end if;
+ select * into strict s from jc_private.subscriptions_v2 where id=p_subscription for update;
+ select * into p from jc_private.subscription_periods_v2 where id=p_period;
+ if found then
+  if p.subscription_id<>p_subscription or p.previous_period_id is distinct from p_previous or p.starts_on<>p_start or p.ends_on<>p_end then raise exception 'Request already used'; end if;
+  return p_period;
+ end if;
+ select * into strict prev from jc_private.subscription_periods_v2 where id=p_previous and subscription_id=p_subscription;
+ if s.state<>'open' or p_start<prev.ends_on or not (prev.activation_state='activated' or (s.source in ('migration','legacy_local') and prev.activation_state='pending' and prev.ends_on<=(now() at time zone 'UTC')::date)) then raise exception 'Invalid renewal'; end if;
+ if exists(select 1 from jc_private.subscription_periods_v2 q where q.subscription_id=s.id and q.ends_on>prev.ends_on) then raise exception 'Renew latest period first';end if;
+ -- Imported Store periods keep their original order link; a new manual period has none.
+ insert into jc_private.subscription_periods_v2(id,subscription_id,previous_period_id,starts_on,ends_on) values(p_period,p_subscription,p_previous,p_start,p_end);
+ insert into jc_private.subscription_events_v2(subscription_id,period_id,kind,actor_id) values(p_subscription,p_period,'renewed',actor);
+ return p_period;
+end $$;
