@@ -99,15 +99,31 @@ jobs:
       - name: Vérifier la migration P0-B versionnée et ses sources
         run: |
           cat docs/sql/manager-v2-p0b-schema.candidate.sql docs/sql/manager-v2-p0b-operations.candidate.sql docs/sql/manager-v2-p0b-closure.candidate.sql docs/sql/manager-v2-p0b-relations.candidate.sql | cmp - supabase/migrations/20261210112341_manager_v2_p0b.sql
+      - uses: supabase/setup-cli@afb1b15109756ea5cf9d8985a359d9095235ca2b
+        with:
+          version: 2.75.3
+      - name: Générer la migration de lecture P0-C
+        run: |
+          supabase migration new manager_v2_p0c
+          file=$(find supabase/migrations -maxdepth 1 -name '*_manager_v2_p0c.sql')
+          test -f "$file"
+          cp docs/sql/manager-v2-p0c-read.candidate.sql "$file"
+          echo "V2_READ_MIGRATION=$file" >> "$GITHUB_ENV"
+          echo "Migration P0-C candidate: $file"
       - name: Recette SQL P0-B (base jetable)
         run: |
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0b-security.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0b-operations.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0b-closure.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0b-relations.test.sql
-          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0c-read.candidate.sql
+          psql -v ON_ERROR_STOP=1 -f "$V2_READ_MIGRATION"
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0c-read.test.sql
           bash docs/sql/manager-v2-p0b-concurrency.test.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manager-v2-p0c-versioned-migration
+          path: ${{ env.V2_READ_MIGRATION }}
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: manager-v2-p0b-versioned-migration
