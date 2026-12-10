@@ -108,6 +108,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0b-closure.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0b-relations.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0c-read.test.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0d-import.candidate.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0d-import.test.sql
           bash docs/sql/manager-v2-p0b-concurrency.test.sh
       - uses: actions/upload-artifact@v4
         with:
