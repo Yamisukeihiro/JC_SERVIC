@@ -102,6 +102,14 @@ alter table jc_private.local_customer_map_v2 enable row level security;
 revoke all on table jc_private.local_customer_map_v2 from public,anon,authenticated;
 create trigger guard_local_customer_map_v2 before update or delete on jc_private.local_customer_map_v2 for each row execute function jc_private.guard_history_v2();
 
+create table jc_private.local_period_origin_v2 (
+ legacy_id uuid primary key,
+ legacy_customer_id uuid not null references jc_private.local_customer_map_v2(legacy_customer_id)
+);
+alter table jc_private.local_period_origin_v2 enable row level security;
+revoke all on table jc_private.local_period_origin_v2 from public,anon,authenticated;
+create trigger guard_local_period_origin_v2 before update or delete on jc_private.local_period_origin_v2 for each row execute function jc_private.guard_history_v2();
+
 create function jc_private.import_local_period_v2(p_legacy uuid,p_legacy_customer uuid,p_previous uuid,p_customer uuid,p_label text,p_start date,p_end date,p_confirm_activation boolean)
 returns uuid language plpgsql security definer set search_path='' as $local_import$
 declare actor uuid:=auth.uid(); label_text text:=trim(p_label); h text; mapped uuid; s uuid; p uuid;
@@ -125,6 +133,7 @@ begin
  if p_previous is not null then
   select * into previous_entry from jc_private.subscription_import_ledger_v2 where source='legacy_local' and legacy_id=p_previous;
   if not found then raise exception 'Import previous period first';end if;
+  if not exists(select 1 from jc_private.local_period_origin_v2 o where o.legacy_id=p_previous and o.legacy_customer_id=p_legacy_customer) then raise exception 'Previous legacy customer mismatch';end if;
   select * into strict sub from jc_private.subscriptions_v2 where id=previous_entry.subscription_id for update;
   if sub.customer_id<>p_customer or sub.historical_label<>label_text or sub.source<>'legacy_local' or sub.state<>'open' then raise exception 'Previous period mismatch';end if;
   s:=sub.id;
@@ -138,6 +147,7 @@ begin
  values(s,previous_entry.period_id,p_start,p_end,case when p_confirm_activation then 'activated' else 'pending' end,case when p_confirm_activation then now() end,case when p_confirm_activation then actor end) returning id into p;
  insert into jc_private.subscription_events_v2(subscription_id,period_id,kind,actor_id) values(s,p,'imported',actor);
  insert into jc_private.subscription_import_ledger_v2(source,legacy_id,period_id,subscription_id,source_hash) values('legacy_local',p_legacy,p,s,h);
+ insert into jc_private.local_period_origin_v2(legacy_id,legacy_customer_id) values(p_legacy,p_legacy_customer);
  return s;
 end $local_import$;
 revoke all on function jc_private.import_local_period_v2(uuid,uuid,uuid,uuid,text,date,date,boolean) from public,anon,authenticated;
