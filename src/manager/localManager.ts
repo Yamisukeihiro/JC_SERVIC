@@ -52,3 +52,6 @@ export function localRenewalMessage(s:LocalSale,c:LocalClient):string|null{
 export const clientDisplayName=(c:LocalClient)=>[c.name,c.firstName].filter(Boolean).join(' ');
 export const localSubscriptionStatus=(s:LocalSale,today:string)=>s.due&&s.due<today?'expired':s.startsOn&&s.startsOn>today?'planned':dueStatus(s.due,today);
 export function searchLocalSubscription(s:LocalSale,c:LocalClient|undefined,query:string){const normalized=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();return normalized([s.offer,c?clientDisplayName(c):'',c?.phone??'',c?.email??''].join(' ')).includes(normalized(query.trim()))}
+
+/** Only known dates are proposed; contact email is not necessarily an assigned account. */
+export function localTransferCandidates(data:LocalData){const clients=new Map(data.clients.map(c=>[c.id,c]));return currentSubscriptions(data).filter(s=>/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(s.id)).map(s=>{const c=clients.get(s.clientId)!;return {id:s.id,last_name:c.name,first_name:c.firstName??'',phone:/^\+[1-9][0-9]{7,14}$/.test(c.phone)?c.phone:'',assigned_email:'',service:s.offer,starts_on:s.startsOn??'',months:s.months??0,note:'',originalExpiry:s.due}})}

@@ -32,6 +32,13 @@ module.exports=async function checkFinanceBrowser({email,password,localOrigin,re
   await page.reload();await registered.waitFor();await page.setViewportSize({width:1440,height:900});await registered.waitFor();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.setViewportSize({width:390,height:844});
   const manifest=await page.request.get(uiOrigin+'/manager/manifest.webmanifest');assert.equal(manifest.status(),200);assert.equal((await manifest.json()).start_url,'/manager/');
   page.once('dialog',d=>d.accept());await registered.getByRole('button',{name:'Archiver',exact:true}).click();await register.getByText('Abonnement archivé.',{exact:true}).waitFor();await register.getByLabel('Statut du registre').selectOption('archived');await registered.waitFor();
+  await register.getByLabel('Statut du registre').selectOption('all');
+  await register.locator('summary').click();
+  const old={version:1,clients:[{id:'00000000-0000-4000-8000-000000000921',name:'Transfert CI',phone:'',note:''}],sales:[{id:'00000000-0000-4000-8000-000000000922',clientId:'00000000-0000-4000-8000-000000000921',offer:'Ancien abonnement CI',amount:3000,paid:3000,due:'2027-03-31',startsOn:'2027-01-31',months:2}]};
+  await register.getByLabel('Choisir une sauvegarde JSON').setInputFiles({name:'local.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(old))});
+  await register.getByLabel('Abonnement à reprendre').selectOption(old.sales[0].id);await register.getByRole('button',{name:'Vérifier la fiche avant transfert'}).click();
+  assert.ok(await register.getByRole('button',{name:'Enregistrer l’abonnement',exact:true}).isDisabled());await register.getByRole('checkbox',{name:'J’ai vérifié les dates et je confirme le transfert de cette fiche.'}).check();
+  await register.getByRole('button',{name:'Enregistrer l’abonnement',exact:true}).click();await register.locator('article').filter({hasText:'Ancien abonnement CI'}).waitFor();
   await sub.getByRole('button',{name:'Voir la commande et le règlement'}).click();await page.getByRole('heading',{name:'Détail de commande',exact:true}).waitFor();await page.getByRole('button',{name:'Fermer la fiche'}).click();
   await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:"Vue d'ensemble",exact:true}).click();
 
