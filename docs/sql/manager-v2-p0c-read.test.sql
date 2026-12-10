@@ -6,6 +6,7 @@ set role anon;
 do $$begin
  begin perform public.jc_list_subscriptions_v2('','all',0);raise exception 'Anonymous listing allowed';exception when insufficient_privilege then null;end;
  begin perform public.jc_subscription_detail_v2(gen_random_uuid(),0);raise exception 'Anonymous detail allowed';exception when insufficient_privilege then null;end;
+ begin perform public.jc_find_customers_v2('');raise exception 'Anonymous search allowed';exception when insufficient_privilege then null;end;
 end$$;
 reset role;
 set role authenticated;
@@ -14,6 +15,7 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002'
 do $$begin
  begin perform public.jc_list_subscriptions_v2('','all',0);raise exception 'Operator listing allowed';exception when insufficient_privilege then null;end;
  begin perform public.jc_subscription_detail_v2(gen_random_uuid(),0);raise exception 'Operator detail allowed';exception when insufficient_privilege then null;end;
+ begin perform public.jc_find_customers_v2('');raise exception 'Operator search allowed';exception when insufficient_privilege then null;end;
 end$$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
 do $$declare c uuid; s uuid:=gen_random_uuid(); p uuid:=gen_random_uuid(); r uuid:=gen_random_uuid(); d date:=(now() at time zone 'UTC')::date; x jsonb;
@@ -41,7 +43,10 @@ end$$;
 
 do $catalogue_test$declare c uuid; s uuid:=gen_random_uuid(); p uuid:=gen_random_uuid(); r uuid:=gen_random_uuid(); d date:=(now() at time zone 'UTC')::date; e date; x jsonb; price integer; renewal_price integer;
 begin
- c:=public.jc_create_customer_v2(gen_random_uuid(),'Catalogue CI',null);
+ c:=public.jc_create_customer_v2(gen_random_uuid(),'Catalogue CI %_',null);
+ if (select count(*) from public.jc_find_customers_v2('catalogue ci %_') f where f.id=c and f.phone='')<>1 then raise exception 'Literal search or blank phone failed';end if;
+ if (select count(*) from public.jc_find_customers_v2('catalogue ci %_ absent'))<>0 then raise exception 'Empty search result mismatch';end if;
+ if (select count(*) from public.jc_find_customers_v2('70000000'))<>1 then raise exception 'Phone search failed';end if;
  select unit_price into strict price from public.jc_prices where product_id='netflix' and duration='1 mois';
  e:=(d+interval '1 month')::date;
  begin perform public.jc_save_catalogue_period_v2(s,p,c,'netflix','1 mois',price+1,d,e,null);raise exception 'Stale price accepted';exception when raise_exception then if sqlerrm<>'Catalogue price changed' then raise;end if;end;
