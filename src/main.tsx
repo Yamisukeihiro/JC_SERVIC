@@ -1,6 +1,6 @@
 import {createRoot} from 'react-dom/client';
 import React,{lazy,Suspense} from 'react';
-const Store=lazy(()=>import('./projects/store/App'));
+import Store from './projects/store/App';
 import './index.css';
 import {parseInvitation} from './projects/manager/domain/invitation';
 const PaymentPage=lazy(()=>import('./projects/payments/ui/PaymentPage'));
@@ -26,6 +26,6 @@ if(['/manager','/manager/','/manager/index.html'].includes(location.pathname)){
  void import('./editorial.css').then(()=>root.render(<Suspense fallback={<p>Chargement…</p>}><PaymentPage token={token}/></Suspense>));
 }else{
  // Store-only CSS: keep Manager's private interface independent of the editorial theme.
- void import('./editorial.css').then(()=>root.render(<Suspense fallback={<p>Chargement de JC Store…</p>}><Store/></Suspense>));
+ void import('./editorial.css').then(()=>root.render(<Store/>));
 }
 

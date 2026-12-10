@@ -23,7 +23,7 @@ module.exports=async function checkDirectBrowser({email,password,localOrigin,ref
   await cart.getByRole('button',{name:'Vérifier ma demande'}).click();
   await cart.getByRole('heading',{name:'Régler par transfert direct'}).waitFor();
   await cart.getByRole('button',{name:'Afficher les instructions de paiement'}).click();
-  await page.getByRole('heading',{name:'1. Payer par Orange Money'}).waitFor();
+  await page.getByRole('heading',{name:'1. Payer par Orange Money'}).waitFor();assert.equal(await page.locator('.jc-payment-progress .is-done').count(),1);
   assert.ok(await page.getByText('+22670000014',{exact:true}).isVisible());
   assert.ok(await page.getByText('Compte CI fictif',{exact:true}).isVisible());
   assert.match(new URL(page.url()).hash,/^#[a-f0-9]{64}$/);
@@ -34,7 +34,7 @@ module.exports=async function checkDirectBrowser({email,password,localOrigin,ref
   const submit=page.getByRole('button',{name:'Transmettre le justificatif'});
   assert.ok(await submit.isDisabled());
   await page.getByRole('checkbox').check();await submit.click();
-  await page.getByText(/Justificatif reçu. En attente/).waitFor();
+  await page.getByText(/Justificatif reçu. En attente/).waitFor();assert.equal(await page.locator('.jc-payment-progress .is-done').count(),2);
   const wa=page.getByRole('link',{name:'3. Contacter JC Services sur WhatsApp'});
   const url=new URL(await wa.getAttribute('href'));assert.equal(url.hostname,'wa.me');assert.equal(url.pathname,'/22660084067');assert.match(url.searchParams.get('text'),/justificatif déposé/);assert.ok(!url.searchParams.get('text').includes(new URL(page.url()).hash.slice(1)));
   const customerPage=page.url();
@@ -51,7 +51,7 @@ module.exports=async function checkDirectBrowser({email,password,localOrigin,ref
   assert.ok(await row.getByRole('button',{name:'Valider et créer la commande'}).isDisabled());
   await row.getByRole('checkbox').check();await row.getByRole('button',{name:'Valider et créer la commande'}).click();
   await row.getByText(/Règlement vérifié · commande/).waitFor();
-  await page.goto(customerPage);await page.getByText('Règlement vérifié par JC Services.',{exact:true}).waitFor();
+  await page.goto(customerPage);await page.getByText('Règlement vérifié par JC Services.',{exact:true}).waitFor();assert.equal(await page.locator('.jc-payment-progress .is-done').count(),3);
   assert.deepEqual(errors,[]);
  }finally{await browser.close()}
 };
