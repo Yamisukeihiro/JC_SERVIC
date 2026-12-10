@@ -89,3 +89,60 @@ create function public.jc_import_subscription_v2(p_source text,p_legacy uuid,p_h
 returns uuid language sql security invoker set search_path='' as $$select jc_private.import_subscription_v2(p_source,p_legacy,p_hash,p_customer,p_confirm_activation)$$;
 revoke all on function public.jc_preview_import_v2(text,integer),public.jc_import_subscription_v2(text,uuid,text,uuid,boolean) from public,anon,authenticated;
 grant execute on function public.jc_preview_import_v2(text,integer),public.jc_import_subscription_v2(text,uuid,text,uuid,boolean) to authenticated;
+
+-- Local backup reconciliation: one explicitly verified historical period per transaction.
+-- The legacy contact identity is mapped once; no payment or assigned account is inferred.
+create table jc_private.local_customer_map_v2 (
+ legacy_customer_id uuid primary key,
+ customer_id uuid not null references public.jc_customers(id),
+ reconciled_by uuid not null references auth.users(id),
+ reconciled_at timestamptz not null default now()
+);
+alter table jc_private.local_customer_map_v2 enable row level security;
+revoke all on table jc_private.local_customer_map_v2 from public,anon,authenticated;
+create trigger guard_local_customer_map_v2 before update or delete on jc_private.local_customer_map_v2 for each row execute function jc_private.guard_history_v2();
+
+create function jc_private.import_local_period_v2(p_legacy uuid,p_legacy_customer uuid,p_previous uuid,p_customer uuid,p_label text,p_start date,p_end date,p_confirm_activation boolean)
+returns uuid language plpgsql security definer set search_path='' as $local_import$
+declare actor uuid:=auth.uid(); label_text text:=trim(p_label); h text; mapped uuid; s uuid; p uuid;
+ entry jc_private.subscription_import_ledger_v2%rowtype; previous_entry jc_private.subscription_import_ledger_v2%rowtype;
+ sub jc_private.subscriptions_v2%rowtype;
+begin
+ if actor is null or jc_private.staff_role() is distinct from 'owner' then raise exception 'Owner required' using errcode='42501';end if;
+ if p_legacy is null or p_legacy_customer is null or p_customer is null or p_previous=p_legacy or label_text is null or length(label_text) not between 1 and 120 or p_start is null or p_end is null or p_start>=p_end or p_confirm_activation is null then raise exception 'Invalid local period';end if;
+ h:=encode(sha256(convert_to(jsonb_build_object('id',p_legacy,'client',p_legacy_customer,'previous',p_previous,'label',label_text,'start',p_start,'end',p_end)::text,'UTF8')),'hex');
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('legacy_local:'||p_legacy::text,0));
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('local_customer:'||p_legacy_customer::text,0));
+ perform 1 from public.jc_customers where id=p_customer for update;
+ if not found then raise exception 'Customer not found';end if;
+ select customer_id into mapped from jc_private.local_customer_map_v2 where legacy_customer_id=p_legacy_customer;
+ if found and mapped<>p_customer then raise exception 'Local customer already mapped';end if;
+ select * into entry from jc_private.subscription_import_ledger_v2 where source='legacy_local' and legacy_id=p_legacy;
+ if found then
+  if entry.source_hash<>h or not exists(select 1 from jc_private.subscriptions_v2 v where v.id=entry.subscription_id and v.customer_id=p_customer) then raise exception 'Import conflict';end if;
+  return entry.subscription_id;
+ end if;
+ if p_previous is not null then
+  select * into previous_entry from jc_private.subscription_import_ledger_v2 where source='legacy_local' and legacy_id=p_previous;
+  if not found then raise exception 'Import previous period first';end if;
+  select * into strict sub from jc_private.subscriptions_v2 where id=previous_entry.subscription_id for update;
+  if sub.customer_id<>p_customer or sub.historical_label<>label_text or sub.source<>'legacy_local' or sub.state<>'open' then raise exception 'Previous period mismatch';end if;
+  s:=sub.id;
+ end if;
+ if exists(select 1 from jc_private.subscriptions_v2 v join jc_private.subscription_periods_v2 q on q.subscription_id=v.id where v.customer_id=p_customer and lower(v.historical_label)=lower(label_text) and q.starts_on=p_start and q.ends_on=p_end) then raise exception 'Possible duplicate; reconcile manually';end if;
+ insert into jc_private.local_customer_map_v2(legacy_customer_id,customer_id,reconciled_by) values(p_legacy_customer,p_customer,actor) on conflict(legacy_customer_id) do nothing;
+ if s is null then
+  insert into jc_private.subscriptions_v2(customer_id,historical_label,source,state) values(p_customer,label_text,'legacy_local','open') returning id into s;
+ end if;
+ insert into jc_private.subscription_periods_v2(subscription_id,previous_period_id,starts_on,ends_on,activation_state,activated_at,activated_by)
+ values(s,previous_entry.period_id,p_start,p_end,case when p_confirm_activation then 'activated' else 'pending' end,case when p_confirm_activation then now() end,case when p_confirm_activation then actor end) returning id into p;
+ insert into jc_private.subscription_events_v2(subscription_id,period_id,kind,actor_id) values(s,p,'imported',actor);
+ insert into jc_private.subscription_import_ledger_v2(source,legacy_id,period_id,subscription_id,source_hash) values('legacy_local',p_legacy,p,s,h);
+ return s;
+end $local_import$;
+revoke all on function jc_private.import_local_period_v2(uuid,uuid,uuid,uuid,text,date,date,boolean) from public,anon,authenticated;
+grant execute on function jc_private.import_local_period_v2(uuid,uuid,uuid,uuid,text,date,date,boolean) to authenticated;
+create function public.jc_import_local_period_v2(p_legacy uuid,p_legacy_customer uuid,p_previous uuid,p_customer uuid,p_label text,p_start date,p_end date,p_confirm_activation boolean)
+returns uuid language sql security invoker set search_path='' as $local_wrapper$select jc_private.import_local_period_v2(p_legacy,p_legacy_customer,p_previous,p_customer,p_label,p_start,p_end,p_confirm_activation)$local_wrapper$;
+revoke all on function public.jc_import_local_period_v2(uuid,uuid,uuid,uuid,text,date,date,boolean) from public,anon,authenticated;
+grant execute on function public.jc_import_local_period_v2(uuid,uuid,uuid,uuid,text,date,date,boolean) to authenticated;
