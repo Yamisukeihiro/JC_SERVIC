@@ -38,4 +38,22 @@ begin
  if jsonb_array_length(public.jc_subscription_detail_v2(s,20)->'periods')<>0 then raise exception 'Detail pagination mismatch';end if;
 
 end$$;
+
+do $declare c uuid; s uuid:=gen_random_uuid(); p uuid:=gen_random_uuid(); r uuid:=gen_random_uuid(); d date:=(now() at time zone 'UTC')::date; e date; x jsonb; price integer;
+begin
+ c:=public.jc_create_customer_v2(gen_random_uuid(),'Catalogue CI',null);
+ select unit_price into strict price from public.jc_prices where product_id='netflix' and duration='1 mois';
+ e:=(d+interval '1 month')::date;
+ begin perform public.jc_save_catalogue_period_v2(s,p,c,'netflix','1 mois',price+1,d,e,null);raise exception 'Stale price accepted';exception when raise_exception then if sqlerrm<>'Catalogue price changed' then raise;end if;end;
+ begin perform public.jc_save_catalogue_period_v2(s,p,c,'netflix','1 mois',price,d,e+1,null);raise exception 'Incorrect end accepted';exception when raise_exception then if sqlerrm<>'Catalogue duration mismatch' then raise;end if;end;
+ if public.jc_save_catalogue_period_v2(s,p,c,'netflix','1 mois',price,d,e,null)<>s then raise exception 'Catalogue create failed';end if;
+ if public.jc_save_catalogue_period_v2(s,p,c,'netflix','1 mois',price,d,e,null)<>s then raise exception 'Catalogue retry failed';end if;
+ perform public.jc_activate_period_v2(p);
+ begin perform public.jc_renew_manual_v2(s,p,r,e,(e+interval '1 month')::date);raise exception 'Unlinked renewal accepted';exception when raise_exception then if sqlerrm<>'Catalogue plan required' then raise;end if;end;
+ perform public.jc_save_catalogue_period_v2(s,r,c,'netflix','1 mois',price,e,(e+interval '1 month')::date,p);
+ x:=public.jc_list_subscriptions_v2('','all',0,c);
+ if x->'rows'->0->>'product_id'<>'netflix' or (x->'rows'->0->>'catalogue_price')::int<>price then raise exception 'Catalogue link missing';end if;
+ x:=public.jc_subscription_detail_v2(s,0);
+ if (x->>'count')::int<>2 or x->'periods'->0->>'agreed_price_xof' is not null then raise exception 'Inferred price or missing renewal';end if;
+end$;
 rollback;
