@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import type { Service, CartItem, PaymentMethodId } from '../../../types';
 import {createManagerClient} from '../../manager/domain/client';
+import {parseHistoricalCatalogue,applyHistoricalCatalogue} from '../../catalogue/domain/historicalCatalogue';
 import {parseDynamicCatalogue} from '../domain/dynamicCatalogue';
 import { SERVICES_DATA } from '../../../data/services';
 import { addCartItem, cartTotals, makeCartItem, restoreCart, serializeCart, updateCartQuantity } from '../../../domain/cart';
@@ -10,6 +11,7 @@ import { readStorage, writeStorage } from '../../../domain/storage';
 interface AppContextType {
   catalogue: Service[];
   catalogueStatus: 'loading'|'ready'|'unavailable';
+  catalogueCanOrder:boolean;
   isDarkMode: boolean;
   toggleDarkMode: () => void;
   cart: CartItem[];
@@ -59,11 +61,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [catalogue,setCatalogue]=useState<Service[]>(SERVICES_DATA);
   const [catalogueStatus,setCatalogueStatus]=useState<'loading'|'ready'|'unavailable'>('loading');
+  const configured=Boolean(import.meta.env.VITE_SUPABASE_URL||import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY);
+  const catalogueCanOrder=!configured||catalogueStatus==='ready';
   const initialCart=useRef(readStorage('jc_cart'));
   const cartTouched=useRef(false);
   // 2. Cart State
   const [cart, setCart] = useState<CartItem[]>(() => restoreCart(readStorage('jc_cart'), SERVICES_DATA));
-  useEffect(() => {if(catalogueStatus==='ready'||cartTouched.current)writeStorage('jc_cart',serializeCart(cart));}, [cart,catalogueStatus]);
+  useEffect(() => {if(catalogueCanOrder&&(catalogueStatus==='ready'||cartTouched.current))writeStorage('jc_cart',serializeCart(cart));}, [cart,catalogueStatus,catalogueCanOrder]);
 
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [selectedPayment, setSelectedPayment] = useState<PaymentMethodId | null>(null);
@@ -75,7 +79,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const client=createManagerClient(false);let live=true;const controller=new AbortController();
     if(!client){setCatalogueStatus('unavailable');return;}
     const timer=window.setTimeout(()=>controller.abort(),8000);
-    void(async()=>{try{const r=await client.rpc('jc_public_manager_offers_v2').abortSignal(controller.signal);if(r.error)throw Error();const extra=parseDynamicCatalogue(r.data);if(!live)return;const all=[...SERVICES_DATA,...extra];setCatalogue(all);if(!cartTouched.current)setCart(restoreCart(initialCart.current,all));const params=new URLSearchParams(window.location.search);const entry=extra.find(s=>s.id===params.get('offre'));if(entry){setProduct(entry);setInitialProductDuration(resolveDuration(entry,params.get('duree')??undefined)?.label??'')}setCatalogueStatus('ready')}catch{if(live)setCatalogueStatus('unavailable')}finally{window.clearTimeout(timer)}})();
+    void(async()=>{try{const [r,h]=await Promise.all([client.rpc('jc_public_manager_offers_v2').abortSignal(controller.signal),client.rpc('jc_historical_catalogue_v3').abortSignal(controller.signal)]);if(r.error||h.error)throw Error();const extra=parseDynamicCatalogue(r.data),historical=applyHistoricalCatalogue(parseHistoricalCatalogue(h.data,SERVICES_DATA),SERVICES_DATA);if(!live)return;const all=[...historical,...extra];setCatalogue(all);setCart(prev=>restoreCart(cartTouched.current?serializeCart(prev):initialCart.current,all));const params=new URLSearchParams(window.location.search);const entry=all.find(s=>s.id===params.get('offre'));if(entry){setProduct(entry);setInitialProductDuration(resolveDuration(entry,params.get('duree')??undefined)?.label??'')}else setProduct(old=>old?all.find(s=>s.id===old.id)??null:null);setCatalogueStatus('ready')}catch{if(live)setCatalogueStatus('unavailable')}finally{window.clearTimeout(timer)}})();
     return()=>{live=false;controller.abort();window.clearTimeout(timer)};
   },[]);
     // Toast notification
@@ -94,6 +98,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [toastMessage]);
 
   const addToCart = (service: Service, duration?: string) => {
+    if(!catalogueCanOrder){showToast('Attendez la vérification du catalogue actualisé.');return;}
     const canonical = catalogue.find(candidate => candidate.id === service.id);
     const item = canonical && makeCartItem(canonical, duration);
     if (!item) return;
@@ -126,7 +131,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   return (
     <AppContext.Provider
       value={{
-        catalogue,catalogueStatus,
+        catalogue,catalogueStatus,catalogueCanOrder,
         isDarkMode,
         toggleDarkMode,
         cart,
