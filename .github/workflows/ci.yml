@@ -102,6 +102,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0b-security.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0b-operations.candidate.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0b-operations.test.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0c-read.candidate.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0c-read.test.sql
   manager-auth:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
