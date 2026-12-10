@@ -96,6 +96,12 @@ jobs:
           for f in supabase/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -f "$f"; done
       - name: Tester les rôles, les prix et les commandes
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/manager.sql
+      - name: Recette SQL du modèle candidat Manager V2 (base jetable)
+        run: |
+          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0b-schema.candidate.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0b-security.test.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0b-operations.candidate.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0b-operations.test.sql
   manager-auth:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
