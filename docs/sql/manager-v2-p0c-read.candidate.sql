@@ -1,5 +1,5 @@
 -- Candidate read API, owner only; no financial inference.
-create function jc_private.list_subscriptions_v2(p_query text,p_status text,p_offset integer)
+create function jc_private.list_subscriptions_v2(p_query text,p_status text,p_offset integer,p_customer uuid default null)
 returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare d date:=(now() at time zone 'UTC')::date; result jsonb;
 begin
@@ -21,18 +21,18 @@ begin
  left join lateral(select p.* from jc_private.subscription_periods_v2 p where p.subscription_id=s.id and p.activation_state<>'cancelled' and p.starts_on>d order by p.starts_on,p.id limit 1) next_p on true
  left join lateral(select p.* from jc_private.subscription_periods_v2 p where p.subscription_id=s.id and p.activation_state<>'cancelled' and p.ends_on<=d order by p.ends_on desc,p.id limit 1) last_p on true
  left join lateral(select p.* from jc_private.subscription_periods_v2 p where p.subscription_id=s.id order by p.ends_on desc,p.id limit 1) latest on true
- where strpos(lower(c.name||' '||c.phone||' '||s.historical_label),lower(trim(p_query)))>0 or trim(p_query)=''
+ where (p_customer is null or c.id=p_customer) and (strpos(lower(c.name||' '||c.phone||' '||s.historical_label),lower(trim(p_query)))>0 or trim(p_query)='')
  ), filtered as (select * from base where p_status='all' or status=p_status or (p_status='active' and status='due_soon')),
  page as (select * from filtered order by ends_on nulls last,id limit 30 offset p_offset)
  select jsonb_build_object('today',d,'count',(select count(*) from filtered),'rows',coalesce((select jsonb_agg(to_jsonb(page) order by ends_on nulls last,id) from page),'[]'::jsonb)) into result;
  return result;
 end $$;
-revoke all on function jc_private.list_subscriptions_v2(text,text,integer) from public,anon,authenticated;
-grant execute on function jc_private.list_subscriptions_v2(text,text,integer) to authenticated;
-create function public.jc_list_subscriptions_v2(p_query text,p_status text,p_offset integer)
-returns jsonb language sql stable security invoker set search_path='' as $$select jc_private.list_subscriptions_v2(p_query,p_status,p_offset)$$;
-revoke all on function public.jc_list_subscriptions_v2(text,text,integer) from public,anon,authenticated;
-grant execute on function public.jc_list_subscriptions_v2(text,text,integer) to authenticated;
+revoke all on function jc_private.list_subscriptions_v2(text,text,integer,uuid) from public,anon,authenticated;
+grant execute on function jc_private.list_subscriptions_v2(text,text,integer,uuid) to authenticated;
+create function public.jc_list_subscriptions_v2(p_query text,p_status text,p_offset integer,p_customer uuid default null)
+returns jsonb language sql stable security invoker set search_path='' as $$select jc_private.list_subscriptions_v2(p_query,p_status,p_offset,p_customer)$$;
+revoke all on function public.jc_list_subscriptions_v2(text,text,integer,uuid) from public,anon,authenticated;
+grant execute on function public.jc_list_subscriptions_v2(text,text,integer,uuid) to authenticated;
 
 
 -- Owner-only bounded detail: no credentials or payment references exposed.
