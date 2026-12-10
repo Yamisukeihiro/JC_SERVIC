@@ -32,11 +32,24 @@ returns text language sql security invoker set search_path='' as $$select jc_pri
 revoke all on function public.jc_create_manager_offer_v2(uuid,text,text,jsonb) from public,anon,authenticated;
 grant execute on function public.jc_create_manager_offer_v2(uuid,text,text,jsonb) to authenticated;
 
+-- Logo data is bounded and raster-only; public reads expose published content only.
+create table jc_private.manager_offer_content_v2(
+ product_id text primary key references public.jc_products(id),
+ description text not null check(length(trim(description)) between 10 and 1000),
+ logo_base64 text not null check(length(logo_base64) between 12 and 65536),
+ logo_mime text not null check(logo_mime in ('image/png','image/jpeg')),
+ published_at timestamptz,
+ edited_at timestamptz not null default now(),
+ edited_by uuid not null references auth.users(id)
+);
+alter table jc_private.manager_offer_content_v2 enable row level security;
+revoke all on jc_private.manager_offer_content_v2 from public,anon,authenticated;
+
 -- Prevent internal references from being accidentally enabled for direct public checkout.
 create function jc_private.guard_manager_offer_publication_v2() returns trigger
 language plpgsql security invoker set search_path='' as $guard$
 begin
- if new.id like 'manager-%' and new.availability='available' then raise exception 'Internal offer requires Store publication workflow';end if;
+ if new.id like 'manager-%' and new.availability='available' and not exists(select 1 from jc_private.manager_offer_content_v2 where product_id=new.id and published_at is not null) then raise exception 'Internal offer requires Store publication workflow';end if;
  return new;
 end $guard$;
 revoke all on function jc_private.guard_manager_offer_publication_v2() from public,anon,authenticated;
@@ -125,3 +138,56 @@ begin
  return p_request;
 end $$;
 
+
+create function jc_private.save_manager_offer_content_v2(p_id text,p_description text,p_mime text,p_logo text,p_publish boolean,p_confirmed boolean)
+returns text language plpgsql security definer set search_path='' as $content$
+declare actor uuid:=auth.uid(); img bytea; prior jc_private.manager_offer_content_v2%rowtype;
+begin
+ if actor is null or jc_private.staff_role() is distinct from 'owner' then raise exception 'Owner required' using errcode='42501';end if;
+ if p_id is null or p_id not like 'manager-%' or p_description is null or length(trim(p_description)) not between 10 and 1000 or p_mime is null or p_mime not in ('image/png','image/jpeg') or p_logo is null or length(p_logo) not between 12 and 65536 or p_logo !~ '^[A-Za-z0-9+/]+={0,2}$' or p_publish is null then raise exception 'Invalid offer content';end if;
+ if p_publish and p_confirmed is distinct from true then raise exception 'Explicit confirmation required';end if;
+ img:=decode(p_logo,'base64');
+ if octet_length(img) not between 8 and 49152 or (p_mime='image/png' and substring(img from 1 for 8)<>decode('89504e470d0a1a0a','hex')) or (p_mime='image/jpeg' and substring(img from 1 for 3)<>decode('ffd8ff','hex')) then raise exception 'Invalid raster logo';end if;
+ perform 1 from public.jc_products where id=p_id and active for update;
+ if not found then raise exception 'Unknown offer';end if;
+ if p_publish and not exists(select 1 from public.jc_prices where product_id=p_id and active) then raise exception 'No active formula';end if;
+ select * into prior from jc_private.manager_offer_content_v2 where product_id=p_id;
+ insert into jc_private.manager_offer_content_v2(product_id,description,logo_base64,logo_mime,published_at,edited_by)
+ values(p_id,trim(p_description),p_logo,p_mime,case when p_publish then coalesce(prior.published_at,now()) end,actor)
+ on conflict(product_id) do update set description=excluded.description,logo_base64=excluded.logo_base64,logo_mime=excluded.logo_mime,published_at=excluded.published_at,edited_at=now(),edited_by=actor;
+ update public.jc_products set availability=case when p_publish then 'available' else 'unknown' end where id=p_id;
+ insert into public.jc_audit(actor,action,entity_id) values(actor,case when p_publish then 'catalogue.manager_offer_published' else 'catalogue.manager_offer_draft' end,substring(p_id from 9)::uuid);
+ return p_id;
+end $content$;
+revoke all on function jc_private.save_manager_offer_content_v2(text,text,text,text,boolean,boolean) from public,anon,authenticated;
+grant execute on function jc_private.save_manager_offer_content_v2(text,text,text,text,boolean,boolean) to authenticated;
+create function public.jc_save_manager_offer_content_v2(p_id text,p_description text,p_mime text,p_logo text,p_publish boolean,p_confirmed boolean)
+returns text language sql security invoker set search_path='' as $$select jc_private.save_manager_offer_content_v2(p_id,p_description,p_mime,p_logo,p_publish,p_confirmed)$$;
+revoke all on function public.jc_save_manager_offer_content_v2(text,text,text,text,boolean,boolean) from public,anon,authenticated;
+grant execute on function public.jc_save_manager_offer_content_v2(text,text,text,text,boolean,boolean) to authenticated;
+
+create function jc_private.manager_offer_content_v2(p_id text) returns jsonb
+language plpgsql stable security definer set search_path='' as $read$
+declare r jsonb;
+begin
+ if auth.uid() is null or jc_private.staff_role() is distinct from 'owner' then raise exception 'Owner required' using errcode='42501';end if;
+ select jsonb_build_object('description',description,'logo',logo_base64,'mime',logo_mime,'published',published_at is not null) into r from jc_private.manager_offer_content_v2 where product_id=p_id;
+ return r;
+end $read$;
+revoke all on function jc_private.manager_offer_content_v2(text) from public,anon,authenticated;
+grant execute on function jc_private.manager_offer_content_v2(text) to authenticated;
+create function public.jc_manager_offer_content_v2(p_id text) returns jsonb
+language sql stable security invoker set search_path='' as $$select jc_private.manager_offer_content_v2(p_id)$$;
+revoke all on function public.jc_manager_offer_content_v2(text) from public,anon,authenticated;
+grant execute on function public.jc_manager_offer_content_v2(text) to authenticated;
+
+-- Deliberately public read-only projection; no customer, draft, staff, or account data.
+create function public.jc_public_manager_offers_v2() returns jsonb
+language sql stable security definer set search_path='' as $public$
+select coalesce(jsonb_agg(jsonb_build_object('id',p.id,'name',p.name,'category',p.category,'description',c.description,'logo',c.logo_base64,'mime',c.logo_mime,'formulas',f.formulas) order by p.name,p.id),'[]'::jsonb)
+from public.jc_products p join jc_private.manager_offer_content_v2 c on c.product_id=p.id
+join lateral(select jsonb_agg(jsonb_build_object('label',q.duration,'months',q.months,'price',q.unit_price) order by q.months) as formulas from public.jc_prices q where q.product_id=p.id and q.active) f on f.formulas is not null
+where p.id like 'manager-%' and p.active and p.availability='available' and c.published_at is not null
+$public$;
+revoke all on function public.jc_public_manager_offers_v2() from public,anon,authenticated;
+grant execute on function public.jc_public_manager_offers_v2() to anon,authenticated;

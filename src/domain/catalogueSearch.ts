@@ -9,6 +9,7 @@ export const CATEGORIES: {id:ServiceCategory;label:string;keywords:string}[]=[
  {id:'storage',label:'Stockage & sécurité',keywords:'stockage securite cloud google vpn nord icloud drive'},
  {id:'training',label:'Formation',keywords:'formation apprentissage langue duolingo cours'},
  {id:'office',label:'Bureautique',keywords:'bureautique notion office excel powerpoint cursor organisation'},
+ {id:'other',label:'Autres offres',keywords:'autre service'},
  {id:'packs',label:'Packs',keywords:'pack bundle combo promo economie reduction'},
 ];
 export type SortOrder='default'|'price-asc'|'price-desc'|'name';

@@ -224,7 +224,7 @@ jobs:
           git diff --name-only "$baseline" HEAD > "$RUNNER_TEMP/jc-release-changes.txt"
           while IFS= read -r file; do
             case "$file" in
-              .github/workflows/ci.yml|docs/*|tests/*|src/manager/manager.css|src/projects/manager/*|src/projects/subscriptions/*|src/projects/projects.json|src/projects/catalogue/ui/ManagerCatalogueWorkspace.tsx|src/projects/catalogue/ui/ManagerCatalogueAdditions.tsx|supabase/migrations/*_manager_v2_*.sql) ;;
+              .github/workflows/ci.yml|docs/*|tests/*|src/manager/manager.css|src/projects/manager/*|src/projects/subscriptions/*|src/projects/projects.json|src/projects/catalogue/ui/ManagerCatalogueWorkspace.tsx|src/projects/catalogue/ui/ManagerCatalogueAdditions.tsx|src/projects/catalogue/ui/ManagerOfferPublication.tsx|src/projects/store/context/AppContext.tsx|src/projects/store/domain/dynamicCatalogue.ts|src/projects/store/domain/storeCatalogue.ts|src/projects/store/ui/CatalogueSection.tsx|src/projects/store/ui/ServiceDetailModal.tsx|src/projects/store/ui/CompareCatalogue.tsx|src/projects/store/ui/CartDrawer.tsx|src/types/index.ts|src/domain/catalogue.ts|src/domain/catalogueSearch.ts|src/domain/publicOffer.ts|src/shared/ui/ServiceIcons.tsx|supabase/migrations/*_manager_v2_*.sql) ;;
               *) echo "Modification hors périmètre V2 : $file"; exit 1 ;;
             esac
           done < "$RUNNER_TEMP/jc-release-changes.txt"

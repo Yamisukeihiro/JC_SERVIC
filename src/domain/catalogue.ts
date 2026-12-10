@@ -11,6 +11,7 @@ export function productKind(service: Service): ProductKind {
   return 'subscription';
 }
 export function durationOptions(service: Service): DurationOption[] {
+  if(service.customFormulas?.length)return service.customFormulas.map(f=>({label:f.label,multiplier:f.price/service.basePrice,discountPercent:0}));
   const kind = productKind(service);
   if (kind === 'physical') return [{ label: '1 article', multiplier: 1, discountPercent: 0 }];
   if (kind === 'fixed-pack') return [{ label: 'Formule Complète', multiplier: 1, discountPercent: 0 }];
@@ -33,4 +34,4 @@ export function resolveDuration(service: Service, label?: string): DurationOptio
   return options.find(option => option.label === label);
 }
 export const unitPriceFor = (service: Service, option: DurationOption): number =>
-  Math.round(service.basePrice * option.multiplier);
+  service.customFormulas?.find(f=>f.label===option.label)?.price ?? Math.round(service.basePrice * option.multiplier);

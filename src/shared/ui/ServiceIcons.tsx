@@ -16,11 +16,11 @@ const BrandMark:React.FC<IconProps & {iconKey:string}> = ({iconKey,className='',
  if(Generic)return <Generic aria-label={label} role="img" className={className} size={size}/>;
  return <span aria-label={label} className="brand-text-fallback font-bold text-center leading-tight break-words text-[#101331] text-[9px] sm:text-[10px] max-w-full">{label}</span>;
 };
-export const BrandIconBadge:React.FC<{iconKey:string;size?:'sm'|'md'|'lg'|'xl';variant?:'rounded'|'square'|'circle';className?:string}> = ({iconKey,size='md',variant='rounded',className=''})=>{
+export const BrandIconBadge:React.FC<{iconKey:string;logoUrl?:string;size?:'sm'|'md'|'lg'|'xl';variant?:'rounded'|'square'|'circle';className?:string}> = ({iconKey,logoUrl,size='md',variant='rounded',className=''})=>{
  const sizes={sm:'w-9 h-9',md:'w-12 h-12',lg:'w-16 h-16',xl:'w-20 h-20'};
  const paymentMark=['wave','orange','moov','mtn'].includes(iconKey);
  const radii={rounded:'rounded-xl',square:'rounded-md',circle:'rounded-full'};
- return <span className={`inline-flex shrink-0 items-center justify-center bg-white border border-[#101331]/10 p-2 text-[#252858] overflow-hidden ${paymentMark&&size==='sm'?'w-12 h-9 !p-1':sizes[size]} ${radii[variant]} ${className}`} style={iconKey==='snapchat'?{backgroundColor:'#FFFC00'}:undefined}><BrandMark iconKey={iconKey} className="w-full h-full object-contain"/></span>;
+ return <span className={`inline-flex shrink-0 items-center justify-center bg-white border border-[#101331]/10 p-2 text-[#252858] overflow-hidden ${paymentMark&&size==='sm'?'w-12 h-9 !p-1':sizes[size]} ${radii[variant]} ${className}`} style={iconKey==='snapchat'?{backgroundColor:'#FFFC00'}:undefined}>{logoUrl&&/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/.test(logoUrl)?<img src={logoUrl} alt="Logo du produit" className="w-full h-full object-contain" loading="lazy" decoding="async"/>:<BrandMark iconKey={iconKey} className="w-full h-full object-contain"/>}</span>;
 };
 export const NetflixIcon:React.FC<IconProps> = props=><BrandMark iconKey="netflix" {...props}/>;
 export const PrimeVideoIcon:React.FC<IconProps> = props=><BrandMark iconKey="prime" {...props}/>;

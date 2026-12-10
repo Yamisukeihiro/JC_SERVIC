@@ -11,7 +11,7 @@ function offerType(service: Service) {
 
 export function publicOffer(service: Service) {
  return {
-  commercialStatus: commercialLabel(service.id),
+  commercialStatus: service.customFormulas?'Offre publiée par JC Services':commercialLabel(service.id),
   description: service.description,
   details: service.features,
   type: offerType(service),
@@ -20,6 +20,6 @@ export function publicOffer(service: Service) {
  };
 }
 
-export const offerPath = (id: string) => '/offres/' + encodeURIComponent(id) + '/';
+export const offerPath = (id: string) => id.startsWith('manager-')?'/?'+new URLSearchParams({offre:id}).toString()+'#catalogue':'/offres/' + encodeURIComponent(id) + '/';
 export const offerEntry = (id: string, duration?: string) =>
  '/?' + new URLSearchParams({ offre: id, ...(duration ? { duree: duration } : {}) }).toString() + '#catalogue';
