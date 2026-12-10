@@ -73,6 +73,29 @@ try {
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal overflow at '+width);
   const after=await owner.rpc('jc_dashboard');assert.ifError(after.error);assert.equal(after.data.receivedAllTime,before.data.receivedAllTime);
 
+
+  const detailRegion=register.getByRole('region',{name:'Fiche abonnement V2'});
+  const activePeriod=detailRegion.locator('article').filter({hasText:date(-30)+' — '+date(2)});
+  const downloadPromise=page.waitForEvent('download');
+  await activePeriod.getByRole('button',{name:'Ajouter un rappel au calendrier'}).click();
+  const download=await downloadPromise;assert.match(download.suggestedFilename(),/^jc-echeance-.*\.ics$/);
+  const ics=await download.path();
+  const calendar=(await import('node:fs/promises')).readFile;
+  const text=await calendar(ics,'utf8');assert.match(text,/TRIGGER:-P3D/);assert.ok(!text.includes(name));
+  await activePeriod.getByRole('button',{name:'Gérer les règlements de cette période'}).click();
+  const finance=detailRegion.getByRole('region',{name:'Règlements de la période'});
+  await finance.getByLabel('Montant reçu V2 (FCFA)').fill('3000');
+  await finance.getByLabel('Référence du règlement V2').fill('CI-'+randomUUID());
+  await finance.getByLabel('Montant à affecter (FCFA)').fill('3000');
+  await finance.getByRole('checkbox',{name:'Je confirme le règlement réellement reçu et son affectation.'}).check();
+  await finance.getByRole('button',{name:'Enregistrer l’affectation V2'}).click();
+  await finance.getByRole('button',{name:'Corriger ce règlement'}).waitFor();
+  await finance.getByRole('button',{name:'Corriger ce règlement'}).click();
+  await finance.getByLabel('Motif de correction V2').fill('Erreur de saisie CI');
+  await finance.getByRole('button',{name:'Confirmer la correction V2'}).click();
+  await finance.getByText('Neutralisée : Erreur de saisie CI',{exact:true}).waitFor();
+  assert.match(await finance.textContent(),/Montant vérifié affecté :\s*0 FCFA/);
+  console.log('P1 receipt, correction and calendar reminder verified at '+width+'px');
   await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:"Vue d'ensemble",exact:true}).click();
   const dashboard=page.getByRole('region',{name:'Tableau de bord des abonnements V2'});
   await dashboard.getByRole('heading',{name:'Pilotage des abonnements V2'}).waitFor();
