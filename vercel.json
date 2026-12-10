@@ -24,7 +24,8 @@
       "validation/store-whatsapp-payment-v2": false,
       "validation/manager-local-v1": false,
       "validation/release-v3": false,
-      "validation/mobile-production": false
+      "validation/mobile-production": false,
+      "validation/manager-subscription-ux": false
     }
   },
   "headers": [

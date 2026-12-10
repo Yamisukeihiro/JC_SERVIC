@@ -1,5 +1,5 @@
-export type LocalClient={id:string;name:string;phone:string;note:string};
-export type LocalSale={id:string;clientId:string;offer:string;amount:number;paid:number;due:string;renewalOf?:string};
+export type LocalClient={id:string;name:string;firstName?:string;email?:string;phone:string;note:string};
+export type LocalSale={id:string;clientId:string;offer:string;amount:number;paid:number;due:string;startsOn?:string;months?:number;renewalOf?:string};
 export type LocalData={version:1;clients:LocalClient[];sales:LocalSale[]};
 export const LOCAL_KEY='jc-manager-local-v1';
 export const emptyLocal=():LocalData=>({version:1,clients:[],sales:[]});
@@ -11,10 +11,10 @@ export function parseLocal(v:unknown):LocalData{
  if(!v||typeof v!=='object')throw Error('Format inconnu');
  const d=v as LocalData;
  if(d.version!==1||!Array.isArray(d.clients)||!Array.isArray(d.sales)||d.clients.length>1000||d.sales.length>5000)throw Error('Format ou capacité invalide');
- const ids=new Set<string>();for(const c of d.clients){if(!c||!id(c.id)||ids.has(c.id)||!str(c.name,1,100)||!str(c.phone,0,24)||!str(c.note,0,500))throw Error('Client invalide');ids.add(c.id)}
- const sales=new Set<string>();for(const s of d.sales){if(!s||!id(s.id)||sales.has(s.id)||!ids.has(s.clientId)||!str(s.offer,1,120)||!money(s.amount)||s.amount===0||!money(s.paid)||s.paid>s.amount||!date(s.due)||(s.renewalOf!==undefined&&!id(s.renewalOf)))throw Error('Vente invalide');sales.add(s.id)}
+ const ids=new Set<string>();for(const c of d.clients){if(!c||!id(c.id)||ids.has(c.id)||!str(c.name,1,100)||(c.firstName!==undefined&&!str(c.firstName,0,100))||(c.email!==undefined&&!str(c.email,0,254))||!str(c.phone,0,24)||!str(c.note,0,500))throw Error('Client invalide');ids.add(c.id)}
+ const sales=new Set<string>();for(const s of d.sales){if(!s||!id(s.id)||sales.has(s.id)||!ids.has(s.clientId)||!str(s.offer,1,120)||!money(s.amount)||s.amount===0||!money(s.paid)||s.paid>s.amount||!date(s.due)||(s.startsOn!==undefined&&(!date(s.startsOn)||!!(s.startsOn&&s.due&&s.startsOn>=s.due)))||(s.months!==undefined&&(!Number.isInteger(s.months)||s.months<1||s.months>24))||(s.renewalOf!==undefined&&!id(s.renewalOf)))throw Error('Vente invalide');sales.add(s.id)}
  const byId=new Map(d.sales.map(s=>[s.id,s]));const renewed=new Set<string>();for(const s of d.sales){if(!s.renewalOf)continue;const prev=byId.get(s.renewalOf);if(!prev||prev.id===s.id||prev.clientId!==s.clientId||!prev.due||!s.due||s.due<=prev.due||renewed.has(prev.id))throw Error('Renouvellement invalide');renewed.add(prev.id)}
- return {version:1,clients:d.clients.map(({id,name,phone,note})=>({id,name,phone,note})),sales:d.sales.map(({id,clientId,offer,amount,paid,due,renewalOf})=>({id,clientId,offer,amount,paid,due,...(renewalOf?{renewalOf}:{})}))};
+ return {version:1,clients:d.clients.map(({id,name,firstName,email,phone,note})=>({id,name,...(firstName?{firstName}:{}),...(email?{email}:{}),phone,note})),sales:d.sales.map(({id,clientId,offer,amount,paid,due,startsOn,months,renewalOf})=>({id,clientId,offer,amount,paid,due,...(startsOn?{startsOn}:{}),...(months?{months}:{}),...(renewalOf?{renewalOf}:{})}))};
 }
 export function localTotals(d:LocalData,today:string){
  return {clients:d.clients.length,sales:d.sales.length,received:d.sales.reduce((n,s)=>n+s.paid,0),remaining:d.sales.reduce((n,s)=>n+s.amount-s.paid,0),due:currentSubscriptions(d).filter(s=>s.due<=today).length};
@@ -45,6 +45,10 @@ export function subscriptionCalendar(s:LocalSale,stamp=new Date()):string{
 }
 export function localRenewalMessage(s:LocalSale,c:LocalClient):string|null{
  if(s.clientId!==c.id||!s.due||!date(s.due)||!/^\+[1-9][0-9]{7,14}$/.test(c.phone))return null;
- const text='Bonjour '+c.name+', votre abonnement '+s.offer+' arrive à échéance le '+s.due+'. Souhaitez-vous le renouveler ? JC Services.';
+ const text='Bonjour '+clientDisplayName(c)+', votre abonnement '+s.offer+' arrive à échéance le '+s.due+'. Souhaitez-vous le renouveler ? JC Services.';
  return 'https://wa.me/'+c.phone.slice(1)+'?text='+encodeURIComponent(text);
 }
+
+export const clientDisplayName=(c:LocalClient)=>[c.name,c.firstName].filter(Boolean).join(' ');
+export const localSubscriptionStatus=(s:LocalSale,today:string)=>s.due&&s.due<today?'expired':s.startsOn&&s.startsOn>today?'planned':dueStatus(s.due,today);
+export function searchLocalSubscription(s:LocalSale,c:LocalClient|undefined,query:string){const normalized=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();return normalized([s.offer,c?clientDisplayName(c):'',c?.phone??'',c?.email??''].join(' ')).includes(normalized(query.trim()))}
