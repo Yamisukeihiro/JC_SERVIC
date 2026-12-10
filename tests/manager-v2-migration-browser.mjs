@@ -1,0 +1,79 @@
+// P0-D end-to-end acceptance, on the disposable local Supabase stack only.
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {randomUUID} from 'node:crypto';
+import {createClient} from '@supabase/supabase-js';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url);
+const {chromium}=require('playwright');
+const settings=JSON.parse(execFileSync('supabase',['status','--output','json'],{encoding:'utf8'}));
+assert.equal(settings.API_URL,'http://127.0.0.1:54321');
+const db=new URL(settings.DB_URL);
+assert.equal(db.hostname,'127.0.0.1');assert.equal(db.port,'54322');
+const sql=q=>execFileSync('psql',[settings.DB_URL,'-v','ON_ERROR_STOP=1','-c',q],{stdio:'pipe'});
+sql("notify pgrst, 'reload schema'");
+const opts={auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}};
+const admin=createClient(settings.API_URL,settings.SERVICE_ROLE_KEY,opts);
+const email='p0d-'+randomUUID()+'@example.invalid',password=randomUUID();
+const created=await admin.auth.admin.createUser({email,password,email_confirm:true});
+assert.ifError(created.error);const id=created.data.user.id;assert.match(id,/^[0-9a-f-]{36}$/);
+sql(`insert into jc_private.staff(user_id,role) values('${id}','owner');update jc_private.manager_access set mode='owner_only',owner_id='${id}'`);
+const owner=createClient(settings.API_URL,settings.ANON_KEY,opts);
+assert.ifError((await owner.auth.signInWithPassword({email,password})).error);
+let ready=false;
+for(let i=0;i<20;i++){const r=await owner.rpc('jc_list_subscriptions_v2',{p_query:'',p_status:'all',p_offset:0});if(!r.error){ready=true;break}if(r.error.code!=='PGRST202')throw Error(r.error.message);await new Promise(r=>setTimeout(r,500))}
+assert.ok(ready,'Read API unavailable');
+
+const origin='http://127.0.0.1:4175',apiOrigin='https://iuhepuyfkplgznrqmxyn.supabase.co';
+const browser=await chromium.launch({headless:true});
+const date=(delta)=>new Date(Date.now()+delta*86400000).toISOString().slice(0,10);
+try {
+ for(const width of [390,1440]){
+  const name='Migration CI '+randomUUID().slice(0,8),customer=randomUUID(),legacy=randomUUID(),first=randomUUID(),second=randomUUID();
+  assert.ifError((await owner.rpc('jc_create_customer_v2',{p_id:customer,p_name:name,p_phone:null})).error);
+  const backup={version:1,clients:[{id:legacy,name,phone:'',note:''}],sales:[
+   {id:first,clientId:legacy,offer:'Service migration CI',amount:3000,paid:3000,startsOn:date(-60),due:date(-30)},
+   {id:second,clientId:legacy,offer:'Service migration CI',amount:3000,paid:0,startsOn:date(-30),due:date(2),renewalOf:first}
+  ]};
+  const before=await owner.rpc('jc_dashboard');assert.ifError(before.error);
+  const page=await browser.newPage({viewport:{width,height:900},serviceWorkers:'block'});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',async route=>{const u=new URL(route.request().url());if(u.origin===origin||u.protocol==='data:')return route.continue();if(u.origin!==apiOrigin)return route.abort();return route.fulfill({response:await route.fetch({url:settings.API_URL+u.pathname+u.search,maxRedirects:0})})});
+  await page.goto(origin+'/manager/');
+  await page.getByLabel('Adresse e-mail').fill(email);await page.getByLabel('Mot de passe').fill(password);await page.getByRole('button',{name:'Se connecter',exact:true}).click();
+  await page.getByRole('heading',{name:"Vue d'ensemble",exact:true}).waitFor();
+  await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:'Abonnements',exact:true}).click();
+  const migration=page.getByRole('region',{name:'Rapprochement des anciens abonnements'});
+  await migration.getByLabel('Choisir une sauvegarde locale JSON').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
+  await migration.getByText('2 période(s) · 2 à vérifier',{exact:true}).waitFor();
+  for(const [i,legacyId] of [first,second].entries()){
+   const row=migration.locator('article').filter({hasText:legacyId.slice(0,8)}).filter({hasText:i?'Renouvellement de':'Première période connue'}); 
+   await row.getByRole('button',{name:'Vérifier cette période locale'}).click();
+   const form=migration.getByRole('region',{name:'Confirmation de reprise locale'});
+   const select=form.getByRole('combobox',{name:'Contact de reprise locale'});
+   await select.locator('option[value="'+customer+'"]').waitFor({state:'attached'});
+   await select.selectOption(customer);
+   await form.getByRole('checkbox',{name:'Je confirme que cette période a réellement été activée.'}).check();
+   await form.getByRole('checkbox',{name:'J’ai vérifié le contact et les dates. Aucun règlement ne sera repris.'}).check();
+   await form.getByRole('button',{name:'Confirmer la période locale'}).click();
+   await row.getByText('Reprise confirmée',{exact:true}).waitFor();
+  }
+  const result=await owner.rpc('jc_list_subscriptions_v2',{p_query:'',p_status:'all',p_offset:0,p_customer:customer});assert.ifError(result.error);assert.equal(result.data.count,1);
+  const sid=result.data.rows[0].id;
+  const detail=await owner.rpc('jc_subscription_detail_v2',{p_subscription:sid,p_offset:0});assert.ifError(detail.error);assert.equal(detail.data.count,2);
+  assert.equal(detail.data.periods[0].previous_period_id,detail.data.periods[1].id);
+  const register=page.getByRole('region',{name:'Registre canonique V2'});
+  await register.getByRole('button',{name:'Actualiser',exact:true}).click();
+  await register.getByLabel('Rechercher dans V2').fill(name);
+  const card=register.locator('article.jc-subscription-card').filter({hasText:name});
+  await card.getByRole('button',{name:'Renouveler',exact:true}).click();
+  await register.getByRole('button',{name:'Créer la nouvelle période'}).click();
+  await card.getByRole('button',{name:'Consulter la fiche'}).click();
+  await register.getByRole('heading',{name:'Historique des périodes (3)',exact:true}).waitFor();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal overflow at '+width);
+  const after=await owner.rpc('jc_dashboard');assert.ifError(after.error);assert.equal(after.data.receivedAllTime,before.data.receivedAllTime);
+  assert.deepEqual(errors,[]);
+  console.log('P0-D local import and renewal validated at '+width+'px');
+  await page.close();
+ }
+}finally{await browser.close()}
