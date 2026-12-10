@@ -56,3 +56,21 @@ La recette P2 supplémentaire contrôle les notifications **simulées** (refus, 
 - La réaffectation à une même période après annulation reste un cas manuel. Les notifications système réelles dépendent de l'appareil et du navigateur; le fonctionnement hors page n'est pas garanti. Ne pas présenter ces limites comme des fonctionnalités validées.
 - Contrôler JC Store, JC Manager et sa PWA après bascule. En cas d'incident, désactiver les flags et revenir au déploiement précédent; ne pas supprimer les écritures financières ni exécuter de migration destructive de retour sans plan spécifique.
 Aucun déploiement ni import réel n'a été effectué dans cette recette.
+
+
+## Feuille de route officielle à neuf phases
+Cette structure remplace les précédents bilans à six lots. La validation technique d'une phase n'est pas une mise en production.
+| Phase | État à l'ouverture de P3 |
+|---|---|
+| P0-A — Diagnostic | Validé |
+| P0-B — Architecture canonique | Validé (261) |
+| P0-C — Interface unifiée | Validé (324) |
+| P0-D — Migration des données | Validé techniquement (387), reprise réelle non effectuée |
+| P1 — Gestion opérationnelle et financière | Validé (399), limites documentées |
+| P2 — Automatisation | Validé dans le périmètre retenu (402, notifications simulées) |
+| P3 — Optimisation ergonomique | En développement |
+| P4 — Recette générale | Recette intégrée 402 de référence, à refaire après P3 |
+| P5 — Déploiement définitif | Préparation, aucune bascule |
+
+### P3 — espace quotidien
+Branche dédiée issue du commit dfc25833736dd3e5aa763291e4232c38a666eebe, recette 402 réussie. Sur le mode V2 propriétaire, registre par défaut, saisie à la demande avec focus sur le titre, statuts distincts, navigation vers reprise des données et anciens registres, indicateurs historiques accessibles à la demande. Le mode précédent et les autres modules ne sont pas supprimés. Les parcours navigateur sont adaptés, tests de séparation des vues sur 320/390/768/1440 px, régression des imports, renouvellements, finance et notifications à vérifier. Aucun changement SQL ni catalogue dans ce lot. En quittant un espace, enregistrer les modifications d'abord.
