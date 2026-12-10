@@ -77,10 +77,17 @@ try{
  assert.equal(lookup.data.filter(c=>c.name===name&&c.phone==='').length,1,'New customer must be searchable through real PostgREST after reload');
  const lookupResponse=page.waitForResponse(async res=>res.url().includes('/rest/v1/rpc/jc_find_customers_v2')&&res.request().postDataJSON()?.p_query===name);
  await panel.getByLabel('Rechercher un client',{exact:true}).fill(name);
- assert.ok((await lookupResponse).ok(),'UI customer search RPC failed');
- const clientOption=panel.getByLabel('Client',{exact:true}).locator('option').filter({hasText:name});
+ const response=await lookupResponse;assert.ok(response.ok(),'UI customer search RPC failed');
+ const rows=await response.json(),match=rows.find(c=>c.name===name&&c.phone==='');
+ assert.ok(match,'Search response must contain the exact new customer');
+ assert.equal(match.id,lookup.data.find(c=>c.name===name).id);
+ const select=panel.getByRole('combobox',{name:'Client',exact:true});
+ await select.waitFor();
+ const clientOption=select.locator('option[value="'+match.id+'"]');
  await clientOption.waitFor({state:'attached'});
- await panel.getByLabel('Client',{exact:true}).selectOption(await clientOption.getAttribute('value'));
+ assert.match(await clientOption.textContent(),/Sans téléphone/);
+ await select.selectOption(match.id);
+ assert.equal(await select.inputValue(),match.id);
  const offers=panel.getByLabel('Offre du catalogue (facultatif)',{exact:true});
  await offers.locator('option[value="netflix"]').waitFor({state:'attached'});
  await offers.selectOption('netflix');
@@ -93,4 +100,5 @@ try{
  const after=await owner.rpc('jc_dashboard');assert.ifError(after.error);assert.equal(after.data.receivedAllTime,before.data.receivedAllTime);
  assert.deepEqual(errors,[]);
  console.log('P0-C : création, activation, renouvellement, recherche, historique, persistance et responsive 320/390/768/1440 validés.');
-}finally{await browser.close()}
+}catch(e){console.error('P0-C UI diagnostic:',await pageDiagnostic(browser));throw e}finally{await browser.close()}
+async function pageDiagnostic(browser){const p=browser.contexts()[0]?.pages()[0];if(!p)return {};return p.evaluate(()=>({selects:[...document.querySelectorAll('[aria-label="Registre canonique V2"] select')].map(s=>({id:s.id,name:s.getAttribute('aria-label'),disabled:s.disabled,count:s.options.length})),alerts:[...document.querySelectorAll('[aria-label="Registre canonique V2"] [role="alert"]')].map(x=>x.textContent)})).catch(()=>({unavailable:true}))}
