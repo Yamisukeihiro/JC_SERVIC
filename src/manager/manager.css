@@ -157,3 +157,5 @@
  .manager-app .jc-v2-editor{padding:12px}
  .manager-app [aria-label="Registre canonique V2"] .jc-office-toolbar>button{width:100%;justify-content:center}
 }
+
+.manager-app button.jc-v2-danger{color:#b91c1c;border:1px solid #b91c1c;background:transparent;min-height:44px}.manager-app button.jc-v2-danger:hover{background:#fee2e2}.manager-app button.jc-v2-danger:focus-visible{outline:2px solid currentColor;outline-offset:2px}
