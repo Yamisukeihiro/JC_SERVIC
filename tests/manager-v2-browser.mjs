@@ -142,10 +142,11 @@ try{
  assert.match(await catalogCard.textContent(),/Archivés/);
  assert.equal(await catalogCard.getByRole('button',{name:'Supprimer l’abonnement',exact:true}).count(),0);
  await panel.getByLabel('Statut V2').selectOption('all');
- await card.waitFor();
+ const manualCard=card.filter({hasText:'Service P0C CI'});
+ await manualCard.waitFor();
  page.once('dialog',d=>d.accept());
- await card.getByRole('button',{name:'Supprimer l’abonnement',exact:true}).click();
- await card.waitFor({state:'hidden'});
+ await manualCard.getByRole('button',{name:'Supprimer l’abonnement',exact:true}).click();
+ await manualCard.waitFor({state:'hidden'});
  await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:'Clients',exact:true}).click();
  const clientCard=page.locator('.manager-list article').filter({hasText:name});
  await clientCard.waitFor();
