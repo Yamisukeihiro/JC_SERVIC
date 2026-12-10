@@ -38,6 +38,17 @@ try {
   const before=await owner.rpc('jc_dashboard');assert.ifError(before.error);
   const page=await browser.newPage({viewport:{width,height:900},serviceWorkers:'block'});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  // Simulated browser notifications only. Never dispatch an OS or customer notification.
+  await page.addInitScript(()=>{
+   window.__jcNotice={permission:'default',answer:'denied',calls:[],requests:0};
+   class TestNotification {
+    static get permission(){return window.__jcNotice.permission}
+    static async requestPermission(){window.__jcNotice.requests++;return window.__jcNotice.permission=window.__jcNotice.answer}
+    constructor(title,options){window.__jcNotice.calls.push({title,body:options.body,tag:options.tag})}
+   }
+   Object.defineProperty(window,'Notification',{configurable:true,value:TestNotification});
+  });
+
   await page.route('**/*',async route=>{const u=new URL(route.request().url());if(u.origin===origin||u.protocol==='data:')return route.continue();if(u.origin!==apiOrigin)return route.abort();return route.fulfill({response:await route.fetch({url:settings.API_URL+u.pathname+u.search,maxRedirects:0})})});
   await page.goto(origin+'/manager/');
   await page.getByLabel('Adresse e-mail').fill(email);await page.getByLabel('Mot de passe').fill(password);await page.getByRole('button',{name:'Se connecter',exact:true}).click();
@@ -123,6 +134,25 @@ try {
   await dashboard.getByRole('heading',{name:'Rappels à traiter'}).waitFor();
   const activeCard=dashboard.locator('article.manager-card').filter({hasText:'À renouveler sous 7 jours'});
   assert.equal(await activeCard.locator('strong').textContent(),stats.data.counts.due_soon.toLocaleString('fr-FR'));
+
+  assert.equal(await page.evaluate(()=>window.__jcNotice.calls.length),0);
+  await dashboard.getByRole('button',{name:'Activer les alertes de cet appareil'}).click();
+  await dashboard.getByText('Autorisation non accordée. Les rappels calendrier restent disponibles.',{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>window.__jcNotice.calls.length),0);
+  await page.evaluate(()=>{window.__jcNotice.answer='granted';localStorage.setItem('jc-v2-reminder-last','2000-01-01')});
+  await dashboard.getByRole('button',{name:'Activer les alertes de cet appareil'}).click();
+  await page.waitForFunction(()=>window.__jcNotice.calls.length===1&&localStorage.getItem('jc-v2-reminder-last')!=='2000-01-01');
+  const notification=await page.evaluate(()=>window.__jcNotice.calls[0]);
+  assert.deepEqual(notification,{title:'JC Manager — échéances à traiter',body:'Consultez votre tableau de bord sécurisé.',tag:'jc-v2-reminders'});
+  assert.ok(!JSON.stringify(notification).includes(name));
+  const update=page.waitForResponse(r=>r.url().includes('/rest/v1/rpc/jc_dashboard_v2')&&r.ok());
+  await dashboard.getByRole('button',{name:'Actualiser les indicateurs'}).click();
+  await update;
+  await dashboard.getByRole('heading',{name:'Rappels à traiter'}).waitFor();
+  assert.equal(await page.evaluate(()=>window.__jcNotice.calls.length),1,'Duplicate daily alert');
+  await dashboard.getByRole('button',{name:'Désactiver les alertes de cet appareil'}).click();
+  assert.equal(await page.evaluate(()=>localStorage.getItem('jc-v2-device-reminders')),null);
+  console.log('P2 simulated permission, privacy, daily deduplication and opt-out verified at '+width+'px');
   await dashboard.getByRole('button',{name:'Traiter les échéances'}).click();
   await register.getByRole('combobox',{name:'Statut V2',exact:true}).waitFor();
   assert.equal(await page.getByRole('region',{name:'Registre canonique V2',exact:true}).count(),1,'Canonical register must not be duplicated after navigation');
