@@ -65,7 +65,7 @@ try{
  await detail.getByRole('heading',{name:'Historique des périodes (2)',exact:true}).waitFor();
  await detail.getByText('Téléphone : Non renseigné',{exact:true}).waitFor();
  await detail.getByText('Renouvellement',{exact:true}).waitFor();
- for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:900});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal overflow at '+width)}
+ for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:900});const overflow=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll('.manager-content *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.right>innerWidth+1}).slice(0,12).map(e=>({tag:e.tagName,cls:typeof e.className==='string'?e.className:'',right:Math.round(e.getBoundingClientRect().right)}))}));assert.ok(overflow.scroll<=width+1,'Horizontal overflow '+JSON.stringify(overflow))}
  await page.reload();
  await panel.getByLabel('Rechercher dans V2').fill(name);await card.waitFor();
  await card.getByRole('button',{name:'Consulter la fiche',exact:true}).click();
