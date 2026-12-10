@@ -72,11 +72,11 @@ begin
  -- Detect identical candidate periods and stop rather than create a likely duplicate.
  if exists(select 1 from jc_private.subscriptions_v2 sub join jc_private.subscription_periods_v2 per on per.subscription_id=sub.id where sub.customer_id=c and lower(sub.historical_label)=lower(label) and per.starts_on=start_date and per.ends_on=end_date
  and (p_source='manual_register' or sub.source<>'store' or per.order_item_id=(x->>'order_item_id')::uuid and per.unit_number=(x->>'unit_number')::integer)) then raise exception 'Possible duplicate; reconcile manually';end if;
- insert into jc_private.subscriptions_v2(customer_id,historical_label,source,state)
- values(c,label,case when p_source='store_subscription' then 'store' else 'migration' end,case when archived then 'archived' else 'open' end) returning id into s;
+ insert into jc_private.subscriptions_v2(customer_id,historical_label,source,state,assigned_email,note)
+ values(c,label,case when p_source='store_subscription' then 'store' else 'migration' end,case when archived then 'archived' else 'open' end,coalesce(x->>'assigned_email',''),coalesce(x->>'note','')) returning id into s;
  insert into jc_private.subscription_periods_v2(subscription_id,order_item_id,unit_number,starts_on,ends_on,activation_state,activated_at,activated_by,agreed_price_xof)
  values(s,(x->>'order_item_id')::uuid,(x->>'unit_number')::integer,start_date,end_date,case when activated then 'activated' else 'pending' end,
- case when activated then coalesce((x->>'created_at')::timestamptz,now()) end,case when activated then actor end,(x->>'unit_price')::integer) returning id into p;
+ case when activated then now() end,case when activated then actor end,(x->>'unit_price')::integer) returning id into p;
  insert into jc_private.subscription_events_v2(subscription_id,period_id,kind,actor_id) values(s,p,'imported',actor);
  insert into jc_private.subscription_import_ledger_v2(source,legacy_id,period_id,subscription_id,source_hash) values(p_source,p_legacy,p,s,hash);
  return s;
