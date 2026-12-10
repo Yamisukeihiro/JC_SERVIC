@@ -21,6 +21,13 @@ begin
  if public.jc_create_manager_offer_v2(req,'CI nouvelle offre','other',forms)<>v_id then raise exception 'Retry failed';end if;
  if (select count(*) from public.jc_prices where product_id=v_id)<>2 then raise exception 'Formula mismatch';end if;
  if (select availability from public.jc_products where jc_products.id=v_id)<>'unknown' then raise exception 'Internal offer public';end if;
+ if jsonb_array_length(public.jc_public_manager_offers_v2())<>0 then raise exception 'Draft public';end if;
+ begin perform public.jc_save_manager_offer_content_v2(v_id,'Description de test','image/png','iVBORw0KGgo=',true,false);raise exception 'Missing confirmation accepted';exception when raise_exception then if sqlerrm<>'Explicit confirmation required' then raise;end if;end;
+ perform public.jc_save_manager_offer_content_v2(v_id,'Description de test','image/png','iVBORw0KGgo=',true,true);
+ x:=public.jc_public_manager_offers_v2();
+ if jsonb_array_length(x)<>1 or x->0->>'id'<>v_id or (x->0->'formulas'->1->>'price')::int<>4000 or x->0->>'logo'<>'iVBORw0KGgo=' then raise exception 'Publication mismatch';end if;
+ perform public.jc_save_manager_offer_content_v2(v_id,'Description de test','image/png','iVBORw0KGgo=',false,false);
+ if jsonb_array_length(public.jc_public_manager_offers_v2())<>0 then raise exception 'Withdrawn offer public';end if;
  x:=public.jc_catalogue_candidate_preview();
  if jsonb_array_length(x->'products')<>26 or jsonb_array_length(x->'prices')<>66 then raise exception 'Store coverage changed';end if;
  c:=public.jc_create_customer_v2(gen_random_uuid(),'Catalogue CI',null);
