@@ -30,6 +30,8 @@ begin
  if x->'rows'->0->>'period_id'<>p::text or x->'rows'->0->>'latest_period_id'<>r::text then raise exception 'Current and renewal period mismatch';end if;
  if (public.jc_list_subscriptions_v2('other','all',0)->>'count')::int<>0 then raise exception 'Search mismatch';end if;
  if jsonb_array_length(public.jc_list_subscriptions_v2('','all',30)->'rows')<>0 then raise exception 'Pagination mismatch';end if;
+ if (public.jc_list_subscriptions_v2('','all',0,c)->>'count')::int<>1 then raise exception 'Exact customer filter missing';end if;
+ if (public.jc_list_subscriptions_v2('','all',0,gen_random_uuid())->>'count')::int<>0 then raise exception 'Exact customer filter leaking';end if;
  x:=public.jc_subscription_detail_v2(s,0);
  if (x->>'count')::integer<>2 or jsonb_array_length(x->'periods')<>2 or jsonb_array_length(x->'events')<>3 then raise exception 'Detail history mismatch';end if;
  if x->'customer'->>'id'<>c::text or x->'periods'->0->>'previous_period_id'<>p::text then raise exception 'Detail relation mismatch';end if;
