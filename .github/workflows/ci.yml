@@ -96,12 +96,31 @@ jobs:
           for f in supabase/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -f "$f"; done
       - name: Tester les rôles, les prix et les commandes
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/manager.sql
+      - uses: supabase/setup-cli@afb1b15109756ea5cf9d8985a359d9095235ca2b
+        with:
+          version: 2.75.3
+      - name: Générer une migration P0-B versionnée via la CLI
+        run: |
+          supabase migration new manager_v2_p0b
+          file=$(find supabase/migrations -maxdepth 1 -name '*_manager_v2_p0b.sql')
+          test "$(printf '%s\n' "$file" | wc -l)" -eq 1
+          test -f "$file"
+          cat docs/sql/manager-v2-p0b-schema.candidate.sql docs/sql/manager-v2-p0b-operations.candidate.sql docs/sql/manager-v2-p0b-closure.candidate.sql > "$file"
+          echo "V2_MIGRATION=$file" >> "$GITHUB_ENV"
+          echo "Migration candidate: $file"
       - name: Recette SQL du modèle candidat Manager V2 (base jetable)
         run: |
-          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0b-schema.candidate.sql
+          psql -v ON_ERROR_STOP=1 -f "$V2_MIGRATION"
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0b-security.test.sql
-          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0b-operations.candidate.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0b-operations.test.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0b-closure.test.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/manager.sql
+          bash docs/sql/manager-v2-p0b-concurrency.test.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manager-v2-p0b-versioned-migration
+          path: ${{ env.V2_MIGRATION }}
+          if-no-files-found: error
   manager-auth:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
