@@ -128,6 +128,20 @@ try{
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'Section overflow '+label+' at '+width);
   }
  }
+ await page.setViewportSize({width:390,height:844});
+ await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:'Catalogue',exact:true}).click();
+ await page.getByRole('button',{name:'Ajouter une offre',exact:true}).click();
+ const additions=page.getByRole('region',{name:'Ajout au catalogue de gestion'});
+ const newOffer='Offre CI '+randomUUID().slice(0,8);
+ await additions.getByLabel('Nom de l’offre').fill(newOffer);
+ await additions.getByLabel('Tarif 1 mois',{exact:true}).fill('1500');
+ await additions.getByLabel('Tarif 3 mois',{exact:true}).fill('4000');
+ await additions.getByRole('button',{name:'Enregistrer l’offre'}).click();
+ await additions.getByText(newOffer,{exact:true}).waitFor();
+ await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:'Abonnements',exact:true}).click();
+ await panel.getByRole('button',{name:'Nouvel abonnement',exact:true}).click();
+ await panel.getByLabel('Offre du catalogue (facultatif)',{exact:true}).locator('option').filter({hasText:newOffer}).waitFor({state:'attached'});
+ console.log('Catalogue: internal offer creation and subscription selection passed.');
  console.log('P3: section separation and focused editor at 320/390/768/1440px');
  assert.deepEqual(errors,[]);
  console.log('P0-C : création, activation, renouvellement, recherche, historique, persistance et responsive 320/390/768/1440 validés.');
