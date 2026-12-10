@@ -1,0 +1,32 @@
+\set ON_ERROR_STOP on
+begin;
+insert into jc_private.staff(user_id,role) values('00000000-0000-0000-0000-000000000001','owner'),('00000000-0000-0000-0000-000000000002','operator');
+insert into jc_private.manager_access(singleton,mode,owner_id) values(true,'team',null);
+set role anon;
+do $$begin
+ begin perform public.jc_list_subscriptions_v2('','all',0);raise exception 'Anonymous listing allowed';exception when insufficient_privilege then null;end;
+end$$;
+reset role;
+set role authenticated;
+select set_config('request.jwt.claims','{"aal":"aal1"}',true);
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+do $$begin
+ begin perform public.jc_list_subscriptions_v2('','all',0);raise exception 'Operator listing allowed';exception when insufficient_privilege then null;end;
+end$$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+do $$declare c uuid; s uuid:=gen_random_uuid(); p uuid:=gen_random_uuid(); r uuid:=gen_random_uuid(); d date:=(now() at time zone 'UTC')::date; x jsonb;
+begin
+ c:=public.jc_create_customer('Client CI V2','+22670000000');
+ perform public.jc_create_manual_v2(s,p,c,'Netflix CI',d-20,d+3);
+ x:=public.jc_list_subscriptions_v2('netflix','pending_activation',0);
+ if (x->>'count')::int<>1 or x->'rows'->0->>'status'<>'pending_activation' then raise exception 'Pending filter';end if;
+ perform public.jc_activate_period_v2(p);
+ x:=public.jc_list_subscriptions_v2('70000000','active',0);
+ if (x->>'count')::int<>1 or x->'rows'->0->>'status'<>'due_soon' then raise exception 'Active includes due soon';end if;
+ perform public.jc_renew_manual_v2(s,p,r,d+3,d+33);
+ x:=public.jc_list_subscriptions_v2('Client CI','due_soon',0);
+ if x->'rows'->0->>'period_id'<>p::text or x->'rows'->0->>'latest_period_id'<>r::text then raise exception 'Current and renewal period mismatch';end if;
+ if (public.jc_list_subscriptions_v2('other','all',0)->>'count')::int<>0 then raise exception 'Search mismatch';end if;
+ if jsonb_array_length(public.jc_list_subscriptions_v2('','all',30)->'rows')<>0 then raise exception 'Pagination mismatch';end if;
+end$$;
+rollback;
