@@ -54,6 +54,8 @@ try {
   await page.getByLabel('Adresse e-mail').fill(email);await page.getByLabel('Mot de passe').fill(password);await page.getByRole('button',{name:'Se connecter',exact:true}).click();
   await page.getByRole('heading',{name:"Vue d'ensemble",exact:true}).waitFor();
   await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:'Abonnements',exact:true}).click();
+  const sections=page.getByRole('navigation',{name:'Sections des abonnements'});
+  await sections.getByRole('button',{name:'Reprise des données',exact:true}).click();
   const migration=page.getByRole('region',{name:'Rapprochement des anciens abonnements'});
   await migration.getByLabel('Choisir une sauvegarde locale JSON').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
   await migration.getByText('2 période(s) · 2 à vérifier',{exact:true}).waitFor();
@@ -73,6 +75,7 @@ try {
   const sid=result.data.rows[0].id;
   const detail=await owner.rpc('jc_subscription_detail_v2',{p_subscription:sid,p_offset:0});assert.ifError(detail.error);assert.equal(detail.data.count,2);
   assert.equal(detail.data.periods[0].previous_period_id,detail.data.periods[1].id);
+  await sections.getByRole('button',{name:'Registre V2',exact:true}).click();
   const register=page.getByRole('region',{name:'Registre canonique V2'});
   await register.getByRole('button',{name:'Actualiser',exact:true}).click();
   await register.getByLabel('Rechercher dans V2').fill(name);
@@ -129,6 +132,10 @@ try {
   console.log('P1 receipt, correction and calendar reminder verified at '+width+'px');
   await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:"Vue d'ensemble",exact:true}).click();
   const dashboard=page.getByRole('region',{name:'Tableau de bord des abonnements V2'});
+  assert.equal(await page.locator('#jc-legacy-overview').isVisible(),false);
+  await page.getByRole('button',{name:'Afficher les indicateurs historiques Store et Manager'}).click();
+  assert.equal(await page.locator('#jc-legacy-overview').isVisible(),true);
+  await page.getByRole('button',{name:'Masquer les indicateurs historiques'}).click();
   await dashboard.getByRole('heading',{name:'Pilotage des abonnements V2'}).waitFor();
   const stats=await owner.rpc('jc_dashboard_v2');assert.ifError(stats.error);assert.ok(stats.data.counts.due_soon>=1);
   await dashboard.getByRole('heading',{name:'Rappels à traiter'}).waitFor();
