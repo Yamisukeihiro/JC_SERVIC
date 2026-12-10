@@ -1,0 +1,5 @@
+# Recette de livraison consolidée JC Services V3
+Base production : 90ec05179d77faf9de7328879ae866d5dbab3749. Quatre branches sources : PR 22, 23, 24 et 25.
+Intégration explicite des quatre parcours : archivage, contrôle du paiement, création/publication d'offres et logos, paiement direct depuis le panier.
+Les trois migrations candidates sont générées sur le runner avant démarrage de Supabase et appliquées sur une base PostgreSQL jetable. Ne pas fusionner avant réussite des cinq contrôles. Après validation, versionner les migrations avec les identifiants effectivement enregistrés par Supabase et supprimer leur génération temporaire. Contrôler les empreintes du catalogue historique, les données métier, le paiement public et les permissions avant/après. Ne jamais faire de paiement réel pour la recette. L'ancien déploiement reste un retour interface, non une restauration de la base.
+Limites : catalogue historique statique non encore éditable publiquement depuis Manager ; pas de sauvegarde complète vérifiée ; notifications tableau de bord ouvert.
