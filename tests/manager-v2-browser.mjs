@@ -70,6 +70,21 @@ try{
  await panel.getByLabel('Rechercher dans V2').fill(name);await card.waitFor();
  await card.getByRole('button',{name:'Consulter la fiche',exact:true}).click();
  await detail.getByRole('heading',{name:'Historique des périodes (2)',exact:true}).waitFor();
+
+ await detail.getByRole('button',{name:'Fermer la fiche'}).click();
+ await panel.getByLabel('Rechercher un client',{exact:true}).fill(name);
+ const clientOption=panel.getByLabel('Client',{exact:true}).locator('option').filter({hasText:name});
+ await clientOption.waitFor({state:'attached'});
+ await panel.getByLabel('Client',{exact:true}).selectOption(await clientOption.getAttribute('value'));
+ const offers=panel.getByLabel('Offre du catalogue (facultatif)',{exact:true});
+ await offers.locator('option[value="netflix"]').waitFor({state:'attached'});
+ await offers.selectOption('netflix');
+ await panel.getByLabel('Formule',{exact:true}).selectOption('1 mois');
+ await panel.getByRole('button',{name:'Enregistrer sans paiement',exact:true}).click();
+ const catalogCard=panel.locator('article.jc-subscription-card').filter({hasText:name}).filter({hasText:'Netflix'});
+ await catalogCard.waitFor();
+ assert.match(await catalogCard.textContent(),/Tarif de référence/);
+ assert.match(await catalogCard.textContent(),/Règlement : non déterminé/);
  const after=await owner.rpc('jc_dashboard');assert.ifError(after.error);assert.equal(after.data.receivedAllTime,before.data.receivedAllTime);
  assert.deepEqual(errors,[]);
  console.log('P0-C : création, activation, renouvellement, recherche, historique, persistance et responsive 320/390/768/1440 validés.');
