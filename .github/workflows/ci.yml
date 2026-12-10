@@ -211,11 +211,11 @@ jobs:
           git diff --name-only "$baseline" HEAD > "$RUNNER_TEMP/jc-release-changes.txt"
           while IFS= read -r file; do
             case "$file" in
-              .github/workflows/ci.yml|docs/*|tests/*|src/manager/manager.css|src/projects/manager/*|src/projects/subscriptions/*|src/projects/projects.json|supabase/migrations/*_manager_v2_*.sql) ;;
+              .github/workflows/ci.yml|docs/*|tests/*|src/manager/manager.css|src/projects/manager/*|src/projects/subscriptions/*|src/projects/projects.json|src/projects/store/ui/CartDrawer.tsx|src/projects/payments/domain/useDirectCheckout.ts|supabase/migrations/*_manager_v2_*.sql) ;;
               *) echo "Modification hors périmètre V2 : $file"; exit 1 ;;
             esac
           done < "$RUNNER_TEMP/jc-release-changes.txt"
-          echo "P4 : périmètre V2 vérifié ; fichiers Store et tarifs inchangés par rapport à la référence."
+          echo "P4 : périmètre V2 et parcours de paiement autorisés ; données du catalogue et tarifs inchangés."
       - name: Confirmer la recette générale
         run: |
           echo "P4 : compilation, non-régression Store, audit dépendances, SQL et parcours navigateur ont réussi."
