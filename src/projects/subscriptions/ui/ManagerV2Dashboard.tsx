@@ -23,7 +23,7 @@ export function ManagerV2Dashboard({client,onFilter,onFinance,financeOnly=false}
  try{localStorage.setItem('jc-v2-device-reminders','enabled')}catch{}setNotifications(true);setNotificationMessage('Alertes activées lorsque le tableau de bord est ouvert.')}catch{setNotificationMessage('Notifications indisponibles. Utilisez les rappels calendrier.')}};
  useEffect(()=>{if(financeOnly)return;const tick=()=>{if(document.visibilityState==='visible')refresh(v=>v+1)};const interval=window.setInterval(tick,60000);window.addEventListener('focus',tick);return()=>{window.clearInterval(interval);window.removeEventListener('focus',tick)}},[financeOnly]);
  useEffect(()=>{if(financeOnly||!notifications||!data||!('Notification' in window)||Notification.permission!=='granted'||!(data.counts.due_soon+data.counts.expired))return;
- const stamp=data.today;let last=notified.current;try{last=localStorage.getItem('jc-v2-reminder-last')||last}catch{}if(last===stamp)return;
+ const stamp=data.today;let last='';try{last=localStorage.getItem('jc-v2-reminder-last')||''}catch{}if(notified.current===stamp||last===stamp)return;
  notified.current=stamp;
  void(async()=>{try{const title='JC Manager — échéances à traiter',options={body:'Consultez votre tableau de bord sécurisé.',tag:'jc-v2-reminders'};
  const reg='serviceWorker' in navigator?await navigator.serviceWorker.getRegistration():undefined;
