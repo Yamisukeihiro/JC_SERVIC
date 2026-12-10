@@ -72,6 +72,23 @@ try {
   await register.getByRole('heading',{name:'Historique des périodes (3)',exact:true}).waitFor();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal overflow at '+width);
   const after=await owner.rpc('jc_dashboard');assert.ifError(after.error);assert.equal(after.data.receivedAllTime,before.data.receivedAllTime);
+
+  await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:"Vue d'ensemble",exact:true}).click();
+  const dashboard=page.getByRole('region',{name:'Tableau de bord des abonnements V2'});
+  await dashboard.getByRole('heading',{name:'Pilotage des abonnements V2'}).waitFor();
+  const stats=await owner.rpc('jc_dashboard_v2');assert.ifError(stats.error);assert.ok(stats.data.counts.due_soon>=1);
+  await dashboard.getByRole('heading',{name:'Rappels à traiter'}).waitFor();
+  const activeCard=dashboard.locator('article.manager-card').filter({hasText:'À renouveler sous 7 jours'});
+  assert.equal(await activeCard.locator('strong').textContent(),stats.data.counts.due_soon.toLocaleString('fr-FR'));
+  await dashboard.getByRole('button',{name:'Traiter les échéances'}).click();
+  assert.equal(await register.getByRole('combobox',{name:'Statut V2'}).inputValue(),'due_soon');
+  await register.locator('article.jc-subscription-card').filter({hasText:name}).waitFor();
+  await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:"Vue d'ensemble",exact:true}).click();
+  await dashboard.getByRole('button',{name:'Ouvrir la finance'}).click();
+  const reconciliation=page.getByRole('region',{name:'Rapprochement financier V2'});
+  await reconciliation.getByRole('heading',{name:'Suivi financier — sources distinctes'}).waitFor();
+  assert.match(await reconciliation.textContent(),/absence d’affectation ne prouve pas un impayé/);
+  console.log('P1 dashboard, reminder filters and financial reconciliation validated at '+width+'px');
   assert.deepEqual(errors,[]);
   console.log('P0-D local import and renewal validated at '+width+'px');
   await page.close();
