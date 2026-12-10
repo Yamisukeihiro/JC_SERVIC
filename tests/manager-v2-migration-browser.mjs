@@ -95,6 +95,26 @@ try {
   await finance.getByRole('button',{name:'Confirmer la correction V2'}).click();
   await finance.getByText('Neutralisée : Erreur de saisie CI',{exact:true}).waitFor();
   assert.match(await finance.textContent(),/Montant vérifié affecté :\s*0 FCFA/);
+
+  await finance.getByLabel('Montant reçu V2 (FCFA)').fill('3000');
+  await finance.getByLabel('Référence du règlement V2').fill('CI-REF-'+randomUUID());
+  await finance.getByLabel('Montant à affecter (FCFA)').fill('3000');
+  await finance.getByRole('checkbox',{name:'Je confirme le règlement réellement reçu et son affectation.'}).check();
+  await finance.getByRole('button',{name:'Enregistrer l’affectation V2'}).click();
+  const activeReceipt=finance.locator('article').filter({hasText:'CI-REF-'});
+  await activeReceipt.getByRole('button',{name:'Annuler cette affectation'}).click();
+  await finance.getByLabel('Motif d’annulation de l’affectation').fill('Affectation incorrecte CI');
+  await finance.getByRole('button',{name:'Confirmer l’annulation'}).click();
+  await activeReceipt.getByText('Affectation annulée : Affectation incorrecte CI',{exact:true}).waitFor();
+  await activeReceipt.getByRole('button',{name:'Constater un remboursement'}).click();
+  await finance.getByLabel('Montant remboursé (FCFA)').fill('1000');
+  await finance.getByLabel('Référence du remboursement').fill('CI-OUT-'+randomUUID());
+  await finance.getByLabel('Motif du remboursement').fill('Remboursement constaté CI');
+  await finance.getByRole('checkbox',{name:'Je confirme que le remboursement a déjà été effectué.'}).check();
+  await finance.getByRole('button',{name:'Enregistrer le remboursement'}).click();
+  await activeReceipt.getByText(/Remboursé sur le reçu/).waitFor();
+  assert.match(await activeReceipt.textContent(),/1\s?000 FCFA/);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Financial UI overflow at '+width);
   console.log('P1 receipt, correction and calendar reminder verified at '+width+'px');
   await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:"Vue d'ensemble",exact:true}).click();
   const dashboard=page.getByRole('region',{name:'Tableau de bord des abonnements V2'});
