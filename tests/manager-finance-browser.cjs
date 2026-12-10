@@ -23,6 +23,15 @@ module.exports=async function checkFinanceBrowser({email,password,localOrigin,re
   const sub=page.locator('.jc-subscription-card').filter({hasText:'2027-03-07'}).first();
   await sub.waitFor();assert.match(await sub.textContent(),/2026-12-07/);assert.match(await sub.textContent(),/Téléphone : \+226/);
   await page.getByLabel('Rechercher par',{exact:true}).selectOption('product');await page.getByLabel('Rechercher un abonnement').fill('Netflix');await page.getByRole('button',{name:'Rechercher',exact:true}).click();await sub.waitFor();
+  const register=page.locator('.jc-register');await register.getByText('Chargement du registre…').waitFor({state:'hidden'});
+  await register.getByLabel('Nom',{exact:true}).fill('Client registre CI');await register.getByLabel('Prénom',{exact:true}).fill('Mobile');
+  await register.getByLabel('Téléphone (facultatif)',{exact:true}).fill('+22670000021');await register.getByLabel('Adresse e-mail confiée au client (facultative)',{exact:true}).fill('registre@example.invalid');
+  await register.getByLabel('Abonnement concerné',{exact:true}).fill('Service registre CI');await register.getByLabel('Date d’abonnement',{exact:true}).fill('2026-01-31');await register.getByLabel('Durée en mois',{exact:true}).fill('3');
+  await register.getByText('2026-04-30',{exact:true}).waitFor();await register.getByRole('button',{name:'Enregistrer l’abonnement',exact:true}).click();
+  const registered=register.locator('article').filter({hasText:'Service registre CI'});await registered.waitFor();assert.match(await registered.textContent(),/registre@example.invalid/);
+  await page.reload();await registered.waitFor();await page.setViewportSize({width:1440,height:900});await registered.waitFor();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.setViewportSize({width:390,height:844});
+  const manifest=await page.request.get(uiOrigin+'/manager/manifest.webmanifest');assert.equal(manifest.status(),200);assert.equal((await manifest.json()).start_url,'/manager/');
+  page.once('dialog',d=>d.accept());await registered.getByRole('button',{name:'Archiver',exact:true}).click();await register.getByText('Abonnement archivé.',{exact:true}).waitFor();await register.getByLabel('Statut du registre').selectOption('archived');await registered.waitFor();
   await sub.getByRole('button',{name:'Voir la commande et le règlement'}).click();await page.getByRole('heading',{name:'Détail de commande',exact:true}).waitFor();await page.getByRole('button',{name:'Fermer la fiche'}).click();
   await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:"Vue d'ensemble",exact:true}).click();
 
