@@ -15,7 +15,7 @@ do $operator$begin
 end $operator$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
 do $local_test$
-declare c uuid; other uuid; lc uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); s uuid; d date:=(now() at time zone 'UTC')::date; x jsonb;
+declare c uuid; other uuid; lc uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); s uuid; renewed uuid:=gen_random_uuid(); last_period uuid; d date:=(now() at time zone 'UTC')::date; x jsonb;
 begin
  c:=public.jc_create_customer_v2(gen_random_uuid(),'Local CI',null);
  other:=public.jc_create_customer_v2(gen_random_uuid(),'Autre CI',null);
@@ -28,6 +28,13 @@ begin
  if public.jc_import_local_period_v2(b,lc,a,c,'Service local',d,d+30,false)<>s then raise exception 'History split';end if;
  x:=public.jc_subscription_detail_v2(s,0);
  if (x->>'count')::int<>2 or x->'periods'->0->>'previous_period_id'<>x->'periods'->1->>'id' or x->'periods'->0->>'activation_state'<>'pending' then raise exception 'Wrong imported history';end if;
+ last_period:=(x->'periods'->0->>'id')::uuid;
+ begin perform public.jc_renew_manual_v2(s,last_period,renewed,d+30,d+60);raise exception 'Unconfirmed current period renewed';exception when raise_exception then if sqlerrm<>'Invalid renewal' then raise;end if;end;
+ perform public.jc_activate_period_v2(last_period);
+ if public.jc_renew_manual_v2(s,last_period,renewed,d+30,d+60)<>renewed then raise exception 'Imported renewal failed';end if;
+ if public.jc_renew_manual_v2(s,last_period,renewed,d+30,d+60)<>renewed then raise exception 'Renewal retry failed';end if;
+ x:=public.jc_subscription_detail_v2(s,0);
+ if (x->>'count')::int<>3 or x->'periods'->0->>'activation_state'<>'pending' then raise exception 'Renewal history lost';end if;
 end $local_test$;
 reset role;
 do $integrity$begin
