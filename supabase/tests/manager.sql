@@ -1,6 +1,5 @@
 \set ON_ERROR_STOP on
 begin;
-\ir ../proposals/subscription_register.sql
 insert into jc_private.staff(user_id,role) values('00000000-0000-0000-0000-000000000001','owner'),('00000000-0000-0000-0000-000000000002','operator');
 -- Explicitly enable team mode for the legacy role regression suite, in this rolled-back fixture only.
 insert into jc_private.manager_access(singleton,mode,owner_id) values(true,'team',null);
