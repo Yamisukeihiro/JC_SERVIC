@@ -15,13 +15,14 @@ begin
  coalesce(current_p.starts_on,next_p.starts_on,last_p.starts_on) as starts_on,
  coalesce(current_p.ends_on,next_p.ends_on,last_p.ends_on) as ends_on,
  coalesce(current_p.activation_state,next_p.activation_state,last_p.activation_state) as activation_state,
- latest.id as latest_period_id,latest.ends_on as latest_ends_on,latest.activation_state as latest_activation_state, lp.product_id as product_id,lp.label as formula_label,lp.price_xof as catalogue_price
+ latest.id as latest_period_id,latest.ends_on as latest_ends_on,latest.activation_state as latest_activation_state, lp.product_id as product_id,lp.label as formula_label,lp.price_xof as latest_catalogue_price, displayed_plan.label as displayed_formula_label, displayed_plan.price_xof as catalogue_price
  from jc_private.subscriptions_v2 s join public.jc_customers c on c.id=s.customer_id
  left join lateral(select p.* from jc_private.subscription_periods_v2 p where p.subscription_id=s.id and p.activation_state<>'cancelled' and p.starts_on<=d and p.ends_on>d order by p.starts_on desc,p.id limit 1) current_p on true
  left join lateral(select p.* from jc_private.subscription_periods_v2 p where p.subscription_id=s.id and p.activation_state<>'cancelled' and p.starts_on>d order by p.starts_on,p.id limit 1) next_p on true
  left join lateral(select p.* from jc_private.subscription_periods_v2 p where p.subscription_id=s.id and p.activation_state<>'cancelled' and p.ends_on<=d order by p.ends_on desc,p.id limit 1) last_p on true
  left join lateral(select p.* from jc_private.subscription_periods_v2 p where p.subscription_id=s.id order by p.ends_on desc,p.id limit 1) latest on true
  left join jc_private.plans_v2 lp on lp.id=latest.plan_id
+ left join jc_private.plans_v2 displayed_plan on displayed_plan.id=coalesce(current_p.plan_id,next_p.plan_id,last_p.plan_id)
  where (p_customer is null or c.id=p_customer) and (strpos(lower(c.name||' '||c.phone||' '||s.historical_label),lower(trim(p_query)))>0 or trim(p_query)='')
  ), filtered as (select * from base where p_status='all' or status=p_status or (p_status='active' and status='due_soon')),
  page as (select * from filtered order by ends_on nulls last,id limit 30 offset p_offset)
@@ -48,7 +49,7 @@ begin
  'label',s.historical_label,'source',s.source,'state',s.state,'note',s.note,'assigned_email',s.assigned_email,
  'count',(select count(*) from jc_private.subscription_periods_v2 p where p.subscription_id=s.id),
  'periods',coalesce((select jsonb_agg(to_jsonb(q) order by q.starts_on desc,q.id) from (
- select p.id,p.starts_on,p.ends_on,p.activation_state,p.activated_at,p.previous_period_id,p.agreed_price_xof from jc_private.subscription_periods_v2 p where p.subscription_id=s.id order by p.starts_on desc,p.id limit 20 offset p_offset) q),'[]'::jsonb),
+ select p.id,p.starts_on,p.ends_on,p.activation_state,p.activated_at,p.previous_period_id,p.agreed_price_xof,z.label as formula_label,z.price_xof as catalogue_price,z.version as formula_version from jc_private.subscription_periods_v2 p left join jc_private.plans_v2 z on z.id=p.plan_id where p.subscription_id=s.id order by p.starts_on desc,p.id limit 20 offset p_offset) q),'[]'::jsonb),
  'events',coalesce((select jsonb_agg(to_jsonb(e) order by e.occurred_at desc,e.id) from (
  select id,kind,period_id,occurred_at from jc_private.subscription_events_v2 where subscription_id=s.id order by occurred_at desc,id limit 20) e),'[]'::jsonb),
  'customer_subscription_count',(select count(*) from jc_private.subscriptions_v2 x where x.customer_id=c.id))
