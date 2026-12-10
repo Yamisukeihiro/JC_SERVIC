@@ -24,9 +24,9 @@ export function HeroSection() {
           <div className="edition-cover-copy">
             <p className="edition-eyebrow"><span aria-hidden="true" />La boutique numérique</p>
             <h1 id="cover-title">Vos plateformes,<br /><em>votre univers.</em></h1>
-            <p className="edition-intro">Pour vos soirées cinéma, vos playlists et vos projets créatifs. Choisissez votre formule et préparez votre demande en FCFA.</p>
+            <p className="edition-intro">Abonnements numériques et accessoires : cinéma, musique, intelligence artificielle et création. Comparez les formules en FCFA, puis commandez avec JC Services.</p>
             <div className="edition-actions">
-              <a href="#catalogue" className="edition-primary">Explorer le catalogue <ArrowRight size={18} /></a>
+              <a href="#catalogue" className="edition-primary">Trouver mon abonnement <ArrowRight size={18} /></a>
               <a href="#journal" className="edition-text-link">Lire le journal <ArrowUpRight size={16} /></a>
             </div>
           </div>

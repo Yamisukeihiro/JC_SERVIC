@@ -47,7 +47,7 @@ export interface CartItem {
   unitPrice: number;
 }
 
-export type PaymentMethodId = 'wave' | 'orange' | 'moov' | 'mtn' | 'card' | 'cash' | 'bank' | 'other';
+export type PaymentMethodId = 'wave' | 'orange' | 'moov' | 'mtn';
 
 export interface PaymentMethod {
   id: PaymentMethodId;

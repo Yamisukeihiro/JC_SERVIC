@@ -142,7 +142,7 @@ export const ContactSection: React.FC = () => {
                   className="text-xs font-medium"
                   style={{ color: isDarkMode ? '#CED1E4' : '#55596D' }}
                 >
-                  {PAYMENT_METHODS.filter(m=>m.id!=='other').map(m=>m.name).join(', ')}. Autres moyens sur demande.
+                  {PAYMENT_METHODS.map(m=>m.name).join(', ')}. Instructions à confirmer sur WhatsApp.
                 </p>
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   {PAYMENT_METHODS.map(m=><BrandIconBadge key={m.id} iconKey={m.iconKey} size="sm"/>)}
