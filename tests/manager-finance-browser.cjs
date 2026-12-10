@@ -19,6 +19,13 @@ module.exports=async function checkFinanceBrowser({email,password,localOrigin,re
   await page.getByLabel('Mot de passe').fill(password);
   await page.getByRole('button',{name:'Se connecter',exact:true}).click();
   await page.getByRole('heading',{name:"Vue d'ensemble",exact:true}).waitFor();
+  await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:'Abonnements',exact:true}).click();
+  const sub=page.locator('.jc-subscription-card').filter({hasText:'2027-03-07'}).first();
+  await sub.waitFor();assert.match(await sub.textContent(),/2026-12-07/);assert.match(await sub.textContent(),/Téléphone : \+226/);
+  await page.getByLabel('Rechercher par',{exact:true}).selectOption('product');await page.getByLabel('Rechercher un abonnement').fill('Netflix');await page.getByRole('button',{name:'Rechercher',exact:true}).click();await sub.waitFor();
+  await sub.getByRole('button',{name:'Voir la commande et le règlement'}).click();await page.getByRole('heading',{name:'Détail de commande',exact:true}).waitFor();await page.getByRole('button',{name:'Fermer la fiche'}).click();
+  await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:"Vue d'ensemble",exact:true}).click();
+
   await page.reload();await page.getByRole('heading',{name:"Vue d'ensemble",exact:true}).waitFor();assert.equal(await page.getByLabel('Adresse e-mail').count(),0);
   await page.goto(uiOrigin+'/');await page.goto(uiOrigin+'/manager/');await page.getByRole('heading',{name:"Vue d'ensemble",exact:true}).waitFor();assert.equal(await page.getByLabel('Mot de passe',{exact:true}).count(),0);
   await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:'Finance',exact:true}).click();
