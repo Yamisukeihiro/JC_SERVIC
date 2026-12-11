@@ -170,9 +170,7 @@ try{
  await additions.getByLabel('Nom de l’offre').fill(newOffer);
  await additions.getByLabel('Tarif 1 mois',{exact:true}).fill('1500');
  await additions.getByLabel('Tarif 3 mois',{exact:true}).fill('4000');
- await additions.getByRole('button',{name:'Enregistrer l’offre'}).click();
- await additions.getByText(newOffer,{exact:true}).waitFor();
- const pub=additions.getByRole('region',{name:'Publication de '+newOffer});
+ const pub=additions.locator('form').first();
  await pub.getByLabel('Description publique').fill('Description publique de recette CI.');
  await pub.getByLabel('Logo du produit').setInputFiles({name:'logo-ci.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9ZkAAAAASUVORK5CYII=','base64')});
  await pub.getByRole('img',{name:'Aperçu du logo'}).waitFor();
@@ -180,7 +178,7 @@ try{
  await pub.getByRole('checkbox').check();
  page.once('dialog',d=>d.accept());
  await pub.getByRole('button',{name:'Publier sur JC Store'}).click();
- await pub.getByRole('button',{name:'Mettre à jour la publication'}).waitFor();
+ await additions.getByText(newOffer,{exact:true}).waitFor();
  const storePage=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
  await storePage.route('**/*',async route=>{const u=new URL(route.request().url());if(u.origin===uiOrigin||u.protocol==='data:')return route.continue();if(u.origin!==projectOrigin)return route.abort();return route.fulfill({response:await route.fetch({url:settings.API_URL+u.pathname+u.search,maxRedirects:0})})});
  await storePage.goto(uiOrigin+'/');

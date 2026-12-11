@@ -1,8 +1,8 @@
 import React,{useEffect,useRef,useState} from 'react';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import type {CatalogueProduct} from '../domain/catalogueReconciliation';
-type Logo={mime:'image/png'|'image/jpeg';logo:string};
-async function prepareLogo(file:File):Promise<Logo>{
+export type Logo={mime:'image/png'|'image/jpeg';logo:string};
+export async function prepareLogo(file:File):Promise<Logo>{
  if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>5*1024*1024)throw Error('Choisissez une image PNG, JPEG ou WebP de 5 Mo maximum.');
  const raw=await new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=reject;r.readAsDataURL(file)});
  const image=await new Promise<HTMLImageElement>((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=raw});

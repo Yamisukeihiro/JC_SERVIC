@@ -22,7 +22,7 @@ module.exports=async function checkDirectBrowser({email,password,localOrigin,ref
   assert.ok(await pay.isDisabled());
   await cart.getByRole('radio',{name:/Orange Money/}).check();
   await cart.getByLabel('Nom',{exact:true}).fill('Client navigateur CI');
-  await cart.getByLabel('Contact WhatsApp',{exact:true}).fill('+22670000016');
+  await cart.getByLabel('Contact WhatsApp',{exact:true}).fill('70 00 00 16');
   assert.ok(await pay.isEnabled());
   await pay.click();
   await page.getByRole('heading',{name:'1. Payer par Orange Money'}).waitFor();assert.equal(await page.locator('.jc-payment-progress .is-done').count(),1);
