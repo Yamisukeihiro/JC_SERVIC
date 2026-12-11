@@ -4,6 +4,8 @@ insert into jc_private.staff(user_id,role) values('00000000-0000-0000-0000-00000
 insert into jc_private.manager_access(singleton,mode,owner_id) values(true,'team',null);
 insert into jc_private.direct_accounts(method,recipient,holder,enabled,actor) values('orange','+99900000001','CI',true,'00000000-0000-0000-0000-000000000001') on conflict(method) do nothing;
 insert into jc_private.direct_requests(token_hash,method,recipient,holder,amount,customer_name,customer_phone,items) values(decode(repeat('a',64),'hex'),'orange','+99900000001','CI',3000,'CI','+99900000002','[{"product_id":"spotify","duration":"1 mois","quantity":1,"unit_price":3000,"product_name":"CI"}]');
+-- A customer may submit proof for seven days after the quote expires.
+insert into jc_private.direct_requests(token_hash,method,recipient,holder,amount,customer_name,customer_phone,items,created_at,expires_at) values(decode(repeat('b',64),'hex'),'orange','+99900000001','CI',3000,'CI','+99900000003','[{"product_id":"canva","duration":"1 mois","quantity":1,"unit_price":3000,"product_name":"CI"}]',now()-interval '2 days',now()-interval '1 day');
 set role anon;
 do $$begin
  if jsonb_array_length(public.jc_historical_catalogue_v3())<>26 then raise exception 'Historical coverage';end if;
@@ -20,6 +22,9 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001'
 do $$declare old jsonb; changed jsonb; pending jsonb; req uuid:=gen_random_uuid();begin
  select x into strict pending from jsonb_array_elements(public.jc_historical_catalogue_v3()) x where x->>'id'='spotify';
  begin perform public.jc_save_historical_offer_v3(gen_random_uuid(),'spotify',pending,(pending->>'basePrice')::int+100,'Description CI modifiée',null,null,true);raise exception 'Pending payment not protected';exception when raise_exception then if sqlerrm<>'Pending direct payment' then raise;end if;end;
+ select x into strict pending from jsonb_array_elements(public.jc_historical_catalogue_v3()) x where x->>'id'='canva';
+ begin perform public.jc_save_historical_offer_v3(gen_random_uuid(),'canva',pending,(pending->>'basePrice')::int+100,'Description CI modifiée',null,null,true);raise exception 'Expired request proof window not protected';exception when raise_exception then if sqlerrm<>'Pending direct payment' then raise;end if;end;
+ select x into strict pending from jsonb_array_elements(public.jc_historical_catalogue_v3()) x where x->>'id'='spotify';
  changed:=public.jc_save_historical_offer_v3(gen_random_uuid(),'spotify',pending,(pending->>'basePrice')::int,'Description CI sans logo',null,null,true);
  if changed->>'description'<>'Description CI sans logo' or changed->>'logo' is not null then raise exception 'Optional logo failed';end if;
  select x into strict old from jsonb_array_elements(public.jc_historical_catalogue_v3()) x where x->>'id'='netflix';
