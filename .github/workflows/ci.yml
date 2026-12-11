@@ -133,6 +133,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-catalogue-additions.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-checkout-form.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-historical-catalogue.test.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/maintenance-security-baseline.test.sql
           bash docs/sql/manager-v2-p0b-concurrency.test.sh
       - uses: actions/upload-artifact@v4
         with:
