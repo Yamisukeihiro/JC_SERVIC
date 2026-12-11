@@ -111,6 +111,10 @@ jobs:
           cmp docs/sql/manager-v2-archive.candidate.sql supabase/migrations/20261210201320_manager_v2_archive.sql
           cmp docs/sql/direct-checkout-resume.candidate.sql supabase/migrations/20261210201324_manager_v2_direct_checkout_control.sql
           cmp docs/sql/manager-v2-catalogue-additions.candidate.sql supabase/migrations/20261210201329_manager_v2_catalogue_additions.sql
+      - name: Vérifier et tester la protection du propriétaire
+        run: |
+          cmp docs/sql/manager-owner-bootstrap-hardening.candidate.sql supabase/migrations/20261211163722_manager_owner_bootstrap_hardening.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-owner-bootstrap-hardening.test.sql
       - name: Vérifier le correctif versionné
         run: cmp docs/sql/manager-v2-checkout-form.candidate.sql supabase/migrations/20261211085028_manager_v2_checkout_form.sql
       - name: Recette SQL P0-B (base jetable)
@@ -234,7 +238,7 @@ jobs:
           git diff --name-only "$baseline" HEAD > "$RUNNER_TEMP/jc-release-changes.txt"
           while IFS= read -r file; do
             case "$file" in
-              .github/workflows/ci.yml|docs/*|tests/*|src/manager/manager.css|src/projects/manager/*|src/projects/subscriptions/*|src/projects/projects.json|src/projects/catalogue/domain/historicalCatalogue.ts|src/projects/catalogue/ui/ManagerHistoricalOfferEditor.tsx|src/projects/store/ui/HeroSection.tsx|src/projects/store/ui/HeroCarousel.tsx|src/projects/store/ui/PacksSection.tsx|scripts/generate-store-pages.mjs|src/domain/catalogue.ts|src/domain/catalogueSearch.ts|src/domain/publicOffer.ts|src/projects/catalogue/ui/ManagerCatalogueAdditions.tsx|src/projects/catalogue/ui/ManagerCatalogueWorkspace.tsx|src/projects/catalogue/ui/ManagerOfferPublication.tsx|src/projects/payments/domain/useDirectCheckout.ts|src/projects/payments/ui/ManagerPaymentLinks.tsx|src/projects/store/context/AppContext.tsx|src/projects/store/domain/dynamicCatalogue.ts|src/projects/store/domain/storeCatalogue.ts|src/projects/store/ui/CartDrawer.tsx|src/projects/store/ui/CatalogueSection.tsx|src/projects/store/ui/CompareCatalogue.tsx|src/projects/store/ui/ServiceDetailModal.tsx|src/shared/ui/ServiceIcons.tsx|src/types/index.ts|supabase/tests/payment-links.sql|supabase/migrations/*_manager_v2_*.sql) ;;
+              .github/workflows/ci.yml|docs/*|tests/*|src/manager/manager.css|src/projects/manager/*|src/projects/subscriptions/*|src/projects/projects.json|src/projects/catalogue/domain/historicalCatalogue.ts|src/projects/catalogue/ui/ManagerHistoricalOfferEditor.tsx|src/projects/store/ui/HeroSection.tsx|src/projects/store/ui/HeroCarousel.tsx|src/projects/store/ui/PacksSection.tsx|scripts/generate-store-pages.mjs|src/domain/catalogue.ts|src/domain/catalogueSearch.ts|src/domain/publicOffer.ts|src/projects/catalogue/ui/ManagerCatalogueAdditions.tsx|src/projects/catalogue/ui/ManagerCatalogueWorkspace.tsx|src/projects/catalogue/ui/ManagerOfferPublication.tsx|src/projects/payments/domain/useDirectCheckout.ts|src/projects/payments/ui/ManagerPaymentLinks.tsx|src/projects/store/context/AppContext.tsx|src/projects/store/domain/dynamicCatalogue.ts|src/projects/store/domain/storeCatalogue.ts|src/projects/store/ui/CartDrawer.tsx|src/projects/store/ui/CatalogueSection.tsx|src/projects/store/ui/CompareCatalogue.tsx|src/projects/store/ui/ServiceDetailModal.tsx|src/shared/ui/ServiceIcons.tsx|src/types/index.ts|supabase/tests/payment-links.sql|supabase/migrations/*_manager_v2_*.sql|supabase/migrations/20261211163722_manager_owner_bootstrap_hardening.sql) ;;
               *) echo "Modification hors périmètre V2 : $file"; exit 1 ;;
             esac
           done < "$RUNNER_TEMP/jc-release-changes.txt"
