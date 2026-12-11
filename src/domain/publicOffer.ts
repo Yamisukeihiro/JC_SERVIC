@@ -11,7 +11,7 @@ function offerType(service: Service) {
 
 export function publicOffer(service: Service) {
  return {
-  commercialStatus: service.customFormulas?'Offre publiée par JC Services':commercialLabel(service.id),
+  commercialStatus: service.id.startsWith('manager-')?'Offre publiée par JC Services':commercialLabel(service.id),
   description: service.description,
   details: service.features,
   type: offerType(service),

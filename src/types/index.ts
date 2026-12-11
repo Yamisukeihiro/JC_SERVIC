@@ -30,7 +30,8 @@ export interface Service {
     | 'cursor'
     | 'custom';
   logoUrl?: string;
-  customFormulas?: {label:string;months:number;price:number}[];
+  customFormulas?: {label:string;months:number|null;price:number}[];
+  availability?:'unknown'|'available'|'unavailable';
   basePrice: number; // in FCFA
   oldPrice?: number;
   duration: string;

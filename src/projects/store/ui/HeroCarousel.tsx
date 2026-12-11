@@ -49,14 +49,14 @@ const SLIDES: CarouselSlide[] = [
 ];
 
 export const HeroCarousel: React.FC = () => {
-  const { addToCart, setIsCartOpen, isDarkMode } = useApp();
+  const { addToCart, setIsCartOpen, isDarkMode,catalogue,catalogueCanOrder } = useApp();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(true);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   const currentSlide = SLIDES[currentIndex];
   const activeService =
-    SERVICES_DATA.find((s) => s.id === currentSlide.serviceId) || SERVICES_DATA[0];
+    catalogue.find((s) => s.id === currentSlide.serviceId) || catalogue[0] || SERVICES_DATA[0];
 
   const nextSlide = () => {
     setCurrentIndex((prev) => (prev + 1) % SLIDES.length);
@@ -225,7 +225,7 @@ export const HeroCarousel: React.FC = () => {
         <button
           type="button"
           onClick={() => {
-            addToCart(activeService);
+            if(!catalogueCanOrder)return;addToCart(activeService);
             setIsCartOpen(true);
           }}
           className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-black text-white shadow-md transition-transform active:scale-95 cursor-pointer whitespace-nowrap"
