@@ -12,3 +12,6 @@ Tests SQL et navigateur Web/Mobile, comparaison des tarifs historiques, vérific
 
 ## Raccordement paiement — candidate 2
 Le devis serveur utilise le meilleur prix actif et conserve la campagne, son échéance et le prix normal dans les lignes promotionnelles de la demande. Les demandes ordinaires conservent la vérification historique des tarifs normaux, même si une promotion commence ensuite. L'acceptation propriétaire du justificatif d'une demande promotionnelle conserve le montant déjà confirmé, même si la campagne est désactivée ou expirée ; une offre devenue indisponible ou incohérente reste à traiter manuellement. Aucune création de commande promotionnelle directement accessible au navigateur. Les demandes et paiements sont testés sur données fictives, en transaction annulée. L'intégration Store et les statistiques restent nécessaires avant publication.
+
+## Interface Manager — lot 3
+Onglet propriétaire Promotions, liste, création groupée, calendrier UTC/Ouagadougou, aperçu des prix, modification versionnée, désactivation et historique via RPC. Coûts fournisseurs par formule non disponibles dans ce lot : avertissement explicite et confirmation manuelle avant activation. Les statistiques commerciales et le raccordement Store restent à développer. Ne pas fusionner ni publier avant la recette intégrée.
