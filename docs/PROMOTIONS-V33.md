@@ -15,3 +15,6 @@ Le devis serveur utilise le meilleur prix actif et conserve la campagne, son éc
 
 ## Interface Manager — lot 3
 Onglet propriétaire Promotions, liste, création groupée, calendrier UTC/Ouagadougou, aperçu des prix, modification versionnée, désactivation et historique via RPC. Coûts fournisseurs par formule non disponibles dans ce lot : avertissement explicite et confirmation manuelle avant activation. Les statistiques commerciales et le raccordement Store restent à développer. Ne pas fusionner ni publier avant la recette intégrée.
+
+## Interface Store — lot 4
+Projection publique validée, superposition du prix réduit sans écriture du tarif normal, filtre Promotions, prix barrés sur les principales surfaces d'achat. Rechargement toutes les 30 secondes et au retour sur l'onglet ; échéance locale et revalidation, panier recalculé, confirmation explicite des nouveaux tarifs lorsque le panier est ouvert. En cas d'échec de projection les nouvelles commandes sont bloquées. La recette navigateur et les statistiques restent à compléter ; déploiement coordonné des migrations requis.

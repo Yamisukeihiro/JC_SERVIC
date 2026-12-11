@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useRef } from 'r
 import type { Service, CartItem, PaymentMethodId } from '../../../types';
 import {createManagerClient} from '../../manager/domain/client';
 import {parseHistoricalCatalogue,applyHistoricalCatalogue} from '../../catalogue/domain/historicalCatalogue';
+import {parsePublicPromotions,applyPublicPromotions,nextPromotionExpiry} from '../domain/publicPromotions';
 import {parseDynamicCatalogue} from '../domain/dynamicCatalogue';
 import { SERVICES_DATA } from '../../../data/services';
 import { addCartItem, cartTotals, makeCartItem, restoreCart, serializeCart, updateCartQuantity } from '../../../domain/cart';
@@ -65,6 +66,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const catalogueCanOrder=!configured||catalogueStatus==='ready';
   const initialCart=useRef(readStorage('jc_cart'));
   const cartTouched=useRef(false);
+  const loadedOnce=useRef(false);
+  const refreshCatalogue=useRef<()=>void>(()=>{});
   // 2. Cart State
   const [cart, setCart] = useState<CartItem[]>(() => restoreCart(readStorage('jc_cart'), SERVICES_DATA));
   useEffect(() => {if(catalogueCanOrder&&(catalogueStatus==='ready'||cartTouched.current))writeStorage('jc_cart',serializeCart(cart));}, [cart,catalogueStatus,catalogueCanOrder]);
@@ -76,12 +79,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const setSelectedServiceModal = (service: Service | null, duration?: string) => {setInitialProductDuration(duration??'');setProduct(service);const url=new URL(window.location.href);if(url.searchParams.has('offre')){url.searchParams.delete('offre');url.searchParams.delete('duree');window.history.replaceState(null,'',url.pathname+url.search+url.hash)}};
 
   useEffect(()=>{
-    const client=createManagerClient(false);let live=true;const controller=new AbortController();
+    const client=createManagerClient(false);let live=true,busy=false;let controller:AbortController|null=null;
     if(!client){setCatalogueStatus('unavailable');return;}
-    const timer=window.setTimeout(()=>controller.abort(),8000);
-    void(async()=>{try{const [r,h]=await Promise.all([client.rpc('jc_public_manager_offers_v2').abortSignal(controller.signal),client.rpc('jc_historical_catalogue_v3').abortSignal(controller.signal)]);if(r.error||h.error)throw Error();const extra=parseDynamicCatalogue(r.data),historical=applyHistoricalCatalogue(parseHistoricalCatalogue(h.data,SERVICES_DATA),SERVICES_DATA);if(!live)return;const all=[...historical,...extra];setCatalogue(all);setCart(prev=>restoreCart(cartTouched.current?serializeCart(prev):initialCart.current,all));const params=new URLSearchParams(window.location.search);const entry=all.find(s=>s.id===params.get('offre'));if(entry){setProduct(entry);setInitialProductDuration(resolveDuration(entry,params.get('duree')??undefined)?.label??'')}else setProduct(old=>old?all.find(s=>s.id===old.id)??null:null);setCatalogueStatus('ready')}catch{if(live)setCatalogueStatus('unavailable')}finally{window.clearTimeout(timer)}})();
-    return()=>{live=false;controller.abort();window.clearTimeout(timer)};
+    const load=async()=>{if(!live||busy)return;busy=true;const request=new AbortController();controller=request;const timeout=window.setTimeout(()=>request.abort(),8000);
+      try{
+        const [r,h,p]=await Promise.all([client.rpc('jc_public_manager_offers_v2').abortSignal(request.signal),client.rpc('jc_historical_catalogue_v3').abortSignal(request.signal),client.rpc('jc_public_promotions_v33').abortSignal(request.signal)]);
+        if(r.error||h.error||p.error)throw Error();
+        const extra=parseDynamicCatalogue(r.data),historical=applyHistoricalCatalogue(parseHistoricalCatalogue(h.data,SERVICES_DATA),SERVICES_DATA),regular=[...historical,...extra];
+        const now=Date.now(),all=applyPublicPromotions(regular,parsePublicPromotions(p.data,regular,now),now);
+        if(!live)return;
+        const initial=!loadedOnce.current;loadedOnce.current=true;
+        setCatalogue(old=>JSON.stringify(old)===JSON.stringify(all)?old:all);
+        setCart(prev=>{const next=restoreCart(initial&&!cartTouched.current?initialCart.current:serializeCart(prev),all);return JSON.stringify(prev)===JSON.stringify(next)?prev:next});
+        const params=new URLSearchParams(window.location.search),entry=all.find(s=>s.id===params.get('offre'));
+        if(initial&&entry){setProduct(entry);setInitialProductDuration(resolveDuration(entry,params.get('duree')??undefined)?.label??'')}
+        else setProduct(old=>{const next=old?all.find(s=>s.id===old.id)??null:null;return JSON.stringify(old)===JSON.stringify(next)?old:next});
+        setCatalogueStatus('ready');
+      }catch{if(live){setCatalogueStatus('unavailable');setCatalogue(old=>applyPublicPromotions(old,[],Date.now()));setCart(prev=>restoreCart(serializeCart(prev),applyPublicPromotions(prev.map(i=>i.service),[],Date.now())));setProduct(old=>old?applyPublicPromotions([old],[],Date.now())[0]:null)}}
+      finally{busy=false;window.clearTimeout(timeout)}
+    };
+    refreshCatalogue.current=()=>void load();void load();
+    const interval=window.setInterval(()=>void load(),30000);
+    const focus=()=>void load();window.addEventListener('focus',focus);
+    return()=>{live=false;controller?.abort();window.clearInterval(interval);window.removeEventListener('focus',focus);refreshCatalogue.current=()=>{}};
   },[]);
+  useEffect(()=>{
+    const deadline=nextPromotionExpiry(catalogue);if(deadline===null)return;
+    const expire=()=>{const now=Date.now();const remaining=catalogue.flatMap(s=>(s.promotions??[]).map(p=>({...p,productId:s.id}))).filter(p=>Date.parse(p.endsAt)>now);const next=applyPublicPromotions(catalogue,remaining,now);
+      setCatalogue(next);setCart(prev=>restoreCart(serializeCart(prev),next));setProduct(old=>old?next.find(s=>s.id===old.id)??null:null);setCatalogueStatus('unavailable');refreshCatalogue.current()};
+    const timer=window.setTimeout(expire,Math.min(2147483647,Math.max(0,deadline-Date.now())));
+    return()=>window.clearTimeout(timer);
+  },[catalogue]);
     // Toast notification
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const showToast = (msg: string) => {

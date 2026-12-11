@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight, Zap, Play, Sparkles, ShieldCheck } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import {baseUnitPriceFor,durationOptions,promotionFor} from '../../../domain/catalogue';
 import { SERVICES_DATA, formatFCFA } from '../../../data/services';
 import { BrandIconBadge } from '../../../components/ServiceIcons';
 
@@ -215,7 +216,7 @@ export const HeroCarousel: React.FC = () => {
             </h4>
             <div className="flex items-baseline gap-1.5">
               <span className="text-base sm:text-lg font-black font-mono tabular-nums text-[#A45510]">
-                {formatFCFA(activeService.basePrice)}
+                {promotionFor(activeService,durationOptions(activeService)[0])&&<s className="mr-2 text-xs">{formatFCFA(promotionFor(activeService,durationOptions(activeService)[0])!.regularPrice)}</s>}{formatFCFA(baseUnitPriceFor(activeService))}
               </span>
               <span className="text-[11px] text-slate-400">/ {activeService.duration}</span>
             </div>
