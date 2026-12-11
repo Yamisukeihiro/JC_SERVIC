@@ -31,6 +31,7 @@ export interface Service {
     | 'custom';
   logoUrl?: string;
   customFormulas?: {label:string;months:number|null;price:number}[];
+  promotions?: {duration:string;regularPrice:number;price:number;promotionId:string;promotionName:string;endsAt:string}[];
   availability?:'unknown'|'available'|'unavailable';
   basePrice: number; // in FCFA
   oldPrice?: number;

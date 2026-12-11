@@ -33,5 +33,9 @@ export function resolveDuration(service: Service, label?: string): DurationOptio
   if (productKind(service) === 'physical' && ['1 mois', '3 mois (-5%)', '6 mois (-10%)'].includes(label)) return options[0];
   return options.find(option => option.label === label);
 }
-export const unitPriceFor = (service: Service, option: DurationOption): number =>
+export const regularUnitPriceFor = (service: Service, option: DurationOption): number =>
   service.customFormulas?.find(f=>f.label===option.label)?.price ?? Math.round(service.basePrice * option.multiplier);
+
+export const promotionFor=(service:Service,option:DurationOption)=>service.promotions?.find(p=>p.duration===option.label&&p.regularPrice===regularUnitPriceFor(service,option)&&p.price>0&&p.price<p.regularPrice);
+export const unitPriceFor=(service:Service,option:DurationOption):number=>promotionFor(service,option)?.price??regularUnitPriceFor(service,option);
+export const baseUnitPriceFor=(service:Service):number=>{const option=durationOptions(service)[0];return option?unitPriceFor(service,option):service.basePrice};

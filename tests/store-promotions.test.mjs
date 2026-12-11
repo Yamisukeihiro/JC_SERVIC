@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {SERVICES_DATA} from '../src/data/services.ts';
+import {durationOptions,unitPriceFor,regularUnitPriceFor,baseUnitPriceFor} from '../src/domain/catalogue.ts';
+import {parsePublicPromotions,applyPublicPromotions,nextPromotionExpiry} from '../src/projects/store/domain/publicPromotions.ts';
+import {browseStore,defaultFilters} from '../src/projects/store/domain/storeCatalogue.ts';
+import {makeCartItem,restoreCart,serializeCart,cartTotals} from '../src/domain/cart.ts';
+const service=SERVICES_DATA.find(s=>s.id==='netflix'),opt=durationOptions(service)[0],normal=regularUnitPriceFor(service,opt),now=Date.parse('2026-12-11T00:00:00Z'),endsAt='2026-12-18T00:00:00Z';
+const row={productId:service.id,duration:opt.label,regularPrice:normal,price:normal-500,promotionId:'00000000-0000-0000-0000-000000000001',promotionName:'CI',endsAt};
+test('overlay serveur conserve le prix normal et la formule',()=>{const [s]=applyPublicPromotions([service],parsePublicPromotions([row],[service],now),now);assert.equal(s.basePrice,service.basePrice);assert.equal(unitPriceFor(s,opt),normal-500);assert.equal(baseUnitPriceFor(s),normal-500);assert.equal(unitPriceFor(s,durationOptions(s)[1]),regularUnitPriceFor(service,durationOptions(service)[1]));assert.equal(nextPromotionExpiry([s]),Date.parse(endsAt));assert.equal(service.promotions,undefined)});
+test('expiry and malformed data',()=>{assert.deepEqual(parsePublicPromotions([row],[service],Date.parse(endsAt)),[]);for(const data of [[row,row],[{...row,price:normal}],[{...row,regularPrice:normal+1}],[{...row,duration:'invalid'}]])assert.throws(()=>parsePublicPromotions(data,[service],now));const [s]=applyPublicPromotions([service],[row],Date.parse(endsAt));assert.equal(unitPriceFor(s,opt),normal);assert.equal(nextPromotionExpiry([s]),null)});
+test('filter promotion and cart restored from current server price',()=>{const all=applyPublicPromotions(SERVICES_DATA,[row],now);const matches=browseStore(all,{...defaultFilters,promotionsOnly:true});assert.equal(matches.length,1);assert.equal(matches[0].first.price,normal-500);const cart=[makeCartItem(all.find(s=>s.id===service.id),opt.label,2)];assert.equal(cartTotals(cart).amount,2*(normal-500));const repriced=restoreCart(serializeCart(cart),applyPublicPromotions(all,[],Date.parse(endsAt)));assert.equal(cartTotals(repriced).amount,2*normal);assert.equal(repriced[0].quantity,2);assert.equal(SERVICES_DATA.length,26)});

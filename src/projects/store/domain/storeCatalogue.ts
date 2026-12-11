@@ -1,5 +1,5 @@
 import type {Service,ServiceCategory} from '../../../types/index.ts';
-import {durationOptions,unitPriceFor,type DurationOption} from '../../../domain/catalogue.ts';
+import {durationOptions,unitPriceFor,promotionFor,type DurationOption} from '../../../domain/catalogue.ts';
 import {filterCatalogue,type SortOrder} from '../../../domain/catalogueSearch.ts';
 export type DurationFilter='all'|'1m'|'3m'|'6m'|'1y'|'2y'|'unit'|'pack';
 export const durationFilters:[DurationFilter,string][]=[['all','Toutes les durées'],['1m','1 mois'],['3m','3 mois'],['6m','6 mois'],['1y','1 an'],['2y','2 ans'],['unit','À l’unité'],['pack','Pack fixe']];
@@ -27,13 +27,13 @@ export function durationKey(o:DurationOption):DurationFilter {
 }
 export interface Match {service:Service;option:DurationOption;price:number}
 export interface StoreGroup {id:string;title:string;description:string;matches:Match[];first:Match;variantCount:number}
-export interface StoreFilters {category:ServiceCategory;collection:CollectionId;query:string;sort:SortOrder;duration:DurationFilter;budget:number|null;favoritesOnly:boolean;favorites:string[]}
-export const defaultFilters:StoreFilters={category:'all',collection:'all',query:'',sort:'default',duration:'all',budget:null,favoritesOnly:false,favorites:[]};
+export interface StoreFilters {category:ServiceCategory;collection:CollectionId;query:string;sort:SortOrder;duration:DurationFilter;budget:number|null;favoritesOnly:boolean;favorites:string[];promotionsOnly?:boolean}
+export const defaultFilters:StoreFilters={category:'all',collection:'all',query:'',sort:'default',duration:'all',budget:null,favoritesOnly:false,favorites:[],promotionsOnly:false};
 export function browseStore(services:Service[],filter:StoreFilters):StoreGroup[]{
  const collection=collectionList.find(c=>c.id===filter.collection);
  const eligible=services.filter(s=>(filter.category==='all'||s.category===filter.category)&&(!collection||(collection.categories as readonly string[]).includes(s.category)||(collection.ids as readonly string[]).includes(s.id))&&(!filter.favoritesOnly||filter.favorites.includes(familyOf(s).id)));
  const matches=eligible.flatMap(service=>{
-  const options=durationOptions(service).filter(o=>filter.duration==='all'||durationKey(o)===filter.duration).map(option=>({service,option,price:unitPriceFor(service,option)})).filter(m=>filter.budget===null||m.price<=filter.budget);
+  const options=durationOptions(service).filter(o=>filter.duration==='all'||durationKey(o)===filter.duration).map(option=>({service,option,price:unitPriceFor(service,option)})).filter(m=>(filter.budget===null||m.price<=filter.budget)&&(!filter.promotionsOnly||!!promotionFor(m.service,m.option)));
   return options.length?[options[0]]:[];
  });
  const searched=filterCatalogue(matches.map(m=>m.service),'all',filter.query,'default');
