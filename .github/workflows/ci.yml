@@ -95,7 +95,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/tests/auth-fixture.sql
           for f in supabase/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -f "$f"; done
           cmp docs/sql/manager-v2-historical-catalogue.candidate.sql supabase/migrations/20261211174834_manager_v2_historical_catalogue.sql
-          cat docs/sql/promotions-v33.candidate.sql docs/sql/promotions-checkout-v33.candidate.sql docs/sql/promotions-stats-v33.candidate.sql | cmp - supabase/migrations/20261211215418_manager_v2_promotions_v33.sql
+          cat docs/sql/promotions-v33.candidate.sql docs/sql/promotions-checkout-v33.candidate.sql docs/sql/promotions-stats-v33.candidate.sql | cmp - supabase/migrations/20261211222447_manager_v2_promotions_v33.sql
       - name: Tester les rôles, les prix et les commandes
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/manager.sql
       - name: Vérifier la migration P0-B versionnée et ses sources
@@ -174,7 +174,7 @@ jobs:
       - name: Vérifier les migrations de livraison versionnées
         run: |
           cmp docs/sql/manager-v2-historical-catalogue.candidate.sql supabase/migrations/20261211174834_manager_v2_historical_catalogue.sql
-          cat docs/sql/promotions-v33.candidate.sql docs/sql/promotions-checkout-v33.candidate.sql docs/sql/promotions-stats-v33.candidate.sql | cmp - supabase/migrations/20261211215418_manager_v2_promotions_v33.sql
+          cat docs/sql/promotions-v33.candidate.sql docs/sql/promotions-checkout-v33.candidate.sql docs/sql/promotions-stats-v33.candidate.sql | cmp - supabase/migrations/20261211222447_manager_v2_promotions_v33.sql
       - name: Démarrer Auth, PostgREST et PostgreSQL sur le runner
         run: supabase start -x realtime,storage-api,imgproxy,inbucket,studio,edge-runtime,logflare,vector,supavisor,postgres-meta > "$RUNNER_TEMP/jc-supabase-start.log" 2>&1 || { sed -E '/(key|secret|token|password|postgresql:\/\/)/Id' "$RUNNER_TEMP/jc-supabase-start.log" | tail -30; exit 1; }
       - name: Installer le navigateur de recette Manager
