@@ -29,6 +29,7 @@ module.exports=async function checkDirectBrowser({email,password,localOrigin,ref
   assert.ok(await page.getByText('+22670000014',{exact:true}).isVisible());
   assert.ok(await page.getByText('Compte CI fictif',{exact:true}).isVisible());
   assert.match(new URL(page.url()).hash,/^#[a-f0-9]{64}$/);
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('jc-checkout-last-confirmed-v1')),new URL(page.url()).hash.slice(1),'Confirmed payment link must be resumable in this tab');
   await page.reload();
   await page.getByRole('heading',{name:'1. Payer par Orange Money'}).waitFor();
   await page.getByLabel('Référence de transaction').fill(reference);

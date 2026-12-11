@@ -22,6 +22,11 @@ do $$declare t text:=repeat('a',64); r uuid; p uuid; items jsonb:='[{"product_id
  if public.jc_payment_link_status(repeat('b',64)) is not null then raise exception 'Unknown token';end if;
  perform public.jc_start_direct_payment(repeat('b',64),'orange','Client direct CI','+22670000015',items,3000);
  perform public.jc_start_direct_payment(repeat('c',64),'orange','Client direct CI','+22670000015',items,3000);
+ -- Three requests already exist; create seven more, then prove the 11th is refused.
+ for i in 4..10 loop
+  perform public.jc_start_direct_payment(md5('quota-'||i)||md5('quota-extra-'||i),'orange','Client direct CI','+22670000015',items,3000);
+ end loop;
+ if public.jc_start_direct_payment(t,'orange','Client direct CI','+22670000015',items,3000)<>r then raise exception 'Replay at quota';end if;
  begin perform public.jc_start_direct_payment(repeat('d',64),'orange','Client direct CI','+22670000015',items,3000);raise exception 'Phone quota bypassed';exception when raise_exception then if sqlerrm<>'Phone request limit' then raise;end if;end;
  p:=public.jc_submit_payment_proof(t,'CI-DIRECT','image/png','iVBORw0KGgo=');
  if public.jc_submit_payment_proof(t,'CI-DIRECT','image/png','iVBORw0KGgo=')<>p then raise exception 'Proof replay';end if;

@@ -191,6 +191,8 @@ try{
  await productDialog.getByRole('radio',{name:/3 mois/}).check();
  await productDialog.getByRole('button',{name:'Ajouter au panier'}).click();
  await storePage.locator('dialog[aria-labelledby="cart-title"]').getByText(/4[\s\u00a0\u202f]000/).first().waitFor();
+ // Drain in-flight RPC handlers before disposing their response objects.
+ await storePage.unrouteAll({behavior:'wait'});
  await storePage.close();
  await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:'Abonnements',exact:true}).click();
  await panel.getByRole('button',{name:'Nouvel abonnement',exact:true}).click();
