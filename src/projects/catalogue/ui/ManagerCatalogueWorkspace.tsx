@@ -1,22 +1,141 @@
-import React,{useState} from 'react';
-import type {SupabaseClient} from '@supabase/supabase-js';
-import type {StaffRole} from '../../../manager/dashboard';
-import type {CatalogueProduct,CataloguePrice,CatalogueCounts} from '../domain/catalogueReconciliation';
-import {ManagerCatalogue} from './ManagerCatalogue';
-import {ManagerPriceDrafts} from './ManagerPriceDrafts';
-import {ManagerGroupedPriceDrafts} from './ManagerGroupedPriceDrafts';
-import {ManagerHistoricalOfferEditor} from './ManagerHistoricalOfferEditor';
-import {ManagerCatalogueAdditions} from './ManagerCatalogueAdditions';
-import {ManagerCatalogueCandidates} from './ManagerCatalogueCandidates';
-export function ManagerCatalogueWorkspace({client,role,products,prices,counts,onCreated}:{client:SupabaseClient;role:StaffRole;products:CatalogueProduct[];prices:CataloguePrice[];counts:CatalogueCounts;onCreated:()=>Promise<void>}){
- const [view,setView]=useState<'active'|'add'|'historical'|'drafts'|'versions'>('active');
- const owner=role==='owner';
- const storeProducts=products.filter(p=>!p.id.startsWith('manager-')),storePrices=prices.filter(p=>!p.product_id.startsWith('manager-'));
- const storeCounts={products:counts.products===null?null:counts.products-(products.length-storeProducts.length),prices:counts.prices===null?null:counts.prices-(prices.length-storePrices.length)};
- return <section><nav className="manager-tabs" aria-label="Vues du catalogue">{([{id:'active',label:'Catalogue actif'},{id:'add',label:'Ajouter une offre'},{id:'historical',label:'Modifier offres historiques'},{id:'drafts',label:'Ancien workflow tarifaire'},{id:'versions',label:'Anciennes versions privées'}] as const).filter(t=>owner||t.id==='active').map(t=><button type="button" key={t.id} aria-pressed={view===t.id} onClick={()=>setView(t.id)}>{t.label}</button>)}</nav>
- {view==='active'&&<ManagerCatalogue products={storeProducts} prices={storePrices} counts={storeCounts}/>}
- {owner&&view==='add'&&<ManagerCatalogueAdditions client={client} products={products} prices={prices} onCreated={onCreated}/>}
- {owner&&view==='historical'&&<ManagerHistoricalOfferEditor client={client} onChanged={onCreated}/>}
- {owner&&view==='drafts'&&<><ManagerGroupedPriceDrafts client={client} products={storeProducts}/><details className="manager-panel"><summary>Historique et édition individuelle (avancé)</summary><ManagerPriceDrafts client={client} products={storeProducts} prices={storePrices}/></details></>}
- {owner&&view==='versions'&&<ManagerCatalogueCandidates client={client}/>}</section>;
+import React, { useState } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { StaffRole } from '../../../manager/dashboard';
+import type {
+  CatalogueProduct,
+  CataloguePrice,
+  CatalogueCounts,
+} from '../domain/catalogueReconciliation';
+import { ManagerCatalogue } from './ManagerCatalogue';
+import { ManagerPriceDrafts } from './ManagerPriceDrafts';
+import { ManagerGroupedPriceDrafts } from './ManagerGroupedPriceDrafts';
+import { ManagerHistoricalOfferEditor } from './ManagerHistoricalOfferEditor';
+import { ManagerCatalogueAdditions } from './ManagerCatalogueAdditions';
+import { ManagerCatalogueCandidates } from './ManagerCatalogueCandidates';
+
+type CatalogueView = 'active' | 'add' | 'historical' | 'advanced';
+
+export function ManagerCatalogueWorkspace({
+  client,
+  role,
+  products,
+  prices,
+  counts,
+  onCreated,
+}: {
+  client: SupabaseClient;
+  role: StaffRole;
+  products: CatalogueProduct[];
+  prices: CataloguePrice[];
+  counts: CatalogueCounts;
+  onCreated: () => Promise<void>;
+}) {
+  const [view, setView] = useState<CatalogueView>('active');
+  const owner = role === 'owner';
+
+  const storeProducts = products.filter((p) => !p.id.startsWith('manager-'));
+  const storePrices = prices.filter((p) => !p.product_id.startsWith('manager-'));
+  const storeCounts = {
+    products:
+      counts.products === null
+        ? null
+        : counts.products - (products.length - storeProducts.length),
+    prices:
+      counts.prices === null
+        ? null
+        : counts.prices - (prices.length - storePrices.length),
+  };
+
+  const managerAddedCount = products.length - storeProducts.length;
+
+  const tabs: { id: CatalogueView; label: string }[] = [
+    { id: 'active', label: 'Catalogue actif' },
+    {
+      id: 'add',
+      label:
+        managerAddedCount > 0
+          ? `Ajouter une offre (${managerAddedCount})`
+          : 'Ajouter une offre',
+    },
+    { id: 'historical', label: 'Offres historiques (26)' },
+    { id: 'advanced', label: 'Outils avancés & Archives' },
+  ];
+
+  return (
+    <section className="jc-catalogue-workspace">
+      <nav className="manager-tabs" aria-label="Vues du catalogue">
+        {tabs
+          .filter((t) => owner || t.id === 'active')
+          .map((t) => (
+            <button
+              type="button"
+              key={t.id}
+              aria-pressed={view === t.id}
+              onClick={() => setView(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+      </nav>
+
+      {view === 'active' && (
+        <ManagerCatalogue
+          products={storeProducts}
+          prices={storePrices}
+          counts={storeCounts}
+        />
+      )}
+
+      {owner && view === 'add' && (
+        <ManagerCatalogueAdditions
+          client={client}
+          products={products}
+          prices={prices}
+          onCreated={onCreated}
+        />
+      )}
+
+      {owner && view === 'historical' && (
+        <ManagerHistoricalOfferEditor client={client} onChanged={onCreated} />
+      )}
+
+      {owner && view === 'advanced' && (
+        <section className="manager-panel jc-catalogue-advanced" aria-label="Outils avancés et archives tarifaires">
+          <div className="jc-sub-panel-head">
+            <div>
+              <h3>Outils avancés &amp; Archives du catalogue</h3>
+              <p className="manager-footnote">
+                Workflows tarifaires historiques (brouillons privés et versions candidates immuables).
+                Pour modifier directement les 26 offres ou ajouter un service, utilisez les onglets dédiés.
+              </p>
+            </div>
+          </div>
+
+          <details className="jc-advanced-disclosure" open>
+            <summary>Ancien workflow tarifaire (brouillons groupés et individuels)</summary>
+            <div className="jc-advanced-disclosure-body">
+              <ManagerGroupedPriceDrafts client={client} products={storeProducts} />
+              <details className="jc-advanced-disclosure is-nested">
+                <summary>Historique et édition individuelle par formule</summary>
+                <div className="jc-advanced-disclosure-body">
+                  <ManagerPriceDrafts
+                    client={client}
+                    products={storeProducts}
+                    prices={storePrices}
+                  />
+                </div>
+              </details>
+            </div>
+          </details>
+
+          <details className="jc-advanced-disclosure">
+            <summary>Anciennes versions privées (instantanés candidats et export JSON)</summary>
+            <div className="jc-advanced-disclosure-body">
+              <ManagerCatalogueCandidates client={client} />
+            </div>
+          </details>
+        </section>
+      )}
+    </section>
+  );
 }

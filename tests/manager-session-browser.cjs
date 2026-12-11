@@ -34,10 +34,12 @@ module.exports = async function checkBrowser({email,password,localOrigin,inviteE
     await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:"Vue d'ensemble",exact:true}).click();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     await page.getByRole('button',{name:'Règlements',exact:true}).click();
-    await page.getByText('Seul le propriétaire peut enregistrer les règlements.').waitFor();
+    await page.getByText('Seul le propriétaire peut enregistrer et consulter les règlements.',{exact:true}).waitFor();
+    assert.equal(await page.getByRole('button',{name:'Enregistrer un règlement',exact:true}).count(),0,'Operator must not have a payment creation action');
     await page.getByRole('button',{name:'Clients',exact:true}).click();
     await page.getByRole('heading',{name:'Clients',exact:true}).waitFor();
     await page.getByText('Aucun client enregistré. Créez votre première fiche de test.').count();
+    await page.getByRole('button',{name:'Nouveau client',exact:true}).and(page.locator('button[aria-expanded="false"]')).click();
     await page.getByLabel('Nom',{exact:true}).fill('Client navigateur CI');
     await page.getByLabel('Téléphone international').fill('+22670000001');
     await page.getByRole('button',{name:'Enregistrer le client'}).click();
@@ -58,7 +60,8 @@ module.exports = async function checkBrowser({email,password,localOrigin,inviteE
     await page.locator('.manager-catalogue-detail').first().waitFor();
     assert.equal(await page.locator('.manager-catalogue-detail').count(),2);
     await page.getByLabel('Filtrer les références').selectOption('differences');
-    await page.getByText('Aucune référence ne correspond aux filtres.',{exact:true}).waitFor();
+    await page.getByText('Aucune référence ne correspond aux filtres',{exact:true}).waitFor();
+    assert.equal(await page.locator('.manager-catalogue-detail').count(),0,'No catalogue rows may remain when the differences filter has no matches');
     await page.getByLabel('Filtrer les références').selectOption('all');
     await page.getByLabel('Rechercher une référence').fill('netflix');
     await page.locator('.manager-catalogue-detail').filter({has:page.getByText('Netflix Premium UHD 4K',{exact:true})}).locator('summary').click();

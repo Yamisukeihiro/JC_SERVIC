@@ -25,6 +25,7 @@ module.exports=async function checkFinanceBrowser({email,password,localOrigin,re
   await sub.waitFor();assert.match(await sub.textContent(),/2026-12-07/);assert.match(await sub.textContent(),/Téléphone : \+226/);
   await page.getByLabel('Rechercher par',{exact:true}).selectOption('product');await page.getByLabel('Rechercher un abonnement').fill('Netflix');await page.getByRole('button',{name:'Rechercher',exact:true}).click();await sub.waitFor();
   const register=page.locator('.jc-register');await register.getByText('Chargement du registre…').waitFor({state:'hidden'});
+  await register.getByRole('button',{name:'Nouvel abonnement',exact:true}).click();
   await register.getByLabel('Nom',{exact:true}).fill('Client registre CI');await register.getByLabel('Prénom',{exact:true}).fill('Mobile');
   await register.getByLabel('Téléphone (facultatif)',{exact:true}).fill('+22670000021');await register.getByLabel('Adresse e-mail confiée au client (facultative)',{exact:true}).fill('registre@example.invalid');
   await register.getByLabel('Abonnement concerné',{exact:true}).fill('Service registre CI');await register.getByLabel('Date d’abonnement',{exact:true}).fill('2026-01-31');await register.getByLabel('Durée en mois',{exact:true}).fill('3');
@@ -32,7 +33,7 @@ module.exports=async function checkFinanceBrowser({email,password,localOrigin,re
   const registered=register.locator('article').filter({hasText:'Service registre CI'});await registered.waitFor();assert.match(await registered.textContent(),/registre@example.invalid/);
   await page.reload();await registered.waitFor();await page.setViewportSize({width:1440,height:900});await registered.waitFor();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.setViewportSize({width:390,height:844});
   const manifest=await page.request.get(uiOrigin+'/manager/manifest.webmanifest');assert.equal(manifest.status(),200);assert.equal((await manifest.json()).start_url,'/manager/');
-  page.once('dialog',d=>d.accept());await registered.getByRole('button',{name:'Archiver',exact:true}).click();await register.getByText('Abonnement archivé.',{exact:true}).waitFor();await register.getByLabel('Statut du registre').selectOption('archived');await registered.waitFor();
+  await registered.getByRole('button',{name:'Archiver',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'Archiver',exact:true}).click();await register.getByText('Abonnement archivé.',{exact:true}).waitFor();await register.getByLabel('Statut du registre').selectOption('archived');await registered.waitFor();
   await register.getByLabel('Statut du registre').selectOption('all');
   await register.locator('summary').click();
   const old={version:1,clients:[{id:'00000000-0000-4000-8000-000000000921',name:'Transfert CI',phone:'',note:''}],sales:[{id:'00000000-0000-4000-8000-000000000922',clientId:'00000000-0000-4000-8000-000000000921',offer:'Ancien abonnement CI',amount:3000,paid:3000,due:'2027-03-31',startsOn:'2027-01-31',months:2}]};
@@ -50,6 +51,7 @@ module.exports=async function checkFinanceBrowser({email,password,localOrigin,re
   const spent=page.locator('.manager-card').filter({hasText:'Dépenses réglées'}).locator('strong');
   await spent.waitFor();
   assert.equal((await spent.textContent()).replace(/[^0-9]/g,''),'0');
+  await page.getByRole('button',{name:'Enregistrer une dépense',exact:true}).click();
   await page.getByLabel('Montant (FCFA)',{exact:true}).fill('1750');
   await page.getByLabel('Catégorie',{exact:true}).selectOption('communication');
   await page.getByLabel('Libellé',{exact:true}).fill('Dépense navigateur CI');
@@ -73,8 +75,10 @@ module.exports=async function checkFinanceBrowser({email,password,localOrigin,re
   await row.getByRole('button',{name:'Corriger une saisie'}).click();
   await page.getByLabel('Motif de correction').fill('Correction navigateur CI');
   await page.getByRole('button',{name:'Confirmer la neutralisation'}).click();
-  await row.getByText('Neutralisée : Correction navigateur CI',{exact:true}).waitFor();
+  await row.getByText('Neutralisée',{exact:true}).waitFor();
+  await row.getByText('Correction navigateur CI',{exact:true}).waitFor();
   assert.equal((await spent.textContent()).replace(/[^0-9]/g,''),'0');
+  await page.getByRole('button',{name:'Enregistrer une dépense',exact:true}).click();
   await page.getByLabel('Montant (FCFA)',{exact:true}).fill('1800');
   await page.getByLabel('Catégorie',{exact:true}).selectOption('supplier');
   await page.getByLabel('Libellé',{exact:true}).fill('Coût fournisseur navigateur');
@@ -83,8 +87,8 @@ module.exports=async function checkFinanceBrowser({email,password,localOrigin,re
   await save.click();
   await page.locator('.manager-list article').filter({hasText:reference+'-cost'}).waitFor();
   await page.getByRole('button',{name:'Coûts et marges',exact:true}).click();
-  const orders=page.getByLabel('Commande livrée',{exact:true});await orders.locator('option[value="'+orderId+'"]').waitFor({state:'attached'});await orders.selectOption(orderId);
-  const lines=page.getByLabel('Ligne de vente',{exact:true});await lines.locator('option[value="'+itemId+'"]').waitFor({state:'attached'});await lines.selectOption(itemId);
+  const orders=page.getByLabel('1. Commande livrée',{exact:true});await orders.locator('option[value="'+orderId+'"]').waitFor({state:'attached'});await orders.selectOption(orderId);
+  const lines=page.getByLabel('2. Ligne de vente',{exact:true});await lines.locator('option[value="'+itemId+'"]').waitFor({state:'attached'});await lines.selectOption(itemId);
   await page.getByText('Non confirmée',{exact:true}).waitFor();
   const costs=page.getByLabel('Dépense fournisseur',{exact:true});
   await costs.locator('option').filter({hasText:reference+'-cost'}).waitFor({state:'attached'});
@@ -108,8 +112,8 @@ module.exports=async function checkFinanceBrowser({email,password,localOrigin,re
   assert.match(profitFile.suggestedFilename(),/^jc-rentabilite-.*\.csv$/);
   assert.match(fs.readFileSync(await profitFile.path(),'utf8'),/6750/);
   await page.getByRole('button',{name:'Coûts et marges',exact:true}).click();
-  await page.getByLabel('Commande livrée',{exact:true}).selectOption(orderId);
-  await page.getByLabel('Ligne de vente',{exact:true}).selectOption(itemId);
+  await page.getByLabel('1. Commande livrée',{exact:true}).selectOption(orderId);
+  await page.getByLabel('2. Ligne de vente',{exact:true}).selectOption(itemId);
   await page.getByRole('button',{name:'Modifier cette affectation',exact:true}).click();
   await page.getByLabel('Montant affecté (FCFA)',{exact:true}).fill('1600');
   await page.getByLabel('Motif d’affectation',{exact:true}).fill('Correction CI');

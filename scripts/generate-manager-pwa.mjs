@@ -1,12 +1,6 @@
-import {readFileSync,writeFileSync} from 'node:fs';
-import {createHash} from 'node:crypto';
+import {writeFileSync} from 'node:fs';
 import {deflateSync} from 'node:zlib';
 const base='dist/manager/local/';
-const manifest=JSON.parse(readFileSync('dist/.vite/manifest.json','utf8'));
-const root='manager/local/index.html';if(!manifest[root])throw Error('Local PWA entry missing');
-const paths=new Set(['/manager/local/','/manager/local/manifest.webmanifest','/manager/local/icon.svg','/manager/local/icon-192.png','/manager/local/icon-512.png']);const seen=new Set();
-function collect(k){if(seen.has(k))return;seen.add(k);const m=manifest[k];if(!m)throw Error('Missing asset '+k);paths.add('/'+m.file);for(const p of [...(m.css||[]),...(m.assets||[])])paths.add('/'+p);for(const p of [...(m.imports||[]),...(m.dynamicImports||[])])collect(p)}
-collect(root);
 function crc(b){let c=0xffffffff;for(const v of b){c^=v;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0)}return (c^0xffffffff)>>>0}
 function chunk(t,b){const type=Buffer.from(t),n=Buffer.alloc(4),c=Buffer.alloc(4);n.writeUInt32BE(b.length);c.writeUInt32BE(crc(Buffer.concat([type,b])));return Buffer.concat([n,type,b,c])}
 for(const size of [192,512]){
@@ -19,13 +13,13 @@ for(const size of [192,512]){
  const h=Buffer.alloc(13);h.writeUInt32BE(size);h.writeUInt32BE(size,4);h[8]=8;h[9]=2;
  writeFileSync(base+'icon-'+size+'.png',Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',h),chunk('IDAT',deflateSync(b)),chunk('IEND',Buffer.alloc(0))]));
 }
-const hash=createHash('sha256');for(const p of [...paths].sort())hash.update(readFileSync('dist'+(p==='/manager/local/'?p+'index.html':p)));
-const cache='jc-local-static-'+hash.digest('hex').slice(0,16);
-writeFileSync(base+'sw.js',[
- 'const CACHE='+JSON.stringify(cache)+';',
- 'const FILES='+JSON.stringify([...paths])+';',
- "self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES))));",
- "self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('jc-local-static-')&&k!==CACHE)await caches.delete(k);await self.clients.claim()})()));",
- "self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==self.location.origin)return;if(e.request.mode==='navigate'&&u.pathname==='/manager/local/'&&!u.search){e.respondWith(caches.open(CACHE).then(c=>c.match('/manager/local/')).then(r=>r||fetch(e.request)));return}if(e.request.mode!=='navigate'&&!u.search&&FILES.includes(u.pathname)&&u.pathname!=='/manager/local/')e.respondWith(caches.open(CACHE).then(c=>c.match(u.pathname)).then(r=>r||fetch(e.request)))});"
-].join('\n'));
-console.log('JC Manager PWA : '+paths.size+' fichiers statiques hors ligne.');
+// Only an offline notice is served by the worker; no private response is cached.
+const offline='<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>JC Manager — connexion requise</title><main><h1>Connexion Internet requise</h1><p>JC Manager est un système unique synchronisé. Reconnectez-vous pour consulter ou modifier vos données.</p><a href="/manager/">Réessayer</a></main></html>';
+const worker=[
+ "self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));",
+ "self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('jc-local-static-'))await caches.delete(k);await self.clients.claim()})()));",
+ "self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||e.request.mode!=='navigate'||u.origin!==self.location.origin||!/^\\/manager(?:\\/|$)/.test(u.pathname))return;e.respondWith(fetch(e.request).catch(()=>new Response("+JSON.stringify(offline)+",{status:503,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}})))});"
+].join('\n');
+writeFileSync('dist/manager/sw.js',worker);
+writeFileSync(base+'sw.js',worker);
+console.log('JC Manager PWA unique : icônes et workers sans cache de données privées.');

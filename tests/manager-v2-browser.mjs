@@ -68,8 +68,8 @@ try{
  await panel.getByLabel('Rechercher dans V2').fill(name);
  await panel.getByLabel('Statut V2').selectOption('pending_activation');
  await card.waitFor();
- page.once('dialog',d=>d.accept());
  await card.getByRole('button',{name:'Activer',exact:true}).click();
+ await page.getByRole('dialog').getByRole('button',{name:'Confirmer l’activation',exact:true}).click();
  await panel.getByText('Aucun abonnement V2 dans cette sélection.').waitFor();
  await panel.getByLabel('Statut V2').selectOption('active');
  await card.waitFor();assert.match(await card.textContent(),/Actif/);
@@ -79,7 +79,8 @@ try{
  await card.getByRole('button',{name:'Consulter la fiche',exact:true}).click();
  const detail=panel.getByRole('region',{name:'Fiche abonnement V2'});
  await detail.getByRole('heading',{name:'Historique des périodes (2)',exact:true}).waitFor();
- await detail.getByText('Téléphone : Non renseigné',{exact:true}).waitFor();
+ const telephone=detail.locator('dl > div').filter({has:detail.locator('dt').getByText('Téléphone',{exact:true})});
+ await telephone.locator('dd').getByText('Non renseigné',{exact:true}).waitFor();
  await detail.getByText('Renouvellement',{exact:true}).waitFor();
  for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:900});const overflow=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll('.manager-content *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.right>innerWidth+1}).slice(0,12).map(e=>({tag:e.tagName,cls:typeof e.className==='string'?e.className:'',right:Math.round(e.getBoundingClientRect().right)}))}));assert.ok(overflow.scroll<=width+1,'Horizontal overflow '+JSON.stringify(overflow))}
  await page.reload();
@@ -131,11 +132,12 @@ try{
  await page.setViewportSize({width:390,height:844});
  await panel.getByLabel('Rechercher dans V2').fill(name);
  await catalogCard.waitFor();
- page.once('dialog',d=>d.dismiss());
  await catalogCard.getByRole('button',{name:'Supprimer l’abonnement',exact:true}).click();
+ await page.getByRole('dialog').getByRole('button',{name:'Annuler',exact:true}).click();
+ await page.getByRole('dialog').waitFor({state:'hidden'});
  assert.equal(await catalogCard.isVisible(),true,'Cancellation must retain subscription');
- page.once('dialog',d=>d.accept());
  await catalogCard.getByRole('button',{name:'Supprimer l’abonnement',exact:true}).click();
+ await page.getByRole('dialog').getByRole('button',{name:'Archiver l’abonnement',exact:true}).click();
  await catalogCard.waitFor({state:'hidden'});
  await panel.getByLabel('Statut V2').selectOption('archived');
  await catalogCard.waitFor();
@@ -144,20 +146,20 @@ try{
  await panel.getByLabel('Statut V2').selectOption('all');
  const manualCard=card.filter({hasText:'Service P0C CI'});
  await manualCard.waitFor();
- page.once('dialog',d=>d.accept());
  await manualCard.getByRole('button',{name:'Supprimer l’abonnement',exact:true}).click();
+ await page.getByRole('dialog').getByRole('button',{name:'Archiver l’abonnement',exact:true}).click();
  await manualCard.waitFor({state:'hidden'});
  await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:'Clients',exact:true}).click();
  const clientCard=page.locator('.manager-list article').filter({hasText:name});
  await clientCard.waitFor();
- page.once('dialog',d=>d.accept());
  await clientCard.getByRole('button',{name:'Supprimer le client',exact:true}).click();
+ await page.getByRole('dialog').getByRole('button',{name:'Archiver le client',exact:true}).click();
  await clientCard.waitFor({state:'hidden'});
  await page.getByRole('button',{name:'Clients archivés',exact:true}).click();
  await clientCard.waitFor();
  await page.setViewportSize({width:1440,height:900});
- page.once('dialog',d=>d.accept());
  await clientCard.getByRole('button',{name:'Restaurer le client',exact:true}).click();
+ await page.getByRole('dialog').getByRole('button',{name:'Restaurer le client',exact:true}).click();
  await clientCard.waitFor({state:'hidden'});
  await page.getByRole('button',{name:'Clients courants',exact:true}).click();
  await clientCard.waitFor();
@@ -176,8 +178,8 @@ try{
  await pub.getByRole('img',{name:'Aperçu du logo'}).waitFor();
  assert.equal(await pub.getByRole('button',{name:'Publier sur JC Store'}).isDisabled(),true);
  await pub.getByRole('checkbox').check();
- page.once('dialog',d=>d.accept());
  await pub.getByRole('button',{name:'Publier sur JC Store'}).click();
+ await page.getByRole('dialog').getByRole('button',{name:'Publier sur JC Store',exact:true}).click();
  await additions.getByText(newOffer,{exact:true}).waitFor();
  const storePage=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
  await storePage.route('**/*',async route=>{const u=new URL(route.request().url());if(u.origin===uiOrigin||u.protocol==='data:')return route.continue();if(u.origin!==projectOrigin)return route.abort();return route.fulfill({response:await route.fetch({url:settings.API_URL+u.pathname+u.search,maxRedirects:0})})});

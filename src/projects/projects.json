@@ -17,7 +17,9 @@
       "manager-dashboard.test.mjs",
       "manager-operation-helpers.test.mjs",
       "operation-request.test.mjs",
-      "invitation.test.mjs"
+      "invitation.test.mjs",
+      "demo-security.test.mjs",
+      "manager-ui-helpers.test.mjs"
     ]
   },
   "subscriptions": {

@@ -3,13 +3,29 @@ import {LOCAL_KEY,emptyLocal,parseLocal,localTotals,dueStatus,nextMonth,currentS
 import {Users,CalendarClock,Wallet,Archive,Plus,Search,Clock,CheckCircle2,ArrowUpRight} from 'lucide-react';
 import {formatFCFA} from '../../../data/services';
 import '../../../manager/manager.css';
-function load(){try{const raw=localStorage.getItem(LOCAL_KEY);return {data:raw?parseLocal(JSON.parse(raw)):emptyLocal(),blocked:false}}catch{return {data:emptyLocal(),blocked:true}}}
+import {DEMO_LOCAL_KEY,isDemoMode} from '../../../demo/demoMode';
+import {createDemoLocalData} from '../../../demo/demoSeed';
+function readLocalStorage():string|null{
+ if(isDemoMode()){
+  const raw=sessionStorage.getItem(DEMO_LOCAL_KEY);
+  if(raw)return raw;
+  const seeded=JSON.stringify(createDemoLocalData());
+  sessionStorage.setItem(DEMO_LOCAL_KEY,seeded);
+  return seeded;
+ }
+ return localStorage.getItem(LOCAL_KEY);
+}
+function writeLocalStorage(raw:string){
+ if(isDemoMode())sessionStorage.setItem(DEMO_LOCAL_KEY,raw);
+ else localStorage.setItem(LOCAL_KEY,raw);
+}
+function load(){try{const raw=readLocalStorage();return {data:raw?parseLocal(JSON.parse(raw)):emptyLocal(),blocked:false}}catch{return {data:emptyLocal(),blocked:true}}}
 export default function LocalManager(){
  const [initial]=useState(load),[data,setData]=useState(initial.data),[blocked,setBlocked]=useState(initial.blocked),[message,setMessage]=useState(initial.blocked?'Stockage illisible ou indisponible. Aucun écrasement automatique.':''),
  [view,setView]=useState<'clients'|'sales'|'subscriptions'|'backup'>('clients'),[name,setName]=useState(''),[firstName,setFirstName]=useState(''),[email,setEmail]=useState(''),[phone,setPhone]=useState(''),[note,setNote]=useState(''),[edit,setEdit]=useState(''),[search,setSearch]=useState(''),[clientId,setClientId]=useState(''),[offer,setOffer]=useState(''),[amount,setAmount]=useState(''),[paid,setPaid]=useState('0'),[due,setDue]=useState(''),[startsOn,setStartsOn]=useState(''),[months,setMonths]=useState(''),[subSearch,setSubSearch]=useState(''),[saleEdit,setSaleEdit]=useState(''),[renewalOf,setRenewalOf]=useState('');
  const [filter,setFilter]=useState('all'),[offlineReady,setOfflineReady]=useState(false),[online,setOnline]=useState(navigator.onLine),[installPrompt,setInstallPrompt]=useState<any>(null);
  useEffect(()=>{const change=()=>setOnline(navigator.onLine);const installed=()=>setInstallPrompt(null);const prompt=(e:Event)=>{e.preventDefault();setInstallPrompt(e)};window.addEventListener('online',change);window.addEventListener('offline',change);window.addEventListener('beforeinstallprompt',prompt);window.addEventListener('appinstalled',installed);if('serviceWorker' in navigator&&location.pathname==='/manager/local/')void navigator.serviceWorker.register('/manager/local/sw.js',{scope:'/manager/local/'}).then(()=>navigator.serviceWorker.ready).then(()=>setOfflineReady(true)).catch(()=>{});return()=>{window.removeEventListener('online',change);window.removeEventListener('offline',change);window.removeEventListener('beforeinstallprompt',prompt);window.removeEventListener('appinstalled',installed)}},[]);
- const save=(next:LocalData,restore=false)=>{if(blocked&&!restore)return false;try{if(!restore){const latest=load();if(latest.blocked||JSON.stringify(latest.data)!==JSON.stringify(data)){setMessage('Les données ont changé dans un autre onglet. Rechargez avant de modifier.');return false}}const clean=parseLocal(next);localStorage.setItem(LOCAL_KEY,JSON.stringify(clean));setData(clean);setBlocked(false);setMessage('Enregistré sur cet appareil.');return true}catch{setMessage('Enregistrement impossible. Les données précédentes sont conservées.');return false}};
+ const save=(next:LocalData,restore=false)=>{if(blocked&&!restore)return false;try{if(!restore){const latest=load();if(latest.blocked||JSON.stringify(latest.data)!==JSON.stringify(data)){setMessage('Les données ont changé dans un autre onglet. Rechargez avant de modifier.');return false}}const clean=parseLocal(next);writeLocalStorage(JSON.stringify(clean));setData(clean);setBlocked(false);setMessage('Enregistré sur cet appareil.');return true}catch{setMessage('Enregistrement impossible. Les données précédentes sont conservées.');return false}};
  const addClient=(e:React.FormEvent)=>{e.preventDefault();if(!name.trim())return;const c={id:edit||crypto.randomUUID(),name:name.trim(),firstName:firstName.trim(),email:email.trim(),phone:phone.trim(),note:note.trim()};if(save({...data,clients:edit?data.clients.map(x=>x.id===edit?c:x):[...data.clients,c]})){setName('');setFirstName('');setEmail('');setPhone('');setNote('');setEdit('')}};
  const addSale=(e:React.FormEvent)=>{e.preventDefault();if(!offer.trim()||!clientId||!/^\d+$/.test(amount)||!/^\d+$/.test(paid))return;if(startsOn&&due&&startsOn>=due){setMessage('La date d’expiration doit suivre la date de début.');return;}const s={id:saleEdit||crypto.randomUUID(),clientId,offer:offer.trim(),amount:Number(amount),paid:Number(paid),due,...(startsOn?{startsOn}:{}),...(months?{months:Number(months)}:{}),...(renewalOf?{renewalOf}:{})};if(save({...data,sales:saleEdit?data.sales.map(x=>x.id===saleEdit?s:x):[...data.sales,s]})){setSaleEdit('');setRenewalOf('');setOffer('');setAmount('');setPaid('0');setDue('');setStartsOn('');setMonths('')}};
  const exportReminder=(s:LocalData['sales'][number])=>{try{const url=URL.createObjectURL(new Blob([subscriptionCalendar(s)],{type:'text/calendar;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='jc-echeance-'+s.id.slice(0,8)+'.ics';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);setMessage('Rappel exporté : ouvrez le fichier dans votre calendrier et confirmez son import. Vérifiez ou supprimez les anciens rappels après un renouvellement.')}catch{setMessage('Export du rappel impossible.')}};

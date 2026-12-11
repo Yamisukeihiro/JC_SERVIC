@@ -31,7 +31,7 @@ export function ManagerMigrationV2({client}:{client:SupabaseClient}){
  const inspect=(raw:string)=>{close();setImported({});setLocal(localMigrationPreview(JSON.parse(raw)));setLocalPage(0);setLocalError('')};
  const loadFile=async(file:File|undefined)=>{const version=++fileVersion.current;close();setImported({});setLocal(null);setLocalError('');if(!file)return;try{if(file.size>5*1024*1024)throw Error();const raw=await file.text();if(version===fileVersion.current)inspect(raw)}catch{if(version===fileVersion.current)setLocalError('Sauvegarde invalide ou supérieure à 5 Mo.')}};
  const fromDevice=()=>{++fileVersion.current;close();setImported({});setLocal(null);try{const raw=localStorage.getItem(LOCAL_KEY);if(!raw){setLocalError('Aucune sauvegarde locale sur cet appareil.');return}inspect(raw)}catch{setLocalError('Impossible de lire cette sauvegarde locale.')}};
- return <section className="manager-panel" aria-label="Rapprochement des anciens abonnements">
+ return <section className="manager-panel jc-v2-panel jc-v2-migration" aria-label="Rapprochement des anciens abonnements">
  <h2>Reprise des anciens abonnements</h2><p>Prévisualisez les sources, vérifiez les identités et confirmez une seule fiche à la fois. Aucun règlement n’est créé. Les sources sont conservées.</p>
  <label>Source synchronisée<select aria-label="Source synchronisée" value={source} disabled={busy} onChange={e=>{close();setNotice('');setOffset(0);setSource(e.target.value as Source)}}><option value="manual_register">Ancien registre Manager</option><option value="store_subscription">Abonnements Store</option></select></label>
  <button type="button" disabled={busy} onClick={()=>{close();refresh(v=>v+1)}}>Actualiser le rapprochement</button>

@@ -138,7 +138,7 @@ try {
   await page.getByRole('button',{name:'Masquer les indicateurs historiques'}).click();
   await dashboard.getByRole('heading',{name:'Pilotage des abonnements V2'}).waitFor();
   const stats=await owner.rpc('jc_dashboard_v2');assert.ifError(stats.error);assert.ok(stats.data.counts.due_soon>=1);
-  await dashboard.getByRole('heading',{name:'Rappels à traiter'}).waitFor();
+  await dashboard.getByRole('heading',{name:'Échéances & rappels à traiter',exact:true}).waitFor();
   const activeCard=dashboard.locator('article.manager-card').filter({hasText:'À renouveler sous 7 jours'});
   assert.equal(await activeCard.locator('strong').textContent(),stats.data.counts.due_soon.toLocaleString('fr-FR'));
 
@@ -155,7 +155,7 @@ try {
   const update=page.waitForResponse(r=>r.url().includes('/rest/v1/rpc/jc_dashboard_v2')&&r.ok());
   await dashboard.getByRole('button',{name:'Actualiser les indicateurs'}).click();
   await update;
-  await dashboard.getByRole('heading',{name:'Rappels à traiter'}).waitFor();
+  await dashboard.getByRole('heading',{name:'Échéances & rappels à traiter',exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>window.__jcNotice.calls.length),1,'Duplicate daily alert');
   await dashboard.getByRole('button',{name:'Désactiver les alertes de cet appareil'}).click();
   assert.equal(await page.evaluate(()=>localStorage.getItem('jc-v2-device-reminders')),null);

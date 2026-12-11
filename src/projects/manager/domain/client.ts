@@ -1,6 +1,9 @@
 import {createClient,type SupabaseClient} from '@supabase/supabase-js';
 import {parseAggregate} from './aggregate';
+import {isDemoMode} from '../../../demo/demoMode';
+import {createDemoClient} from '../../../demo/demoClient';
 export function createManagerClient(personalSession=false):SupabaseClient|null{
+ if(isDemoMode())return createDemoClient();
  const url=import.meta.env.VITE_SUPABASE_URL;
  const key=import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
  // Only the authorised development project; no secret or legacy service key.
