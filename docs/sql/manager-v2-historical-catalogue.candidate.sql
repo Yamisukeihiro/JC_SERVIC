@@ -34,8 +34,8 @@ select coalesce(jsonb_agg(jc_private.historical_offer_state_v3(p.id) order by p.
 from public.jc_products p where p.id=any(array['chatgpt','claude','chatgpt-personal','claude-personal','canva','capcut','netflix','prime','iptv','spotify','snapchat','snapchat-annual','airpods-pro-2-standard','airpods-4-standard','airpods-pro-2-premium','airpods-4-premium','google-one-400','nordvpn','icloud-plus','duolingo-premium','notion-business','microsoft-office-365','cursor-pro','pack-cinema','pack-crea','pack-ia'])
 $list$;
 revoke all on function jc_private.historical_catalogue_v3() from public,anon,authenticated;
-grant execute on function jc_private.historical_catalogue_v3() to anon,authenticated;
-create function public.jc_historical_catalogue_v3() returns jsonb language sql stable security invoker set search_path='' as $$select jc_private.historical_catalogue_v3()$$;
+-- Narrow public read-only projection; never grant anon usage of jc_private.
+create function public.jc_historical_catalogue_v3() returns jsonb language sql stable security definer set search_path='' as $$select jc_private.historical_catalogue_v3()$$;
 revoke all on function public.jc_historical_catalogue_v3() from public,anon,authenticated;
 grant execute on function public.jc_historical_catalogue_v3() to anon,authenticated;
 

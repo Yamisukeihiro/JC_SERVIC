@@ -2,9 +2,10 @@
 begin;
 insert into jc_private.staff(user_id,role) values('00000000-0000-0000-0000-000000000001','owner'),('00000000-0000-0000-0000-000000000002','operator');
 insert into jc_private.manager_access(singleton,mode,owner_id) values(true,'team',null);
+insert into jc_private.direct_accounts(method,recipient,holder,enabled,actor) values('orange','+99900000001','CI',true,'00000000-0000-0000-0000-000000000001') on conflict(method) do nothing;
 insert into jc_private.direct_requests(token_hash,method,recipient,holder,amount,customer_name,customer_phone,items) values(decode(repeat('a',64),'hex'),'orange','+99900000001','CI',3000,'CI','+99900000002','[{"product_id":"spotify","duration":"1 mois","quantity":1,"unit_price":3000,"product_name":"CI"}]');
 set role anon;
-do $begin
+do $$begin
  if jsonb_array_length(public.jc_historical_catalogue_v3())<>26 then raise exception 'Historical coverage';end if;
  begin perform public.jc_save_historical_offer_v3(gen_random_uuid(),'netflix','{}',4000,'Description CI','image/png','iVBORw0KGgo=',true);raise exception 'Anonymous update allowed';exception when insufficient_privilege then null;end;
 end$$;
@@ -16,7 +17,7 @@ do $$begin
  begin perform public.jc_save_historical_offer_v3(gen_random_uuid(),'netflix','{}',4000,'Description CI','image/png','iVBORw0KGgo=',true);raise exception 'Operator update allowed';exception when insufficient_privilege then null;end;
 end$$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
-do $declare old jsonb; changed jsonb; pending jsonb; req uuid:=gen_random_uuid();begin
+do $$declare old jsonb; changed jsonb; pending jsonb; req uuid:=gen_random_uuid();begin
  select x into strict pending from jsonb_array_elements(public.jc_historical_catalogue_v3()) x where x->>'id'='spotify';
  begin perform public.jc_save_historical_offer_v3(gen_random_uuid(),'spotify',pending,(pending->>'basePrice')::int+100,'Description CI modifiée',null,null,true);raise exception 'Pending payment not protected';exception when raise_exception then if sqlerrm<>'Pending direct payment' then raise;end if;end;
  changed:=public.jc_save_historical_offer_v3(gen_random_uuid(),'spotify',pending,(pending->>'basePrice')::int,'Description CI sans logo',null,null,true);
