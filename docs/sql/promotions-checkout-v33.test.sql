@@ -40,9 +40,15 @@ do $$declare id uuid:=current_setting('jc.test.promotion_id')::uuid;o uuid; p uu
  if public.jc_public_promotions_v33()<>'[]'::jsonb then raise exception 'Disable failed';end if;
  o:=public.jc_accept_direct_payment(p,'CI-PROMO-V33');
  if public.jc_accept_direct_payment(p,'CI-PROMO-V33')<>o or (select total from public.jc_orders where jc_orders.id=o)<>2400 or (select count(*) from public.jc_payments where order_id=o and amount=2400)<>1 or (select unit_price from public.jc_order_items where order_id=o)<>2400 then raise exception 'Snapshot not preserved';end if;
-end$$;
+ if (public.jc_promotion_stats_v33(id)->>'orders')::int<>1 or (public.jc_promotion_stats_v33(id)->>'revenue')::int<>2400 or (public.jc_promotion_stats_v33(id)->>'savings')::int<>600 or public.jc_promotion_stats_v33(id)->'grossMargin'<>'null'::jsonb then raise exception 'Promotion statistics mismatch';end if;
+end$;
 reset role;
-do $$declare x jsonb;begin
+set local role anon;
+do $begin
+ begin perform public.jc_promotion_stats_v33(current_setting('jc.test.promotion_id')::uuid);raise exception 'Anonymous stats allowed';exception when insufficient_privilege then null;end;
+end$;
+reset role;
+do $declare x jsonb;begin
  select items->0 into x from jc_private.direct_requests where id=current_setting('jc.test.promotion_request')::uuid;
  if x->>'regular_unit_price'<>'3000' or x->>'unit_price'<>'2400' or x->>'promotion_id'<>current_setting('jc.test.promotion_id') then raise exception 'Missing trusted promotion snapshot';end if;
  if has_function_privilege('authenticated','jc_private.create_promoted_direct_order_v33(uuid,uuid)','EXECUTE') then raise exception 'Internal creator exposed';end if;

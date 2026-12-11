@@ -18,3 +18,6 @@ Onglet propriétaire Promotions, liste, création groupée, calendrier UTC/Ouaga
 
 ## Interface Store — lot 4
 Projection publique validée, superposition du prix réduit sans écriture du tarif normal, filtre Promotions, prix barrés sur les principales surfaces d'achat. Rechargement toutes les 30 secondes et au retour sur l'onglet ; échéance locale et revalidation, panier recalculé, confirmation explicite des nouveaux tarifs lorsque le panier est ouvert. En cas d'échec de projection les nouvelles commandes sont bloquées. La recette navigateur et les statistiques restent à compléter ; déploiement coordonné des migrations requis.
+
+## Statistiques et recette intégrée
+RPC propriétaire par campagne, demandes distinctes, commandes vérifiées, unités, chiffre d'affaires brut avant remboursements, remises et couverture des coûts attestés sur lignes livrées. Les remboursements d'une commande mixte ne sont pas attribués arbitrairement à une promotion. Marge totale inconnue tant que toutes les lignes ne sont pas couvertes. Test SQL de vente vérifiée et droits, test navigateur sur offre fictive et prix 4000→3200→4000, sans transfert réel. Reste la recette et le déploiement coordonné.
