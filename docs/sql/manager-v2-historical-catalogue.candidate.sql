@@ -49,7 +49,7 @@ begin
  img:=decode(p_logo,'base64');
  if octet_length(img) not between 8 and 49152 or (p_mime='image/png' and substring(img from 1 for 8)<>decode('89504e470d0a1a0a','hex')) or (p_mime='image/jpeg' and substring(img from 1 for 3)<>decode('ffd8ff','hex')) then raise exception 'Invalid raster logo';end if;
  end if;
- -- Same lock as direct admission. Never reprice a pending payable request.
+ -- Same lock as direct admission. Preserve quotes throughout the seven-day proof submission window, including expired requests.
  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('jc-direct-request',0));
  select * into old_revision from jc_private.historical_offer_revisions_v3 where id=p_request;
  if found then
@@ -63,7 +63,7 @@ begin
  old_state:=jc_private.historical_offer_state_v3(p_id);
  if old_state is null then raise exception 'Unknown historical offer';end if;
  if old_state is distinct from p_expected then raise exception 'Catalogue conflict' using errcode='40001';end if;
- if (old_state->>'basePrice')::int<>p_base and exists(select 1 from jc_private.direct_requests r where r.order_id is null and (r.expires_at>now() or exists(select 1 from jc_private.direct_proofs pr where pr.request_id=r.id)) and exists(select 1 from jsonb_array_elements(r.items) it where it->>'product_id'=p_id)) then raise exception 'Pending direct payment';end if;
+ if (old_state->>'basePrice')::int<>p_base and exists(select 1 from jc_private.direct_requests r where r.order_id is null and (r.expires_at+interval '7 days'>now() or exists(select 1 from jc_private.direct_proofs pr where pr.request_id=r.id)) and exists(select 1 from jsonb_array_elements(r.items) it where it->>'product_id'=p_id)) then raise exception 'Pending direct payment';end if;
  base_duration:=old_state->>'baseDuration';
  if (select count(*) from public.jc_prices where product_id=p_id)<>(case base_duration when '1 mois' then 3 when '1 an' then 2 when '1 article' then 1 when 'Pack' then 1 else -1 end) then raise exception 'Unexpected formula coverage';end if;
  if exists(select 1 from public.jc_prices q where q.product_id=p_id and not (case base_duration when '1 mois' then q.duration in ('1 mois','3 mois (-5%)','6 mois (-10%)') when '1 an' then q.duration in ('1 an (365 jours)','2 ans (Remise)') when '1 article' then q.duration='1 article' when 'Pack' then q.duration='Formule Complète' else false end)) then raise exception 'Unexpected formula labels';end if;
