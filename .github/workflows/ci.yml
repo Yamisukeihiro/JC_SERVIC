@@ -17,6 +17,7 @@ jobs:
       - run: npm run check
       - name: Installer Chromium pour les tests de navigation
         run: |
+          sudo --preserve-env=GITHUB_ACTIONS,RUNNER_OS python3 docs/ci/prepare-playwright-apt.py
           npm install --prefix "$RUNNER_TEMP/jc-browser" --no-save --no-package-lock playwright@1.58.2
           "$RUNNER_TEMP/jc-browser/node_modules/.bin/playwright" install --with-deps --only-shell chromium
       - name: Tests navigateur (ordinateur et smartphone)
@@ -179,6 +180,7 @@ jobs:
         run: supabase start -x realtime,storage-api,imgproxy,inbucket,studio,edge-runtime,logflare,vector,supavisor,postgres-meta > "$RUNNER_TEMP/jc-supabase-start.log" 2>&1 || { sed -E '/(key|secret|token|password|postgresql:\/\/)/Id' "$RUNNER_TEMP/jc-supabase-start.log" | tail -30; exit 1; }
       - name: Installer le navigateur de recette Manager
         run: |
+          sudo --preserve-env=GITHUB_ACTIONS,RUNNER_OS python3 docs/ci/prepare-playwright-apt.py
           npm install --prefix "$RUNNER_TEMP/jc-browser" --no-save --no-package-lock playwright@1.58.2
           "$RUNNER_TEMP/jc-browser/node_modules/.bin/playwright" install --with-deps --only-shell chromium
       - name: Vérifier Manager avec Auth, PostgREST et Chromium
