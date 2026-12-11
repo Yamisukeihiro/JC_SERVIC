@@ -89,13 +89,24 @@
     {
       "source": "/manager/",
       "destination": "/manager/index.html"
-    },
-    {
-      "source": "/manager/local",
-      "destination": "/manager/local/index.html"
     }
   ],
   "redirects": [
+    {
+      "source": "/manager/local",
+      "destination": "/manager/mobile/",
+      "permanent": false
+    },
+    {
+      "source": "/manager/local/",
+      "destination": "/manager/mobile/",
+      "permanent": false
+    },
+    {
+      "source": "/manager/local/index.html",
+      "destination": "/manager/mobile/",
+      "permanent": false
+    },
     {
       "source": "/manager/mobile",
       "destination": "/manager/",
