@@ -95,6 +95,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/tests/auth-fixture.sql
           for f in supabase/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -f "$f"; done
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-historical-catalogue.candidate.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/promotions-v33.candidate.sql
       - name: Tester les rôles, les prix et les commandes
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/manager.sql
       - name: Vérifier la migration P0-B versionnée et ses sources
@@ -133,6 +134,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-catalogue-additions.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-checkout-form.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-historical-catalogue.test.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/promotions-v33.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/maintenance-security-baseline.test.sql
           bash docs/sql/manager-v2-p0b-concurrency.test.sh
       - uses: actions/upload-artifact@v4
