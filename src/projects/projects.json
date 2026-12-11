@@ -60,7 +60,8 @@
       "catalogue-release-plan.test.mjs",
       "grouped-price-draft.test.mjs",
       "price-draft.test.mjs",
-      "historical-catalogue.test.mjs"
+      "historical-catalogue.test.mjs",
+      "promotions.test.mjs"
     ]
   }
 }
