@@ -1,6 +1,5 @@
 import { ArrowRight, ArrowUpRight, Headphones, Search } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { SERVICES_DATA } from '../../../data/services';
 import { BrandIconBadge } from '../../../components/ServiceIcons';
 
 const featured = [
@@ -11,7 +10,7 @@ const featured = [
 ];
 
 export function HeroSection() {
-  const { setSelectedServiceModal } = useApp();
+  const { setSelectedServiceModal,catalogue } = useApp();
   function searchOffer() { const field=document.getElementById('catalogue-search');field?.scrollIntoView({block:'center'});field?.focus({preventScroll:true}); }
   function exploreMusic() {
     window.dispatchEvent(new CustomEvent('jc:category', { detail: 'music' }));
@@ -38,9 +37,9 @@ export function HeroSection() {
         </div>
         <div className="edition-featured" aria-label="Accès direct aux plateformes">
           {featured.map(({ id, name, topic }) => {
-            const offer = SERVICES_DATA.find(s => s.id === id);
+            const offer = catalogue.find(s => s.id === id);
             return offer && <button key={id} type="button" aria-label={'Découvrir ' + name} onClick={() => setSelectedServiceModal(offer)}>
-              <BrandIconBadge iconKey={offer.iconKey} size="md" />
+              <BrandIconBadge iconKey={offer.iconKey} logoUrl={offer.logoUrl} size="md" />
               <span><small>{topic}</small><strong>{name}</strong></span>
               <ArrowUpRight size={17} />
             </button>;
