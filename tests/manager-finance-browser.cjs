@@ -1,3 +1,4 @@
+const {navigateModule}=require('./manager-navigation.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {chromium}=require('playwright');
@@ -19,17 +20,16 @@ module.exports=async function checkFinanceBrowser({email,password,localOrigin,re
   await page.getByLabel('Mot de passe').fill(password);
   await page.getByRole('button',{name:'Se connecter',exact:true}).click();
   await page.getByRole('heading',{name:"Vue d'ensemble",exact:true}).waitFor();
-  const nav=await openNavigation(page);
-  assert.equal(await nav.getByRole('group',{name:'Gestion commerciale',exact:true}).getByRole('button',{name:'Promotions',exact:true}).count(),1);
-  await openModule(page,'Promotions');
+  await navigateModule(page,'Promotions');
   await page.getByRole('region',{name:'Gestion des promotions'}).waitFor();
-  await openModule(page,"Vue d'ensemble");
-  const reminder=page.getByRole('region',{name:'Rappels du registre'});await reminder.getByRole('button',{name:/Échéances atteintes/}).click();await page.getByLabel('Statut du registre').waitFor();assert.equal(await page.getByLabel('Statut du registre').inputValue(),'expired');await openModule(page,"Vue d'ensemble");await reminder.getByRole('button',{name:/Sous 7 jours/}).click();assert.equal(await page.getByLabel('Statut du registre').inputValue(),'due');await openModule(page,"Vue d'ensemble");
-  await openModule(page,'Abonnements');
+  await navigateModule(page,"Vue d'ensemble");
+  const reminder=page.getByRole('region',{name:'Rappels du registre'});await reminder.getByRole('button',{name:/Échéances atteintes/}).click();await page.getByLabel('Statut du registre').waitFor();assert.equal(await page.getByLabel('Statut du registre').inputValue(),'expired');await navigateModule(page,"Vue d'ensemble");await reminder.getByRole('button',{name:/Sous 7 jours/}).click();assert.equal(await page.getByLabel('Statut du registre').inputValue(),'due');await navigateModule(page,"Vue d'ensemble");
+  await navigateModule(page,'Abonnements');
   const sub=page.locator('.jc-subscription-card').filter({hasText:'2027-03-07'}).first();
   await sub.waitFor();assert.match(await sub.textContent(),/2026-12-07/);assert.match(await sub.textContent(),/Téléphone : \+226/);
   await page.getByLabel('Rechercher par',{exact:true}).selectOption('product');await page.getByLabel('Rechercher un abonnement').fill('Netflix');await page.getByRole('button',{name:'Rechercher',exact:true}).click();await sub.waitFor();
   const register=page.locator('.jc-register');await register.getByText('Chargement du registre…').waitFor({state:'hidden'});
+  await register.getByRole('button',{name:'Nouvel abonnement',exact:true}).click();
   await register.getByLabel('Nom',{exact:true}).fill('Client registre CI');await register.getByLabel('Prénom',{exact:true}).fill('Mobile');
   await register.getByLabel('Téléphone (facultatif)',{exact:true}).fill('+22670000021');await register.getByLabel('Adresse e-mail confiée au client (facultative)',{exact:true}).fill('registre@example.invalid');
   await register.getByLabel('Abonnement concerné',{exact:true}).fill('Service registre CI');await register.getByLabel('Date d’abonnement',{exact:true}).fill('2026-01-31');await register.getByLabel('Durée en mois',{exact:true}).fill('3');
@@ -37,7 +37,7 @@ module.exports=async function checkFinanceBrowser({email,password,localOrigin,re
   const registered=register.locator('article').filter({hasText:'Service registre CI'});await registered.waitFor();assert.match(await registered.textContent(),/registre@example.invalid/);
   await page.reload();await registered.waitFor();await page.setViewportSize({width:1440,height:900});await registered.waitFor();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.setViewportSize({width:390,height:844});
   const manifest=await page.request.get(uiOrigin+'/manager/manifest.webmanifest');assert.equal(manifest.status(),200);assert.equal((await manifest.json()).start_url,'/manager/');
-  page.once('dialog',d=>d.accept());await registered.getByRole('button',{name:'Archiver',exact:true}).click();await register.getByText('Abonnement archivé.',{exact:true}).waitFor();await register.getByLabel('Statut du registre').selectOption('archived');await registered.waitFor();
+  await registered.getByRole('button',{name:'Archiver',exact:true}).click();await register.getByRole('dialog',{name:'Archiver cet abonnement',exact:true}).getByRole('button',{name:'Archiver',exact:true}).click();await register.getByText('Abonnement archivé.',{exact:true}).waitFor();await register.getByLabel('Statut du registre').selectOption('archived');await registered.waitFor();
   await register.getByLabel('Statut du registre').selectOption('all');
   await register.locator('summary').click();
   const old={version:1,clients:[{id:'00000000-0000-4000-8000-000000000921',name:'Transfert CI',phone:'',note:''}],sales:[{id:'00000000-0000-4000-8000-000000000922',clientId:'00000000-0000-4000-8000-000000000921',offer:'Ancien abonnement CI',amount:3000,paid:3000,due:'2027-03-31',startsOn:'2027-01-31',months:2}]};
@@ -46,15 +46,16 @@ module.exports=async function checkFinanceBrowser({email,password,localOrigin,re
   assert.ok(await register.getByRole('button',{name:'Enregistrer l’abonnement',exact:true}).isDisabled());await register.getByRole('checkbox',{name:'J’ai vérifié les dates et je confirme le transfert de cette fiche.'}).check();
   await register.getByRole('button',{name:'Enregistrer l’abonnement',exact:true}).click();await register.locator('article').filter({hasText:'Ancien abonnement CI'}).waitFor();
   await sub.getByRole('button',{name:'Voir la commande et le règlement'}).click();await page.getByRole('heading',{name:'Détail de commande',exact:true}).waitFor();await page.getByRole('button',{name:'Fermer la fiche'}).click();
-  await openModule(page,"Vue d'ensemble");
+  await navigateModule(page,"Vue d'ensemble");
 
   await page.reload();await page.getByRole('heading',{name:"Vue d'ensemble",exact:true}).waitFor();assert.equal(await page.getByLabel('Adresse e-mail').count(),0);
   await page.goto(uiOrigin+'/');await page.goto(uiOrigin+'/manager/');await page.getByRole('heading',{name:"Vue d'ensemble",exact:true}).waitFor();assert.equal(await page.getByLabel('Mot de passe',{exact:true}).count(),0);
-  await openModule(page,'Finance');
+  await navigateModule(page,'Finance');
   await page.getByRole('heading',{name:'Finance · Trésorerie'}).waitFor();
   const spent=page.locator('.manager-card').filter({hasText:'Dépenses réglées'}).locator('strong');
   await spent.waitFor();
   assert.equal((await spent.textContent()).replace(/[^0-9]/g,''),'0');
+  await page.getByRole('button',{name:'Enregistrer une dépense',exact:true}).click();
   await page.getByLabel('Montant (FCFA)',{exact:true}).fill('1750');
   await page.getByLabel('Catégorie',{exact:true}).selectOption('communication');
   await page.getByLabel('Libellé',{exact:true}).fill('Dépense navigateur CI');
@@ -63,7 +64,7 @@ module.exports=async function checkFinanceBrowser({email,password,localOrigin,re
   assert.ok(await save.isDisabled());
   await page.getByRole('checkbox',{name:'J’ai vérifié que cette dépense a réellement été réglée.'}).check();
   await save.click();
-  const row=page.locator('.manager-list article').filter({hasText:reference});
+  const row=page.locator('.manager-list article').filter({has:page.getByText('Réf. '+reference,{exact:true})});
   await row.waitFor();
   assert.equal((await spent.textContent()).replace(/[^0-9]/g,''),'1750');
   const [summary]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Exporter la synthèse CSV',exact:true}).click()]);
@@ -78,8 +79,12 @@ module.exports=async function checkFinanceBrowser({email,password,localOrigin,re
   await row.getByRole('button',{name:'Corriger une saisie'}).click();
   await page.getByLabel('Motif de correction').fill('Correction navigateur CI');
   await page.getByRole('button',{name:'Confirmer la neutralisation'}).click();
-  await row.getByText('Neutralisée : Correction navigateur CI',{exact:true}).waitFor();
+  // Le statut et le motif peuvent être séparés ou réunis dans la même note.
+  const note=row.locator('.jc-void-note');
+  await note.waitFor();
+  assert.match((await note.textContent()).trim(),/^Neutralisée\s*:?\s*Correction navigateur CI$/);
   assert.equal((await spent.textContent()).replace(/[^0-9]/g,''),'0');
+  await page.getByRole('button',{name:'Enregistrer une dépense',exact:true}).click();
   await page.getByLabel('Montant (FCFA)',{exact:true}).fill('1800');
   await page.getByLabel('Catégorie',{exact:true}).selectOption('supplier');
   await page.getByLabel('Libellé',{exact:true}).fill('Coût fournisseur navigateur');
@@ -88,10 +93,13 @@ module.exports=async function checkFinanceBrowser({email,password,localOrigin,re
   await save.click();
   await page.locator('.manager-list article').filter({hasText:reference+'-cost'}).waitFor();
   await page.getByRole('button',{name:'Coûts et marges',exact:true}).click();
-  const orders=page.getByLabel('Commande livrée',{exact:true});await orders.locator('option[value="'+orderId+'"]').waitFor({state:'attached'});await orders.selectOption(orderId);
-  const lines=page.getByLabel('Ligne de vente',{exact:true});await lines.locator('option[value="'+itemId+'"]').waitFor({state:'attached'});await lines.selectOption(itemId);
+  const supplier=page.getByRole('region',{name:'Coûts fournisseurs et marges',exact:true});
+  const orders=supplier.getByRole('combobox',{name:/^(?:1\.\s*)?Commande livrée$/});
+  const lines=supplier.getByRole('combobox',{name:/^(?:2\.\s*)?Ligne de vente$/});
+  await orders.locator('option[value="'+orderId+'"]').waitFor({state:'attached'});await orders.selectOption(orderId);
+  await lines.locator('option[value="'+itemId+'"]').waitFor({state:'attached'});await lines.selectOption(itemId);
   await page.getByText('Non confirmée',{exact:true}).waitFor();
-  const costs=page.getByLabel('Dépense fournisseur',{exact:true});
+  const costs=supplier.getByRole('combobox',{name:'Dépense fournisseur',exact:true});
   await costs.locator('option').filter({hasText:reference+'-cost'}).waitFor({state:'attached'});
   const costId=await costs.locator('option').filter({hasText:reference+'-cost'}).getAttribute('value');
   await costs.selectOption(costId);
@@ -113,8 +121,8 @@ module.exports=async function checkFinanceBrowser({email,password,localOrigin,re
   assert.match(profitFile.suggestedFilename(),/^jc-rentabilite-.*\.csv$/);
   assert.match(fs.readFileSync(await profitFile.path(),'utf8'),/6750/);
   await page.getByRole('button',{name:'Coûts et marges',exact:true}).click();
-  await page.getByLabel('Commande livrée',{exact:true}).selectOption(orderId);
-  await page.getByLabel('Ligne de vente',{exact:true}).selectOption(itemId);
+  await orders.selectOption(orderId);
+  await lines.selectOption(itemId);
   await page.getByRole('button',{name:'Modifier cette affectation',exact:true}).click();
   await page.getByLabel('Montant affecté (FCFA)',{exact:true}).fill('1600');
   await page.getByLabel('Motif d’affectation',{exact:true}).fill('Correction CI');
@@ -132,17 +140,3 @@ module.exports=async function checkFinanceBrowser({email,password,localOrigin,re
   assert.deepEqual(errors,[]);
  }finally{await browser.close()}
 };
-
-// Open the same grouped navigation on mobile and desktop before selecting a module.
-async function openNavigation(page){
- const menu=page.getByRole('button',{name:'Menu de navigation',exact:true});
- await page.locator('#manager-modules').waitFor({state:'attached'});
- if(await menu.isVisible()&&await menu.getAttribute('aria-expanded')!=='true')await menu.click();
- const nav=page.getByRole('navigation',{name:'Modules administratifs'});
- await nav.waitFor({state:'visible'});
- return nav;
-}
-async function openModule(page,name){
- const nav=await openNavigation(page);
- await nav.getByRole('button',{name,exact:true}).click();
-}

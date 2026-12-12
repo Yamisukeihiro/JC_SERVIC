@@ -7,6 +7,7 @@ import React from 'react';
 import { AppProvider } from './context/AppContext';
 import { Navbar } from './ui/Navbar';
 import { HeroSection } from './ui/HeroSection';
+import { PromotionsSection } from './ui/PromotionsSection';
 import { CatalogueSection } from './ui/CatalogueSection';
 import { OrderSteps } from './ui/OrderSteps';
 import { PacksSection } from './ui/PacksSection';
@@ -36,6 +37,7 @@ function AppContent() {
       {/* Contenu principal */}
       <main id="contenu" className="flex-1">
         <HeroSection />
+        <PromotionsSection />
         <CatalogueSection />
         <PacksSection />
         <JournalSection />
@@ -58,7 +60,6 @@ function AppContent() {
 
       {/* Barre mobile rapide de panier */}
       <MobileBottomBar />
-
 
     </div>
   );

@@ -1,3 +1,4 @@
+import { Eye, EyeOff, ArrowLeft, ShieldCheck } from 'lucide-react';
 import React,{useEffect,useRef,useState} from 'react';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {createManagerClient,getAggregate} from '../domain/client';
@@ -52,16 +53,161 @@ export default function ManagerApp({initialInvite=null}:{initialInvite?:Invite|n
   setInvite(null);clear();setRecoveryMessage('recovery' in invite&&invite.recovery?'Mot de passe modifié. Reconnectez-vous avec votre nouveau mot de passe.':'Mot de passe enregistré. Connectez-vous avec votre adresse e-mail et votre mot de passe. Votre compte doit être habilité par l’administrateur.');
  }}/>;
  if(screen==='ready'&&role)return <ManagerWorkspace key={role} client={client} role={role} dashboard={dashboard} busy={busy} onRefresh={refresh} onSignOut={()=>void logout()} error={error}/>;
- return <main className="manager-shell manager-login manager-access"><aside className="manager-access-intro"><img src="/brands/jc-services.webp" alt="JC Services" width={64} height={64}/><span className="manager-access-kicker">ESPACE DE GESTION</span><h2>Pilotez votre activité.</h2><p>Le même espace sur téléphone et ordinateur : abonnements, clients, commandes, règlements et finance. Installez-le depuis le menu du navigateur.</p><div className="manager-access-security"><span>Accès personnel</span><span>Compte propriétaire habilité</span></div><a href="/">← Boutique JC Services</a></aside><section className="manager-panel"><span className="manager-brand">JC SERVICES / ESPACE PRIVÉ</span><h1>JC Manager</h1><p>Environnement de développement · accès réservé</p>
- {screen==='loading'&&<p role="status">Vérification de votre accès personnel…</p>}
+  return (
+    <main className="manager-shell manager-login manager-access">
+      <aside className="manager-access-intro">
+        <img src="/brands/jc-services.webp" alt="JC Services" width={60} height={60} />
+        <span className="manager-access-kicker">ESPACE DE GESTION</span>
+        <h2>Pilotez votre activité.</h2>
+        <p>
+          Le même cockpit sur téléphone et ordinateur : abonnements, clients, commandes,
+          justificatifs Mobile Money et finance. Installez-le depuis le menu du navigateur.
+        </p>
+        <div className="manager-access-security">
+          <span>Accès personnel sécurisé</span>
+          <span>Compte propriétaire habilité</span>
+        </div>
+        <a href="/">
+          <ArrowLeft size={14} aria-hidden="true" /> Boutique JC Services
+        </a>
+      </aside>
 
- {screen==='login'&&<form onSubmit={login} className="manager-form"><label>Adresse e-mail<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)}/></label><label htmlFor="manager-password">Mot de passe</label><div className="manager-password-row"><input id="manager-password" type={showPassword?"text":"password"} autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/><button type="button" aria-pressed={showPassword} onClick={()=>setShowPassword(v=>!v)}>{showPassword?"Masquer":"Afficher"}</button></div><button disabled={busy} type="submit">{busy?'Connexion en cours…':'Se connecter'}</button></form>}
- {screen==='login'&&<button type="button" disabled={busy} onClick={()=>{setScreen('recovery');setError('');setRecoveryMessage('');setPassword('');setShowPassword(false)}}>Mot de passe oublié ?</button>}
- {screen==='recovery'&&<form className="manager-form" onSubmit={requestRecovery}><h2>Récupérer mon accès</h2><label>Adresse e-mail<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)}/></label><button type="submit" disabled={busy}>Envoyer un lien de récupération</button><button type="button" disabled={busy} onClick={()=>{setScreen('login');setRecoveryMessage('')}}>Retour à la connexion</button></form>}
- {recoveryMessage&&<p role="status" className="manager-message">{recoveryMessage}</p>}
- {screen==='login'&&<div className="manager-access-help"><strong>Espace réservé au propriétaire</strong><p>Identifiez-vous une première fois sur cet appareil personnel. La session est mémorisée pour ouvrir directement votre tableau de bord lors des prochaines visites. Sur un appareil partagé, déconnectez-vous après utilisation.</p></div>}
- {screen==='denied'&&<p role="alert">Accès refusé. Ce compte n’est pas autorisé à accéder à JC Manager.</p>}
- {screen!=='login'&&screen!=='recovery'&&screen!=='loading'&&<button type="button" disabled={busy} onClick={()=>void logout()}>Se déconnecter</button>}
- {error&&<p role="alert" className="manager-message">{error}</p>}
- </section></main>;
+      <section className="manager-panel">
+        <span className="manager-brand">JC SERVICES / ESPACE PRIVÉ</span>
+        <h1 className="manager-access-title">JC Manager</h1>
+        <p className="manager-access-sub">
+          Environnement privé · accès réservé
+        </p>
+
+        {screen === 'loading' && (
+          <p role="status" className="manager-access-status">
+            Vérification de votre accès personnel…
+          </p>
+        )}
+
+        {screen === 'login' && (
+          <form onSubmit={login} className="manager-form">
+            <label>
+              Adresse e-mail
+              <input
+                type="email"
+                autoComplete="username"
+                required
+                placeholder="vous@jcservices.bf"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </label>
+            <label htmlFor="manager-password">Mot de passe</label>
+            <div className="manager-password-row">
+              <input
+                id="manager-password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <button
+                type="button"
+                aria-pressed={showPassword}
+                aria-label={showPassword ? 'Masquer la saisie' : 'Afficher la saisie'}
+                onClick={() => setShowPassword((v) => !v)}
+              >
+                {showPassword ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
+                <span>{showPassword ? 'Masquer' : 'Afficher'}</span>
+              </button>
+            </div>
+            <button disabled={busy} type="submit">
+              {busy ? 'Connexion en cours…' : 'Se connecter'}
+            </button>
+          </form>
+        )}
+
+        {screen === 'login' && (
+          <div className="manager-access-links">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setScreen('recovery');
+                setError('');
+                setRecoveryMessage('');
+                setPassword('');
+                setShowPassword(false);
+              }}
+            >
+              Mot de passe oublié ?
+            </button>
+          </div>
+        )}
+
+        {screen === 'recovery' && (
+          <form className="manager-form" onSubmit={requestRecovery}>
+            <h2>Récupérer mon accès</h2>
+            <label>
+              Adresse e-mail
+              <input
+                type="email"
+                autoComplete="username"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </label>
+            <button type="submit" disabled={busy}>
+              Envoyer un lien de récupération
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setScreen('login');
+                setRecoveryMessage('');
+              }}
+            >
+              Retour à la connexion
+            </button>
+          </form>
+        )}
+
+        {recoveryMessage && (
+          <p role="status" className="manager-message">
+            {recoveryMessage}
+          </p>
+        )}
+
+        {screen === 'login' && (
+          <div className="manager-access-help">
+            <strong>
+              <ShieldCheck size={14} aria-hidden="true" /> Espace réservé au propriétaire
+            </strong>
+            <p>
+              Identifiez-vous une première fois sur cet appareil personnel. La session est mémorisée
+              pour ouvrir directement votre tableau de bord lors des prochaines visites. Sur un
+              appareil partagé, déconnectez-vous après utilisation.
+            </p>
+          </div>
+        )}
+
+        {screen === 'denied' && (
+          <p role="alert" className="manager-message">
+            Accès refusé. Ce compte n’est pas autorisé à accéder à JC Manager.
+          </p>
+        )}
+
+        {screen !== 'login' && screen !== 'recovery' && screen !== 'loading' && (
+          <button type="button" disabled={busy} onClick={() => void logout()}>
+            Se déconnecter
+          </button>
+        )}
+
+        {error && (
+          <p role="alert" className="manager-message">
+            {error}
+          </p>
+        )}
+      </section>
+    </main>
+  );
 }
