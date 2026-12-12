@@ -44,7 +44,7 @@ module.exports=async function checkDirectBrowser({email,password,localOrigin,ref
   await page.reload();await page.getByText(/Justificatif reçu. En attente/).waitFor();
   await page.goto(uiOrigin+'/manager/');
   await page.getByLabel('Adresse e-mail').fill(email);await page.getByLabel('Mot de passe').fill(password);await page.getByRole('button',{name:'Se connecter',exact:true}).click();
-  await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:'Justificatifs',exact:true}).click();
+  await openModule(page,'Justificatifs');
   const row=page.locator('.manager-list article').filter({hasText:reference});
   await row.waitFor();
   assert.match(await row.textContent(),/Déclaré, à vérifier/);
@@ -58,3 +58,17 @@ module.exports=async function checkDirectBrowser({email,password,localOrigin,ref
   assert.deepEqual(errors,[]);
  }finally{await browser.close()}
 };
+
+// Open the same grouped navigation on mobile and desktop before selecting a module.
+async function openNavigation(page){
+ const menu=page.getByRole('button',{name:'Menu de navigation',exact:true});
+ await page.locator('#manager-modules').waitFor({state:'attached'});
+ if(await menu.isVisible()&&await menu.getAttribute('aria-expanded')!=='true')await menu.click();
+ const nav=page.getByRole('navigation',{name:'Modules administratifs'});
+ await nav.waitFor({state:'visible'});
+ return nav;
+}
+async function openModule(page,name){
+ const nav=await openNavigation(page);
+ await nav.getByRole('button',{name,exact:true}).click();
+}

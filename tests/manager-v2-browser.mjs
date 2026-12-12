@@ -36,7 +36,14 @@ try{
  await page.getByLabel('Mot de passe').fill(password);
  await page.getByRole('button',{name:'Se connecter',exact:true}).click();
  await page.getByRole('heading',{name:"Vue d'ensemble",exact:true}).waitFor();
- await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:'Abonnements',exact:true}).click();
+ const mobileMenu=page.getByRole('button',{name:'Menu de navigation',exact:true});
+ assert.equal(await mobileMenu.getAttribute('aria-expanded'),'false');
+ await mobileMenu.click();
+ const mainNav=page.getByRole('navigation',{name:'Modules administratifs'});
+ assert.equal(await mainNav.getByRole('group',{name:'Gestion commerciale',exact:true}).getByRole('button',{name:'Promotions',exact:true}).count(),1);
+ assert.equal(await mainNav.getByRole('group').count(),5);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await openModule(page,'Abonnements');
  const panel=page.getByRole('region',{name:'Registre canonique V2'});
  await panel.getByRole('heading',{name:'Gestion des abonnements V2'}).waitFor();
  await panel.getByText('Chargement du registre V2…').waitFor({state:'hidden'});
@@ -147,7 +154,7 @@ try{
  page.once('dialog',d=>d.accept());
  await manualCard.getByRole('button',{name:'Supprimer l’abonnement',exact:true}).click();
  await manualCard.waitFor({state:'hidden'});
- await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:'Clients',exact:true}).click();
+ await openModule(page,'Clients');
  const clientCard=page.locator('.manager-list article').filter({hasText:name});
  await clientCard.waitFor();
  page.once('dialog',d=>d.accept());
@@ -163,7 +170,7 @@ try{
  await clientCard.waitFor();
  console.log('Archive: cancellation, logical removal, archive filter, customer restoration verified.');
  await page.setViewportSize({width:390,height:844});
- await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:'Catalogue',exact:true}).click();
+ await openModule(page,'Catalogue');
  await page.getByRole('button',{name:'Ajouter une offre',exact:true}).click();
  const additions=page.getByRole('region',{name:'Ajout au catalogue de gestion'});
  const newOffer='Offre CI '+randomUUID().slice(0,8);
@@ -195,7 +202,13 @@ try{
  await storePage.unrouteAll({behavior:'wait'});
  await storePage.close();
  // Promotions E2E: use the published synthetic product, never production or a real payment.
- await page.getByRole('button',{name:'Promotions',exact:true}).click();
+ await openModule(page,'Promotions');
+ assert.equal(new URL(page.url()).hash,'#promotions');
+ await page.getByRole('heading',{name:'Promotions',exact:true,level:1}).waitFor();
+ assert.equal(await page.getByRole('navigation',{name:'Vues du catalogue'}).count(),0);
+ assert.equal(await page.getByRole('button',{name:'Menu de navigation',exact:true}).getAttribute('aria-expanded'),'false');
+ await page.reload();
+ await page.getByRole('heading',{name:'Promotions',exact:true,level:1}).waitFor();
  const promoPanel=page.getByRole('region',{name:'Gestion des promotions'});
  await promoPanel.getByRole('button',{name:'Créer une promotion',exact:true}).click();
  const promoName='Promotion CI '+randomUUID().slice(0,8);
@@ -232,7 +245,7 @@ try{
  await promoCart.getByText(/4[\s\u00a0\u202f]000/).first().waitFor();
  await promoStore.unrouteAll({behavior:'wait'});await promoStore.close();
  console.log('Promotions : création mobile, filtre Store desktop, panier réduit, désactivation et confirmation du nouveau prix validés.');
- await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:'Abonnements',exact:true}).click();
+ await openModule(page,'Abonnements');
  await panel.getByRole('button',{name:'Nouvel abonnement',exact:true}).click();
  await panel.getByLabel('Offre du catalogue (facultatif)',{exact:true}).locator('option').filter({hasText:newOffer}).waitFor({state:'attached'});
  console.log('Catalogue: internal offer creation and subscription selection passed.');
@@ -241,3 +254,9 @@ try{
  console.log('P0-C : création, activation, renouvellement, recherche, historique, persistance et responsive 320/390/768/1440 validés.');
 }catch(e){console.error('P0-C UI diagnostic:',await pageDiagnostic(browser));throw e}finally{await browser.close()}
 async function pageDiagnostic(browser){const p=browser.contexts()[0]?.pages()[0];if(!p)return {};return p.evaluate(()=>({selects:[...document.querySelectorAll('[aria-label="Registre canonique V2"] select')].map(s=>({id:s.id,name:s.getAttribute('aria-label'),disabled:s.disabled,count:s.options.length})),alerts:[...document.querySelectorAll('[aria-label="Registre canonique V2"] [role="alert"]')].map(x=>x.textContent)})).catch(()=>({unavailable:true}))}
+
+async function openModule(page,name){
+ const menu=page.getByRole('button',{name:'Menu de navigation',exact:true});
+ if(await menu.isVisible()&&await menu.getAttribute('aria-expanded')!=='true')await menu.click();
+ await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name,exact:true}).click();
+}
