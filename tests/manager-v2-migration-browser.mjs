@@ -53,7 +53,7 @@ try {
   await page.goto(origin+'/manager/');
   await page.getByLabel('Adresse e-mail').fill(email);await page.getByLabel('Mot de passe').fill(password);await page.getByRole('button',{name:'Se connecter',exact:true}).click();
   await page.getByRole('heading',{name:"Vue d'ensemble",exact:true}).waitFor();
-  await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:'Abonnements',exact:true}).click();
+  await openModule(page,'Abonnements');
   const sections=page.getByRole('navigation',{name:'Sections des abonnements'});
   await sections.getByRole('button',{name:'Reprise des données',exact:true}).click();
   const migration=page.getByRole('region',{name:'Rapprochement des anciens abonnements'});
@@ -130,7 +130,7 @@ try {
   assert.match(await activeReceipt.textContent(),/1\s?000 FCFA/);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Financial UI overflow at '+width);
   console.log('P1 receipt, correction and calendar reminder verified at '+width+'px');
-  await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:"Vue d'ensemble",exact:true}).click();
+  await openModule(page,"Vue d'ensemble");
   const dashboard=page.getByRole('region',{name:'Tableau de bord des abonnements V2'});
   assert.equal(await page.locator('#jc-legacy-overview').isVisible(),false);
   await page.getByRole('button',{name:'Afficher les indicateurs historiques Store et Manager'}).click();
@@ -166,7 +166,7 @@ try {
   assert.equal(await register.getByRole('combobox',{name:'Statut V2',exact:true}).count(),1,'Status filter must be unique');
   assert.equal(await register.getByRole('combobox',{name:'Statut V2',exact:true}).inputValue(),'due_soon');
   await register.locator('article.jc-subscription-card').filter({hasText:name}).waitFor();
-  await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name:"Vue d'ensemble",exact:true}).click();
+  await openModule(page,"Vue d'ensemble");
   await dashboard.getByRole('button',{name:'Ouvrir la finance'}).click();
   const reconciliation=page.getByRole('region',{name:'Rapprochement financier V2'});
   await reconciliation.getByRole('heading',{name:'Suivi financier — sources distinctes'}).waitFor();
@@ -177,3 +177,9 @@ try {
   await page.close();
  }
 }finally{await browser.close()}
+
+async function openModule(page,name){
+ const menu=page.getByRole('button',{name:'Menu de navigation',exact:true});
+ if(await menu.isVisible()&&await menu.getAttribute('aria-expanded')!=='true')await menu.click();
+ await page.getByRole('navigation',{name:'Modules administratifs'}).getByRole('button',{name,exact:true}).click();
+}

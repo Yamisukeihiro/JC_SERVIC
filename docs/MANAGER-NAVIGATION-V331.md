@@ -1,0 +1,3 @@
+# JC Manager — V3.3.1
+Navigation en cinq groupes : Pilotage, Gestion clientèle, Gestion commerciale, Finances, Administration. Promotions est un module autonome (#promotions) réservé au propriétaire. Le catalogue conserve un raccourci Gérer les promotions, toutes les autres vues et les droits existants. Aucun changement SQL, aucun prix ni campagne modifiés.
+Sur téléphone, le bouton Menu de navigation expose le module actif et déplie les mêmes rubriques, puis se referme à la sélection. Tests CI : accès direct, rechargement du lien, groupes, absence de duplication et recette des campagnes existante. Production V3.3 préservée jusqu'à recette réussie.
