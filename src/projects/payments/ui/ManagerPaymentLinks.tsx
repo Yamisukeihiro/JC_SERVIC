@@ -51,8 +51,7 @@ type Request = {
 
 type ProofPreview = {
   request: Request;
-  objectUrl: string;
-  mime: 'image/png' | 'image/jpeg';
+  dataUrl: string;
 };
 
 export function ManagerPaymentLinks({
@@ -91,26 +90,15 @@ export function ManagerPaymentLinks({
 
   const lock = useRef(false);
   const alive = useRef(true);
-  const previewUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
     alive.current = true;
     return () => {
       alive.current = false;
-      if (previewUrlRef.current) {
-        URL.revokeObjectURL(previewUrlRef.current);
-        previewUrlRef.current = null;
-      }
     };
   }, []);
 
-  const closePreview = () => {
-    if (previewUrlRef.current) {
-      URL.revokeObjectURL(previewUrlRef.current);
-      previewUrlRef.current = null;
-    }
-    setPreview(null);
-  };
+  const closePreview = () => setPreview(null);
 
   const authorize = async () => {
     const q = await client.rpc('jc_my_role');
@@ -183,7 +171,7 @@ export function ManagerPaymentLinks({
     }
   };
 
-  const fetchProofBlob = async (p: Request) => {
+  const fetchProof = async (p: Request) => {
     const q = await client.rpc('jc_download_payment_proof', { p_id: p.id });
     if (
       q.error ||
@@ -198,25 +186,23 @@ export function ManagerPaymentLinks({
     if (bytes.length > 524288) throw Error();
     return {
       mime: q.data.mime as 'image/png' | 'image/jpeg',
-      blob: new Blob([bytes], { type: q.data.mime }),
+      bytes,
+      base64: q.data.base64 as string,
     };
   };
 
   const openSecurePreview = (p: Request) =>
     void run(async () => {
-      const { mime, blob } = await fetchProofBlob(p);
+      const { mime, base64 } = await fetchProof(p);
       if (!alive.current) return;
-      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
-      const url = URL.createObjectURL(blob);
-      previewUrlRef.current = url;
-      setPreview({ request: p, objectUrl: url, mime });
+      setPreview({ request: p, dataUrl: `data:${mime};base64,${base64}` });
     });
 
   const download = (p: Request) =>
     void run(async () => {
-      const { mime, blob } = await fetchProofBlob(p);
+      const { mime, bytes } = await fetchProof(p);
       if (!alive.current) return;
-      const object = URL.createObjectURL(blob);
+      const object = URL.createObjectURL(new Blob([bytes], { type: mime }));
       const a = document.createElement('a');
       a.href = object;
       a.download = 'justificatif-' + p.id + (mime === 'image/png' ? '.png' : '.jpg');
@@ -722,7 +708,7 @@ export function ManagerPaymentLinks({
         </div>
       )}
 
-      {/* Secure in-panel Proof Preview Drawer (ephemeral in-memory Blob URL, revoked on close) */}
+      {/* Aperçu en mémoire, retiré à la fermeture */}
       {preview && (
         <ManagerDrawer
           ariaLabel="Aperçu sécurisé du justificatif"
@@ -734,7 +720,7 @@ export function ManagerPaymentLinks({
           <div className="jc-drawer-stack">
             <div className="jc-proof-preview-frame">
               <img
-                src={preview.objectUrl}
+                src={preview.dataUrl}
                 alt={`Justificatif transmis par ${preview.request.name}`}
               />
             </div>

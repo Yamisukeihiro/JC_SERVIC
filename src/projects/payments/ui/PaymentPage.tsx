@@ -55,16 +55,23 @@ export default function PaymentPage({ token }: { token: string }) {
     };
   }, []);
 
-  // Local-only image preview lifecycle (strictly in browser memory, revoked on change/unmount)
+  // Keep the preview in memory and respect img-src 'self' data: on Vercel.
   useEffect(() => {
-    if (!file) {
-      setPreviewUrl(null);
-      return;
-    }
-    const url = URL.createObjectURL(file);
-    setPreviewUrl(url);
+    setPreviewUrl(null);
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') setPreviewUrl(reader.result);
+    };
+    reader.onerror = () => {
+      setFile(null);
+      setFileWarning('Lecture impossible. Sélectionnez à nouveau la capture.');
+    };
+    reader.readAsDataURL(file);
     return () => {
-      URL.revokeObjectURL(url);
+      reader.onload = null;
+      reader.onerror = null;
+      reader.abort();
     };
   }, [file]);
 
@@ -92,6 +99,7 @@ export default function PaymentPage({ token }: { token: string }) {
   }, [client, token, refresh]);
 
   const handleFileChange = (nextFile: File | null) => {
+    setPreviewUrl(null);
     setFileWarning('');
     if (!nextFile) {
       setFile(null);

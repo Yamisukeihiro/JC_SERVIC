@@ -7,9 +7,22 @@ module.exports=async function checkDirectBrowser({email,password,localOrigin,ref
  const browser=await chromium.launch({headless:true});
  try{
   const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
+  // Apply the same image restrictions as the deployed application.
+  const csp=require('../vercel.json').headers.flatMap(rule=>rule.headers)
+    .find(header=>header.key.toLowerCase()==='content-security-policy').value;
+  const imagePolicy=csp.split(';').map(rule=>rule.trim()).find(rule=>rule.startsWith('img-src '));
+  assert.ok(imagePolicy);
+  const checkPreview=async image=>{
+    await image.waitFor({state:'visible'});
+    assert.equal(await image.evaluate(async element=>{await element.decode();return element.naturalWidth}),1);
+  };
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',async route=>{
    const url=new URL(route.request().url());
+   if(url.origin===uiOrigin&&route.request().resourceType()==='document'){
+    const response=await route.fetch();
+    return route.fulfill({response,headers:{...response.headers(),'content-security-policy':imagePolicy}});
+   }
    if(url.origin===uiOrigin||url.protocol==='data:')return route.continue();
    if(url.origin!==projectOrigin)return route.abort();
    return route.fulfill({response:await route.fetch({url:localOrigin+url.pathname+url.search,maxRedirects:0})});
@@ -34,7 +47,8 @@ module.exports=async function checkDirectBrowser({email,password,localOrigin,ref
   await page.reload();
   await page.getByRole('heading',{name:'1. Payer par Orange Money'}).waitFor();
   await page.getByLabel('Référence de transaction').fill(reference);
-  await page.getByLabel('Capture PNG ou JPEG (512 Ko maximum)').setInputFiles({name:'preuve-ci.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9ZkAAAAASUVORK5CYII=','base64')});
+  await page.getByLabel('Capture PNG ou JPEG (512 Ko maximum)').setInputFiles({name:'preuve-ci.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64')});
+  await checkPreview(page.getByAltText('Aperçu local du justificatif sélectionné'));
   const submit=page.getByRole('button',{name:'Transmettre le justificatif'});
   assert.ok(await submit.isDisabled());
   await page.getByRole('checkbox').check();await submit.click();
@@ -49,6 +63,11 @@ module.exports=async function checkDirectBrowser({email,password,localOrigin,ref
   const row=page.locator('.manager-list article').filter({hasText:reference});
   await row.waitFor();
   assert.match(await row.textContent(),/Déclaré, à vérifier/);
+  await row.getByRole('button',{name:'Aperçu sécurisé'}).click();
+  const preview=page.getByAltText(/^Justificatif transmis par /);
+  await checkPreview(preview);
+  await page.getByRole('button',{name:'Fermer l’aperçu'}).click();
+  await preview.waitFor({state:'detached'});
   const [download]=await Promise.all([page.waitForEvent('download'),row.getByRole('button',{name:'Télécharger le justificatif'}).click()]);assert.match(download.suggestedFilename(),/^justificatif-.*\.png$/);
   await row.getByRole('button',{name:'Vérifier le règlement'}).click();
   await row.getByLabel('Référence constatée dans le compte').fill(reference);
