@@ -48,3 +48,157 @@ export function browseStore(services:Service[],filter:StoreFilters):StoreGroup[]
 export function readIdList(raw:string|null,allowed:string[],max=100):string[]{try{const v:unknown=JSON.parse(raw??'[]');return Array.isArray(v)?[...new Set(v.filter((x):x is string=>typeof x==='string'&&allowed.includes(x)))].slice(0,max):[]}catch{return []}}
 export const rememberId=(ids:string[],id:string,max=6)=>[id,...ids.filter(x=>x!==id)].slice(0,max);
 export const relatedServices=(services:Service[],service:Service)=>services.filter(s=>familyOf(s).id!==familyOf(service).id&&s.category===service.category).filter((s,i,a)=>a.findIndex(x=>familyOf(x).id===familyOf(s).id)===i).slice(0,3);
+
+export interface ActivePromotionSpotlight {
+  service: Service;
+  option: DurationOption;
+  regularPrice: number;
+  promoPrice: number;
+  savings: number;
+  percent: number;
+  promotionName: string;
+  endsAt: string;
+}
+
+export function activePromotionsSummary(services: Service[]): ActivePromotionSpotlight[] {
+  const seen = new Set<string>();
+  const items: ActivePromotionSpotlight[] = [];
+  for (const service of services) {
+    if (service.availability === 'unavailable') continue;
+    for (const option of durationOptions(service)) {
+      const promo = promotionFor(service, option);
+      if (!promo) continue;
+      const key = `${service.id}::${option.label}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const savings = promo.regularPrice - promo.price;
+      const percent = Math.max(1, Math.round((savings / promo.regularPrice) * 100));
+      items.push({
+        service,
+        option,
+        regularPrice: promo.regularPrice,
+        promoPrice: promo.price,
+        savings,
+        percent,
+        promotionName: promo.promotionName,
+        endsAt: promo.endsAt,
+      });
+    }
+  }
+  return items.sort((a, b) => b.percent - a.percent || b.savings - a.savings);
+}
+
+export const STORE_BUDGET_TIERS = [
+  { max: 2500, label: 'Jusqu’à 2 500 FCFA' },
+  { max: 5000, label: 'Jusqu’à 5 000 FCFA' },
+  { max: 10000, label: 'Jusqu’à 10 000 FCFA' },
+] as const;
+
+const COMPLEMENTARY_CATEGORIES: Record<ServiceCategory, ServiceCategory[]> = {
+  all: ['streaming', 'ai', 'design'],
+  streaming: ['music', 'packs', 'accessories'],
+  music: ['streaming', 'accessories', 'packs'],
+  ai: ['design', 'office', 'packs', 'storage'],
+  design: ['ai', 'packs', 'storage'],
+  accessories: ['music', 'streaming', 'storage'],
+  storage: ['office', 'ai', 'accessories'],
+  office: ['ai', 'storage', 'training'],
+  training: ['ai', 'office', 'design'],
+  packs: ['storage', 'music', 'accessories'],
+  other: ['ai', 'streaming', 'storage'],
+};
+
+export function complementaryServices(
+  services: Service[],
+  context: Service | Service[],
+  limit = 3,
+): Service[] {
+  const anchors = Array.isArray(context) ? context : [context];
+  if (anchors.length === 0) return [];
+  const excludedFamilies = new Set(anchors.map((s) => familyOf(s).id));
+  const anchorCategories = new Set(anchors.map((s) => s.category));
+  const preferredCategories = anchors.flatMap((s) => COMPLEMENTARY_CATEGORIES[s.category] ?? []);
+
+  const candidates = services.filter(
+    (s) => s.availability !== 'unavailable' && !excludedFamilies.has(familyOf(s).id),
+  );
+
+  const scored = candidates.map((candidate) => {
+    const famCount = candidates.filter((x) => familyOf(x).id === familyOf(candidate).id).length;
+    const prefIndex = preferredCategories.indexOf(candidate.category);
+    const sameCategory = anchorCategories.has(candidate.category) ? 1 : 0;
+    const hasPromo = durationOptions(candidate).some((o) => Boolean(promotionFor(candidate, o))) ? 1 : 0;
+    const score =
+      (prefIndex >= 0 ? 100 - prefIndex * 10 : 0) +
+      (sameCategory ? 20 : 0) +
+      hasPromo * 15 -
+      famCount;
+    return { candidate, score };
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+
+  const picked: Service[] = [];
+  const seenFamilies = new Set<string>();
+  for (const { candidate } of scored) {
+    const famId = familyOf(candidate).id;
+    if (seenFamilies.has(famId)) continue;
+    seenFamilies.add(famId);
+    picked.push(candidate);
+    if (picked.length >= limit) break;
+  }
+  return picked;
+}
+
+export function cartSavingsTotal(
+  cart: { service: Service; selectedDuration: string; quantity: number; unitPrice: number }[],
+): number {
+  let savings = 0;
+  for (const item of cart) {
+    const opt = durationOptions(item.service).find((o) => o.label === item.selectedDuration);
+    if (!opt) continue;
+    const promo = promotionFor(item.service, opt);
+    if (promo && promo.regularPrice > item.unitPrice) {
+      savings += (promo.regularPrice - item.unitPrice) * item.quantity;
+    }
+  }
+  return savings;
+}
+
+export const OPERATOR_CHECKOUT_GUIDES: Record<
+  'wave' | 'orange' | 'moov' | 'mtn',
+  { title: string; steps: string[] }
+> = {
+  wave: {
+    title: 'Conseils Wave Mobile Money',
+    steps: [
+      'Ouvrez l’application Wave sur votre téléphone.',
+      'Vérifiez le numéro de réception et le nom du titulaire affichés après validation.',
+      'Conservez l’ID de transaction et la capture du reçu pour le dépôt du justificatif.',
+    ],
+  },
+  orange: {
+    title: 'Conseils Orange Money',
+    steps: [
+      'Utilisez votre application Orange Money ou votre menu officiel Orange Money.',
+      'Contrôlez le titulaire et le montant exact en FCFA (frais éventuels inclus) avant de valider.',
+      'Ne partagez jamais votre code secret ; gardez le SMS de confirmation pour la référence.',
+    ],
+  },
+  moov: {
+    title: 'Conseils Moov Money',
+    steps: [
+      'Passez par l’application Moov Money ou le menu officiel Moov Africa.',
+      'Vérifiez le numéro bénéficiaire et le nom affiché avant d’autoriser le transfert.',
+      'Notez la référence du reçu et faites une capture d’écran lisible.',
+    ],
+  },
+  mtn: {
+    title: 'Conseils MTN Mobile Money',
+    steps: [
+      'Utilisez votre menu ou application officielle MTN MoMo.',
+      'Assurez-vous que le destinataire et le montant correspondent exactement à votre demande.',
+      'Conservez l’identifiant de transaction pour déposer votre preuve de règlement.',
+    ],
+  },
+};

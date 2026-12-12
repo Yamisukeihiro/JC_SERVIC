@@ -16,7 +16,7 @@ interface AppContextType {
   isDarkMode: boolean;
   toggleDarkMode: () => void;
   cart: CartItem[];
-  addToCart: (service: Service, duration?: string) => void;
+  addToCart: (service: Service, duration?: string, silent?: boolean) => void;
   removeFromCart: (serviceId: string, duration?: string) => void;
   updateQuantity: (serviceId: string, duration: string, delta: number) => void;
   clearCart: () => void;
@@ -112,6 +112,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   },[catalogue]);
     // Toast notification
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  useEffect(() => {
+    if (isCartOpen) setToastMessage(null);
+  }, [isCartOpen]);
   const showToast = (msg: string) => {
     setToastMessage(msg);
   };
@@ -125,14 +128,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [toastMessage]);
 
-  const addToCart = (service: Service, duration?: string) => {
+  const addToCart = (service: Service, duration?: string, silent = false) => {
     if(!catalogueCanOrder){showToast('Attendez la vérification du catalogue actualisé.');return;}
     const canonical = catalogue.find(candidate => candidate.id === service.id);
     const item = canonical && makeCartItem(canonical, duration);
     if (!item) return;
     cartTouched.current=true;
     setCart(prev => addCartItem(prev, item));
-    showToast(`"${item.service.name}" ajouté à votre panier`);
+    if (!silent) showToast(`"${item.service.name}" ajouté à votre panier`);
   };
 
   const removeFromCart = (serviceId: string, duration?: string) => {
