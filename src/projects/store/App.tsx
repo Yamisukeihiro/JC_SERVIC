@@ -20,10 +20,15 @@ import { ServiceDetailModal } from './ui/ServiceDetailModal';
 import { MobileBottomBar } from './ui/MobileBottomBar';
 import { Toast } from './ui/Toast';
 
+import { useStoreMobile } from './ui/useStoreMobile';
+import { MobileAssistance } from './ui/MobileAssistance';
+
 function AppContent() {
+  const mobile = useStoreMobile();
 
   return (
     <div
+      data-store-mobile={mobile || undefined}
       className="min-h-screen flex flex-col transition-colors duration-200 pb-20 md:pb-0"
       style={{
         backgroundColor: 'var(--bg-main)',
@@ -31,19 +36,27 @@ function AppContent() {
       }}
     >
       {/* Barre de navigation sans bandeau ticker */}
-      <a className="jc-skip" href="#contenu">Aller au contenu</a>
+      <a className="jc-skip" href="#contenu">
+        Aller au contenu
+      </a>
       <Navbar />
 
       {/* Contenu principal */}
       <main id="contenu" className="flex-1">
         <HeroSection />
-        <PromotionsSection />
+        {!mobile && <PromotionsSection />}
         <CatalogueSection />
         <PacksSection />
         <JournalSection />
-        <OrderSteps />
-        <FAQSection />
-        <ContactSection />
+        {mobile ? (
+          <MobileAssistance />
+        ) : (
+          <>
+            <OrderSteps />
+            <FAQSection />
+            <ContactSection />
+          </>
+        )}
       </main>
 
       {/* Pied de page */}
@@ -59,8 +72,7 @@ function AppContent() {
       <Toast />
 
       {/* Barre mobile rapide de panier */}
-      <MobileBottomBar />
-
+      {mobile && <MobileBottomBar />}
     </div>
   );
 }
