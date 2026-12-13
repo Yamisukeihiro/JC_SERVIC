@@ -20,8 +20,13 @@ export const Navbar: React.FC = () => {
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
     };
+    const closeMenu = () => setOpen(false);
     window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
+    window.addEventListener('jc:catalogue', closeMenu);
+    return () => {
+      window.removeEventListener('keydown', key);
+      window.removeEventListener('jc:catalogue', closeMenu);
+    };
   }, []);
 
   const search = () => {
@@ -54,7 +59,9 @@ export const Navbar: React.FC = () => {
 
         <nav className="store-nav-links" aria-label="Navigation principale">
           {links.map(([label, href]) => (
-            <a key={href} href={href}>
+            <a key={href} href={href} onClick={() => {
+              if (href === '#catalogue') window.dispatchEvent(new Event('jc:catalogue'));
+            }}>
               {label}
             </a>
           ))}
@@ -114,7 +121,10 @@ export const Navbar: React.FC = () => {
               key={href}
               href={href}
               className="rounded-lg hover:bg-[var(--bg-elevated)]"
-              onClick={() => setOpen(false)}
+              onClick={() => {
+                setOpen(false);
+                if (href === '#catalogue') window.dispatchEvent(new Event('jc:catalogue'));
+              }}
             >
               {label}
             </a>
