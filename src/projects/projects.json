@@ -8,7 +8,9 @@
       "public-catalogue.test.mjs",
       "commercial-review.test.mjs",
       "brand-assets.test.mjs",
-      "store-promotions.test.mjs"
+      "store-promotions.test.mjs",
+      "conversion-metrics.test.mjs",
+      "store-analytics.test.mjs"
     ]
   },
   "manager": {
@@ -19,7 +21,8 @@
       "manager-operation-helpers.test.mjs",
       "operation-request.test.mjs",
       "invitation.test.mjs",
-      "manager-ui-helpers.test.mjs"
+      "manager-ui-helpers.test.mjs",
+      "manager-sale-classification.test.mjs"
     ]
   },
   "subscriptions": {
