@@ -4,6 +4,16 @@ import { useApp } from '../../../context/AppContext';
 import { SiteLogo } from '../../../shared/ui/SiteLogo';
 import { BUSINESS, whatsappUrl } from '../../../config/business';
 
+import { useStoreMobile } from './MobileBottomBar';
+
+const phoneLinks = [
+  ['Packs', '#tarifs'],
+  ['Guides pratiques', '#journal'],
+  ['Comment commander ?', '#commande'],
+  ['Questions fréquentes', '#faq'],
+  ['Toutes les fiches', '/offres/'],
+] as const;
+
 const links = [
   ['Catalogue', '#catalogue'],
   ['Packs', '#tarifs'],
@@ -14,6 +24,7 @@ const links = [
 
 export const Navbar: React.FC = () => {
   const { isDarkMode, toggleDarkMode, cartCount, setIsCartOpen } = useApp();
+  const mobile = useStoreMobile();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -30,6 +41,19 @@ export const Navbar: React.FC = () => {
     document.getElementById('catalogue')?.scrollIntoView({ block: 'start' });
     input?.focus({ preventScroll: true });
   };
+
+  useEffect(() => {
+    if (!open || !mobile) return;
+    const dismiss = (event: Event) => {
+      if (!(event.target as Element)?.closest?.('.store-header')) setOpen(false);
+    };
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('focusin', dismiss);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('focusin', dismiss);
+    };
+  }, [mobile, open]);
 
   return (
     <header className="store-header">
@@ -61,35 +85,42 @@ export const Navbar: React.FC = () => {
         </nav>
 
         <div className="store-nav-actions">
-          <button
-            type="button"
-            className="store-icon"
-            aria-label="Rechercher une offre"
-            onClick={search}
-          >
-            <Search size={20} aria-hidden="true" />
-          </button>
+          {!mobile && (
+            <>
+              <button
+                type="button"
+                className="store-icon"
+                aria-label="Rechercher une offre"
+                onClick={search}
+              >
+                <Search size={20} aria-hidden="true" />
+              </button>
 
-          <button
-            type="button"
-            className="store-icon store-desktop-theme"
-            aria-label={isDarkMode ? 'Activer le mode clair' : 'Activer le mode sombre'}
-            onClick={toggleDarkMode}
-          >
-            {isDarkMode ? <Sun size={19} aria-hidden="true" /> : <Moon size={19} aria-hidden="true" />}
-          </button>
+              <button
+                type="button"
+                className="store-icon store-desktop-theme"
+                aria-label={isDarkMode ? 'Activer le mode clair' : 'Activer le mode sombre'}
+                onClick={toggleDarkMode}
+              >
+                {isDarkMode ? (
+                  <Sun size={19} aria-hidden="true" />
+                ) : (
+                  <Moon size={19} aria-hidden="true" />
+                )}
+              </button>
 
-          <button
-            type="button"
-            className="store-bag"
-            aria-label={`Panier (${cartCount} article${cartCount > 1 ? 's' : ''})`}
-            onClick={() => setIsCartOpen(true)}
-          >
-            <ShoppingBag size={18} aria-hidden="true" />
-            <span className="store-bag-label">Panier</span>
-            <span className="store-count">{cartCount}</span>
-          </button>
-
+              <button
+                type="button"
+                className="store-bag"
+                aria-label={`Panier (${cartCount} article${cartCount > 1 ? 's' : ''})`}
+                onClick={() => setIsCartOpen(true)}
+              >
+                <ShoppingBag size={18} aria-hidden="true" />
+                <span className="store-bag-label">Panier</span>
+                <span className="store-count">{cartCount}</span>
+              </button>
+            </>
+          )}
           <button
             type="button"
             className="store-icon store-menu"
@@ -98,6 +129,7 @@ export const Navbar: React.FC = () => {
             aria-controls="store-mobile-menu"
             onClick={() => setOpen((v) => !v)}
           >
+            {mobile && <span>{open ? 'Fermer' : 'Menu'}</span>}
             {open ? <X size={21} aria-hidden="true" /> : <Menu size={21} aria-hidden="true" />}
           </button>
         </div>
@@ -109,7 +141,7 @@ export const Navbar: React.FC = () => {
           aria-label="Navigation mobile"
           className="store-mobile-menu store-shell border-t border-[var(--border-subtle)]"
         >
-          {links.map(([label, href]) => (
+          {(mobile ? phoneLinks : links).map(([label, href]) => (
             <a
               key={href}
               href={href}
@@ -135,7 +167,11 @@ export const Navbar: React.FC = () => {
                 setOpen(false);
               }}
             >
-              {isDarkMode ? <Sun size={15} aria-hidden="true" /> : <Moon size={15} aria-hidden="true" />}
+              {isDarkMode ? (
+                <Sun size={15} aria-hidden="true" />
+              ) : (
+                <Moon size={15} aria-hidden="true" />
+              )}
               <span>{isDarkMode ? 'Thème clair' : 'Thème sombre'}</span>
             </button>
             <a

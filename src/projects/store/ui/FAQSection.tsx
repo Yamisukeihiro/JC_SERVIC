@@ -50,7 +50,11 @@ export const FAQSection: React.FC = () => {
                 key={tab.id}
                 type="button"
                 aria-pressed={isActive}
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  const first = PUBLIC_FAQ.find(item => tab.id === 'all' || item.category === tab.id);
+                  setOpenId(first?.id ?? null);
+                }}
                 className={`px-4 py-2.5 min-h-[42px] rounded-lg text-xs font-bold shrink-0 whitespace-nowrap transition-colors cursor-pointer border ${
                   isActive
                     ? 'bg-[var(--jc-forest)] text-white border-[var(--jc-forest)] dark:bg-[var(--jc-sage-accent)] dark:text-[var(--jc-forest-deep)] dark:border-[var(--jc-sage-accent)]'
@@ -76,6 +80,7 @@ export const FAQSection: React.FC = () => {
                   onClick={() => toggleFaq(faq.id)}
                   className="w-full text-left px-5 sm:px-6 py-4 flex items-center justify-between gap-4 cursor-pointer hover:bg-[var(--bg-card-hover)] transition-colors"
                   aria-expanded={isOpen}
+                  aria-controls={faq.id + "-answer"}
                 >
                   <span className="text-sm sm:text-base font-bold leading-snug text-[var(--text-main)]">
                     {faq.question}
@@ -89,11 +94,9 @@ export const FAQSection: React.FC = () => {
                   </span>
                 </button>
 
-                {isOpen && (
-                  <div className="px-5 sm:px-6 pb-5 pt-3 text-xs sm:text-sm leading-relaxed border-t border-[var(--border-subtle)] text-[var(--text-muted)]">
-                    {faq.answer}
-                  </div>
-                )}
+                <div id={faq.id + "-answer"} hidden={!isOpen} className="px-5 sm:px-6 pb-5 pt-3 text-xs sm:text-sm leading-relaxed border-t border-[var(--border-subtle)] text-[var(--text-muted)]">
+                  {faq.answer}
+                </div>
               </div>
             );
           })}

@@ -17,12 +17,43 @@ function formatEndDate(iso: string): string {
   }
 }
 
-export const PromotionsSection: React.FC = () => {
+export function PromotionsSection({ compact = false }: { compact?: boolean }) {
   const { catalogue, setSelectedServiceModal } = useApp();
 
   const promotions = useMemo(() => activePromotionsSummary(catalogue), [catalogue]);
 
+  const [expanded, setExpanded] = React.useState(false);
   if (promotions.length === 0) return null;
+
+  if (compact) {
+    return (
+      <section id="promotions" aria-label="Promotions en cours" className="phone-promos">
+        {promotions.slice(0, expanded ? promotions.length : 1).map((p) => (
+          <button
+            type="button"
+            className="phone-promo"
+            key={p.service.id + p.option.label}
+            onClick={() => setSelectedServiceModal(p.service, p.option.label)}
+          >
+            <strong>−{p.percent}%</strong>
+            <span>
+              {p.service.name} · {p.option.label}
+              <small>
+                <s>{formatFCFA(p.regularPrice)}</s> {formatFCFA(p.promoPrice)}
+              </small>
+              <small>Jusqu’au {formatEndDate(p.endsAt)}</small>
+            </span>
+            <ArrowRight size={18} aria-hidden />
+          </button>
+        ))}
+        {promotions.length > 1 && (
+          <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            {expanded ? 'Réduire' : 'Toutes les promotions (' + promotions.length + ')'}
+          </button>
+        )}
+      </section>
+    );
+  }
 
   return (
     <section
@@ -40,7 +71,6 @@ export const PromotionsSection: React.FC = () => {
               habituels restent affichés en toute transparence.
             </p>
           </div>
-
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -74,8 +104,7 @@ export const PromotionsSection: React.FC = () => {
                 </div>
 
                 <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-                  Formule{' '}
-                  <strong className="text-[var(--text-main)]">{p.option.label}</strong> ·{' '}
+                  Formule <strong className="text-[var(--text-main)]">{p.option.label}</strong> ·{' '}
                   {p.service.name}
                 </p>
 
@@ -114,4 +143,4 @@ export const PromotionsSection: React.FC = () => {
       </div>
     </section>
   );
-};
+}

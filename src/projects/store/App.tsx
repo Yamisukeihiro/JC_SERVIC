@@ -17,13 +17,15 @@ import { JournalSection } from './ui/JournalSection';
 import { Footer } from './ui/Footer';
 import { CartDrawer } from './ui/CartDrawer';
 import { ServiceDetailModal } from './ui/ServiceDetailModal';
-import { MobileBottomBar } from './ui/MobileBottomBar';
+import { MobileBottomBar, useStoreMobile } from './ui/MobileBottomBar';
 import { Toast } from './ui/Toast';
 
 function AppContent() {
+  const mobile = useStoreMobile();
 
   return (
     <div
+      data-store-mobile={mobile || undefined}
       className="min-h-screen flex flex-col transition-colors duration-200 pb-20 md:pb-0"
       style={{
         backgroundColor: 'var(--bg-main)',
@@ -37,7 +39,7 @@ function AppContent() {
       {/* Contenu principal */}
       <main id="contenu" className="flex-1">
         <HeroSection />
-        <PromotionsSection />
+        {!mobile && <PromotionsSection />}
         <CatalogueSection />
         <PacksSection />
         <JournalSection />

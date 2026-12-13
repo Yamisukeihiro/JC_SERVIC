@@ -28,6 +28,7 @@ module.exports=async function checkDirectBrowser({email,password,localOrigin,ref
    return route.fulfill({response:await route.fetch({url:localOrigin+url.pathname+url.search,maxRedirects:0})});
   });
   await page.goto(uiOrigin);
+  await page.getByRole('searchbox').click();
   await page.getByRole('button',{name:'Découvrir Netflix',exact:true}).click();
   await page.locator('dialog[aria-labelledby="product-title"]').getByRole('button',{name:'Ajouter au panier'}).click();
   const cart=page.locator('dialog[aria-labelledby="cart-title"]');
