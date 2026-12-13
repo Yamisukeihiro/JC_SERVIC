@@ -240,7 +240,7 @@ export default function PaymentPage({ token }: { token: string }) {
         <section className="bg-[var(--bg-card)] rounded-2xl border border-[var(--border-subtle)] shadow-sm overflow-hidden">
           <header className="bg-[var(--jc-forest-deep)] text-[#f4f2ec] p-5 sm:p-7 flex items-center gap-4 border-b border-white/10">
             <img
-              src="/brands/jc-services.webp"
+              src="/brands/jc-services.svg"
               alt="JC Services"
               width={48}
               height={48}

@@ -6,7 +6,7 @@ export const BUSINESS = {
   siteUrl: 'https://jcservic.vercel.app/',
   managerUrl: '/manager/',
   currency: 'XOF',
-  logoPath: '/brands/jc-services.webp' as string | null,
+  logoPath: '/brands/jc-services.svg' as string | null,
 } as const;
 export const whatsappUrl = (message: string): string =>
   `https://wa.me/${BUSINESS.whatsappNumber}?text=${encodeURIComponent(message)}`;

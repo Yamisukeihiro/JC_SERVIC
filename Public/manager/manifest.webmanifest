@@ -5,8 +5,8 @@
   "start_url": "/manager/",
   "scope": "/manager/",
   "display": "standalone",
-  "background_color": "#f8f7f4",
-  "theme_color": "#101331",
+  "background_color": "#f7f6f1",
+  "theme_color": "#13261e",
   "lang": "fr",
   "icons": [
     {

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" fill="none" role="img" aria-label="JC Services">
+  <defs>
+    <linearGradient id="jc-bg" x1="16" y1="8" x2="148" y2="152" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1e3d31"/>
+      <stop offset="100%" stop-color="#10211a"/>
+    </linearGradient>
+    <linearGradient id="jc-gold" x1="24" y1="16" x2="136" y2="144" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ebd098"/>
+      <stop offset="55%" stop-color="#d49d43"/>
+      <stop offset="100%" stop-color="#b47b21"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="152" height="152" rx="34" fill="url(#jc-bg)"/>
+  <rect x="13" y="13" width="134" height="134" rx="26" stroke="url(#jc-gold)" stroke-opacity="0.52" stroke-width="1.8"/>
+  <path d="M47 47H65" stroke="url(#jc-gold)" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M58 47V95C58 106.5 50.5 113 41 113C35.5 113 31.5 110.5 29 106.5" stroke="#f7f6f1" stroke-width="11.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M121 58.5C116 51 108 46.5 98.5 46.5C82.5 46.5 72 60.5 72 80C72 99.5 82.5 113.5 98.5 113.5C108 113.5 116 109 121 101.5" stroke="#f7f6f1" stroke-width="11.5" stroke-linecap="round"/>
+  <circle cx="127" cy="111.5" r="6" fill="url(#jc-gold)"/>
+</svg>

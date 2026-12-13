@@ -1,1 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#101331"/><text x="32" y="42" text-anchor="middle" font-family="Arial,sans-serif" font-size="29" font-weight="bold" fill="#FFB536">JC</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="f-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1e3d31"/>
+      <stop offset="100%" stop-color="#10211a"/>
+    </linearGradient>
+    <linearGradient id="f-gold" x1="10" y1="8" x2="54" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ebd098"/>
+      <stop offset="100%" stop-color="#c68b2c"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#f-bg)"/>
+  <rect x="5.5" y="5.5" width="53" height="53" rx="10.5" stroke="url(#f-gold)" stroke-opacity="0.55" stroke-width="1.2"/>
+  <path d="M23.5 18.5V38.5C23.5 43.2 20.4 45.8 16.4 45.8C14.1 45.8 12.4 44.7 11.4 43" stroke="#f7f6f1" stroke-width="5.2" stroke-linecap="round"/>
+  <path d="M48.5 23.2C46.5 20.1 43.2 18.3 39.2 18.3C32.7 18.3 28.6 24 28.6 32C28.6 40 32.7 45.7 39.2 45.7C43.2 45.7 46.5 43.9 48.5 40.8" stroke="#f7f6f1" stroke-width="5.2" stroke-linecap="round"/>
+  <circle cx="51.2" cy="44.8" r="2.8" fill="url(#f-gold)"/>
+</svg>

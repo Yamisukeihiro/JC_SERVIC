@@ -56,7 +56,7 @@ export default function ManagerApp({initialInvite=null}:{initialInvite?:Invite|n
   return (
     <main className="manager-shell manager-login manager-access">
       <aside className="manager-access-intro">
-        <img src="/brands/jc-services.webp" alt="JC Services" width={60} height={60} />
+        <img src="/brands/jc-services.svg" alt="JC Services" width={60} height={60} />
         <span className="manager-access-kicker">ESPACE DE GESTION</span>
         <h2>Pilotez votre activité.</h2>
         <p>

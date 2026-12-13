@@ -10,7 +10,7 @@ Avant publication, vérifier l’autorisation d'utilisation des marques ainsi qu
 
 ## Identité de JC Services
 
-Le deuxième visuel (badge carré violet et cyan, choisi par le propriétaire le 7 décembre 2026) est utilisé dans l’en-tête, le pied de page et le favicon. La ressource locale `Public/brands/jc-services.webp` est une version 160 × 160 optimisée du visuel choisi, avec seulement recadrage des marges et compression WebP. Aucun redessin. Le fichier original haute résolution reste disponible séparément. Les logos tiers sont complétés dans une révision ultérieure.
+Le monogramme JC forêt, ivoire et ambre issu de JC_SERVIC_GEMINI_V4 (commit ef78af3) est retenu pour l’identité V4 : `Public/brands/jc-services.svg`, `Public/favicon.svg` et icônes Manager/PWA. Le badge historique violet et cyan `Public/brands/jc-services.webp` est conservé comme archive. Les aperçus de partage utilisent une image WebP éditoriale existante pour la compatibilité des réseaux sociaux.
 
 ## SVG supplémentaires (prévisualisation uniquement)
 

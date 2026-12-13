@@ -1,1 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#101331"/><path d="M130 140h40v174c0 57-40 88-92 73l12-39c25 5 40-8 40-34zm260 22-30 31c-19-17-40-25-65-25-51 0-84 37-84 88s33 88 84 88c25 0 46-8 65-25l30 31c-27 26-58 39-95 39-76 0-130-57-130-133s54-133 130-133c37 0 68 13 95 39z" fill="#e4c17c"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="m-bg" x1="48" y1="24" x2="464" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1e3d31"/>
+      <stop offset="100%" stop-color="#10211a"/>
+    </linearGradient>
+    <linearGradient id="m-gold" x1="80" y1="64" x2="432" y2="448" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ebd098"/>
+      <stop offset="55%" stop-color="#d49d43"/>
+      <stop offset="100%" stop-color="#b47b21"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="488" height="488" rx="112" fill="url(#m-bg)"/>
+  <rect x="42" y="42" width="428" height="428" rx="84" stroke="url(#m-gold)" stroke-opacity="0.52" stroke-width="6"/>
+  <path d="M150 150H208" stroke="url(#m-gold)" stroke-width="14" stroke-linecap="round"/>
+  <path d="M186 150V304C186 341 162 362 131 362C113 362 100 354 92 341" stroke="#f7f6f1" stroke-width="37" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M388 187C372 163 346 148 315 148C264 148 230 193 230 256C230 319 264 364 315 364C346 364 372 349 388 325" stroke="#f7f6f1" stroke-width="37" stroke-linecap="round"/>
+  <circle cx="406" cy="356" r="20" fill="url(#m-gold)"/>
+</svg>

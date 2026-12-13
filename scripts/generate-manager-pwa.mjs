@@ -8,7 +8,8 @@ for(const size of [192,512]){
  const xx=x*512/size,yy=y*512/size;
  const j=(xx>=140&&xx<=177&&yy>=145&&yy<=310)||(yy>=310&&yy<=356&&xx>=104&&xx<=177)||(xx>=104&&xx<=141&&yy>=280&&yy<=340);
  const c= Math.hypot(xx-315,yy-256)>=78&&Math.hypot(xx-315,yy-256)<=118&&!(xx>315&&Math.abs(yy-256)<(xx-315)*0.85);
- const i=y*(size*3+1)+1+x*3;const col=j||c?[228,193,124]:[16,19,49];b[i]=col[0];b[i+1]=col[1];b[i+2]=col[2];
+ const dot=Math.hypot(xx-410,yy-344)<=22;
+ const i=y*(size*3+1)+1+x*3;const col=dot?[212,157,67]:(j||c?[247,246,241]:[19,38,30]);b[i]=col[0];b[i+1]=col[1];b[i+2]=col[2];
  }
  const h=Buffer.alloc(13);h.writeUInt32BE(size);h.writeUInt32BE(size,4);h[8]=8;h[9]=2;
  writeFileSync(base+'icon-'+size+'.png',Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',h),chunk('IDAT',deflateSync(b)),chunk('IEND',Buffer.alloc(0))]));
