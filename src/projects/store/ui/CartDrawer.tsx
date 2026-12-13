@@ -29,7 +29,7 @@ import {
   OPERATOR_CHECKOUT_GUIDES,
 } from '../domain/storeCatalogue';
 
-import { useStoreMobile } from './useStoreMobile';
+import { useStoreMobile } from './MobileBottomBar';
 
 const stages = ['Vos articles', 'Moyen de paiement', 'Coordonnées', 'Confirmation'] as const;
 type Stage = 'items' | 'method' | 'contact' | 'direct' | 'whatsapp';

@@ -33,7 +33,7 @@ import { publicOffer, offerPath } from '../../../domain/publicOffer';
 import { lockDialogScroll } from '../../../domain/dialogScroll';
 import { whatsappUrl } from '../../../config/business';
 
-import { useStoreMobile } from './useStoreMobile';
+import { useStoreMobile } from './MobileBottomBar';
 
 function OfferInfo({ title, children }: React.PropsWithChildren<{ title: string }>) {
   const mobile = useStoreMobile();

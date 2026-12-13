@@ -4,7 +4,7 @@ import { useApp } from '../../../context/AppContext';
 import { SiteLogo } from '../../../shared/ui/SiteLogo';
 import { BUSINESS, whatsappUrl } from '../../../config/business';
 
-import { useStoreMobile } from './useStoreMobile';
+import { useStoreMobile } from './MobileBottomBar';
 
 const phoneLinks = [
   ['Packs', '#tarifs'],

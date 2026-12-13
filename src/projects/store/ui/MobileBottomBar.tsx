@@ -1,6 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { Home, Grid2X2, ShoppingBag, Headset } from 'lucide-react';
 import { useApp } from '../../../context/AppContext';
+
+// Keep the same breakpoint as the existing Store bottom bar.
+const phones = window.matchMedia('(max-width: 700px)');
+function subscribe(notify: () => void) {
+  phones.addEventListener('change', notify);
+  return () => phones.removeEventListener('change', notify);
+}
+const matches = () => phones.matches;
+export function useStoreMobile() {
+  return useSyncExternalStore(subscribe, matches);
+}
 
 export const MobileBottomBar: React.FC = () => {
   const { cartCount, setIsCartOpen, isCartOpen } = useApp();

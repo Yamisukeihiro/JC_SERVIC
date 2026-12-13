@@ -5,7 +5,7 @@ import { BrandIconBadge } from '../../../components/ServiceIcons';
 import { activePromotionsSummary, STORE_BUDGET_TIERS } from '../domain/storeCatalogue';
 import type { ServiceCategory } from '../../../types';
 
-import { useStoreMobile } from './useStoreMobile';
+import { useStoreMobile } from './MobileBottomBar';
 
 const featured = [
   { id: 'netflix', name: 'Netflix', topic: 'Films & séries' },
