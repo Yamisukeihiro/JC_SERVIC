@@ -11,9 +11,9 @@ async function openModules(page) {
 }
 
 async function navigateModule(page,name) {
-  if (name==='Finance' || name==='Activité') {
+  if (name==='Finance') {
     await navigateModule(page,'Paramètres');
-    await page.getByRole('button',{name:name==='Finance'?'Finance':'Historique des opérations',exact:true}).click();
+    await page.getByRole('button',{name:'Finance',exact:true}).click();
     return;
   }
   const modules=await openModules(page);
