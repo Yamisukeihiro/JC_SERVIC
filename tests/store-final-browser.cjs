@@ -11,7 +11,6 @@ fs.mkdirSync('test-results/screenshots', { recursive: true });
         viewport: { width, height: 900 },
         reducedMotion: 'reduce',
       });
-      const mobile = width <= 700;
       const errors = [];
       page.on('pageerror', (e) => errors.push(e.message));
       await page.goto(base);
@@ -26,10 +25,7 @@ fs.mkdirSync('test-results/screenshots', { recursive: true });
       );
       await page
         .locator('#catalogue')
-        .getByRole('heading', {
-          name: mobile ? 'Catalogue' : 'Explorez le catalogue.',
-          exact: true,
-        })
+        .getByRole('heading', { name: width <= 700 ? 'Catalogue' : 'Explorez le catalogue.' })
         .waitFor();
       const shortcuts = page.locator('#catalogue .store-budget-shortcut:visible');
       assert.equal(await shortcuts.count(), width < 768 ? 0 : 3);
@@ -38,23 +34,18 @@ fs.mkdirSync('test-results/screenshots', { recursive: true });
         await page.getByRole('button', { name: 'Thème sombre', exact: true }).click();
       } else await page.getByRole('button', { name: 'Activer le mode sombre' }).click();
       await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
-      const search = page.getByRole('searchbox');
-      if (mobile) {
-        assert.deepEqual(await page.locator('.store-mobile-bar > *').allInnerTexts(), [
-          'Accueil',
-          'Catalogue',
-          'Panier',
-          'Assistance',
-        ]);
-        assert.equal(await page.locator('.store-header .store-bag').count(), 0);
-        assert.equal(
-          await page
-            .locator('.store-product-grid')
-            .evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(' ').length),
-          width < 350 ? 1 : 2,
-        );
-        assert.ok((await search.boundingBox()).y < 360);
-        await search.click();
+      const faq = page.locator('#faq');
+      const questions = faq.locator('button[aria-expanded]');
+      assert.equal(await questions.count(), 7);
+      for (let i = 0; i < 7; i++) {
+        const q = questions.nth(i);
+        if ((await q.getAttribute('aria-expanded')) === 'false') await q.click();
+        const answer = faq.locator('#' + (await q.getAttribute('aria-controls')));
+        assert.ok((await answer.isVisible()) && (await answer.innerText()).trim().length > 20);
+      }
+      if (width <= 700) {
+        await page.locator('.store-mobile-bar a[href="#catalogue"]').click();
+        await page.getByRole('searchbox').click();
       } else
         await page
           .locator('#accueil')
@@ -94,34 +85,13 @@ fs.mkdirSync('test-results/screenshots', { recursive: true });
           })),
       }));
       assert.ok(overflow.scroll <= overflow.width + 1, JSON.stringify(overflow));
-      if (mobile) await search.click();
+      if (width <= 700) await page.getByRole('searchbox').click();
       await page.getByRole('button', { name: 'Découvrir Netflix', exact: true }).click();
       const d = page.locator('dialog[aria-labelledby="product-title"]');
       await d.waitFor({ state: 'visible' });
-      if (mobile) {
-        const question = new URL(
-          await d.getByRole('link', { name: /Poser une question/ }).getAttribute('href'),
-        ).searchParams.get('text');
-        assert.match(question, /question/);
-        assert.doesNotMatch(question, /souhaite commander/);
-        await d.getByRole('radio', { name: /3 mois/ }).check();
-        assert.match(await d.locator('[data-testid=product-price]').innerText(), /8.550/);
-      }
       await d.getByRole('button', { name: 'Ajouter au panier' }).click();
       const cart = page.locator('dialog[aria-labelledby="cart-title"]');
       await cart.waitFor({ state: 'visible' });
-      const openMethods = async () => {
-        if (mobile) await cart.getByRole('button', { name: 'Choisir mon paiement' }).click();
-      };
-      const contact = async () => {
-        if (mobile) await cart.getByRole('button', { name: 'Continuer', exact: true }).click();
-      };
-      if (mobile) {
-        assert.equal(await cart.getByRole('radio').count(), 0);
-        await openMethods();
-        await cart.getByRole('button', { name: 'Retour', exact: true }).click();
-      }
-      await openMethods();
       assert.ok(
         await cart.getByRole('radio', { name: 'À convenir sur WhatsApp', exact: true }).isChecked(),
       );
@@ -133,7 +103,6 @@ fs.mkdirSync('test-results/screenshots', { recursive: true });
         /Autre moyen de règlement/,
       ])
         assert.equal(await cart.getByRole('radio', { name }).count(), 0);
-      await contact();
       await cart.getByLabel('Nom', { exact: true }).fill('TEST CI');
       await cart.getByRole('button', { name: 'Vérifier ma demande' }).click();
       assert.match(await cart.locator('textarea').inputValue(), /TEST CI/);
@@ -145,9 +114,7 @@ fs.mkdirSync('test-results/screenshots', { recursive: true });
         [/MTN Mobile Money/, 'MTN Mobile Money'],
       ]) {
         await cart.getByRole('button', { name: 'Modifier ma sélection' }).click();
-        await openMethods();
         await cart.getByRole('radio', { name: choice }).check();
-        await contact();
         await cart.getByRole('button', { name: 'Vérifier ma demande' }).click();
         assert.ok(
           (await cart.locator('textarea').inputValue()).includes(
@@ -166,17 +133,6 @@ fs.mkdirSync('test-results/screenshots', { recursive: true });
         await page.evaluate(() => JSON.stringify(localStorage).includes('TEST CI')),
         false,
       );
-      if (mobile) {
-        const nav = page.locator('.store-mobile-bar');
-        await nav.getByRole('link', { name: 'Assistance' }).click();
-        await page
-          .locator('#assistance')
-          .getByText('Questions fréquentes', { exact: true })
-          .click();
-        assert.ok(await page.locator('#faq').isVisible());
-        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-        await nav.getByRole('link', { name: 'Accueil' }).click();
-      }
       await page.goto(base + '/guides/');
       assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
       assert.equal(
@@ -208,7 +164,9 @@ fs.mkdirSync('test-results/screenshots', { recursive: true });
       assert.deepEqual(errors, []);
       await page.close();
     }
-    console.log('Recette finale: 320 à 1440 px, sombre, dialogue, confidentialité, 26 fiches : OK');
+    console.log(
+      'Recette finale: 320/390/1440px, sombre, dialogue, confidentialité, 26 fiches : OK',
+    );
   } finally {
     await browser.close();
   }

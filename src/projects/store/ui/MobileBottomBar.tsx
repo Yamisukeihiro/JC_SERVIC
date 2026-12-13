@@ -1,6 +1,7 @@
-import React, { useEffect, useState, useSyncExternalStore } from 'react';
-import { Home, Grid2X2, ShoppingBag, Headset } from 'lucide-react';
+import React, { useSyncExternalStore } from 'react';
+import { Home, Grid2X2, ShoppingBag, MessageCircle } from 'lucide-react';
 import { useApp } from '../../../context/AppContext';
+import { whatsappUrl } from '../../../config/business';
 
 // Keep the same breakpoint as the existing Store bottom bar.
 const phones = window.matchMedia('(max-width: 700px)');
@@ -14,27 +15,15 @@ export function useStoreMobile() {
 }
 
 export const MobileBottomBar: React.FC = () => {
-  const { cartCount, setIsCartOpen, isCartOpen } = useApp();
-  const [area, setArea] = useState('accueil');
-  useEffect(() => {
-    const sections = ['assistance', 'catalogue'].map((id) => document.getElementById(id));
-    const sync = () => {
-      const current = sections.find((el) => el && el.getBoundingClientRect().top <= 90);
-      setArea(current?.id ?? 'accueil');
-    };
-    sync();
-    window.addEventListener('scroll', sync, { passive: true });
-    return () => window.removeEventListener('scroll', sync);
-  }, []);
-  const current = (id: string) => (!isCartOpen && area === id ? 'location' : undefined);
+  const { cartCount, setIsCartOpen } = useApp();
 
   return (
     <nav className="store-mobile-bar" aria-label="Navigation rapide">
-      <a href="#accueil" aria-current={current('accueil')}>
+      <a href="#accueil">
         <Home size={20} aria-hidden="true" />
         <span>Accueil</span>
       </a>
-      <a href="#catalogue" aria-current={current('catalogue')}>
+      <a href="#catalogue">
         <Grid2X2 size={20} aria-hidden="true" />
         <span>Catalogue</span>
       </a>
@@ -49,9 +38,13 @@ export const MobileBottomBar: React.FC = () => {
         </span>
         <span>Panier</span>
       </button>
-      <a href="#assistance" aria-current={current('assistance')}>
-        <Headset size={20} aria-hidden="true" />
-        <span>Assistance</span>
+      <a
+        href={whatsappUrl('Bonjour JC Services, je souhaite des renseignements.')}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <MessageCircle size={20} aria-hidden="true" />
+        <span>WhatsApp</span>
       </a>
     </nav>
   );

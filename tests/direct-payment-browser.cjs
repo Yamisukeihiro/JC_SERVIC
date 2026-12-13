@@ -32,16 +32,12 @@ module.exports=async function checkDirectBrowser({email,password,localOrigin,ref
   await page.getByRole('button',{name:'Découvrir Netflix',exact:true}).click();
   await page.locator('dialog[aria-labelledby="product-title"]').getByRole('button',{name:'Ajouter au panier'}).click();
   const cart=page.locator('dialog[aria-labelledby="cart-title"]');
-  await cart.getByRole('button',{name:'Choisir mon paiement'}).click();
   await cart.getByText(/Paiement direct disponible/).waitFor();
+  const pay=cart.getByRole('button',{name:'Payer directement',exact:true});
+  assert.ok(await pay.isDisabled());
   await cart.getByRole('radio',{name:/Orange Money/}).check();
-  await cart.getByRole('button',{name:'Continuer',exact:true}).click();
-  const review=cart.getByRole('button',{name:'Vérifier ma demande'});
-  assert.ok(await review.isDisabled());
   await cart.getByLabel('Nom',{exact:true}).fill('Client navigateur CI');
   await cart.getByLabel('Contact WhatsApp',{exact:true}).fill('70 00 00 16');
-  await review.click();
-  const pay=cart.getByRole('button',{name:'Payer directement',exact:true});
   assert.ok(await pay.isEnabled());
   await pay.click();
   await page.getByRole('heading',{name:'1. Payer par Orange Money'}).waitFor();assert.equal(await page.locator('.jc-payment-progress .is-done').count(),1);

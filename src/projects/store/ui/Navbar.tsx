@@ -10,6 +10,7 @@ const phoneLinks = [
   ['Packs', '#tarifs'],
   ['Guides pratiques', '#journal'],
   ['Comment commander ?', '#commande'],
+  ['Questions fréquentes', '#faq'],
   ['Toutes les fiches', '/offres/'],
 ] as const;
 

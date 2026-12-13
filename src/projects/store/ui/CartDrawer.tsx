@@ -29,19 +29,6 @@ import {
   OPERATOR_CHECKOUT_GUIDES,
 } from '../domain/storeCatalogue';
 
-import { useStoreMobile } from './MobileBottomBar';
-
-const stages = ['Vos articles', 'Moyen de paiement', 'Coordonnées', 'Confirmation'] as const;
-type Stage = 'items' | 'method' | 'contact' | 'direct' | 'whatsapp';
-const position: Record<Stage, number> = { items: 0, method: 1, contact: 2, direct: 3, whatsapp: 3 };
-const previous: Record<Stage, Stage> = {
-  items: 'items',
-  method: 'items',
-  contact: 'method',
-  direct: 'contact',
-  whatsapp: 'contact',
-};
-
 export const CartDrawer: React.FC = () => {
   const {
     isCartOpen,
@@ -61,22 +48,7 @@ export const CartDrawer: React.FC = () => {
 
   const dialog = useRef<HTMLDialogElement>(null);
   const paymentSectionRef = useRef<HTMLFieldSetElement>(null);
-  const mobile = useStoreMobile();
-  const [stage, setStage] = useState<Stage>('items');
-  const step = stage === 'whatsapp' ? 'review' : 'cart';
-  const body = useRef<HTMLDivElement>(null);
-  const index = position[stage];
-
-  useEffect(() => {
-    if (!mobile || !isCartOpen) return;
-    body.current?.scrollTo(0, 0);
-    setCopyStatus('');
-    setConfirmClear(false);
-  }, [stage, mobile, isCartOpen]);
-
-  useEffect(() => {
-    if (!cart.length || (!mobile && stage !== 'whatsapp')) setStage('items');
-  }, [mobile, cart.length, stage]);
+  const [step, setStep] = useState<'cart' | 'review'>('cart');
   // Temporary in-memory fields only (never persisted to localStorage/sessionStorage).
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -102,7 +74,7 @@ export const CartDrawer: React.FC = () => {
         )
       ) {
         setPriceNotice(true);
-        setStage('items');
+        setStep('cart');
       }
     }
     lastPrices.current = priceKey;
@@ -110,16 +82,12 @@ export const CartDrawer: React.FC = () => {
 
   useEffect(() => {
     const focusPayment = () => {
-      if (mobile) {
-        setStage('method');
-        return;
-      }
-      setStage('items');
+      setStep('cart');
       paymentSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
     window.addEventListener('jc:focus-payment', focusPayment);
     return () => window.removeEventListener('jc:focus-payment', focusPayment);
-  }, [mobile]);
+  }, []);
 
   const direct = useDirectCheckout(
     catalogueCanOrder && !priceNotice && isCartOpen && cart.length > 0,
@@ -127,7 +95,7 @@ export const CartDrawer: React.FC = () => {
     cartTotal,
     name,
     phone,
-    selectedPayment,
+    selectedPayment
   );
 
   const directAvailable = direct.status === 'ready' && direct.methods.length > 0;
@@ -138,15 +106,8 @@ export const CartDrawer: React.FC = () => {
 
   const promoSavings = useMemo(() => cartSavingsTotal(cart), [cart]);
   const cartSuggestion = useMemo(
-    () =>
-      cart.length > 0
-        ? complementaryServices(
-            catalogue,
-            cart.map((i) => i.service),
-            1,
-          )[0]
-        : undefined,
-    [catalogue, cart],
+    () => (cart.length > 0 ? complementaryServices(catalogue, cart.map((i) => i.service), 1)[0] : undefined),
+    [catalogue, cart]
   );
   const activeGuide = selectedPayment ? OPERATOR_CHECKOUT_GUIDES[selectedPayment] : null;
 
@@ -154,7 +115,7 @@ export const CartDrawer: React.FC = () => {
     const el = dialog.current;
     if (!isCartOpen) {
       if (el?.open) el.close();
-      setStage('items');
+      setStep('cart');
       setConfirmClear(false);
       setCopyStatus('');
       return;
@@ -185,15 +146,6 @@ export const CartDrawer: React.FC = () => {
     } catch {
       setCopyStatus('Copie indisponible : sélectionnez le message manuellement.');
     }
-  };
-
-  const currentMethod = PAYMENT_METHODS.find((m) => m.id === selectedPayment);
-  const canReviewDirect = selectedIsDirect && direct.canStart;
-  const advance = () => {
-    if (stage === 'items') setStage('method');
-    else if (stage === 'method') setStage('contact');
-    else if (stage === 'contact') setStage(selectedIsDirect ? 'direct' : 'whatsapp');
-    else if (stage === 'direct' && canReviewDirect) void direct.start();
   };
 
   return (
@@ -265,276 +217,206 @@ export const CartDrawer: React.FC = () => {
           </div>
         ) : (
           <>
-            {mobile ? (
-              <div className="phone-progress">
-                {stage !== 'items' && (
-                  <button
-                    type="button"
-                    disabled={direct.busy}
-                    onClick={() => setStage(previous[stage])}
-                  >
-                    <ArrowLeft size={17} aria-hidden /> Retour
-                  </button>
-                )}
-                <strong aria-live="polite">
-                  {index + 1}/4 · {stages[index]}
-                </strong>
-                <progress max={4} value={index + 1} aria-label="Progression de la commande" />
-              </div>
-            ) : (
-              <div className="flex items-center gap-2 px-5 py-2.5 border-b border-[var(--border-subtle)] text-xs font-semibold bg-[var(--bg-card)]">
-                <span className={step === 'cart' ? 'jc-step-active' : 'text-[var(--text-muted)]'}>
-                  1. Récapitulatif &amp; règlement
-                </span>
-                <ArrowRight size={13} className="text-[var(--text-muted)]" aria-hidden="true" />
-                <span className={step === 'review' ? 'jc-step-active' : 'text-[var(--text-muted)]'}>
-                  2. Confirmation WhatsApp
-                </span>
-              </div>
-            )}
+            <div className="flex items-center gap-2 px-5 py-2.5 border-b border-[var(--border-subtle)] text-xs font-semibold bg-[var(--bg-card)]">
+              <span className={step === 'cart' ? 'jc-step-active' : 'text-[var(--text-muted)]'}>
+                1. Récapitulatif &amp; règlement
+              </span>
+              <ArrowRight size={13} className="text-[var(--text-muted)]" aria-hidden="true" />
+              <span className={step === 'review' ? 'jc-step-active' : 'text-[var(--text-muted)]'}>
+                2. Confirmation WhatsApp
+              </span>
+            </div>
 
-            <div ref={body} className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5">
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5">
               {step === 'cart' ? (
                 <>
-                  {(!mobile || stage === 'items') && (
-                    <>
-                      <div className="space-y-3">
-                        {cart.map((item) => (
-                          <article
-                            key={item.service.id + '-' + item.selectedDuration}
-                            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3.5 flex items-start gap-3"
-                          >
-                            <BrandIconBadge
-                              iconKey={item.service.iconKey}
-                              logoUrl={item.service.logoUrl}
-                              size="md"
-                            />
-                            <div className="flex-1 min-w-0">
-                              <h3 className="text-sm font-bold leading-snug">
-                                {item.service.name}
-                              </h3>
-                              <p className="text-xs text-[var(--text-muted)] mt-0.5 tabular-nums">
-                                {item.selectedDuration} ·{' '}
-                                {(() => {
-                                  const o = resolveDuration(item.service, item.selectedDuration);
-                                  const p = o && promotionFor(item.service, o);
-                                  return p ? (
-                                    <s className="mr-1 opacity-75">{formatFCFA(p.regularPrice)}</s>
-                                  ) : null;
-                                })()}
-                                {formatFCFA(item.unitPrice)} / unité
-                              </p>
-                              <div className="flex flex-wrap items-center justify-between gap-2 mt-3">
-                                <div className="inline-flex items-center border border-[var(--border-subtle)] rounded-lg bg-[var(--bg-subtle)]">
-                                  <button
-                                    type="button"
-                                    aria-label={'Diminuer la quantité de ' + item.service.name}
-                                    disabled={direct.busy}
-                                    onClick={() =>
-                                      updateQuantity(item.service.id, item.selectedDuration, -1)
-                                    }
-                                    className="w-10 h-10 flex items-center justify-center cursor-pointer hover:bg-[var(--bg-elevated)] rounded-l-lg"
-                                  >
-                                    <Minus size={15} aria-hidden="true" />
-                                  </button>
-                                  <span
-                                    aria-live="polite"
-                                    className="text-sm font-bold tabular-nums w-7 text-center"
-                                  >
-                                    {item.quantity}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    aria-label={'Augmenter la quantité de ' + item.service.name}
-                                    disabled={direct.busy || item.quantity >= MAX_QUANTITY}
-                                    onClick={() =>
-                                      updateQuantity(item.service.id, item.selectedDuration, 1)
-                                    }
-                                    className="w-10 h-10 flex items-center justify-center cursor-pointer hover:bg-[var(--bg-elevated)] rounded-r-lg disabled:opacity-40"
-                                  >
-                                    <Plus size={15} aria-hidden="true" />
-                                  </button>
-                                </div>
-                                <strong className="font-mono text-sm font-bold tabular-nums text-[var(--text-main)]">
-                                  {formatFCFA(item.quantity * item.unitPrice)}
-                                </strong>
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              aria-label={'Retirer ' + item.service.name}
-                              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--jc-danger-fg)] hover:bg-[var(--jc-danger-bg)] cursor-pointer transition-colors"
-                              disabled={direct.busy}
-                              onClick={() => removeFromCart(item.service.id, item.selectedDuration)}
-                            >
-                              <Trash2 size={16} aria-hidden="true" />
-                            </button>
-                          </article>
-                        ))}
-                      </div>
-
-                      {cartSuggestion && (
-                        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3 flex items-center justify-between gap-3">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <BrandIconBadge
-                              iconKey={cartSuggestion.iconKey}
-                              logoUrl={cartSuggestion.logoUrl}
-                              size="sm"
-                            />
-                            <div className="min-w-0">
-                              <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                                Suggestion complémentaire
-                              </span>
-                              <span className="block text-xs font-bold truncate">
-                                {familyOf(cartSuggestion).title} ·{' '}
-                                <span className="tabular-nums">
-                                  {formatFCFA(baseUnitPriceFor(cartSuggestion))}
-                                </span>
-                              </span>
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              close();
-                              setSelectedServiceModal(cartSuggestion);
-                            }}
-                            className="text-xs font-bold underline underline-offset-4 shrink-0 cursor-pointer text-[var(--jc-forest)] dark:text-[var(--jc-sage-accent)]"
-                          >
-                            Consulter
-                          </button>
-                        </div>
-                      )}
-
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        {confirmClear ? (
-                          <div className="flex items-center flex-wrap gap-3 rounded-lg bg-[var(--jc-danger-bg)] text-[var(--jc-danger-fg)] border border-[var(--jc-danger-border)] px-3 py-2 w-full">
-                            <span className="font-semibold">Vider tous les articles ?</span>
-                            <button
-                              type="button"
-                              className="font-bold underline cursor-pointer"
-                              disabled={direct.busy}
-                              onClick={handleClearCart}
-                            >
-                              Confirmer
-                            </button>
-                            <button
-                              type="button"
-                              className="underline cursor-pointer"
-                              onClick={() => setConfirmClear(false)}
-                            >
-                              Annuler
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            className="text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] underline underline-offset-4 cursor-pointer"
-                            disabled={direct.busy}
-                            onClick={() => setConfirmClear(true)}
-                          >
-                            Vider le panier
-                          </button>
-                        )}
-                      </div>
-
-                      {mobile && (
-                        <button type="button" className="phone-continue" onClick={close}>
-                          <ArrowLeft size={17} aria-hidden /> Continuer mes achats
-                        </button>
-                      )}
-                    </>
-                  )}
-
-                  {(!mobile || stage === 'method') && (
-                    <>
-                      <section
-                        className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3.5 space-y-1.5"
-                        aria-label="État du paiement direct"
+                  <div className="space-y-3">
+                    {cart.map((item) => (
+                      <article
+                        key={item.service.id + '-' + item.selectedDuration}
+                        className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3.5 flex items-start gap-3"
                       >
-                        <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <h3 className="font-bold text-sm">Paiement direct Mobile Money</h3>
-                          <span
-                            role="status"
-                            className={`text-[11px] font-bold px-2.5 py-0.5 rounded-md border ${
-                              directAvailable
-                                ? 'bg-[var(--jc-ok-bg)] text-[var(--jc-ok-fg)] border-[var(--jc-ok-border)]'
-                                : 'bg-[var(--jc-neutral-bg)] text-[var(--jc-neutral-fg)] border-[var(--jc-neutral-border)]'
-                            }`}
-                          >
-                            {direct.status === 'checking'
-                              ? 'Vérification…'
-                              : direct.status === 'unavailable'
-                                ? 'Indisponible'
-                                : directAvailable
-                                  ? `Paiement direct disponible (${direct.methods.length})`
-                                  : 'Suspendu'}
+                        <BrandIconBadge
+                          iconKey={item.service.iconKey}
+                          logoUrl={item.service.logoUrl}
+                          size="md"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <h3 className="text-sm font-bold leading-snug">{item.service.name}</h3>
+                          <p className="text-xs text-[var(--text-muted)] mt-0.5 tabular-nums">
+                            {item.selectedDuration} ·{' '}
+                            {(() => {
+                              const o = resolveDuration(item.service, item.selectedDuration);
+                              const p = o && promotionFor(item.service, o);
+                              return p ? (
+                                <s className="mr-1 opacity-75">{formatFCFA(p.regularPrice)}</s>
+                              ) : null;
+                            })()}
+                            {formatFCFA(item.unitPrice)} / unité
+                          </p>
+                          <div className="flex flex-wrap items-center justify-between gap-2 mt-3">
+                            <div className="inline-flex items-center border border-[var(--border-subtle)] rounded-lg bg-[var(--bg-subtle)]">
+                              <button
+                                type="button"
+                                aria-label={'Diminuer la quantité de ' + item.service.name}
+                                disabled={direct.busy}
+                                onClick={() =>
+                                  updateQuantity(item.service.id, item.selectedDuration, -1)
+                                }
+                                className="w-10 h-10 flex items-center justify-center cursor-pointer hover:bg-[var(--bg-elevated)] rounded-l-lg"
+                              >
+                                <Minus size={15} aria-hidden="true" />
+                              </button>
+                              <span
+                                aria-live="polite"
+                                className="text-sm font-bold tabular-nums w-7 text-center"
+                              >
+                                {item.quantity}
+                              </span>
+                              <button
+                                type="button"
+                                aria-label={'Augmenter la quantité de ' + item.service.name}
+                                disabled={direct.busy || item.quantity >= MAX_QUANTITY}
+                                onClick={() =>
+                                  updateQuantity(item.service.id, item.selectedDuration, 1)
+                                }
+                                className="w-10 h-10 flex items-center justify-center cursor-pointer hover:bg-[var(--bg-elevated)] rounded-r-lg disabled:opacity-40"
+                              >
+                                <Plus size={15} aria-hidden="true" />
+                              </button>
+                            </div>
+                            <strong className="font-mono text-sm font-bold tabular-nums text-[var(--text-main)]">
+                              {formatFCFA(item.quantity * item.unitPrice)}
+                            </strong>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          aria-label={'Retirer ' + item.service.name}
+                          className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--jc-danger-fg)] hover:bg-[var(--jc-danger-bg)] cursor-pointer transition-colors"
+                          disabled={direct.busy}
+                          onClick={() => removeFromCart(item.service.id, item.selectedDuration)}
+                        >
+                          <Trash2 size={16} aria-hidden="true" />
+                        </button>
+                      </article>
+                    ))}
+                  </div>
+
+                  {cartSuggestion && (
+                    <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <BrandIconBadge
+                          iconKey={cartSuggestion.iconKey}
+                          logoUrl={cartSuggestion.logoUrl}
+                          size="sm"
+                        />
+                        <div className="min-w-0">
+                          <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                            Suggestion complémentaire
+                          </span>
+                          <span className="block text-xs font-bold truncate">
+                            {familyOf(cartSuggestion).title} ·{' '}
+                            <span className="tabular-nums">
+                              {formatFCFA(baseUnitPriceFor(cartSuggestion))}
+                            </span>
                           </span>
                         </div>
-                        <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-                          Sélectionnez un opérateur actif puis renseignez vos coordonnées. Aucun
-                          débit automatique : le bénéficiaire et le montant sont affichés avant le
-                          transfert.
-                        </p>
-                        {direct.status === 'unavailable' && (
-                          <button
-                            type="button"
-                            className="text-xs font-semibold underline underline-offset-4 cursor-pointer"
-                            onClick={direct.retry}
-                          >
-                            Réessayer la vérification
-                          </button>
-                        )}
-                      </section>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          close();
+                          setSelectedServiceModal(cartSuggestion);
+                        }}
+                        className="text-xs font-bold underline underline-offset-4 shrink-0 cursor-pointer text-[var(--jc-forest)] dark:text-[var(--jc-sage-accent)]"
+                      >
+                        Consulter
+                      </button>
+                    </div>
+                  )}
 
-                      <fieldset ref={paymentSectionRef} disabled={direct.busy}>
-                        <legend className="font-bold text-sm mb-2">Moyen de règlement</legend>
-                        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2">
-                          {PAYMENT_METHODS.map((m) => {
-                            const isSelected = selectedPayment === m.id;
-                            const isDirect = direct.methods.includes(m.id);
-                            return (
-                              <label
-                                key={m.id}
-                                className={`flex items-center gap-2.5 p-2.5 min-h-[54px] rounded-xl border cursor-pointer transition-colors ${
-                                  isSelected
-                                    ? 'border-[var(--jc-amber)] bg-[var(--bg-subtle)] ring-1 ring-[var(--jc-amber)]/40'
-                                    : 'border-[var(--border-subtle)] bg-[var(--bg-card)] hover:border-[var(--border-strong)]'
-                                }`}
-                              >
-                                <input
-                                  type="radio"
-                                  name="payment"
-                                  checked={isSelected}
-                                  onChange={() => setSelectedPayment(m.id)}
-                                  className="accent-[var(--jc-forest)] dark:accent-[var(--jc-amber)] w-4 h-4 shrink-0"
-                                />
-                                <BrandIconBadge iconKey={m.iconKey} size="sm" />
-                                <span className="min-w-0">
-                                  <span className="block text-xs font-bold leading-snug break-words">
-                                    {m.name}
-                                  </span>
-                                  <small
-                                    className={`text-[11px] font-medium ${
-                                      isDirect
-                                        ? 'text-[var(--jc-ok-fg)]'
-                                        : 'text-[var(--text-muted)]'
-                                    }`}
-                                    aria-hidden="true"
-                                  >
-                                    {direct.status === 'checking'
-                                      ? 'Vérification…'
-                                      : isDirect
-                                        ? 'Direct disponible'
-                                        : 'Via WhatsApp'}
-                                  </small>
-                                </span>
-                              </label>
-                            );
-                          })}
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    {confirmClear ? (
+                      <div className="flex items-center flex-wrap gap-3 rounded-lg bg-[var(--jc-danger-bg)] text-[var(--jc-danger-fg)] border border-[var(--jc-danger-border)] px-3 py-2 w-full">
+                        <span className="font-semibold">Vider tous les articles ?</span>
+                        <button
+                          type="button"
+                          className="font-bold underline cursor-pointer"
+                          disabled={direct.busy}
+                          onClick={handleClearCart}
+                        >
+                          Confirmer
+                        </button>
+                        <button
+                          type="button"
+                          className="underline cursor-pointer"
+                          onClick={() => setConfirmClear(false)}
+                        >
+                          Annuler
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className="text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] underline underline-offset-4 cursor-pointer"
+                        disabled={direct.busy}
+                        onClick={() => setConfirmClear(true)}
+                      >
+                        Vider le panier
+                      </button>
+                    )}
+                  </div>
+
+                  <section
+                    className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3.5 space-y-1.5"
+                    aria-label="État du paiement direct"
+                  >
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <h3 className="font-bold text-sm">Paiement direct Mobile Money</h3>
+                      <span
+                        role="status"
+                        className={`text-[11px] font-bold px-2.5 py-0.5 rounded-md border ${
+                          directAvailable
+                            ? 'bg-[var(--jc-ok-bg)] text-[var(--jc-ok-fg)] border-[var(--jc-ok-border)]'
+                            : 'bg-[var(--jc-neutral-bg)] text-[var(--jc-neutral-fg)] border-[var(--jc-neutral-border)]'
+                        }`}
+                      >
+                        {direct.status === 'checking'
+                          ? 'Vérification…'
+                          : direct.status === 'unavailable'
+                            ? 'Indisponible'
+                            : directAvailable
+                              ? `Paiement direct disponible (${direct.methods.length})`
+                              : 'Suspendu'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+                      Sélectionnez un opérateur actif puis renseignez vos coordonnées. Aucun débit
+                      automatique : le bénéficiaire et le montant sont affichés avant le transfert.
+                    </p>
+                    {direct.status === 'unavailable' && (
+                      <button
+                        type="button"
+                        className="text-xs font-semibold underline underline-offset-4 cursor-pointer"
+                        onClick={direct.retry}
+                      >
+                        Réessayer la vérification
+                      </button>
+                    )}
+                  </section>
+
+                  <fieldset ref={paymentSectionRef} disabled={direct.busy}>
+                    <legend className="font-bold text-sm mb-2">Moyen de règlement</legend>
+                    <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2">
+                      {PAYMENT_METHODS.map((m) => {
+                        const isSelected = selectedPayment === m.id;
+                        const isDirect = direct.methods.includes(m.id);
+                        return (
                           <label
-                            className={`flex items-center gap-2.5 p-3 min-h-[48px] rounded-xl border cursor-pointer col-span-full transition-colors ${
-                              selectedPayment === null
+                            key={m.id}
+                            className={`flex items-center gap-2.5 p-2.5 min-h-[54px] rounded-xl border cursor-pointer transition-colors ${
+                              isSelected
                                 ? 'border-[var(--jc-amber)] bg-[var(--bg-subtle)] ring-1 ring-[var(--jc-amber)]/40'
                                 : 'border-[var(--border-subtle)] bg-[var(--bg-card)] hover:border-[var(--border-strong)]'
                             }`}
@@ -542,107 +424,101 @@ export const CartDrawer: React.FC = () => {
                             <input
                               type="radio"
                               name="payment"
-                              checked={selectedPayment === null}
-                              onChange={() => setSelectedPayment(null)}
+                              checked={isSelected}
+                              onChange={() => setSelectedPayment(m.id)}
                               className="accent-[var(--jc-forest)] dark:accent-[var(--jc-amber)] w-4 h-4 shrink-0"
                             />
-                            <span className="text-xs font-bold">À convenir sur WhatsApp</span>
+                            <BrandIconBadge iconKey={m.iconKey} size="sm" />
+                            <span className="min-w-0">
+                              <span className="block text-xs font-bold leading-snug break-words">
+                                {m.name}
+                              </span>
+                              <small
+                                className={`text-[11px] font-medium ${
+                                  isDirect ? 'text-[var(--jc-ok-fg)]' : 'text-[var(--text-muted)]'
+                                }`}
+                                aria-hidden="true"
+                              >
+                                {direct.status === 'checking'
+                                  ? 'Vérification…'
+                                  : isDirect
+                                    ? 'Direct disponible'
+                                    : 'Via WhatsApp'}
+                              </small>
+                            </span>
                           </label>
-                        </div>
-                      </fieldset>
-
-                      {activeGuide && (
-                        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-2.5 text-[11px] space-y-1">
-                          <p className="font-bold text-[var(--text-main)]">{activeGuide.title}</p>
-                          <ul className="space-y-0.5 text-[var(--text-muted)] list-disc pl-4 leading-snug">
-                            {activeGuide.steps.map((s) => (
-                              <li key={s}>{s}</li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                    </>
-                  )}
-                  {(!mobile || stage === 'contact') && (
-                    <>
-                      {mobile && (
-                        <p className="phone-method">
-                          {currentMethod?.name ?? 'À convenir sur WhatsApp'}
-                        </p>
-                      )}
-                      <fieldset className="space-y-3" disabled={direct.busy}>
-                        <legend className="text-sm font-bold mb-1">
-                          Vos coordonnées{' '}
-                          <span className="font-normal text-xs text-[var(--text-muted)]">
-                            (
-                            {selectedIsDirect
-                              ? 'requis pour le paiement direct'
-                              : 'facultatives sur WhatsApp'}
-                            )
-                          </span>
-                        </legend>
-                        <label className="block text-xs font-semibold">
-                          Nom
-                          <input
-                            type="text"
-                            autoComplete="name"
-                            maxLength={100}
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                            className="jc-checkout-input"
-                            placeholder="Votre nom complet"
-                          />
-                        </label>
-                        <label className="block text-xs font-semibold">
-                          Contact WhatsApp
-                          <input
-                            type="tel"
-                            autoComplete="tel"
-                            maxLength={40}
-                            value={phone}
-                            onChange={(e) => setPhone(e.target.value)}
-                            className="jc-checkout-input"
-                            placeholder="+226… ou 8 chiffres"
-                          />
-                        </label>
-                        <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
-                          Conservées uniquement le temps de votre visite (jamais enregistrées dans
-                          le stockage local). Ne communiquez aucun code secret.
-                        </p>
-                      </fieldset>
-                      {mobile && selectedIsDirect && !direct.canStart && (
-                        <p role="status" className="text-sm text-[var(--jc-warn-fg)]">
-                          Indiquez votre nom et un numéro WhatsApp valide, avec +226 ou 8 chiffres.
-                        </p>
-                      )}
-                    </>
-                  )}
-                  {mobile && stage === 'direct' && (
-                    <div className="phone-summary">
-                      <h3>Vérifiez votre demande</h3>
-                      {cart.map((item) => (
-                        <p key={item.service.id + item.selectedDuration}>
-                          {item.quantity} × {item.service.name} · {item.selectedDuration}
-                          <strong>{formatFCFA(item.quantity * item.unitPrice)}</strong>
-                        </p>
-                      ))}
-                      <p>
-                        {currentMethod?.name} · {name} · {phone}
-                      </p>
-                      <p>
-                        Les instructions de transfert s’afficheront à l’étape suivante. JC Services
-                        vérifie chaque règlement avant activation.
-                      </p>
-                      <button
-                        type="button"
-                        className="phone-continue"
-                        disabled={direct.busy}
-                        onClick={() => setStage('items')}
+                        );
+                      })}
+                      <label
+                        className={`flex items-center gap-2.5 p-3 min-h-[48px] rounded-xl border cursor-pointer col-span-full transition-colors ${
+                          selectedPayment === null
+                            ? 'border-[var(--jc-amber)] bg-[var(--bg-subtle)] ring-1 ring-[var(--jc-amber)]/40'
+                            : 'border-[var(--border-subtle)] bg-[var(--bg-card)] hover:border-[var(--border-strong)]'
+                        }`}
                       >
-                        Modifier ma sélection
-                      </button>
+                        <input
+                          type="radio"
+                          name="payment"
+                          checked={selectedPayment === null}
+                          onChange={() => setSelectedPayment(null)}
+                          className="accent-[var(--jc-forest)] dark:accent-[var(--jc-amber)] w-4 h-4 shrink-0"
+                        />
+                        <span className="text-xs font-bold">À convenir sur WhatsApp</span>
+                      </label>
+                    </div>
+                  </fieldset>
+
+                  {activeGuide && (
+                    <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-2.5 text-[11px] space-y-1">
+                      <p className="font-bold text-[var(--text-main)]">{activeGuide.title}</p>
+                      <ul className="space-y-0.5 text-[var(--text-muted)] list-disc pl-4 leading-snug">
+                        {activeGuide.steps.map((s) => (
+                          <li key={s}>{s}</li>
+                        ))}
+                      </ul>
                     </div>
                   )}
+
+                  <fieldset className="space-y-3" disabled={direct.busy}>
+                    <legend className="text-sm font-bold mb-1">
+                      Vos coordonnées{' '}
+                      <span className="font-normal text-xs text-[var(--text-muted)]">
+                        (
+                        {selectedIsDirect
+                          ? 'requis pour le paiement direct'
+                          : 'facultatives sur WhatsApp'}
+                        )
+                      </span>
+                    </legend>
+                    <label className="block text-xs font-semibold">
+                      Nom
+                      <input
+                        type="text"
+                        autoComplete="name"
+                        maxLength={100}
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        className="jc-checkout-input"
+                        placeholder="Votre nom complet"
+                      />
+                    </label>
+                    <label className="block text-xs font-semibold">
+                      Contact WhatsApp
+                      <input
+                        type="tel"
+                        autoComplete="tel"
+                        maxLength={40}
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        className="jc-checkout-input"
+                        placeholder="+226… ou 8 chiffres"
+                      />
+                    </label>
+                    <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+                      Conservées uniquement le temps de votre visite (jamais enregistrées dans le
+                      stockage local). Ne communiquez aucun code secret.
+                    </p>
+                  </fieldset>
                 </>
               ) : (
                 <>
@@ -697,7 +573,7 @@ export const CartDrawer: React.FC = () => {
                       type="button"
                       className="text-xs font-semibold flex items-center gap-1.5 underline underline-offset-4 cursor-pointer"
                       onClick={() => {
-                        setStage('items');
+                        setStep('cart');
                         setCopyStatus('');
                       }}
                     >
@@ -769,43 +645,7 @@ export const CartDrawer: React.FC = () => {
                 </>
               ) : step === 'cart' ? (
                 <>
-                  {mobile ? (
-                    <div className="phone-checkout">
-                      <button
-                        type="button"
-                        className="jc-primary"
-                        disabled={
-                          direct.busy ||
-                          (stage === 'method' &&
-                            direct.status === 'checking' &&
-                            selectedPayment !== null) ||
-                          (stage === 'contact' && selectedIsDirect && !canReviewDirect) ||
-                          (stage === 'direct' && !canReviewDirect)
-                        }
-                        onClick={advance}
-                      >
-                        {stage === 'items'
-                          ? 'Choisir mon paiement'
-                          : stage === 'method'
-                            ? 'Continuer'
-                            : stage === 'contact'
-                              ? 'Vérifier ma demande'
-                              : direct.busy
-                                ? 'Préparation…'
-                                : 'Payer directement'}
-                        <ArrowRight size={17} aria-hidden />
-                      </button>
-                      {((stage === 'contact' && selectedIsDirect) || stage === 'direct') && (
-                        <button
-                          type="button"
-                          disabled={direct.busy}
-                          onClick={() => setStage('whatsapp')}
-                        >
-                          <MessageCircle size={17} aria-hidden /> Passer par WhatsApp
-                        </button>
-                      )}
-                    </div>
-                  ) : directAvailable ? (
+                  {directAvailable ? (
                     <>
                       <button
                         type="button"
@@ -833,7 +673,7 @@ export const CartDrawer: React.FC = () => {
                         className={`${
                           selectedIsDirect ? 'jc-secondary' : 'jc-primary'
                         } w-full py-3 rounded-lg flex items-center justify-center gap-2 font-bold text-sm cursor-pointer`}
-                        onClick={() => setStage('whatsapp')}
+                        onClick={() => setStep('review')}
                       >
                         <MessageCircle size={17} aria-hidden="true" />
                         <span>Vérifier ma demande</span>
@@ -844,14 +684,14 @@ export const CartDrawer: React.FC = () => {
                       type="button"
                       disabled={direct.busy}
                       className="jc-primary w-full py-3.5 rounded-lg flex items-center justify-center gap-2 font-bold text-sm cursor-pointer"
-                      onClick={() => setStage('whatsapp')}
+                      onClick={() => setStep('review')}
                     >
                       <MessageCircle size={17} aria-hidden="true" />
                       <span>Vérifier ma demande</span>
                     </button>
                   )}
 
-                  {direct.error && (!mobile || stage === 'direct') && (
+                  {direct.error && (
                     <p
                       role="alert"
                       className="rounded-lg bg-[var(--jc-danger-bg)] text-[var(--jc-danger-fg)] border border-[var(--jc-danger-border)] px-3 py-2 text-xs font-medium"
@@ -860,7 +700,7 @@ export const CartDrawer: React.FC = () => {
                     </p>
                   )}
 
-                  {direct.resume && (!mobile || stage === 'items') && (
+                  {direct.resume && (
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                       <a
                         className="inline-flex items-center gap-1.5 text-xs font-semibold underline underline-offset-4 text-[var(--jc-forest)] dark:text-[var(--jc-sage-accent)]"

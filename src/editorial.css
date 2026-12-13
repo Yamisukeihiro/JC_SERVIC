@@ -35,26 +35,9 @@
     width: 38px; position: absolute; top: -5px;
   }
   & .store-mobile-bag b { color: var(--jc-forest-deep); background: #f2c471; font-size: 11px; }
-  & :is(section[id],.phone-fold,#catalogue-search) { scroll-margin-top: 68px; }
+  & :is(section[id],#catalogue-search) { scroll-margin-top: 68px; }
   & :is(button,input,select,summary,a) { scroll-margin-bottom: 80px; }
   & :is(input:not([type=checkbox],[type=radio]),select,textarea) { font-size: 16px; }
-  & :is(.store-action,.store-reset,.jc-icon-btn) { min-height: 44px; }
-  & .store-section { padding-block: 26px; }
-
-  /* Keep the original image and its focal point on the same line as the text. */
-  & .edition-opening { padding-top: 12px; }
-  & .edition-cover { position: relative; isolation: isolate; min-height: clamp(152px,43vw,205px); border: none; }
-  & .edition-portrait { position: absolute; inset: 0 0 0 38%; aspect-ratio: auto; min-height: 0; }
-  & .edition-portrait img { object-position: 63% 32%; }
-  & .edition-portrait::after { background: linear-gradient(90deg,#13261e 0%,#13261ee8 20%,#13261ea8 36%,transparent 62%); }
-  & .edition-cover-copy {
-    z-index: 1; background: transparent; width: 73%; padding: 18px 0 18px clamp(16px,4.8vw,30px);
-  }
-  & .edition-eyebrow { color: #f4e8cb; font-size: 11px; gap: 8px; letter-spacing: .12em; }
-  & .edition-eyebrow span { background: #edbd67; width: 21px; }
-  & .edition-cover h1 { color: #fffdf6; font-size: clamp(25px,7.3vw,41px); line-height: 1.04; margin: 14px 0 12px; }
-  & .edition-cover h1 em { color: #fac976; }
-  & .phone-subtitle { color: #fcfaf2; font-size: clamp(12px,3.2vw,15px); }
   & .store-catalogue { padding-top: 14px; }
   & .store-search-row { display: block; margin: 0; }
   & .store-search { border-radius: 13px; min-height: 50px; box-shadow: var(--jc-shadow-xs); }
@@ -85,7 +68,7 @@
   & .phone-categories :is([aria-pressed=true],[aria-expanded=true]) { background: var(--phone-action); color: var(--phone-on-action); }
   & .phone-categories :is([aria-pressed=true],[aria-expanded=true]) svg { color: inherit; }
   & .phone-catalogue-heading { scroll-margin-top: 68px; display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 18px 0 11px; }
-  & :is(.phone-catalogue-heading,.phone-help,.store-section-heading) h2 {
+  & :is(.phone-catalogue-heading,.store-section-heading) h2 {
     font: 500 clamp(27px,7.3vw,34px)/1.1 var(--font-display); letter-spacing: -.035em;
   }
   & .store-filter-toggle { font-size: 14px; gap: 8px; padding-inline: 14px; border-radius: 12px; }
@@ -122,79 +105,14 @@
   & .store-recent > div button { width: 100%; min-width: 0; }
   & .store-recent > div button > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
   & .store-compare-strip { flex-wrap: wrap; }
-  & .store-pack { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; padding: 16px; }
-  & .store-pack-top, & .store-pack h3 + p { display: none; }
-  & .store-pack-brands { margin: 0; gap: 0; }
-  & .store-pack-brands > span { width: 39px; height: 39px; padding: 6px; }
-  & .store-pack-brands > span + span { margin-left: -6px; }
-  & .store-pack h3 { font-size: 21px; }
-  & .store-pack :is(.store-pack-price, .store-action, p) { grid-column: 1 / -1; margin: 0; }
-  & .store-pack-price strong { font-size: 18px; }
-  & .phone-help { padding: 24px 0; }
-  & .phone-help > a { display: flex; margin: 16px 0; font-size: 15px; }
-  & .phone-fold { border-bottom: var(--phone-line); }
-  & .phone-fold summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 15px; font-weight: 650; padding: 14px 0; min-height: 50px; cursor: pointer; }
-  & .phone-fold summary::-webkit-details-marker { display: none; }
-  & .phone-fold[open] > summary svg { transform: rotate(180deg); }
-  & .phone-help .store-shell { width: 100%; }
-  & .phone-help .store-section { padding-block: 16px; }
   & #faq .no-scrollbar { flex-wrap: wrap; }
   & #faq .no-scrollbar button { min-height: 44px; }
   & #faq .space-y-3 [aria-expanded] + div { font-size: 14px; }
-  & .phone-help .store-section-heading { margin-bottom: 12px; }
-
-  & :is(.jc-product-dialog,.jc-cart-dialog) { width: 100%; max-width: 100%; max-height: 100dvh; border: 0; }
-  & .jc-product-dialog { margin: auto auto 0; border-radius: 22px 22px 0 0; }
-  & .jc-product-dialog > div { max-height: 96dvh; }
-  & .jc-product-dialog header { padding: 16px; gap: 12px; align-items: center; }
-  & .jc-product-dialog header > div:first-child { padding: 4px; }
-  & .jc-product-dialog header > div:first-child > span { width: 46px; height: 46px; }
-  & .jc-product-dialog h2 { font-size: 18px; }
-  & .jc-product-dialog .overflow-y-auto { padding: 16px; min-height: 0; }
-  & .jc-product-dialog .overflow-y-auto > fieldset { margin-bottom: 12px; }
-  & .jc-product-dialog .phone-fold { margin: 0; }
-  & .jc-product-dialog fieldset label > strong s { display: block; }
-  & .jc-product-dialog .phone-fold :is(a,button) { min-height: 44px; }
-  & .jc-product-dialog footer { padding: 12px 16px max(8px,env(safe-area-inset-bottom)); gap: 6px; }
-  & .jc-product-dialog footer > div:first-child { flex-wrap: wrap; }
-  & .jc-product-dialog footer > div:first-child > span { font-size: 14px; }
-  & .jc-product-dialog [data-testid=product-price] { font: 750 21px/1.3 var(--font-sans); }
-  & .jc-product-dialog footer > div.grid { gap: 2px; grid-template-columns: 1fr; }
-  & .jc-product-dialog footer .jc-secondary { border: 0; background: transparent; padding: 6px; color: var(--phone-action); }
-  & .jc-product-dialog footer > a { min-height: 44px; font-size: 14px; }
-  & :is(.jc-product-dialog,.jc-cart-dialog) .jc-icon-btn { width: 44px; flex-shrink: 0; }
-  & .jc-cart-dialog header { padding: 12px 16px; }
-  & .jc-cart-dialog .overflow-y-auto { min-height: 0; overflow-wrap: anywhere; }
-  & .jc-cart-dialog :is(article,footer,fieldset,section) .text-xs { font-size: 14px; }
-  & .jc-cart-dialog article { padding: 12px; gap: 8px; }
-  & .jc-cart-dialog article .flex.items-center.justify-between { flex-wrap: wrap; }
-  & .jc-cart-dialog :is(button, a) { min-height: 44px; }
-  & .jc-cart-dialog article button { min-width: 44px; }
-  & .jc-cart-dialog footer { padding: 12px 16px max(12px,env(safe-area-inset-bottom)); }
-  & .jc-cart-dialog footer > p { font-size: 12px; }
-  & .jc-cart-dialog fieldset > div.grid { grid-template-columns: 1fr; }
-  & .jc-cart-dialog fieldset label span { font-size: 15px; }
-  & .phone-progress { display: flex; align-items: center; gap: 12px; padding: 4px 16px; position: relative; min-height: 52px; }
-  & .phone-progress button, & .phone-continue { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; font-weight: 600; color: var(--phone-action); }
-  & .phone-progress strong { font-size: 15px; }
-  & .phone-progress progress { appearance: none; width: 100%; height: 3px; position: absolute; bottom: 0; left: 0; accent-color: var(--jc-amber); }
-  & .phone-progress progress::-webkit-progress-bar { background: var(--bg-elevated); }
-  & .phone-progress progress::-webkit-progress-value { background: var(--jc-amber); }
-  & .phone-method, & .phone-summary h3 { color: var(--phone-action); font-size: 18px; font-weight: 700; }
-  & .phone-summary p { padding: 14px 0; border-bottom: var(--phone-line); }
-  & .phone-summary strong { display: block; }
-  & .phone-checkout { display: grid; gap: 5px; }
-  & .phone-checkout button { display: flex; align-items: center; gap: 8px; justify-content: center; min-height: 48px; font-weight: 650; font-size: 15px; border-radius: 10px; }
-  & .phone-checkout button:disabled { opacity: .62; }
 }
 [data-theme=dark] [data-store-mobile] {
   --phone-action: var(--jc-sage-accent);
   --phone-on-action: var(--jc-forest-deep);
   & .store-mobile-bar, & .store-header { background: var(--bg-card); }
-  & .edition-cover { background: var(--jc-forest-deep); }
-  & .edition-cover-copy { background: transparent; }
-  & .edition-cover h1 { color: #fffdf6; }
-  & .edition-cover h1 em { color: #fac976; }
 }
 @media (min-width: 375px) {
   [data-store-mobile] .store-filter-controls {
@@ -225,7 +143,7 @@
   [data-store-mobile] .store-product-price small:last-child { width: auto; }
 }
 @media (prefers-reduced-motion:no-preference) {
-  [data-store-mobile] :is(.store-categories.is-open, .phone-fold[open] > div,.phone-promo,.jc-product-dialog[open] > div) {
+  [data-store-mobile] :is(.store-categories.is-open, .phone-promo,.jc-product-dialog[open] > div) {
     animation: store-reveal .18s ease-out;
   }
   [data-store-mobile] .phone-categories button:active { transform: scale(.97); }

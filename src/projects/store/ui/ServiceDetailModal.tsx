@@ -9,7 +9,6 @@ import {
   ShieldCheck,
   CreditCard,
   Clock,
-  ChevronDown,
   Tag,
   ArrowRight,
 } from 'lucide-react';
@@ -33,22 +32,6 @@ import { publicOffer, offerPath } from '../../../domain/publicOffer';
 import { lockDialogScroll } from '../../../domain/dialogScroll';
 import { whatsappUrl } from '../../../config/business';
 
-import { useStoreMobile } from './MobileBottomBar';
-
-function OfferInfo({ title, children }: React.PropsWithChildren<{ title: string }>) {
-  const mobile = useStoreMobile();
-  if (!mobile) return <>{children}</>;
-  return (
-    <details className="phone-fold">
-      <summary>
-        {title}
-        <ChevronDown size={18} aria-hidden />
-      </summary>
-      <div className="space-y-4 pb-3">{children}</div>
-    </details>
-  );
-}
-
 function formatPromoDate(iso: string): string {
   try {
     return new Intl.DateTimeFormat('fr-FR', {
@@ -71,7 +54,6 @@ export const ServiceDetailModal: React.FC = () => {
     catalogue,
     catalogueCanOrder,
   } = useApp();
-  const mobile = useStoreMobile();
   const dialog = useRef<HTMLDialogElement>(null);
   const [shareStatus, setShareStatus] = useState('');
   const [choice, setChoice] = useState<{ id: string; label: string } | null>(null);
@@ -100,14 +82,12 @@ export const ServiceDetailModal: React.FC = () => {
   const variants = service ? variantsFor(catalogue, service) : [];
   const complementary = useMemo(
     () => (service ? complementaryServices(catalogue, service, 2) : []),
-    [catalogue, service],
+    [catalogue, service]
   );
   const price = service && selected ? unitPriceFor(service, selected) : 0;
   const promo = service && selected ? promotionFor(service, selected) : undefined;
   const promoSavings = promo ? promo.regularPrice - promo.price : 0;
-  const promoPercent = promo
-    ? Math.max(1, Math.round((promoSavings / promo.regularPrice) * 100))
-    : 0;
+  const promoPercent = promo ? Math.max(1, Math.round((promoSavings / promo.regularPrice) * 100)) : 0;
   const physical = service ? productKind(service) === 'physical' : false;
   const display = service ? publicOffer(service) : null;
   const unavailable = service?.availability === 'unavailable';
@@ -116,9 +96,7 @@ export const ServiceDetailModal: React.FC = () => {
   const copyOffer = async () => {
     if (!service) return;
     try {
-      await navigator.clipboard.writeText(
-        new URL(offerPath(service.id), window.location.origin).href,
-      );
+      await navigator.clipboard.writeText(new URL(offerPath(service.id), window.location.origin).href);
       setShareStatus('Lien copié.');
     } catch {
       setShareStatus('Ouvrez la fiche pour copier son adresse.');
@@ -163,18 +141,12 @@ export const ServiceDetailModal: React.FC = () => {
             </div>
             <div className="flex-1 min-w-0">
               <p className="jc-eyebrow">
-                {physical
-                  ? 'Accessoire'
-                  : service.category === 'packs'
-                    ? 'Pack'
-                    : 'Offre numérique'}
+                {physical ? 'Accessoire' : service.category === 'packs' ? 'Pack' : 'Offre numérique'}
               </p>
               <h2 id="product-title" className="font-extrabold text-xl leading-snug mt-1">
                 {familyOf(service).title}
               </h2>
-              {(!mobile || familyOf(service).title !== service.name) && (
-                <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-1">{service.name}</p>
-              )}
+              <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-1">{service.name}</p>
             </div>
             <button
               autoFocus
@@ -205,6 +177,7 @@ export const ServiceDetailModal: React.FC = () => {
                     <s>{formatFCFA(promo.regularPrice)}</s>) · Valable jusqu’au{' '}
                     {formatPromoDate(promo.endsAt)}
                   </p>
+
                 </div>
               </div>
             )}
@@ -294,124 +267,114 @@ export const ServiceDetailModal: React.FC = () => {
               </div>
             </fieldset>
 
-            <OfferInfo title="Présentation et accès" key={'description-' + service.id}>
-              <div>
-                {!mobile && <h3 className="font-bold text-sm mb-2">Présentation</h3>}
-                <p className="text-sm leading-relaxed text-[var(--text-muted)]">
-                  {display?.description}
+            <div>
+              <h3 className="font-bold text-sm mb-2">Présentation</h3>
+              <p className="text-sm leading-relaxed text-[var(--text-muted)]">
+                {display?.description}
+              </p>
+              {service.category === 'accessories' && (
+                <p className="mt-2 text-xs text-[var(--text-muted)]">
+                  Photos, provenance et authenticité à confirmer auprès de JC Services.
                 </p>
-                {service.category === 'accessories' && (
-                  <p className="mt-2 text-xs text-[var(--text-muted)]">
-                    Photos, provenance et authenticité à confirmer auprès de JC Services.
-                  </p>
-                )}
-              </div>
-
-              {display && display.details.length > 0 && (
-                <div>
-                  <h3 className="font-bold text-sm mb-2.5">Informations à vérifier</h3>
-                  <ul className="space-y-2 text-sm text-[var(--text-muted)]">
-                    {display.details.map((feature, i) => (
-                      <li key={i} className="flex items-start gap-2.5">
-                        <Check
-                          size={16}
-                          className="shrink-0 mt-0.5 text-[var(--jc-ok-fg)]"
-                          aria-hidden="true"
-                        />
-                        <span>{feature}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
               )}
-            </OfferInfo>
-            <OfferInfo title="Conditions et renouvellement" key={'terms-' + service.id}>
-              <div className="grid sm:grid-cols-2 gap-3">
-                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 text-xs leading-relaxed text-[var(--text-muted)] space-y-1">
-                  <p className="font-bold text-[var(--text-main)] flex items-center gap-1.5">
-                    <ShieldCheck
-                      size={15}
-                      className="text-[var(--jc-amber-text)]"
-                      aria-hidden="true"
-                    />
-                    <span>Conditions à confirmer</span>
-                  </p>
-                  <p className="font-semibold text-[var(--text-main)]">
-                    {display?.commercialStatus}
-                  </p>
-                  <p>
-                    Délai : {display?.delivery}. Garantie : {display?.guarantee}.
-                  </p>
-                </div>
+            </div>
 
-                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 text-xs leading-relaxed text-[var(--text-muted)] space-y-1">
-                  <p className="font-bold text-[var(--text-main)] flex items-center gap-1.5">
-                    <Clock
-                      size={15}
-                      className="text-[var(--jc-forest)] dark:text-[var(--jc-sage-accent)]"
-                      aria-hidden="true"
-                    />
-                    <span>Activation &amp; renouvellement</span>
-                  </p>
-                  <p>
-                    Activation après vérification réelle du règlement Mobile Money. Renouvellement
-                    manuel sur demande, sans prélèvement automatique.
-                  </p>
-                </div>
+            {display && display.details.length > 0 && (
+              <div>
+                <h3 className="font-bold text-sm mb-2.5">Informations à vérifier</h3>
+                <ul className="space-y-2 text-sm text-[var(--text-muted)]">
+                  {display.details.map((feature, i) => (
+                    <li key={i} className="flex items-start gap-2.5">
+                      <Check
+                        size={16}
+                        className="shrink-0 mt-0.5 text-[var(--jc-ok-fg)]"
+                        aria-hidden="true"
+                      />
+                      <span>{feature}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
-            </OfferInfo>
-            <OfferInfo title="Partager et découvrir d’autres offres" key={'related-' + service.id}>
-              <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
-                <a
-                  className="inline-flex items-center gap-1.5 font-semibold underline underline-offset-4 text-[var(--text-main)]"
-                  href={offerPath(service.id)}
-                >
-                  <ExternalLink size={14} aria-hidden="true" />
-                  <span>Ouvrir la fiche partageable</span>
-                </a>
-                <button
-                  type="button"
-                  className="jc-secondary inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-semibold cursor-pointer"
-                  onClick={copyOffer}
-                >
-                  <Copy size={14} aria-hidden="true" />
-                  <span>Copier le lien</span>
-                </button>
-                {shareStatus && (
-                  <span role="status" className="text-xs font-medium text-[var(--jc-ok-fg)]">
-                    {shareStatus}
-                  </span>
-                )}
+            )}
+
+            <div className="grid sm:grid-cols-2 gap-3">
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 text-xs leading-relaxed text-[var(--text-muted)] space-y-1">
+                <p className="font-bold text-[var(--text-main)] flex items-center gap-1.5">
+                  <ShieldCheck
+                    size={15}
+                    className="text-[var(--jc-amber-text)]"
+                    aria-hidden="true"
+                  />
+                  <span>Conditions à confirmer</span>
+                </p>
+                <p className="font-semibold text-[var(--text-main)]">{display?.commercialStatus}</p>
+                <p>
+                  Délai : {display?.delivery}. Garantie : {display?.guarantee}.
+                </p>
               </div>
 
-              {complementary.length > 0 && (
-                <div className="pt-3 border-t border-[var(--border-subtle)]">
-                  <h3 className="font-bold text-sm mb-3">Offres complémentaires</h3>
-                  <div className="grid sm:grid-cols-2 gap-2">
-                    {complementary.map((s) => (
-                      <button
-                        key={s.id}
-                        type="button"
-                        className="store-related min-h-[48px] hover:border-[var(--jc-amber)] transition-colors"
-                        onClick={() => {
-                          setChoice(null);
-                          setSelectedServiceModal(s);
-                        }}
-                      >
-                        <BrandIconBadge iconKey={s.iconKey} logoUrl={s.logoUrl} size="sm" />
-                        <span className="font-semibold truncate">{familyOf(s).title}</span>
-                        <strong>{formatFCFA(baseUnitPriceFor(s))}</strong>
-                        <ArrowRight
-                          size={13}
-                          className="shrink-0 text-[var(--text-muted)]"
-                          aria-hidden="true"
-                        />
-                      </button>
-                    ))}
-                  </div>
-                </div>
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 text-xs leading-relaxed text-[var(--text-muted)] space-y-1">
+                <p className="font-bold text-[var(--text-main)] flex items-center gap-1.5">
+                  <Clock
+                    size={15}
+                    className="text-[var(--jc-forest)] dark:text-[var(--jc-sage-accent)]"
+                    aria-hidden="true"
+                  />
+                  <span>Activation &amp; renouvellement</span>
+                </p>
+                <p>
+                  Activation après vérification réelle du règlement Mobile Money. Renouvellement
+                  manuel sur demande, sans prélèvement automatique.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
+              <a
+                className="inline-flex items-center gap-1.5 font-semibold underline underline-offset-4 text-[var(--text-main)]"
+                href={offerPath(service.id)}
+              >
+                <ExternalLink size={14} aria-hidden="true" />
+                <span>Ouvrir la fiche partageable</span>
+              </a>
+              <button
+                type="button"
+                className="jc-secondary inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-semibold cursor-pointer"
+                onClick={copyOffer}
+              >
+                <Copy size={14} aria-hidden="true" />
+                <span>Copier le lien</span>
+              </button>
+              {shareStatus && (
+                <span role="status" className="text-xs font-medium text-[var(--jc-ok-fg)]">
+                  {shareStatus}
+                </span>
               )}
-            </OfferInfo>
+            </div>
+
+            {complementary.length > 0 && (
+              <div className="pt-3 border-t border-[var(--border-subtle)]">
+                <h3 className="font-bold text-sm mb-3">Offres complémentaires</h3>
+                <div className="grid sm:grid-cols-2 gap-2">
+                  {complementary.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      className="store-related min-h-[48px] hover:border-[var(--jc-amber)] transition-colors"
+                      onClick={() => {
+                        setChoice(null);
+                        setSelectedServiceModal(s);
+                      }}
+                    >
+                      <BrandIconBadge iconKey={s.iconKey} logoUrl={s.logoUrl} size="sm" />
+                      <span className="font-semibold truncate">{familyOf(s).title}</span>
+                      <strong>{formatFCFA(baseUnitPriceFor(s))}</strong>
+                      <ArrowRight size={13} className="shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <footer className="border-t border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 sm:p-5 flex flex-col gap-3">
@@ -460,11 +423,9 @@ export const ServiceDetailModal: React.FC = () => {
             </div>
             <a
               href={whatsappUrl(
-                mobile
-                  ? `Bonjour JC Services, j’ai une question sur ${service.name} (${selected.label}). Pouvez-vous me renseigner sur le tarif et les conditions d’accès ?`
-                  : canOrderThis
-                    ? `Bonjour JC Services, je souhaite commander ${service.name} (${selected.label}) pour ${formatFCFA(price)}. Merci de confirmer les modalités.`
-                    : `Bonjour JC Services, pourriez-vous confirmer le tarif actuel de ${service.name} ?`,
+                canOrderThis
+                  ? `Bonjour JC Services, je souhaite commander ${service.name} (${selected.label}) pour ${formatFCFA(price)}. Merci de confirmer les modalités.`
+                  : `Bonjour JC Services, pourriez-vous confirmer le tarif actuel de ${service.name} ?`
               )}
               target="_blank"
               rel="noopener noreferrer"

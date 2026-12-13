@@ -52,7 +52,7 @@ export function HeroSection() {
           <div className="edition-cover-copy">
             <p className="edition-eyebrow">
               <span aria-hidden="true" />
-              {mobile ? 'Burkina Faso' : 'JC Services · Burkina Faso'}
+              JC Services · Burkina Faso
             </p>
             <h1 id="cover-title">
               Vos plateformes,
@@ -60,7 +60,14 @@ export function HeroSection() {
               <em>votre univers.</em>
             </h1>
             {mobile ? (
-              <p className="phone-subtitle">Abonnements et accessoires</p>
+              <>
+                <p className="edition-intro">Comparez les abonnements, logiciels et accessoires en FCFA.</p>
+                <div className="edition-actions">
+                  <a href="#catalogue" className="edition-primary">
+                    Explorer le catalogue <ArrowRight size={17} aria-hidden="true" />
+                  </a>
+                </div>
+              </>
             ) : (
               <>
                 <p className="edition-intro">
@@ -103,7 +110,7 @@ export function HeroSection() {
             <img
               src="/editorial/ecoute-1280.webp"
               srcSet="/editorial/ecoute-720.webp 720w, /editorial/ecoute-1280.webp 1280w"
-              sizes="(max-width: 700px) 60vw, (max-width: 740px) 100vw, 48vw"
+              sizes="(max-width: 740px) 100vw, 48vw"
               fetchPriority="high"
               width="1280"
               height="848"
