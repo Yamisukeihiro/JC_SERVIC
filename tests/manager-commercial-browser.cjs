@@ -62,6 +62,17 @@ const responses = {
     };
     assert.deepEqual(await summary.locator('strong').allTextContents(), ['2','1','1','1']);
     assert.equal(await page.locator('.jc-v2-finance-block').count(), 0);
+    const deadlines = page.getByRole('region',{name:'Tableau de bord des abonnements V2'});
+    if (await deadlines.count()) {
+      const details = deadlines.locator('.jc-v2-urgency-details');
+      await details.locator('summary').waitFor();
+      assert.equal(await details.evaluate(el => el.open),false);
+      assert.equal(await details.locator('.jc-v2-urgency-row').isVisible(),false);
+      await details.locator('summary').click();
+      assert.equal(await details.locator('.jc-v2-urgency-row').isVisible(),true);
+      await details.locator('summary').click();
+      assert.ok(await page.evaluate(() => !!(document.querySelector('.jc-v2-dashboard').compareDocumentPosition(document.querySelector('.manager-shortcuts')) & Node.DOCUMENT_POSITION_FOLLOWING)));
+    }
     const panel = page.locator('.jc-conversions');
     await panel.locator('summary').click();
     await panel.getByText('33,3 %', {exact: true}).waitFor();

@@ -324,8 +324,7 @@ export function ManagerV2Dashboard({
                       <span>Rappels à traiter</span>
                     </h3>
                     <p>
-                      Seuils cumulatifs. Aucun message n’est envoyé automatiquement : vous gardez le
-                      contrôle sur chaque relance.
+                      Les relances restent manuelles.
                     </p>
                   </div>
                   <div className="jc-v2-reminders-actions">
@@ -358,6 +357,9 @@ export function ManagerV2Dashboard({
                   </p>
                 )}
 
+                <details className="jc-v2-urgency-details">
+                  <summary>Détail des échéances (1, 3 et 7 jours)</summary>
+                  <p>Les seuils sont cumulatifs : ne pas additionner les trois compteurs.</p>
                 <div className="jc-v2-urgency-row">
                   {[
                     {
@@ -383,6 +385,7 @@ export function ManagerV2Dashboard({
                     </article>
                   ))}
                 </div>
+                </details>
               </div>
             </>
           )}

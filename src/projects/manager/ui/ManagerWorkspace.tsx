@@ -553,7 +553,6 @@ export function ManagerWorkspace({
         {view === 'overview' && (
           <>
             {role === 'owner' && <CommercialOverview client={client} revision={revision} />}
-            {role === 'owner' && <StoreConversions client={client} revision={revision} />}
             {metrics && role !== 'owner' && (
               <section className="manager-priorities" aria-label="Actions prioritaires du jour">
                 <div className="manager-priorities-head">
@@ -615,6 +614,14 @@ export function ManagerWorkspace({
               </section>
             )}
 
+            {role === 'owner' && v2Enabled && v2Dashboard && (
+              <ManagerV2Dashboard
+                client={client}
+                revision={revision}
+                onFilter={(s) => navigate('abonnements', 'v2-' + s)}
+              />
+            )}
+
             <section className="manager-shortcuts" aria-label="Actions rapides">
               <h2>Accès rapides</h2>
               <div>
@@ -641,13 +648,7 @@ export function ManagerWorkspace({
               </div>
             </section>
 
-            {role === 'owner' && v2Enabled && v2Dashboard && (
-              <ManagerV2Dashboard
-                client={client}
-                revision={revision}
-                onFilter={(s) => navigate('abonnements', 'v2-' + s)}
-              />
-            )}
+            {role === 'owner' && <StoreConversions client={client} revision={revision} />}
 
             {unified && v2Dashboard && (
               <button
