@@ -11,7 +11,6 @@ import {
   LogOut,
   ShieldCheck,
   ArrowUpRight,
-  History,
   Settings,
   BellRing,
   Receipt,
@@ -31,7 +30,6 @@ import { ManagerV2Dashboard } from '../../subscriptions/ui/ManagerV2Dashboard';
 import { ManagerMigrationV2 } from '../../subscriptions/ui/ManagerMigrationV2';
 import { ManagerSubscriptionsV2 } from '../../subscriptions/ui/ManagerSubscriptionsV2';
 import { ManagerSubscriptionRegister } from '../../subscriptions/ui/ManagerSubscriptionRegister';
-import { ManagerAudit } from './ManagerAudit';
 import { ManagerAutomation } from '../../automation/ui/ManagerAutomation';
 import { ManagerPaymentLinks } from '../../payments/ui/ManagerPaymentLinks';
 import { ManagerFinance } from '../../finance/ui/ManagerFinance';
@@ -42,7 +40,6 @@ type SubscriptionView = 'canonical' | 'migration' | 'legacy' | 'store';
 type View =
   | 'overview'
   | ManagerModule
-  | 'activity'
   | 'settings'
   | 'finance'
   | 'direct-payments'
@@ -151,15 +148,6 @@ const MODULES: readonly ModuleDef[] = [
     group: 'finance',
     ownerOnly: true,
     icon: TrendingUp,
-  },
-  {
-    id: 'activity',
-    label: 'Activité',
-    shortLabel: 'Activité',
-    subtitle: 'Journal d’audit des actions sensibles et opérations administratives.',
-    group: 'admin',
-    ownerOnly: true,
-    icon: History,
   },
   {
     id: 'settings',
@@ -379,7 +367,7 @@ export function ManagerWorkspace({
 
   const groupedVisible = NAV_GROUPS.map((group) => ({
     ...group,
-    items: visible.filter((m) => m.group === group.id && m.id !== 'finance' && m.id !== 'activity'),
+    items: visible.filter((m) => m.group === group.id && m.id !== 'finance'),
   })).filter((g) => g.items.length > 0);
 
   return (
@@ -760,8 +748,6 @@ export function ManagerWorkspace({
             />
           )}
 
-        {view === 'activity' && role === 'owner' && <ManagerAudit client={client} />}
-
         {view === 'automation' && (
           <ManagerAutomation
             client={client}
@@ -799,7 +785,6 @@ export function ManagerWorkspace({
               <section className="manager-panel manager-settings">
                 <h2>Outils avancés</h2>
                 <div className="manager-line">
-                  <button type="button" onClick={() => navigate('activity')}><History size={16} /> Historique des opérations</button>
                   <button type="button" onClick={() => navigate('finance')}><TrendingUp size={16} /> Finance</button>
                 </div>
               </section>
@@ -873,7 +858,6 @@ export function ManagerWorkspace({
         )}
 
         {view !== 'overview' &&
-          view !== 'activity' &&
           view !== 'settings' &&
           view !== 'finance' &&
           view !== 'automation' &&
