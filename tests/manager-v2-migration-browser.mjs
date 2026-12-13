@@ -138,7 +138,7 @@ try {
   await page.getByRole('button',{name:'Afficher les indicateurs historiques Store et Manager'}).click();
   assert.equal(await page.locator('#jc-legacy-overview').isVisible(),true);
   await page.getByRole('button',{name:'Masquer les indicateurs historiques'}).click();
-  await dashboard.getByRole('heading',{name:'Pilotage des abonnements V2'}).waitFor();
+  await dashboard.getByRole('heading',{name:'Suivi des accès'}).waitFor();
   const stats=await owner.rpc('jc_dashboard_v2');assert.ifError(stats.error);assert.ok(stats.data.counts.due_soon>=1);
   await dashboard.getByRole('heading',{name:'Rappels à traiter'}).waitFor();
   const activeCard=dashboard.locator('article.manager-card').filter({hasText:'À renouveler sous 7 jours'});
@@ -169,7 +169,7 @@ try {
   assert.equal(await register.getByRole('combobox',{name:'Statut V2',exact:true}).inputValue(),'due_soon');
   await register.locator('article.jc-subscription-card').filter({hasText:name}).waitFor();
   await navigateModule(page,"Vue d'ensemble");
-  await dashboard.getByRole('button',{name:'Ouvrir la finance'}).click();
+  await navigateModule(page,'Finance');
   const reconciliation=page.getByRole('region',{name:'Rapprochement financier V2'});
   await reconciliation.getByRole('heading',{name:'Suivi financier — sources distinctes'}).waitFor();
   assert.match(await reconciliation.textContent(),/absence d’affectation ne prouve pas un impayé/);

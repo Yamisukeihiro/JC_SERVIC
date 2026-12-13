@@ -797,7 +797,7 @@
   border-color: rgba(227, 177, 92, 0.42) !important;
 }
 
-.manager-priority-tile:hover:not(:disabled) {
+button.manager-priority-tile:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.13) !important;
   border-color: #e3b15c !important;
   color: #ffffff !important;
@@ -4732,3 +4732,32 @@
 .jc-promo-history {
   margin-top: 16px;
 }
+
+/* Bilan propriétaire et accès aux outils secondaires */
+.manager-app .jc-commercial article.manager-priority-tile {
+  min-height: 112px;
+  padding: 12px !important;
+  cursor: default;
+  overflow-wrap: anywhere;
+}
+.manager-app .jc-commercial .manager-priority-tile span,
+.manager-app .jc-commercial .manager-priority-tile small,
+.manager-app .jc-commercial details, .manager-app .jc-commercial p,
+.manager-app .jc-v2-kpi-label, .manager-app .jc-settlement-label {
+  font-size: max(14px, .875rem);
+  line-height: 1.45;
+}
+.manager-app .jc-commercial details, .manager-app .jc-commercial p {
+  color: #f7f6f1;
+  margin-top: 14px;
+}
+.jc-commercial summary { cursor: pointer; }
+.manager-app .jc-commercial .manager-priority-tile small { color: #d2e0d7; }
+.manager-app .jc-commercial .manager-priority-tile strong { font-size: 1.5rem; }
+.manager-app .jc-commercial .manager-priorities-head { flex-wrap: wrap; }
+.manager-app .jc-settlement-label { white-space: normal; }
+@media (max-width: 360px) {
+  .manager-app .jc-commercial .manager-priorities-grid { grid-template-columns: 1fr; }
+}
+.manager-app .jc-commercial article.manager-priority-tile small { font-weight: 400; }
+.manager-app .jc-commercial h2 { font-size: 1.25rem; }

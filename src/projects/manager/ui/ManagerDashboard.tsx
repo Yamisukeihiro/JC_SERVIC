@@ -120,9 +120,9 @@ export function ManagerDashboard({
       icon: Users,
     },
     {
-      name: 'Abonnements actifs',
+      name: 'Accès Store en cours',
       value: String(metrics.activeSubscriptions),
-      note: 'À la date du bilan',
+      note: 'Selon les dates de service',
       icon: CalendarClock,
     },
   ];

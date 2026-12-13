@@ -1,3 +1,4 @@
+import { CommercialOverview } from './CommercialOverview';
 import React, { useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
@@ -63,7 +64,7 @@ const NAV_GROUPS: readonly { id: NavGroupId; label: string }[] = [
   { id: 'pilotage', label: 'Pilotage' },
   { id: 'clientele', label: 'Gestion clientèle' },
   { id: 'commercial', label: 'Gestion commerciale' },
-  { id: 'finance', label: 'Finances' },
+  { id: 'finance', label: 'Paiements' },
   { id: 'admin', label: 'Administration' },
 ];
 
@@ -72,7 +73,7 @@ const MODULES: readonly ModuleDef[] = [
     id: 'overview',
     label: "Vue d'ensemble",
     shortLabel: 'Accueil',
-    subtitle: 'Priorités du jour, échéances et indicateurs clés de votre activité.',
+    subtitle: 'Commandes, paiements et échéances.',
     group: 'pilotage',
     icon: LayoutDashboard,
   },
@@ -211,6 +212,7 @@ export function ManagerWorkspace({
   const [view, setView] = useState<View>(readView);
   const [initialFilter, setInitialFilter] = useState('');
   const [subscriptionView, setSubscriptionView] = useState<SubscriptionView>('canonical');
+  const [revision, refreshOverview] = useState(0);
   const [showLegacyOverview, setShowLegacyOverview] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isDark, setIsDark] = useState<boolean>(readInitialDark);
@@ -357,7 +359,7 @@ export function ManagerWorkspace({
     if (id === 'commandes' && metrics.pendingCount > 0) {
       return { count: metrics.pendingCount, tone: 'warn' };
     }
-    if (id === 'abonnements' && dueOrExpiredCount > 0) {
+    if (id === 'abonnements' && !unified && dueOrExpiredCount > 0) {
       return {
         count: dueOrExpiredCount,
         tone: metrics.expiredCount > 0 ? 'danger' : 'warn',
@@ -377,7 +379,7 @@ export function ManagerWorkspace({
 
   const groupedVisible = NAV_GROUPS.map((group) => ({
     ...group,
-    items: visible.filter((m) => m.group === group.id),
+    items: visible.filter((m) => m.group === group.id && m.id !== 'finance' && m.id !== 'activity'),
   })).filter((g) => g.items.length > 0);
 
   return (
@@ -500,7 +502,10 @@ export function ManagerWorkspace({
               type="button"
               className="manager-topbar-btn"
               disabled={busy}
-              onClick={onRefresh}
+              onClick={() => {
+                if (view === 'overview') refreshOverview(n => n + 1);
+                onRefresh();
+              }}
               title="Actualiser les données"
             >
               <RefreshCw
@@ -541,12 +546,14 @@ export function ManagerWorkspace({
           </div>
         </header>
 
+        {['commandes', 'paiements', 'direct-payments'].includes(view) && (
         <div className="manager-notice">
           <ShieldCheck size={17} aria-hidden="true" />
           <span>
-            Espace de gestion privé : vérifiez toujours la réception réelle avant validation ou livraison.
+            Vérifiez la réception du paiement avant de valider ou de livrer.
           </span>
         </div>
+        )}
 
         {error && (
           <p role="alert" className="manager-message">
@@ -556,7 +563,8 @@ export function ManagerWorkspace({
 
         {view === 'overview' && (
           <>
-            {metrics && (
+            {role === 'owner' && <CommercialOverview client={client} revision={revision} />}
+            {metrics && role !== 'owner' && (
               <section className="manager-priorities" aria-label="Actions prioritaires du jour">
                 <div className="manager-priorities-head">
                   <div>
@@ -613,19 +621,6 @@ export function ManagerWorkspace({
                     </small>
                     <ArrowUpRight size={17} aria-hidden="true" />
                   </button>
-
-                  {role === 'owner' && (
-                    <button
-                      type="button"
-                      className="manager-priority-tile is-accent"
-                      onClick={() => navigate('direct-payments')}
-                    >
-                      <span>Justificatifs Mobile Money</span>
-                      <strong>Contrôler</strong>
-                      <small>Reçus soumis via le Store</small>
-                      <ArrowUpRight size={17} aria-hidden="true" />
-                    </button>
-                  )}
                 </div>
               </section>
             )}
@@ -634,22 +629,18 @@ export function ManagerWorkspace({
               <h2>Accès rapides</h2>
               <div>
                 {[
-                  { id: 'clients' as View, label: 'Nouveau client', Icon: Users },
-                  { id: 'commandes' as View, label: 'Nouvelle commande', Icon: ShoppingBag },
+                  { id: 'clients' as View, label: 'Clients', Icon: Users },
+                  { id: 'commandes' as View, label: 'Commandes', Icon: ShoppingBag },
                   { id: 'abonnements' as View, label: 'Gérer les abonnements', Icon: CalendarClock },
                   ...(role === 'owner'
                     ? [
                         {
                           id: 'direct-payments' as View,
-                          label: 'Valider un justificatif',
+                          label: 'Vérifier les justificatifs',
                           Icon: Receipt,
                         },
-                        { id: 'paiements' as View, label: 'Suivi des règlements', Icon: Wallet },
-                        { id: 'promotions' as View, label: 'Gérer les promotions', Icon: Tag },
-                        { id: 'finance' as View, label: 'Suivi financier', Icon: TrendingUp },
                       ]
                     : []),
-                  { id: 'catalogue' as View, label: 'Catalogue & tarifs', Icon: Library },
                 ].map(({ id, label, Icon }) => (
                   <button key={id} type="button" onClick={() => navigate(id)}>
                     <Icon size={17} aria-hidden="true" />
@@ -663,8 +654,8 @@ export function ManagerWorkspace({
             {role === 'owner' && v2Enabled && v2Dashboard && (
               <ManagerV2Dashboard
                 client={client}
+                revision={revision}
                 onFilter={(s) => navigate('abonnements', 'v2-' + s)}
-                onFinance={() => navigate('finance')}
               />
             )}
 
@@ -796,7 +787,6 @@ export function ManagerWorkspace({
                 client={client}
                 financeOnly
                 onFilter={() => navigate('abonnements')}
-                onFinance={() => navigate('finance')}
               />
             )}
             <ManagerFinance client={client} onDenied={onSignOut} />
@@ -805,6 +795,15 @@ export function ManagerWorkspace({
 
         {view === 'settings' && (
           <div className="manager-settings-grid">
+            {role === 'owner' && (
+              <section className="manager-panel manager-settings">
+                <h2>Outils avancés</h2>
+                <div className="manager-line">
+                  <button type="button" onClick={() => navigate('activity')}><History size={16} /> Historique des opérations</button>
+                  <button type="button" onClick={() => navigate('finance')}><TrendingUp size={16} /> Finance</button>
+                </div>
+              </section>
+            )}
             <section className="manager-panel manager-settings">
               <h2>Compte et sécurité</h2>
               <dl>

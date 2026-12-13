@@ -1,3 +1,5 @@
+import { orderActions } from '../domain/settlements';
+import { classifyProductFormula, productNatureLabel } from '../domain/saleClassification';
 import React, { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
@@ -37,6 +39,7 @@ type Order = {
 };
 
 type Item = {
+  months: number | null;
   id: string;
   product_name: string;
   duration: string;
@@ -126,6 +129,7 @@ export function ManagerRecordDetail({
     clientBalance?: number | null;
     clientPaidTotal?: number;
     order?: Order;
+    actions?: ReturnType<typeof orderActions>;
     items?: Item[];
     payments?: Payment[];
     balance?: number | null;
@@ -301,7 +305,7 @@ export function ManagerRecordDetail({
             });
           }
         } else {
-          const [o, i, p] = await Promise.all([
+          const [o, i, p, settlement] = await Promise.all([
             client
               .from('jc_orders')
               .select('id,customer_id,status,total,created_at,jc_customers(name,phone)')
@@ -309,7 +313,7 @@ export function ManagerRecordDetail({
               .single(),
             client
               .from('jc_order_items')
-              .select('id,product_name,duration,quantity,unit_price,line_total', { count: 'exact' })
+              .select('id,product_name,duration,months,quantity,unit_price,line_total', { count: 'exact' })
               .eq('order_id', id)
               .order('id')
               .limit(50),
@@ -320,6 +324,7 @@ export function ManagerRecordDetail({
               .order('verified_at', { ascending: false })
               .order('id')
               .limit(1000),
+            role === 'owner' ? client.rpc('jc_order_settlements', { p_orders: [id] }) : null,
           ]);
           if (o.error || i.error || p.error || i.count !== i.data?.length) throw Error();
           const check = await client.rpc('jc_my_role');
@@ -329,6 +334,7 @@ export function ManagerRecordDetail({
           if (active) {
             setState({
               order,
+              actions: orderActions(order, settlement?.data?.[id]),
               items: i.data ?? [],
               payments,
               balance: remaining(order.total, payments, p.count),
@@ -347,7 +353,8 @@ export function ManagerRecordDetail({
   }, [client, role, kind, id, v2Owner]);
 
   const followup = state?.order
-    ? whatsappFollowup(state.order.jc_customers?.phone, state.order, state.balance ?? null)
+    ? role === 'owner' && state.order.status === 'confirmed' && !state.actions?.canPay
+      ? null : whatsappFollowup(state.order.jc_customers?.phone, state.order, state.balance ?? null)
     : null;
   const waClient = state?.customer ? clientWhatsAppLink(state.customer.phone) : null;
 
@@ -563,15 +570,18 @@ export function ManagerRecordDetail({
                 {state.order.jc_customers?.name ?? 'Client'} ·{' '}
                 {state.order.created_at.slice(0, 10)}
               </p>
+              {role === 'owner' && <p className="jc-settlement-label">{state.actions?.label}</p>}
               <div className="manager-detail-totals">
                 <div>
                   <small>Total</small>
                   <strong>{formatFCFA(state.order.total)}</strong>
                 </div>
                 <div>
-                  <small>Reste à payer</small>
+                  <small>{state.actions?.refunded ? 'Montant remboursé' : 'Reste à payer'}</small>
                   <strong>
-                    {state.balance == null ? 'Non déterminé' : formatFCFA(state.balance)}
+                    {state.actions?.refunded ? formatFCFA(state.actions.refunded)
+                      : state.order.status === 'cancelled' ? 'Sans objet'
+                      : state.balance == null ? 'Non déterminé' : formatFCFA(state.balance)}
                   </strong>
                 </div>
               </div>
@@ -603,6 +613,7 @@ export function ManagerRecordDetail({
                 {state.items?.map((i) => (
                   <article key={i.id}>
                     <strong>{i.product_name}</strong>
+                    <span>{productNatureLabel(classifyProductFormula(i))}</span>
                     <span>
                       {i.duration} × {i.quantity} · {formatFCFA(i.unit_price)} / unité
                     </span>
@@ -634,7 +645,7 @@ export function ManagerRecordDetail({
             </div>
 
             {role === 'owner' &&
-              state.order.status === 'confirmed' &&
+              state.actions?.canPay &&
               state.balance != null &&
               state.balance > 0 && (
                 <button

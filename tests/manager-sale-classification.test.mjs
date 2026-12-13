@@ -170,3 +170,42 @@ test('humanizeAuditEntry and orderStatusExplain produce plain French messages wi
 });
 
 test('fulfilment alone does not imply confirmed activation',()=>assert.equal(countsAsActiveSubscription('fulfilled',[{months:1}]),false));
+
+import { commercialSummary, orderActions } from '../src/projects/manager/domain/settlements.ts';
+
+test('delivery requires a matching, fully verified payment without refund', () => {
+  const order = { id: 'a', status: 'confirmed', total: 3000 };
+  const receipt = { ...order, received: 3000, refunded: 0, paid: true };
+  assert.equal(orderActions(order, receipt).canDeliver, true);
+  for (const invalid of [null, {}, { ...receipt, id: 'b' }, { ...receipt, status: 'pending' },
+    { ...receipt, received: 1000 }, { ...receipt, refunded: 1 }]) {
+    const actions = orderActions(order, invalid);
+    assert.ok(!actions.canDeliver && !actions.canCancel && !actions.canPay);
+  }
+  const partial = orderActions(order, { ...receipt, received: 1000, paid: false });
+  assert.ok(partial.canPay && !partial.canCancel && !partial.canDeliver);
+  assert.equal(partial.label, 'Acompte reçu');
+  const refunded = orderActions(order, { ...receipt, refunded: 2000, paid: false });
+  assert.ok(!refunded.canPay && !refunded.canDeliver && !refunded.canCancel);
+  const pending = { ...order, status: 'pending' };
+  const demand = orderActions(pending, { ...pending, paid: false, received: 0, refunded: 0 });
+  assert.ok(demand.canConfirm && demand.canCancel && !demand.canPay && !demand.canDeliver);
+});
+
+test('missing or contradictory commercial counters never appear as zero', () => {
+  const valid = {today: '2026-12-13', requests: 2, awaiting_payment: 0, paid_orders: 1,
+    to_deliver: 1, active_store: 0, active_manual: 1, unverified: 0};
+  assert.deepEqual(commercialSummary(valid), valid);
+  for (const invalid of [null, {}, { ...valid, to_deliver: 2 }, { ...valid, unverified: -1 },
+    { ...valid, active_manual: undefined }]) assert.equal(commercialSummary(invalid), null);
+});
+
+test('activation alone cannot substitute for delivery, a formula or verified payment', () => {
+  const base = {orderStatus: 'fulfilled', paymentStatus: 'verified', deliveryStatus: 'delivered',
+    subscriptionStatus: 'active', items: [{ months: 1 }]};
+  for (const change of [{orderStatus: 'confirmed'}, {deliveryStatus: 'pending'}, {items: []},
+    {paymentStatus: 'partial'}, {paymentStatus: 'proof_submitted'}]) {
+    assert.equal(evaluateCommercialCycle({...base, ...change}).countsAsActiveSubscription, false);
+  }
+  assert.equal(evaluateCommercialCycle({...base, items: []}).countsAsSale, false);
+});

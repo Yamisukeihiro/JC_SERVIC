@@ -1,7 +1,9 @@
+import { orderActions } from '../domain/settlements';
 import React, { useEffect, useState, useRef } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   Plus,
+  Wallet,
   X,
   RefreshCw,
   MessageCircle,
@@ -57,6 +59,7 @@ type Customer = { id: string; name: string; phone: string; archived_at?: string 
 type Product = CatalogueProduct;
 type Price = CataloguePrice;
 type Order = {
+  settlement?: unknown;
   id: string;
   customer_id: string;
   status: string;
@@ -359,6 +362,13 @@ export function ManagerOperations({
     if (results.some((r) => r.error)) {
       if (mounted.current) setData(blank);
       throw Error('Data unavailable');
+    }
+    const orders = (results[3].data ?? []) as unknown as Order[];
+    if (role === 'owner' && tab === 'commandes' && orders.length) {
+      const result = await client.rpc('jc_order_settlements', { p_orders: orders.map(o => o.id) });
+      if (!result.error) {
+        for (const order of orders) order.settlement = result.data?.[order.id];
+      }
     }
     const recheck = await client.rpc('jc_my_role');
     if (recheck.error || recheck.data !== role) {
@@ -792,8 +802,6 @@ export function ManagerOperations({
     tab === 'abonnements' ||
     (tab === 'paiements' && role === 'owner');
 
-  const openActionOrders =
-    tab === 'commandes' ? data.orders.filter((o) => orderNeedsAction(o.status)).length : 0;
 
   return (
     <section className="manager-operations">
@@ -857,7 +865,7 @@ export function ManagerOperations({
                 </button>
               </form>
             ) : (
-              filterOptions.length > 0 && (
+              filterOptions.length > 0 && (tab !== 'commandes' || role !== 'owner') && (
                 <label>
                   Filtrer la liste
                   <select
@@ -925,11 +933,6 @@ export function ManagerOperations({
                   {t.label}
                 </button>
               ))}
-              {openActionOrders > 0 && (
-                <span className="jc-attention-summary">
-                  {openActionOrders} commande(s) sur cette page nécessitent une intervention
-                </span>
-              )}
             </div>
           )}
         </div>
@@ -1329,6 +1332,7 @@ export function ManagerOperations({
                 <div className="manager-list jc-table-body">
                   {data.orders.map((o) => {
                     const needsAction = orderNeedsAction(o.status);
+                    const actions = orderActions(o, o.settlement);
                     return (
                       <article
                         key={o.id}
@@ -1346,6 +1350,7 @@ export function ManagerOperations({
                           <StatusBadge tone={orderTone(o.status)}>
                             {statusLabels[o.status] ?? o.status}
                           </StatusBadge>
+                          {role === 'owner' && <span className="jc-settlement-label">{actions.label}</span>}
                         </div>
                         <div className="jc-cell-meta">
                           <span>{o.created_at.slice(0, 10)}</span>
@@ -1361,7 +1366,12 @@ export function ManagerOperations({
                             <Eye size={14} aria-hidden="true" />
                             <span>Détails</span>
                           </button>
-                          {needsAction && (
+                          {actions.canPay && (
+                            <button type="button" disabled={busy} onClick={() => onOpenPayment(o.id)}>
+                              <Wallet size={14} aria-hidden="true" /> Enregistrer un règlement
+                            </button>
+                          )}
+                          {(role === 'owner' ? actions.canConfirm || actions.canDeliver : needsAction) && (
                             <button
                               type="button"
                               className="jc-v2-primary"
@@ -1378,7 +1388,7 @@ export function ManagerOperations({
                               <span>{o.status === 'pending' ? 'Confirmer' : 'Marquer livrée'}</span>
                             </button>
                           )}
-                          {needsAction && (
+                          {(role === 'owner' ? actions.canCancel : needsAction) && (
                             <button
                               type="button"
                               className="jc-v2-danger"

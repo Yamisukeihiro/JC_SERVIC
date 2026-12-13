@@ -11,6 +11,11 @@ async function openModules(page) {
 }
 
 async function navigateModule(page,name) {
+  if (name==='Finance' || name==='Activité') {
+    await navigateModule(page,'Paramètres');
+    await page.getByRole('button',{name:name==='Finance'?'Finance':'Historique des opérations',exact:true}).click();
+    return;
+  }
   const modules=await openModules(page);
   await modules.getByRole('button',{name,exact:true}).click();
   if(page.viewportSize().width<=768) await modules.waitFor({state:'hidden'});
