@@ -22,6 +22,7 @@ import { MAX_QUANTITY } from '../../../domain/cart';
 import { lockDialogScroll } from '../../../domain/dialogScroll';
 import { useDirectCheckout } from '../../payments/domain/useDirectCheckout';
 import { whatsappUrl } from '../../../config/business';
+import {trackStoreEvent} from '../domain/analytics';
 import {
   cartSavingsTotal,
   complementaryServices,
@@ -653,7 +654,7 @@ export const CartDrawer: React.FC = () => {
                           selectedIsDirect ? 'jc-primary' : 'jc-secondary'
                         } w-full py-3.5 rounded-lg flex items-center justify-center gap-2 font-bold text-sm cursor-pointer disabled:opacity-50`}
                         disabled={!direct.canStart}
-                        onClick={() => void direct.start()}
+                        onClick={() => {trackStoreEvent('start_direct_payment',{item_count:cartCount});void direct.start();}}
                       >
                         <span>{direct.busy ? 'Préparation…' : 'Payer directement'}</span>
                         <ArrowRight size={17} aria-hidden="true" />
@@ -716,6 +717,7 @@ export const CartDrawer: React.FC = () => {
                 message && (
                   <a
                     href={whatsappUrl(message)}
+                    onClick={() => trackStoreEvent('open_whatsapp_order',{item_count:cartCount})}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="jc-primary w-full py-3.5 rounded-lg flex items-center justify-center gap-2 font-bold text-sm"

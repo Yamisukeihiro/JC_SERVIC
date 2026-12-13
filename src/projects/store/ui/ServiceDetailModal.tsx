@@ -31,6 +31,7 @@ import {
 import { publicOffer, offerPath } from '../../../domain/publicOffer';
 import { lockDialogScroll } from '../../../domain/dialogScroll';
 import { whatsappUrl } from '../../../config/business';
+import { trackStoreEvent } from '../domain/analytics';
 
 function formatPromoDate(iso: string): string {
   try {
@@ -67,6 +68,8 @@ export const ServiceDetailModal: React.FC = () => {
     if (!service) return;
     return lockDialogScroll();
   }, [service]);
+
+  useEffect(() => { if(service) trackStoreEvent('view_offer', {offer_id:service.id, category:service.category}); }, [service?.id]);
 
   const close = () => {
     dialog.current?.close();
@@ -248,7 +251,7 @@ export const ServiceDetailModal: React.FC = () => {
                           type="radio"
                           name="product-duration"
                           checked={isSelected}
-                          onChange={() => setChoice({ id: service.id, label: o.label })}
+                          onChange={() => {setChoice({ id: service.id, label: o.label }); trackStoreEvent('select_plan',{offer_id:service.id,duration:o.label});}}
                           className="accent-[var(--jc-forest)] dark:accent-[var(--jc-amber)] w-4 h-4 shrink-0"
                         />
                         <span className="text-sm font-bold leading-snug">{o.label}</span>
@@ -429,7 +432,8 @@ export const ServiceDetailModal: React.FC = () => {
               )}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-xs font-semibold text-center text-[var(--text-muted)] hover:text-[var(--text-main)] inline-flex items-center justify-center gap-1.5 py-1 underline underline-offset-4"
+              onClick={() => trackStoreEvent('open_whatsapp_contact', {offer_id:service.id,source:'offer_modal'})}
+              className="text-sm font-semibold text-center text-[var(--text-muted)] hover:text-[var(--text-main)] inline-flex items-center justify-center gap-1.5 py-1 underline underline-offset-4"
             >
               <MessageCircle size={14} aria-hidden="true" />
               <span>Poser une question sur WhatsApp</span>

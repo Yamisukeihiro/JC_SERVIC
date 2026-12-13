@@ -3,6 +3,7 @@ import { MessageCircle, Clock, Smartphone, Send, CheckCircle2, ShieldCheck } fro
 import { PAYMENT_METHODS } from '../../../data/services';
 import { BUSINESS, whatsappUrl } from '../../../config/business';
 import { BrandIconBadge } from '../../../components/ServiceIcons';
+import {trackStoreEvent} from '../domain/analytics';
 
 export const ContactSection: React.FC = () => {
   const [formData, setFormData] = useState({
@@ -52,6 +53,7 @@ export const ContactSection: React.FC = () => {
                 </p>
                 <a
                   href={whatsappUrl('Bonjour JC Services, j’ai une question.')}
+                  onClick={()=>trackStoreEvent('open_whatsapp_contact',{source:'contact_direct'})}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 text-sm font-bold text-[var(--jc-forest)] dark:text-[var(--jc-sage-accent)] hover:underline underline-offset-4 pt-1"
@@ -130,6 +132,7 @@ export const ContactSection: React.FC = () => {
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
                   <a
                     href={preparedMessage}
+                    onClick={()=>trackStoreEvent('open_whatsapp_contact',{source:'contact_form'})}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="jc-primary inline-flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-sm"

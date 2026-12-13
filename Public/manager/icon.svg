@@ -1,19 +1,52 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 160 160" fill="none" role="img" aria-label="JC Manager">
   <defs>
-    <linearGradient id="m-bg" x1="48" y1="24" x2="464" y2="488" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#1e3d31"/>
-      <stop offset="100%" stop-color="#10211a"/>
+    <linearGradient id="m-bg" x1="18" y1="6" x2="144" y2="154" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#173429"/>
+      <stop offset="52%" stop-color="#10231b"/>
+      <stop offset="100%" stop-color="#091510"/>
     </linearGradient>
-    <linearGradient id="m-gold" x1="80" y1="64" x2="432" y2="448" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#ebd098"/>
-      <stop offset="55%" stop-color="#d49d43"/>
-      <stop offset="100%" stop-color="#b47b21"/>
+    <radialGradient id="m-glow" cx="50%" cy="46%" r="48%">
+      <stop offset="0%" stop-color="#285c47" stop-opacity="0.58"/>
+      <stop offset="65%" stop-color="#132b21" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#091510" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="m-rim" x1="12" y1="20" x2="148" y2="140" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ebd092"/>
+      <stop offset="28%" stop-color="#c98f32" stop-opacity="0.55"/>
+      <stop offset="55%" stop-color="#2c5d49" stop-opacity="0.4"/>
+      <stop offset="82%" stop-color="#4eb085" stop-opacity="0.82"/>
+      <stop offset="100%" stop-color="#7fd6ae"/>
+    </linearGradient>
+    <linearGradient id="m-orbit" x1="22" y1="74" x2="138" y2="70" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#e5bc69" stop-opacity="0.88"/>
+      <stop offset="32%" stop-color="#d49d43" stop-opacity="0.22"/>
+      <stop offset="68%" stop-color="#58be91" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#8be0b8" stop-opacity="0.92"/>
+    </linearGradient>
+    <linearGradient id="m-j" x1="28" y1="95" x2="74" y2="42" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#c48724"/>
+      <stop offset="48%" stop-color="#e2b45d"/>
+      <stop offset="100%" stop-color="#f5dda3"/>
+    </linearGradient>
+    <linearGradient id="m-bridge" x1="60" y1="69" x2="101" y2="69" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#cf9435"/>
+      <stop offset="55%" stop-color="#5cc093"/>
+      <stop offset="100%" stop-color="#9fe8c6"/>
+    </linearGradient>
+    <linearGradient id="m-c" x1="86" y1="68" x2="134" y2="92" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7de0b4"/>
+      <stop offset="38%" stop-color="#3fa077"/>
+      <stop offset="76%" stop-color="#d49d43"/>
+      <stop offset="100%" stop-color="#f0ce84"/>
     </linearGradient>
   </defs>
-  <rect x="12" y="12" width="488" height="488" rx="112" fill="url(#m-bg)"/>
-  <rect x="42" y="42" width="428" height="428" rx="84" stroke="url(#m-gold)" stroke-opacity="0.52" stroke-width="6"/>
-  <path d="M150 150H208" stroke="url(#m-gold)" stroke-width="14" stroke-linecap="round"/>
-  <path d="M186 150V304C186 341 162 362 131 362C113 362 100 354 92 341" stroke="#f7f6f1" stroke-width="37" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M388 187C372 163 346 148 315 148C264 148 230 193 230 256C230 319 264 364 315 364C346 364 372 349 388 325" stroke="#f7f6f1" stroke-width="37" stroke-linecap="round"/>
-  <circle cx="406" cy="356" r="20" fill="url(#m-gold)"/>
+  <rect x="3" y="3" width="154" height="154" rx="40" fill="url(#m-bg)"/>
+  <rect x="3" y="3" width="154" height="154" rx="40" fill="url(#m-glow)"/>
+  <rect x="3.8" y="3.8" width="152.4" height="152.4" rx="39.2" stroke="url(#m-rim)" stroke-width="2.2"/>
+  <path d="M27 79.5 C21 75.5 23 68 41 64.5 C64 60 101 59.5 123 63.5 C139 66.5 141 73 127 78 C119 81 108 82.8 97 83.6" stroke="url(#m-orbit)" stroke-width="2" stroke-linecap="round"/>
+  <path d="M62 65.5 H99.5 C101 65.5 101.5 67 101 69 L99.5 73.5 C99 74.5 98 75 96.5 75 H59.5 Z" fill="url(#m-bridge)"/>
+  <path d="M61.8 43.2 C62.5 41.2 64.2 40.2 66.5 40.2 H72.5 C74.4 40.2 75.3 41.6 74.7 43.4 L62.3 80.8 C58.6 92 50.6 97.6 38.6 97.6 H26.8 C24.6 97.6 23.6 96.1 24.5 94.1 L28.2 87.2 C29 85.8 30.3 85.2 32 85.2 H39.4 C45.2 85.2 48.6 82.5 50.5 76.8 L61.8 43.2 Z" fill="url(#m-j)"/>
+  <path d="M129.6 51.8 C131.6 51.8 132.5 53.3 131.6 55.2 L127.8 61.5 C127 62.8 125.7 63.4 124 63.4 H113.4 C104.2 63.4 98.4 68.1 98.4 75 C98.4 81.9 104.2 86.2 113.6 86.2 H125.4 C127.2 86.2 128.4 86.9 129.2 88.3 L132.4 94.3 C133.4 96.2 132.4 97.6 130.3 97.6 H112.2 C94.6 97.6 85.6 88.4 85.6 75 C85.6 61.3 95.4 51.8 113.2 51.8 H129.6 Z" fill="url(#m-c)"/>
+  <circle cx="82.5" cy="46.8" r="3.4" fill="#f7f6f1"/>
+  <text x="83" y="122" text-anchor="middle" fill="#f7f6f1" font-family="'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif" font-size="13.2" font-weight="600" letter-spacing="6.2">SERVICES</text>
 </svg>

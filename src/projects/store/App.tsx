@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React from 'react';
-import { AppProvider } from './context/AppContext';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
+import { AppProvider, useApp } from './context/AppContext';
+import { initStoreAnalytics } from './domain/analytics';
 import { Navbar } from './ui/Navbar';
 import { HeroSection } from './ui/HeroSection';
 import { PromotionsSection } from './ui/PromotionsSection';
@@ -15,12 +16,32 @@ import { FAQSection } from './ui/FAQSection';
 import { ContactSection } from './ui/ContactSection';
 import { JournalSection } from './ui/JournalSection';
 import { Footer } from './ui/Footer';
-import { CartDrawer } from './ui/CartDrawer';
-import { ServiceDetailModal } from './ui/ServiceDetailModal';
 import { MobileBottomBar } from './ui/MobileBottomBar';
 import { Toast } from './ui/Toast';
 
+const CartDrawer = lazy(() =>
+  import('./ui/CartDrawer').then((m) => ({ default: m.CartDrawer }))
+);
+const ServiceDetailModal = lazy(() =>
+  import('./ui/ServiceDetailModal').then((m) => ({ default: m.ServiceDetailModal }))
+);
+
 function AppContent() {
+  const { isCartOpen, selectedServiceModal } = useApp();
+  const [cartEverOpened, setCartEverOpened] = useState(false);
+  const [detailEverOpened, setDetailEverOpened] = useState(false);
+
+  useEffect(() => {
+    initStoreAnalytics();
+  }, []);
+
+  useEffect(() => {
+    if (isCartOpen && !cartEverOpened) setCartEverOpened(true);
+  }, [isCartOpen, cartEverOpened]);
+
+  useEffect(() => {
+    if (selectedServiceModal && !detailEverOpened) setDetailEverOpened(true);
+  }, [selectedServiceModal, detailEverOpened]);
 
   return (
     <div
@@ -49,11 +70,19 @@ function AppContent() {
       {/* Pied de page */}
       <Footer />
 
-      {/* Tiroir latéral de Panier & Checkout */}
-      <CartDrawer />
+      {/* Tiroir latéral de Panier & Checkout (chargé à la demande) */}
+      {(isCartOpen || cartEverOpened) && (
+        <Suspense fallback={null}>
+          <CartDrawer />
+        </Suspense>
+      )}
 
-      {/* Modal d'inspection détaillée du service */}
-      <ServiceDetailModal />
+      {/* Modal d'inspection détaillée du service (chargée à la demande) */}
+      {(selectedServiceModal || detailEverOpened) && (
+        <Suspense fallback={null}>
+          <ServiceDetailModal />
+        </Suspense>
+      )}
 
       {/* Notification Toast */}
       <Toast />

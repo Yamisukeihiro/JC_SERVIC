@@ -10,7 +10,7 @@ Avant publication, vérifier l’autorisation d'utilisation des marques ainsi qu
 
 ## Identité de JC Services
 
-Le monogramme JC forêt, ivoire et ambre issu de JC_SERVIC_GEMINI_V4 (commit ef78af3) est retenu pour l’identité V4 : `Public/brands/jc-services.svg`, `Public/favicon.svg` et icônes Manager/PWA. Le badge historique violet et cyan `Public/brands/jc-services.webp` est conservé comme archive. Les aperçus de partage utilisent une image WebP éditoriale existante pour la compatibilité des réseaux sociaux.
+Le visuel initial choisi par le propriétaire (`Public/brands/jc-services.webp`, badge carré à coins arrondis avec monogramme incliné J-C, point flottant, anneau orbital et mention SERVICES) est fidèlement repris en vectoriel SVG (`Public/brands/jc-services.svg`, `Public/favicon.svg`, `Public/manager/icon.svg`) avec une adaptation chromatique alignée à la charte V4 (Forêt profonde, Ambre doré, Émeraude lumineux et Ivoire minéral). L’original haute résolution `.webp` reste conservé séparément comme référence. Les logos tiers sont complétés dans une révision ultérieure.
 
 ## SVG supplémentaires (prévisualisation uniquement)
 

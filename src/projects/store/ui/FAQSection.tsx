@@ -1,25 +1,11 @@
 import React, { useState } from 'react';
-import { ChevronDown, HelpCircle, MessageCircle } from 'lucide-react';
+import { ChevronDown, Clock, HelpCircle, MessageCircle } from 'lucide-react';
 import { PUBLIC_FAQ } from '../../../domain/publicFaq';
 import { whatsappUrl } from '../../../config/business';
+import { trackStoreEvent } from '../domain/analytics';
 
 export const FAQSection: React.FC = () => {
   const [openId, setOpenId] = useState<string | null>('faq-1');
-  const [activeTab, setActiveTab] = useState<'all' | 'activation' | 'payment' | 'guarantee' | 'usage'>(
-    'all'
-  );
-
-  const tabs: { id: 'all' | 'activation' | 'payment' | 'guarantee' | 'usage'; label: string }[] = [
-    { id: 'all', label: 'Toutes les questions' },
-    { id: 'activation', label: 'Activation & Livraison' },
-    { id: 'payment', label: 'Paiements Mobile Money' },
-    { id: 'usage', label: 'Comptes & Fonctionnement' },
-    { id: 'guarantee', label: 'Garanties & Support' },
-  ];
-
-  const filteredFaqs = PUBLIC_FAQ.filter((item) =>
-    activeTab === 'all' ? true : item.category === activeTab
-  );
 
   const toggleFaq = (id: string) => {
     setOpenId((prev) => (prev === id ? null : id));
@@ -30,41 +16,32 @@ export const FAQSection: React.FC = () => {
       id="faq"
       className="store-section border-t border-[var(--border-subtle)] bg-[var(--bg-subtle)]"
     >
-      <div className="store-shell max-w-5xl">
+      <div className="store-shell max-w-4xl">
         <div className="text-center mb-10">
-          <p className="store-overline">Aide &amp; Réponses</p>
+          <p className="store-overline">Questions fréquentes</p>
           <h2 className="text-3xl sm:text-5xl text-[var(--text-main)]">
-            Foire Aux Questions
+            L’essentiel avant de commander.
           </h2>
-          <p className="text-sm sm:text-base text-[var(--text-muted)] mt-3 max-w-xl mx-auto">
-            Les informations utiles pour préparer votre demande et confirmer les modalités avec JC
-            Services.
+          <p className="text-base text-[var(--text-muted)] mt-3 max-w-2xl mx-auto leading-relaxed">
+            Délais d’activation, moyens de paiement et garanties en clair.
           </p>
-        </div>
 
-        <div className="flex items-center justify-start sm:justify-center gap-2 overflow-x-auto pb-3 mb-7 no-scrollbar">
-          {tabs.map((tab) => {
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                aria-pressed={isActive}
-                onClick={() => setActiveTab(tab.id)}
-                className={`px-4 py-2.5 min-h-[42px] rounded-lg text-xs font-bold shrink-0 whitespace-nowrap transition-colors cursor-pointer border ${
-                  isActive
-                    ? 'bg-[var(--jc-forest)] text-white border-[var(--jc-forest)] dark:bg-[var(--jc-sage-accent)] dark:text-[var(--jc-forest-deep)] dark:border-[var(--jc-sage-accent)]'
-                    : 'bg-[var(--bg-card)] text-[var(--text-main)] border-[var(--border-subtle)] hover:border-[var(--jc-amber)]'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
+          <div className="mt-6 inline-flex flex-wrap items-center justify-center gap-x-6 gap-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-5 py-3 text-sm text-[var(--text-main)]">
+            <span className="inline-flex items-center gap-2 font-semibold">
+              <Clock size={16} className="text-[var(--jc-amber-text)]" aria-hidden="true" />
+              Standards : <strong>15 à 30 min</strong> (après vérification du paiement)
+            </span>
+            <span className="text-[var(--border-strong)] hidden sm:inline" aria-hidden="true">
+              |
+            </span>
+            <span className="font-semibold">
+              Offres spécifiques &amp; accessoires : <strong>jusqu’à 72h</strong>
+            </span>
+          </div>
         </div>
 
         <div className="space-y-3">
-          {filteredFaqs.map((faq) => {
+          {PUBLIC_FAQ.map((faq) => {
             const isOpen = openId === faq.id;
             return (
               <div
@@ -74,23 +51,23 @@ export const FAQSection: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => toggleFaq(faq.id)}
-                  className="w-full text-left px-5 sm:px-6 py-4 flex items-center justify-between gap-4 cursor-pointer hover:bg-[var(--bg-card-hover)] transition-colors"
+                  className="w-full text-left px-5 sm:px-6 py-4.5 flex items-center justify-between gap-4 cursor-pointer hover:bg-[var(--bg-card-hover)] transition-colors"
                   aria-expanded={isOpen}
                 >
-                  <span className="text-sm sm:text-base font-bold leading-snug text-[var(--text-main)]">
+                  <span className="text-base sm:text-lg font-bold leading-snug text-[var(--text-main)]">
                     {faq.question}
                   </span>
                   <span
-                    className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-transform duration-200 bg-[var(--bg-subtle)] text-[var(--jc-forest)] dark:text-[var(--jc-sage-accent)] ${
+                    className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-transform duration-200 bg-[var(--bg-subtle)] text-[var(--jc-forest)] dark:text-[var(--jc-sage-accent)] ${
                       isOpen ? 'rotate-180' : ''
                     }`}
                   >
-                    <ChevronDown className="w-4 h-4" aria-hidden="true" />
+                    <ChevronDown className="w-5 h-5" aria-hidden="true" />
                   </span>
                 </button>
 
                 {isOpen && (
-                  <div className="px-5 sm:px-6 pb-5 pt-3 text-xs sm:text-sm leading-relaxed border-t border-[var(--border-subtle)] text-[var(--text-muted)]">
+                  <div className="px-5 sm:px-6 pb-5 pt-3.5 text-sm sm:text-base leading-relaxed border-t border-[var(--border-subtle)] text-[var(--text-muted)]">
                     {faq.answer}
                   </div>
                 )}
@@ -105,11 +82,11 @@ export const FAQSection: React.FC = () => {
               <HelpCircle className="w-5 h-5" aria-hidden="true" />
             </div>
             <div>
-              <p className="text-sm font-bold text-[var(--text-main)]">
-                Vous avez une question non listée ?
+              <p className="text-base font-bold text-[var(--text-main)]">
+                Une question précise ?
               </p>
-              <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                Contactez notre assistance sur WhatsApp pour convenir des modalités.
+              <p className="text-sm text-[var(--text-muted)] mt-0.5">
+                Écrivez-nous directement sur WhatsApp pour une réponse rapide.
               </p>
             </div>
           </div>
@@ -118,7 +95,8 @@ export const FAQSection: React.FC = () => {
             href={whatsappUrl('Bonjour JC Services, j’ai une question spécifique.')}
             target="_blank"
             rel="noopener noreferrer"
-            className="jc-primary inline-flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-xs whitespace-nowrap"
+            onClick={() => trackStoreEvent('open_whatsapp_contact', { source: 'faq' })}
+            className="jc-primary inline-flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-sm whitespace-nowrap"
           >
             <MessageCircle className="w-4 h-4" aria-hidden="true" />
             <span>Écrire sur WhatsApp</span>

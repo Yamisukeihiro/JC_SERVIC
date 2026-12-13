@@ -8,6 +8,7 @@ import { SERVICES_DATA } from '../../../data/services';
 import { addCartItem, cartTotals, makeCartItem, restoreCart, serializeCart, updateCartQuantity } from '../../../domain/cart';
 import { resolveDuration } from '../../../domain/catalogue';
 import { readStorage, writeStorage } from '../../../domain/storage';
+import { trackStoreEvent } from '../domain/analytics';
 
 interface AppContextType {
   catalogue: Service[];
@@ -135,6 +136,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!item) return;
     cartTouched.current=true;
     setCart(prev => addCartItem(prev, item));
+    trackStoreEvent('add_to_cart', {offer_id:item.service.id, duration:item.selectedDuration, quantity:1});
     if (!silent) showToast(`"${item.service.name}" ajouté à votre panier`);
   };
 

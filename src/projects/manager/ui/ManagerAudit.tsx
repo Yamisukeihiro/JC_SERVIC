@@ -11,12 +11,12 @@ import {
 } from '../../../shared/ui/ManagerPrimitives';
 
 const actions: Record<string, string> = {
-  'customer.created': 'Client créé',
-  'order.created': 'Commande créée',
+  'customer.created': 'Nouveau client enregistré',
+  'order.created': 'Nouvelle commande enregistrée',
   'order.confirmed': 'Commande confirmée',
   'order.fulfilled': 'Commande livrée',
   'order.cancelled': 'Commande annulée',
-  'payment.manually_verified': 'Règlement vérifié',
+  'payment.manually_verified': 'Paiement vérifié manuellement',
   'subscription.activated': 'Abonnement activé',
   'subscription.renewal_order_created': 'Commande de renouvellement créée',
   'price_draft.group_prepared': 'Groupe tarifaire préparé',
@@ -145,7 +145,7 @@ export function ManagerAudit({ client }: { client: SupabaseClient }) {
               <div className="jc-data-table">
                 <div className="jc-table-head jc-audit-cols" aria-hidden="true">
                   <span>Opération</span>
-                  <span>Horodatage UTC</span>
+                  <span>Date (Ouagadougou)</span>
                   <span>Référence</span>
                   <span>Membre</span>
                 </div>
@@ -158,8 +158,8 @@ export function ManagerAudit({ client }: { client: SupabaseClient }) {
                         </StatusBadge>
                       </div>
                       <div className="jc-cell-dates">
-                        <span className="jc-cell-label">Date UTC</span>
-                        <span>{new Date(r.created_at).toLocaleString('fr-FR', { timeZone: 'UTC' })} UTC</span>
+                        <span className="jc-cell-label">Date (Ouagadougou)</span>
+                        <span>{new Date(r.created_at).toLocaleString('fr-BF', { timeZone: 'Africa/Ouagadougou' })}</span>
                       </div>
                       <div className="jc-cell-meta">
                         <span className="jc-cell-label">Référence</span>
