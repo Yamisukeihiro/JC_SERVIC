@@ -4761,3 +4761,19 @@ button.manager-priority-tile:hover:not(:disabled) {
 }
 .manager-app .jc-commercial article.manager-priority-tile small { font-weight: 400; }
 .manager-app .jc-commercial h2 { font-size: 1.25rem; }
+
+.manager-app .jc-conversions {
+  display: block;
+  margin: 14px 0;
+  padding: 0 16px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.jc-conversions summary { cursor: pointer; padding: 14px 0; font-weight: 700; }
+.manager-app .jc-conversions p { margin: 12px 0; font-size: 14px; }
+.jc-conversions .manager-line { flex-wrap: wrap; }
+.jc-rates { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
+.jc-rate { display: grid; gap: 5px; align-content: start; border: 1px solid var(--border-subtle); border-radius: 12px; padding: 14px; }
+.jc-rate > span:first-child { font-weight: 600; }
+.jc-rate strong { font-size: 24px; }
+.jc-rate meter { width: 100%; height: 12px; }

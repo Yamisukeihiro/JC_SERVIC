@@ -1,3 +1,4 @@
+import { StoreConversions } from './StoreConversions';
 import { CommercialOverview } from './CommercialOverview';
 import React, { useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -564,6 +565,7 @@ export function ManagerWorkspace({
         {view === 'overview' && (
           <>
             {role === 'owner' && <CommercialOverview client={client} revision={revision} />}
+            {role === 'owner' && <StoreConversions client={client} revision={revision} />}
             {metrics && role !== 'owner' && (
               <section className="manager-priorities" aria-label="Actions prioritaires du jour">
                 <div className="manager-priorities-head">

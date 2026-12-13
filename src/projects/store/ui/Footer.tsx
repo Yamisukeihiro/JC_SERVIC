@@ -1,3 +1,4 @@
+import { trackStoreEvent } from '../domain/analytics';
 import React from 'react';
 import { MessageCircle } from 'lucide-react';
 import { PAYMENT_METHODS } from '../../../data/services';
@@ -45,6 +46,7 @@ export const Footer: React.FC = () => (
           <a
             className="inline-flex items-center gap-2 text-sm font-semibold text-white hover:underline underline-offset-4"
             href={whatsappUrl('Bonjour JC Services, je souhaite des renseignements.')}
+            onClick={() => trackStoreEvent('open_whatsapp_contact', { source: 'footer' })}
             target="_blank"
             rel="noopener noreferrer"
           >

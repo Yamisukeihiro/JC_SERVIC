@@ -156,3 +156,26 @@ export function computeActivationRate(input: {
     caveat: 'Un abonnement payé mais non activé n’est jamais compté comme actif.',
   };
 }
+
+type StoreCohort = {
+  from_day: string;
+  to_day: string;
+  requests: number;
+  proofs: number;
+  paid: number;
+  subscriptions: number;
+  activated: number;
+};
+
+export function parseStoreCohort(input: unknown, days: 1 | 7): StoreCohort | null {
+  if (!input || typeof input !== 'object') return null;
+  const row = input as StoreCohort;
+  const validDay = (s: string) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) &&
+    Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
+  if (!validDay(row.from_day) || !validDay(row.to_day) ||
+      Date.parse(row.to_day) - Date.parse(row.from_day) !== (days - 1) * 86400000 ||
+      ![row.requests, row.proofs, row.paid, row.subscriptions, row.activated].every(validNonNegativeInt) ||
+      row.paid > row.proofs || row.proofs > row.requests || row.activated > row.subscriptions ||
+      (row.paid === 0 && row.subscriptions > 0)) return null;
+  return row;
+}
