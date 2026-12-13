@@ -1222,7 +1222,7 @@ export function ManagerOperations({
                         .filter((p) => p.product_id === product && p.active)
                         .map((p) => (
                           <option key={p.duration} value={p.duration}>
-                            {p.duration} — {formatFCFA(p.unit_price)}
+                            {p.duration} — {formatFCFA(p.unit_price)} ({typeof p.months === 'number' && p.months > 0 ? 'Abonnement' : 'Achat sans période'})
                           </option>
                         ))}
                     </select>

@@ -217,7 +217,7 @@ export const CartDrawer: React.FC = () => {
           </div>
         ) : (
           <>
-            <div className="flex items-center gap-2 px-5 py-2.5 border-b border-[var(--border-subtle)] text-xs font-semibold bg-[var(--bg-card)]">
+            <div className="flex items-center gap-2 px-5 py-2.5 border-b border-[var(--border-subtle)] text-sm font-semibold bg-[var(--bg-card)]">
               <span className={step === 'cart' ? 'jc-step-active' : 'text-[var(--text-muted)]'}>
                 1. Récapitulatif &amp; règlement
               </span>
@@ -312,10 +312,10 @@ export const CartDrawer: React.FC = () => {
                           size="sm"
                         />
                         <div className="min-w-0">
-                          <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                          <span className="block text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
                             Suggestion complémentaire
                           </span>
-                          <span className="block text-xs font-bold truncate">
+                          <span className="block text-sm font-bold truncate">
                             {familyOf(cartSuggestion).title} ·{' '}
                             <span className="tabular-nums">
                               {formatFCFA(baseUnitPriceFor(cartSuggestion))}
@@ -359,7 +359,7 @@ export const CartDrawer: React.FC = () => {
                     ) : (
                       <button
                         type="button"
-                        className="text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] underline underline-offset-4 cursor-pointer"
+                        className="text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] underline underline-offset-4 cursor-pointer"
                         disabled={direct.busy}
                         onClick={() => setConfirmClear(true)}
                       >
@@ -376,7 +376,7 @@ export const CartDrawer: React.FC = () => {
                       <h3 className="font-bold text-sm">Paiement direct Mobile Money</h3>
                       <span
                         role="status"
-                        className={`text-[11px] font-bold px-2.5 py-0.5 rounded-md border ${
+                        className={`text-sm font-bold px-2.5 py-0.5 rounded-md border ${
                           directAvailable
                             ? 'bg-[var(--jc-ok-bg)] text-[var(--jc-ok-fg)] border-[var(--jc-ok-border)]'
                             : 'bg-[var(--jc-neutral-bg)] text-[var(--jc-neutral-fg)] border-[var(--jc-neutral-border)]'
@@ -391,14 +391,14 @@ export const CartDrawer: React.FC = () => {
                               : 'Suspendu'}
                       </span>
                     </div>
-                    <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+                    <p className="text-sm text-[var(--text-muted)] leading-relaxed">
                       Sélectionnez un opérateur actif puis renseignez vos coordonnées. Aucun débit
                       automatique : le bénéficiaire et le montant sont affichés avant le transfert.
                     </p>
                     {direct.status === 'unavailable' && (
                       <button
                         type="button"
-                        className="text-xs font-semibold underline underline-offset-4 cursor-pointer"
+                        className="text-sm font-semibold underline underline-offset-4 cursor-pointer"
                         onClick={direct.retry}
                       >
                         Réessayer la vérification
@@ -430,11 +430,11 @@ export const CartDrawer: React.FC = () => {
                             />
                             <BrandIconBadge iconKey={m.iconKey} size="sm" />
                             <span className="min-w-0">
-                              <span className="block text-xs font-bold leading-snug break-words">
+                              <span className="block text-sm font-bold leading-snug break-words">
                                 {m.name}
                               </span>
                               <small
-                                className={`text-[11px] font-medium ${
+                                className={`text-sm font-medium ${
                                   isDirect ? 'text-[var(--jc-ok-fg)]' : 'text-[var(--text-muted)]'
                                 }`}
                                 aria-hidden="true"
@@ -469,7 +469,7 @@ export const CartDrawer: React.FC = () => {
                   </fieldset>
 
                   {activeGuide && (
-                    <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-2.5 text-[11px] space-y-1">
+                    <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-2.5 text-sm space-y-1">
                       <p className="font-bold text-[var(--text-main)]">{activeGuide.title}</p>
                       <ul className="space-y-0.5 text-[var(--text-muted)] list-disc pl-4 leading-snug">
                         {activeGuide.steps.map((s) => (
@@ -490,7 +490,7 @@ export const CartDrawer: React.FC = () => {
                         )
                       </span>
                     </legend>
-                    <label className="block text-xs font-semibold">
+                    <label className="block text-sm font-semibold">
                       Nom
                       <input
                         type="text"
@@ -502,7 +502,7 @@ export const CartDrawer: React.FC = () => {
                         placeholder="Votre nom complet"
                       />
                     </label>
-                    <label className="block text-xs font-semibold">
+                    <label className="block text-sm font-semibold">
                       Contact WhatsApp
                       <input
                         type="tel"
@@ -514,7 +514,7 @@ export const CartDrawer: React.FC = () => {
                         placeholder="+226… ou 8 chiffres"
                       />
                     </label>
-                    <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+                    <p className="text-sm text-[var(--text-muted)] leading-relaxed">
                       Conservées uniquement le temps de votre visite (jamais enregistrées dans le
                       stockage local). Ne communiquez aucun code secret.
                     </p>
@@ -571,7 +571,7 @@ export const CartDrawer: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      className="text-xs font-semibold flex items-center gap-1.5 underline underline-offset-4 cursor-pointer"
+                      className="text-sm font-semibold flex items-center gap-1.5 underline underline-offset-4 cursor-pointer"
                       onClick={() => {
                         setStep('cart');
                         setCopyStatus('');
@@ -592,7 +592,7 @@ export const CartDrawer: React.FC = () => {
 
             <footer className="p-4 sm:p-5 border-t border-[var(--border-subtle)] bg-[var(--bg-card)] space-y-2.5">
               {promoSavings > 0 && (
-                <div className="flex justify-between items-baseline gap-2 text-xs font-semibold text-[var(--jc-ok-fg)]">
+                <div className="flex justify-between items-baseline gap-2 text-sm font-semibold text-[var(--jc-ok-fg)]">
                   <span>Économies promo appliquées</span>
                   <span className="tabular-nums">−{formatFCFA(promoSavings)}</span>
                 </div>
@@ -603,7 +603,7 @@ export const CartDrawer: React.FC = () => {
                   {formatFCFA(cartTotal)}
                 </strong>
               </div>
-              <p className="text-[11px] text-[var(--text-muted)]">
+              <p className="text-sm text-[var(--text-muted)]">
                 Aucun montant débité ici. Vérifiez le montant définitif et le bénéficiaire avant
                 transfert.
               </p>
@@ -703,7 +703,7 @@ export const CartDrawer: React.FC = () => {
                   {direct.resume && (
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                       <a
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold underline underline-offset-4 text-[var(--jc-forest)] dark:text-[var(--jc-sage-accent)]"
+                        className="inline-flex items-center gap-1.5 text-sm font-semibold underline underline-offset-4 text-[var(--jc-forest)] dark:text-[var(--jc-sage-accent)]"
                         href={'/?paiement=1#' + direct.resume}
                       >
                         <RotateCcw size={13} aria-hidden="true" />
