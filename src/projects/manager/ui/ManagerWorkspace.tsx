@@ -613,6 +613,14 @@ export function ManagerWorkspace({
               </section>
             )}
 
+            {role === 'owner' && v2Enabled && v2Dashboard && (
+              <ManagerV2Dashboard
+                client={client}
+                revision={revision}
+                onFilter={(s) => navigate('abonnements', 'v2-' + s)}
+              />
+            )}
+
             <section className="manager-shortcuts" aria-label="Actions rapides">
               <h2>Accès rapides</h2>
               <div>
@@ -638,14 +646,6 @@ export function ManagerWorkspace({
                 ))}
               </div>
             </section>
-
-            {role === 'owner' && v2Enabled && v2Dashboard && (
-              <ManagerV2Dashboard
-                client={client}
-                revision={revision}
-                onFilter={(s) => navigate('abonnements', 'v2-' + s)}
-              />
-            )}
 
             {unified && v2Dashboard && (
               <button
