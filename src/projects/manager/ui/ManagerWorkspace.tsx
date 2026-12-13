@@ -395,7 +395,7 @@ export function ManagerWorkspace({
 
       <aside className="manager-sidebar" aria-label="Navigation principale JC Manager">
         <div className="manager-identity">
-          <img src="/brands/jc-services.webp" alt="" width={40} height={40} />
+          <img src="/brands/jc-services.svg" alt="" width={40} height={40} />
           <div className="min-w-0">
             <strong>JC Manager</strong>
             <small>JC Services · Cockpit</small>

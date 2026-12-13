@@ -1,1 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#101331"/><text x="32" y="42" text-anchor="middle" font-family="Arial,sans-serif" font-size="29" font-weight="bold" fill="#FFB536">JC</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="f-bg" x1="6" y1="2" x2="58" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#173429"/>
+      <stop offset="100%" stop-color="#091510"/>
+    </linearGradient>
+    <linearGradient id="f-rim" x1="4" y1="8" x2="60" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ebd092"/>
+      <stop offset="50%" stop-color="#2c5d49"/>
+      <stop offset="100%" stop-color="#7fd6ae"/>
+    </linearGradient>
+    <linearGradient id="f-j" x1="9" y1="45" x2="29" y2="17" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#c48724"/>
+      <stop offset="100%" stop-color="#f5dda3"/>
+    </linearGradient>
+    <linearGradient id="f-bridge" x1="23" y1="32" x2="41" y2="32" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#d49d43"/>
+      <stop offset="100%" stop-color="#8be0b8"/>
+    </linearGradient>
+    <linearGradient id="f-c" x1="34" y1="28" x2="56" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7de0b4"/>
+      <stop offset="45%" stop-color="#3fa077"/>
+      <stop offset="100%" stop-color="#f0ce84"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#f-bg)" stroke="url(#f-rim)" stroke-width="1.6"/>
+  <path d="M9 36.5 C7 34.2 8.5 30.8 16.5 29.2 C26.5 27.2 42 27 51 28.8 C56.5 30 57 33 52 35.5" stroke="#6ac79c" stroke-opacity="0.52" stroke-width="1.2" stroke-linecap="round"/>
+  <path d="M24 30.5 H41 L39.8 35 H22.8 Z" fill="url(#f-bridge)"/>
+  <path d="M24.2 19.2 C24.5 18.2 25.3 17.7 26.5 17.7 H29.5 C30.5 17.7 31 18.4 30.7 19.3 L24.6 38.2 C22.8 43.8 18.8 46.6 12.8 46.6 H8.2 C7.1 46.6 6.6 45.8 7.1 44.8 L9 41.2 C9.4 40.5 10.1 40.2 11 40.2 H13.6 C16.4 40.2 18.1 38.8 19.1 35.9 L24.2 19.2 Z" fill="url(#f-j)"/>
+  <path d="M54.6 23.4 C55.6 23.4 56.1 24.2 55.6 25.2 L53.6 28.4 C53.2 29.1 52.5 29.4 51.6 29.4 H46.8 C42.2 29.4 39.4 31.8 39.4 35.2 C39.4 38.6 42.2 40.8 47 40.8 H52.4 C53.3 40.8 53.9 41.2 54.4 41.9 L56 44.9 C56.5 45.9 56 46.6 54.9 46.6 H46.2 C37.4 46.6 33 42 33 35.2 C33 28.2 37.8 23.4 46.8 23.4 H54.6 Z" fill="url(#f-c)"/>
+  <circle cx="33.2" cy="21" r="2.1" fill="#f7f6f1"/>
+</svg>

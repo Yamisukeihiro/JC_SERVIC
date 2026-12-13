@@ -3,6 +3,7 @@ import { MessageCircle, Clock, Smartphone, Send, CheckCircle2, ShieldCheck } fro
 import { PAYMENT_METHODS } from '../../../data/services';
 import { BUSINESS, whatsappUrl } from '../../../config/business';
 import { BrandIconBadge } from '../../../components/ServiceIcons';
+import {trackStoreEvent} from '../domain/analytics';
 
 export const ContactSection: React.FC = () => {
   const [formData, setFormData] = useState({
@@ -44,17 +45,18 @@ export const ContactSection: React.FC = () => {
                 <MessageCircle className="w-5 h-5" aria-hidden="true" />
               </div>
               <div className="space-y-1">
-                <strong className="text-sm font-bold block text-[var(--text-main)]">
+                <strong className="text-base font-bold block text-[var(--text-main)]">
                   WhatsApp JC Services
                 </strong>
-                <p className="text-xs font-mono font-semibold text-[var(--text-muted)]">
+                <p className="text-sm font-mono font-semibold text-[var(--text-muted)]">
                   {BUSINESS.whatsappDisplay}
                 </p>
                 <a
                   href={whatsappUrl('Bonjour JC Services, j’ai une question.')}
+                  onClick={()=>trackStoreEvent('open_whatsapp_contact',{source:'contact_direct'})}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--jc-forest)] dark:text-[var(--jc-sage-accent)] hover:underline underline-offset-4 pt-1"
+                  className="inline-flex items-center gap-1.5 text-sm font-bold text-[var(--jc-forest)] dark:text-[var(--jc-sage-accent)] hover:underline underline-offset-4 pt-1"
                 >
                   Démarrer la discussion →
                 </a>
@@ -66,10 +68,10 @@ export const ContactSection: React.FC = () => {
                 <Clock className="w-5 h-5" aria-hidden="true" />
               </div>
               <div className="space-y-0.5">
-                <strong className="text-sm font-bold block text-[var(--text-main)]">
+                <strong className="text-base font-bold block text-[var(--text-main)]">
                   Horaires d&apos;intervention
                 </strong>
-                <p className="text-xs text-[var(--text-muted)]">
+                <p className="text-sm text-[var(--text-muted)]">
                   Horaires à confirmer directement
                 </p>
               </div>
@@ -80,10 +82,10 @@ export const ContactSection: React.FC = () => {
                 <Smartphone className="w-5 h-5" aria-hidden="true" />
               </div>
               <div className="space-y-2 flex-1 min-w-0">
-                <strong className="text-sm font-bold block text-[var(--text-main)]">
+                <strong className="text-base font-bold block text-[var(--text-main)]">
                   Moyens de règlement
                 </strong>
-                <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+                <p className="text-sm text-[var(--text-muted)] leading-relaxed">
                   {PAYMENT_METHODS.map((m) => m.name).join(', ')}. Instructions à confirmer sur
                   WhatsApp si le paiement direct n’est pas utilisé.
                 </p>
@@ -95,7 +97,7 @@ export const ContactSection: React.FC = () => {
               </div>
             </div>
 
-            <div className="pt-4 border-t border-[var(--border-subtle)] flex items-start gap-2.5 text-xs text-[var(--text-muted)] leading-relaxed">
+            <div className="pt-4 border-t border-[var(--border-subtle)] flex items-start gap-2.5 text-sm text-[var(--text-muted)] leading-relaxed">
               <ShieldCheck
                 className="w-4 h-4 shrink-0 mt-0.5 text-[var(--jc-forest)] dark:text-[var(--jc-sage-accent)]"
                 aria-hidden="true"
@@ -110,7 +112,7 @@ export const ContactSection: React.FC = () => {
 
           <div className="lg:col-span-7 min-w-0 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 sm:p-7">
             <h3 className="text-lg font-bold text-[var(--text-main)] mb-1.5">Écrire au support</h3>
-            <p className="text-xs text-[var(--text-muted)] mb-6 leading-relaxed">
+            <p className="text-sm text-[var(--text-muted)] mb-6 leading-relaxed">
               Préparez votre message puis envoyez-le directement dans WhatsApp. Ne communiquez aucun
               mot de passe, code PIN ou code de validation.
             </p>
@@ -123,13 +125,14 @@ export const ContactSection: React.FC = () => {
                 <h4 className="text-base font-bold text-[var(--text-main)]">
                   Votre message est prêt
                 </h4>
-                <p className="text-xs text-[var(--text-muted)] max-w-sm mx-auto leading-relaxed">
+                <p className="text-sm text-[var(--text-muted)] max-w-sm mx-auto leading-relaxed">
                   Vérifiez votre demande, puis ouvrez WhatsApp pour l’envoyer. Aucun message n’a
                   encore été transmis.
                 </p>
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
                   <a
                     href={preparedMessage}
+                    onClick={()=>trackStoreEvent('open_whatsapp_contact',{source:'contact_form'})}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="jc-primary inline-flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-sm"
@@ -140,7 +143,7 @@ export const ContactSection: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setIsSubmitted(false)}
-                    className="text-xs font-semibold underline underline-offset-4 text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                    className="text-sm font-semibold underline underline-offset-4 text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
                   >
                     Modifier ou préparer un nouveau message
                   </button>
@@ -150,7 +153,7 @@ export const ContactSection: React.FC = () => {
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label htmlFor="contact-name" className="text-xs font-bold text-[var(--text-main)]">
+                    <label htmlFor="contact-name" className="text-sm font-bold text-[var(--text-main)]">
                       Votre nom ou prénom *
                     </label>
                     <input
@@ -169,7 +172,7 @@ export const ContactSection: React.FC = () => {
                   <div className="space-y-1.5">
                     <label
                       htmlFor="contact-contact"
-                      className="text-xs font-bold text-[var(--text-main)]"
+                      className="text-sm font-bold text-[var(--text-main)]"
                     >
                       Numéro WhatsApp ou e-mail *
                     </label>
@@ -189,7 +192,7 @@ export const ContactSection: React.FC = () => {
                 <div className="space-y-1.5">
                   <label
                     htmlFor="contact-subject"
-                    className="text-xs font-bold text-[var(--text-main)]"
+                    className="text-sm font-bold text-[var(--text-main)]"
                   >
                     Objet de la demande
                   </label>
@@ -206,7 +209,7 @@ export const ContactSection: React.FC = () => {
                 <div className="space-y-1.5">
                   <label
                     htmlFor="contact-message"
-                    className="text-xs font-bold text-[var(--text-main)]"
+                    className="text-sm font-bold text-[var(--text-main)]"
                   >
                     Message *
                   </label>

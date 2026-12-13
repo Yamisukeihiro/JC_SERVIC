@@ -10,7 +10,7 @@ Avant publication, vérifier l’autorisation d'utilisation des marques ainsi qu
 
 ## Identité de JC Services
 
-Le deuxième visuel (badge carré violet et cyan, choisi par le propriétaire le 7 décembre 2026) est utilisé dans l’en-tête, le pied de page et le favicon. La ressource locale `Public/brands/jc-services.webp` est une version 160 × 160 optimisée du visuel choisi, avec seulement recadrage des marges et compression WebP. Aucun redessin. Le fichier original haute résolution reste disponible séparément. Les logos tiers sont complétés dans une révision ultérieure.
+Le visuel initial choisi par le propriétaire (`Public/brands/jc-services.webp`, badge carré à coins arrondis avec monogramme incliné J-C, point flottant, anneau orbital et mention SERVICES) est fidèlement repris en vectoriel SVG (`Public/brands/jc-services.svg`, `Public/favicon.svg`, `Public/manager/icon.svg`) avec une adaptation chromatique alignée à la charte V4 (Forêt profonde, Ambre doré, Émeraude lumineux et Ivoire minéral). L’original haute résolution `.webp` reste conservé séparément comme référence. Les logos tiers sont complétés dans une révision ultérieure.
 
 ## SVG supplémentaires (prévisualisation uniquement)
 

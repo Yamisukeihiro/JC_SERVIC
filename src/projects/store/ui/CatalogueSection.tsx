@@ -42,6 +42,7 @@ import { readStorage, writeStorage } from '../../../domain/storage';
 import type { ServiceCategory } from '../../../types';
 import { BrandIconBadge } from '../../../components/ServiceIcons';
 import { CompareCatalogue } from './CompareCatalogue';
+import {trackStoreEvent} from '../domain/analytics';
 
 const icons = {
   all: Grid2X2,
@@ -94,7 +95,7 @@ export const CatalogueSection: React.FC = () => {
   } = useApp();
   const allowed = useMemo(() => [...new Set(catalogue.map((s) => familyOf(s).id))], [catalogue]);
   const [filter, setFilter] = useState<StoreFilters>(defaultFilters);
-  const [limit, setLimit] = useState(8);
+  const [limit, setLimit] = useState(() => new URLSearchParams(window.location.search).get('catalogue') === 'tout' ? Number.POSITIVE_INFINITY : 8);
   const [filters, setFilters] = useState(false);
   const [suggest, setSuggest] = useState(false);
   const [favorites, setFavorites] = useState(() => readIdList(readStorage('jc_favorites'), allowed));
@@ -122,6 +123,7 @@ export const CatalogueSection: React.FC = () => {
   };
 
   const selectCategory = (category: ServiceCategory) => {
+    trackStoreEvent('view_catalogue',{category});
     update({
       category,
       collection: 'all',
@@ -165,10 +167,19 @@ export const CatalogueSection: React.FC = () => {
       });
       setFilters(false);
     };
+    const catalogueHandler = () => {
+      trackStoreEvent('view_catalogue',{source:'navigation'});
+      setFilter(defaultFilters);
+      setLimit(8);
+      setFilters(false);
+      setSuggest(false);
+    };
+    window.addEventListener('jc:catalogue', catalogueHandler);
     window.addEventListener('jc:category', categoryHandler);
     window.addEventListener('jc:budget', budgetHandler);
     window.addEventListener('jc:promotions', promosHandler);
     return () => {
+      window.removeEventListener('jc:catalogue', catalogueHandler);
       window.removeEventListener('jc:category', categoryHandler);
       window.removeEventListener('jc:budget', budgetHandler);
       window.removeEventListener('jc:promotions', promosHandler);
@@ -274,9 +285,20 @@ export const CatalogueSection: React.FC = () => {
               et tarifs en FCFA.
             </p>
           </div>
-          <a className="edition-text-link" href="/offres/">
+          <button
+            type="button"
+            className="edition-text-link cursor-pointer"
+            onClick={() => {
+              setFilter(defaultFilters);
+              setLimit(Number.POSITIVE_INFINITY);
+              trackStoreEvent('view_catalogue',{source:'all_offers'});
+              setFilters(false);
+              setSuggest(false);
+              requestAnimationFrame(() => document.getElementById('catalogue-results')?.scrollIntoView({ block: 'start', behavior: 'instant' }));
+            }}
+          >
             Toutes les fiches <ArrowUpRight size={16} aria-hidden="true" />
-          </a>
+          </button>
         </div>
 
         {catalogueStatus === 'unavailable' && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY && (
@@ -529,7 +551,7 @@ export const CatalogueSection: React.FC = () => {
             </div>
           </aside>
 
-          <div className="min-w-0">
+          <div id="catalogue-results" className="min-w-0 scroll-mt-28">
             <div className="store-results">
               <div className="flex items-center gap-3 flex-wrap">
                 <p role="status">

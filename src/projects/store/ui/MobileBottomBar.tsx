@@ -12,7 +12,7 @@ export const MobileBottomBar: React.FC = () => {
         <Home size={20} aria-hidden="true" />
         <span>Accueil</span>
       </a>
-      <a href="#catalogue">
+      <a href="#catalogue" onClick={() => window.dispatchEvent(new Event('jc:catalogue'))}>
         <Grid2X2 size={20} aria-hidden="true" />
         <span>Catalogue</span>
       </a>

@@ -18,12 +18,12 @@ const steps = [
   },
   {
     icon: ListChecks,
-    title: 'Vérifiez votre panier',
+    title: 'Vérifiez et préparez le règlement',
     copy: 'Contrôlez vos articles, les durées et le total en FCFA. Choisissez Wave, Orange Money, Moov Money ou MTN MoMo.',
   },
   {
     icon: MessageCircle,
-    title: 'Confirmez le règlement',
+    title: 'Recevez votre accès après validation',
     copy: 'Suivez les instructions de paiement direct si disponibles, ou confirmez sur WhatsApp. La livraison intervient après vérification réelle du transfert.',
   },
 ] as const;
@@ -35,7 +35,7 @@ export const OrderSteps: React.FC = () => (
         <div>
           <p className="store-overline">Comment commander</p>
           <h2>Simple, en trois étapes.</h2>
-          <p>Un parcours transparent, sans compte client obligatoire ni prélèvement automatique.</p>
+          <p>Sans compte client obligatoire ni prélèvement automatique.</p>
         </div>
       </div>
 

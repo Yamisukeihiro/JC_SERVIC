@@ -19,7 +19,7 @@ export const Footer: React.FC = () => (
         </div>
 
         <div>
-          <h2 className="text-xs font-bold uppercase tracking-widest text-[#e3b15c] mb-4">
+          <h2 className="text-sm font-bold uppercase tracking-widest text-[#e3b15c] mb-4">
             Navigation
           </h2>
           <nav aria-label="Pied de page" className="grid gap-2.5 text-sm text-[#dce6df]">
@@ -39,7 +39,7 @@ export const Footer: React.FC = () => (
         </div>
 
         <div className="space-y-4">
-          <h2 className="text-xs font-bold uppercase tracking-widest text-[#e3b15c]">
+          <h2 className="text-sm font-bold uppercase tracking-widest text-[#e3b15c]">
             Contact et règlement
           </h2>
           <a
@@ -56,7 +56,7 @@ export const Footer: React.FC = () => (
               <BrandIconBadge key={m.id} iconKey={m.iconKey} size="sm" />
             ))}
           </div>
-          <p className="text-xs text-[#b7c8be] leading-relaxed">
+          <p className="text-sm text-[#b7c8be] leading-relaxed">
             Quatre moyens : Wave, Orange Money, Moov Money et MTN MoMo. Instructions à confirmer sur
             WhatsApp si le transfert direct est indisponible. Le numéro affiché est un contact, pas
             une instruction de transfert.
@@ -66,7 +66,7 @@ export const Footer: React.FC = () => (
 
       <nav
         aria-label="Informations commerciales"
-        className="flex flex-wrap gap-x-5 gap-y-2.5 pb-5 text-xs sm:text-sm text-[#cddad2]"
+        className="flex flex-wrap gap-x-5 gap-y-2.5 pb-5 text-sm text-[#cddad2]"
       >
         <a href="/offres/" className="hover:underline underline-offset-4">
           Toutes les fiches
@@ -80,12 +80,9 @@ export const Footer: React.FC = () => (
         <a href={BUSINESS.managerUrl} rel="nofollow noreferrer" className="hover:underline underline-offset-4">
           Espace équipe · JC Manager
         </a>
-        <a href="/manager/" rel="nofollow noreferrer" className="hover:underline underline-offset-4">
-          JC Manager · application mobile
-        </a>
       </nav>
 
-      <div className="border-t border-white/12 pt-5 text-xs text-[#a9bbb0]">
+      <div className="border-t border-white/12 pt-5 text-sm text-[#a9bbb0]">
         © {new Date().getFullYear()} JC Services. Tous droits réservés.
       </div>
     </div>

@@ -8,11 +8,11 @@ fs.mkdirSync('test-results/screenshots',{recursive:true});
   const page=await browser.newPage({viewport:{width:1440,height:900}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('http://127.0.0.1:4173/');
-  const brandImages=page.locator('img[src="/brands/jc-services.webp"]');
+  const brandImages=page.locator('img[src="/brands/jc-services.svg"]');
   assert.ok(await brandImages.count()>=2,'Header and footer logos required');
   await brandImages.first().waitFor({state:'visible'});
-  await page.waitForFunction(()=>Array.from(document.querySelectorAll('img[src="/brands/jc-services.webp"]')).every(img=>img.complete&&img.naturalWidth===160&&img.naturalHeight===160));
-  assert.equal(await page.locator('link[rel="icon"]').getAttribute('href'),'/brands/jc-services.webp');
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll('img[src="/brands/jc-services.svg"]')).every(img=>img.complete&&img.naturalWidth===160&&img.naturalHeight===160));
+  assert.equal(await page.locator('link[rel="icon"]').getAttribute('href'),'/favicon.svg');
   const brandAssets=["/brands/chatgpt.svg","/brands/canva.svg","/brands/capcut.svg","/brands/prime.svg","/brands/google-one.svg","/brands/microsoft-office.svg","/brands/moov.png","/brands/orange.png","/brands/wave.png","/brands/mtn.png"];
   for(const path of brandAssets){
    const response=await page.request.get(new URL(path,page.url()).href);
@@ -20,7 +20,7 @@ fs.mkdirSync('test-results/screenshots',{recursive:true});
    assert.match(response.headers()['content-type'],path.endsWith('.svg')?/image\/svg\+xml/:/image\/png/,path);
    assert.ok(await page.evaluate(async path=>{const img=new Image();img.src=path;await img.decode();return img.naturalWidth>0&&img.naturalHeight>0},path),path);
   }
-  assert.ok((await page.request.get(new URL('/brands/jc-services.webp',page.url()).href)).ok());
+  assert.ok((await page.request.get(new URL('/brands/jc-services.svg',page.url()).href)).ok());
   const cat=page.locator('#catalogue');
   await cat.getByRole('heading',{name:'Explorez le catalogue.'}).waitFor();
   assert.match(await cat.getByRole('status').textContent(),/20 fiches.*26 offres/);

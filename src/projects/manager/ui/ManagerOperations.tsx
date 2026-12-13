@@ -51,6 +51,8 @@ import {
   subscriptionWhatsAppLink,
 } from '../domain/phase4Helpers';
 
+import {classifyProductFormula, productNatureLabel} from '../domain/saleClassification';
+
 type Customer = { id: string; name: string; phone: string; archived_at?: string | null };
 type Product = CatalogueProduct;
 type Price = CataloguePrice;
@@ -1222,7 +1224,7 @@ export function ManagerOperations({
                         .filter((p) => p.product_id === product && p.active)
                         .map((p) => (
                           <option key={p.duration} value={p.duration}>
-                            {p.duration} — {formatFCFA(p.unit_price)}
+                            {p.duration} — {formatFCFA(p.unit_price)} ({productNatureLabel(classifyProductFormula({months:p.months,duration:p.duration}))})
                           </option>
                         ))}
                     </select>
