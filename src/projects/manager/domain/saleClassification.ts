@@ -199,7 +199,7 @@ export function commercialStageLabel(stage: CommercialStage): string {
  */
 export function evaluateCommercialCycle(input: CommercialRecordInput): CommercialEvaluation {
   const hasSubscription = input.items.some((i) => classifySaleItem(i) === 'subscription');
-  const paid = input.paymentStatus === 'verified';
+  const paid = input.paymentStatus === 'verified' && input.items.length > 0;
   const proofWaiting = input.paymentStatus === 'proof_submitted';
 
   if (input.paymentStatus === 'refunded') {
@@ -305,8 +305,8 @@ export function evaluateCommercialCycle(input: CommercialRecordInput): Commercia
     }
 
     if (
-      input.subscriptionStatus === 'active' ||
-      input.subscriptionStatus === 'due_soon'
+      input.orderStatus === 'fulfilled' && input.deliveryStatus === 'delivered' &&
+      (input.subscriptionStatus === 'active' || input.subscriptionStatus === 'due_soon')
     ) {
       const stage: CommercialStage = input.isRenewal ? 'renewal' : 'subscription_active';
       return {

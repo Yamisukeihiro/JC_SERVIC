@@ -11,6 +11,11 @@ async function openModules(page) {
 }
 
 async function navigateModule(page,name) {
+  if (name==='Finance') {
+    await navigateModule(page,'Paramètres');
+    await page.getByRole('button',{name:'Finance',exact:true}).click();
+    return;
+  }
   const modules=await openModules(page);
   await modules.getByRole('button',{name,exact:true}).click();
   if(page.viewportSize().width<=768) await modules.waitFor({state:'hidden'});

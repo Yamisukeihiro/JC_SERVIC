@@ -12,10 +12,12 @@ import {
 
 const actions: Record<string, string> = {
   'customer.created': 'Nouveau client enregistré',
-  'order.created': 'Nouvelle commande enregistrée',
-  'order.confirmed': 'Commande confirmée',
+  'order.created': 'Demande enregistrée, en attente de confirmation',
+  'period.settled': 'Règlement complet confirmé pour la période',
+  'period.unsettled': 'Confirmation du règlement complet retirée',
+  'order.confirmed': 'Commande confirmée, paiement à contrôler',
   'order.fulfilled': 'Commande livrée',
-  'order.cancelled': 'Commande annulée',
+  'order.cancelled': 'Commande annulée, aucune vente',
   'payment.manually_verified': 'Paiement vérifié manuellement',
   'subscription.activated': 'Abonnement activé',
   'subscription.renewal_order_created': 'Commande de renouvellement créée',
@@ -154,8 +156,9 @@ export function ManagerAudit({ client }: { client: SupabaseClient }) {
                     <article key={r.id} className="jc-table-row jc-audit-cols">
                       <div className="jc-cell-main">
                         <StatusBadge tone={actionTone(r.action)}>
-                          {actions[r.action] ?? r.action}
+                          {actions[r.action] ?? "Autre opération"}
                         </StatusBadge>
+                        {!actions[r.action] && <small>{r.action}</small>}
                       </div>
                       <div className="jc-cell-dates">
                         <span className="jc-cell-label">Date (Ouagadougou)</span>

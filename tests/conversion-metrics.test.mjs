@@ -79,3 +79,22 @@ test('activation rate strictly separates paid subscriptions from activated subsc
   });
   assert.equal(incoherent.status, 'unavailable');
 });
+
+import { parseStoreCohort } from '../src/projects/store/domain/conversionMetrics.ts';
+
+test('one request may pay several units, but never counts as several customers', () => {
+  const row = { from_day: '2026-12-07', to_day: '2026-12-13', requests: 6, proofs: 2,
+    paid: 1, subscriptions: 3, activated: 2 };
+  assert.deepEqual(parseStoreCohort(row, 7), row);
+  for (const patch of [{ paid: 3 }, { requests: 1 }, { paid: 0 }, { proofs: -1 },
+    { activated: 4 }, { to_day: '2026-12-14' }, { from_day: '2026-11-31' }]) {
+    assert.equal(parseStoreCohort({ ...row, ...patch }, 7), null);
+  }
+  assert.equal(parseStoreCohort(row, 1), null);
+  assert.ok(parseStoreCohort({ ...row, from_day: row.to_day }, 1));
+});
+
+test('zero payments for real requests is a measured zero, no paid subscriptions gives no rate', () => {
+  assert.equal(computeRequestTransformationRate({ cohortRequests: 6, verifiedPaidRequests: 0 }).ratePercent, 0);
+  assert.equal(computeActivationRate({ paidSubscriptions: 0, activatedSubscriptions: 0 }).ratePercent, null);
+});

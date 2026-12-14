@@ -27,7 +27,16 @@ type Existing = {
   remaining?: number;
 };
 
+type Coverage = {
+  ids: string[] | null;
+  amount: number;
+  paid: boolean;
+  price: number | null;
+  conflict: boolean;
+};
+
 type Snapshot = {
+  coverage?: Coverage;
   period: string;
   store: boolean;
   allocated: number;
@@ -97,6 +106,13 @@ export function ManagerPeriodFinance({
         ) {
           throw Error();
         }
+        if (!r.data.store) {
+          const check = await client.rpc('jc_manual_settlement', {
+            p_period: period, p_expected: null, p_ids: null, p_confirm: null,
+          });
+          if (!check.error && check.data?.amount === r.data.allocated &&
+              typeof check.data.paid === 'boolean') r.data.coverage = check.data;
+        }
         if (live) setData(r.data);
       } catch {
         if (live) setError(true);
@@ -136,6 +152,18 @@ export function ManagerPeriodFinance({
       lock.current = false;
       setBusy(false);
     }
+  };
+
+  const confirmSettlement = (coverage: Coverage) => {
+    void run(async () => {
+      const result = await client.rpc('jc_manual_settlement', {
+        p_period: period, p_expected: coverage.amount,
+        p_ids: coverage.ids, p_confirm: !coverage.paid,
+      });
+      if (result.error || result.data?.paid !== !coverage.paid) throw Error();
+      setMessage(coverage.paid ? 'Confirmation retirée. Les versements sont conservés.'
+        : 'Règlement complet confirmé. L’activation reste indépendante.');
+    });
   };
 
   const save = () => {
@@ -269,7 +297,18 @@ export function ManagerPeriodFinance({
             <p>
               Montant vérifié affecté : <strong>{money(data.allocated)}</strong>
             </p>
-            <small>Une affectation ne prouve pas que le prix convenu est intégralement payé.</small>
+            {data.store ? <small>Le paiement de la commande est contrôlé séparément.</small>
+              : !data.coverage ? <small>Vérification indisponible. Actualisez les règlements.</small>
+              : data.coverage.conflict ? <small>Référence déjà utilisée sur une commande. Vérifiez les reçus.</small>
+              : <>
+                <small>{data.coverage.paid ? 'Règlement complet confirmé.' : 'Règlement complet à confirmer.'}</small>
+                {data.coverage.price === null && data.allocated > 0 && (
+                  <button type="button" disabled={busy} onClick={() => confirmSettlement(data.coverage!)}>
+                    {data.coverage.paid ? 'Retirer la confirmation' :
+                      'Je confirme que ' + money(data.allocated) + ' couvre toute la période'}
+                  </button>
+                )}
+              </>}
           </div>
 
           <div className="manager-list">

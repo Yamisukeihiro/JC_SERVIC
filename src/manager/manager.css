@@ -797,7 +797,7 @@
   border-color: rgba(227, 177, 92, 0.42) !important;
 }
 
-.manager-priority-tile:hover:not(:disabled) {
+button.manager-priority-tile:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.13) !important;
   border-color: #e3b15c !important;
   color: #ffffff !important;
@@ -4732,3 +4732,56 @@
 .jc-promo-history {
   margin-top: 16px;
 }
+
+/* Bilan propriétaire et accès aux outils secondaires */
+.manager-app .jc-commercial article.manager-priority-tile {
+  min-height: 112px;
+  padding: 12px !important;
+  cursor: default;
+  overflow-wrap: anywhere;
+}
+.manager-app .jc-commercial .manager-priority-tile span,
+.manager-app .jc-commercial .manager-priority-tile small,
+.manager-app .jc-commercial details, .manager-app .jc-commercial p,
+.manager-app .jc-v2-kpi-label, .manager-app .jc-settlement-label {
+  font-size: max(14px, .875rem);
+  line-height: 1.45;
+}
+.manager-app .jc-commercial details, .manager-app .jc-commercial p {
+  color: #f7f6f1;
+  margin-top: 14px;
+}
+.jc-commercial summary { cursor: pointer; }
+.manager-app .jc-commercial .manager-priority-tile small { color: #d2e0d7; }
+.manager-app .jc-commercial .manager-priority-tile strong { font-size: 1.5rem; }
+.manager-app .jc-commercial .manager-priorities-head { flex-wrap: wrap; }
+.manager-app .jc-settlement-label { white-space: normal; }
+@media (max-width: 360px) {
+  .manager-app .jc-commercial .manager-priorities-grid { grid-template-columns: 1fr; }
+}
+.manager-app .jc-commercial article.manager-priority-tile small { font-weight: 400; }
+.manager-app .jc-commercial h2 { font-size: 1.25rem; }
+
+.manager-app .jc-conversions {
+  display: block;
+  margin: 14px 0;
+  padding: 0 16px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.jc-conversions summary { cursor: pointer; padding: 14px 0; font-weight: 700; }
+.manager-app .jc-conversions p { margin: 12px 0; font-size: 14px; }
+.jc-conversions .manager-line { flex-wrap: wrap; }
+.jc-rates { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
+.jc-rate { display: grid; gap: 5px; align-content: start; border: 1px solid var(--border-subtle); border-radius: 12px; padding: 14px; }
+.jc-rate > span:first-child { font-weight: 600; }
+.jc-rate strong { font-size: 24px; }
+.jc-rate meter { width: 100%; height: 12px; }
+
+/* Accueil Manager : détails secondaires repliables et texte lisible. */
+.manager-app .jc-v2-urgency-details { margin-top: 12px; font-size: 15px; line-height: 1.5; }
+.manager-app .jc-v2-urgency-details summary { cursor: pointer; font-weight: 650; padding: 10px 0; }
+.manager-app .jc-v2-urgency-details p { font-size: 14px; color: var(--text-muted); margin: 0 0 10px; }
+.manager-app .jc-v2-reminders-head p, .manager-app .jc-v2-dash-subtitle, .manager-app .jc-v2-urgency-card span, .manager-app .jc-v2-urgency-card small { font-size: max(14px, .875rem); line-height: 1.45; }
+.manager-app .manager-shortcuts h2, .manager-app .manager-shortcuts button { font-size: max(14px, .875rem); }
+.manager-app .jc-v2-urgency-card { min-width: 0; overflow-wrap: anywhere; }

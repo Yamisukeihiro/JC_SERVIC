@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { trackStoreEvent } from '../domain/analytics';
 import { ArrowRight, ArrowUpRight, Headphones, Search, Sparkles, Tag } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { BrandIconBadge } from '../../../components/ServiceIcons';
@@ -38,6 +39,7 @@ export function HeroSection() {
   }
 
   function exploreBudget(max: number) {
+    trackStoreEvent('view_catalogue', { source: 'budget' });
     window.dispatchEvent(new CustomEvent('jc:budget', { detail: max }));
     document.getElementById('catalogue')?.scrollIntoView({ block: 'start' });
   }
@@ -60,7 +62,9 @@ export function HeroSection() {
               Comparez les abonnements, logiciels et accessoires en FCFA.
             </p>
             <div className="edition-actions">
-              <a href="#catalogue" className="edition-primary">
+              <a href="#catalogue" className="edition-primary"
+                onClick={() => trackStoreEvent('view_catalogue', { source: 'hero' })}
+              >
                 Explorer le catalogue <ArrowRight size={17} aria-hidden="true" />
               </a>
               <button

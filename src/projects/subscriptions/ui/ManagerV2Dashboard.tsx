@@ -102,13 +102,13 @@ const valid = (x: unknown): x is Snapshot => {
 export function ManagerV2Dashboard({
   client,
   onFilter,
-  onFinance,
   financeOnly = false,
+  revision = 0,
 }: {
   client: SupabaseClient;
   onFilter: (status: string) => void;
-  onFinance: () => void;
   financeOnly?: boolean;
+  revision?: number;
 }) {
   const [data, setData] = useState<Snapshot | null>(null);
   const [error, setError] = useState(false);
@@ -231,7 +231,7 @@ export function ManagerV2Dashboard({
     return () => {
       live = false;
     };
-  }, [client, rev]);
+  }, [client, rev, revision]);
 
   return (
     <section
@@ -243,17 +243,17 @@ export function ManagerV2Dashboard({
       <div className="jc-v2-dash-header">
         <div>
           <span className="manager-eyebrow">
-            {financeOnly ? 'FINANCE V2' : 'REGISTRE CANONIQUE V2'}
+            {financeOnly ? 'FINANCE V2' : 'ÉCHÉANCES'}
           </span>
           <h2>
             {financeOnly
               ? 'Rapprochement financier des abonnements'
-              : 'Pilotage des abonnements V2'}
+              : 'Suivi des accès'}
           </h2>
           <p className="jc-v2-dash-subtitle">
             {data
-              ? `Situation au ${formatFrenchDate(data.today)} (UTC) · Registre canonique uniquement.`
-              : 'Indicateurs du registre canonique uniquement. Les anciennes fiches non reprises ne sont pas incluses dans les volumes d’abonnements.'}
+              ? `Situation au ${formatFrenchDate(data.today)} · Les échéances du registre incluent les accès dont le règlement reste à vérifier.`
+              : 'Seules les fiches du registre actuel sont incluses.'}
           </p>
         </div>
         <button type="button" onClick={() => refresh((v) => v + 1)}>
@@ -280,18 +280,6 @@ export function ManagerV2Dashboard({
               <div className="jc-v2-kpi-grid">
                 {[
                   {
-                    label: 'Abonnements',
-                    value: data.counts.total,
-                    status: 'all',
-                    tone: 'neutral',
-                  },
-                  {
-                    label: 'Actifs',
-                    value: data.counts.active,
-                    status: 'active',
-                    tone: 'ok',
-                  },
-                  {
                     label: 'À renouveler sous 7 jours',
                     value: data.counts.due_soon,
                     status: 'due_soon',
@@ -308,12 +296,6 @@ export function ManagerV2Dashboard({
                     value: data.counts.pending_activation,
                     status: 'pending_activation',
                     tone: data.counts.pending_activation > 0 ? 'info' : 'neutral',
-                  },
-                  {
-                    label: 'Planifiés',
-                    value: data.counts.planned,
-                    status: 'planned',
-                    tone: 'neutral',
                   },
                 ].map((m) => (
                   <article
@@ -334,22 +316,15 @@ export function ManagerV2Dashboard({
                 ))}
               </div>
 
-              <p className="jc-v2-summary-meta">
-                {format(data.counts.customers)} client(s) distinct(s) · {format(data.counts.other)}{' '}
-                fiche(s) dans les autres états. Les anciennes fiches non reprises ne sont pas
-                incluses.
-              </p>
-
               <div className="jc-v2-reminders-box">
                 <div className="jc-v2-reminders-head">
                   <div>
                     <h3>
                       <CalendarClock size={17} aria-hidden="true" />
-                      <span>Échéances &amp; rappels à traiter</span>
+                      <span>Rappels à traiter</span>
                     </h3>
                     <p>
-                      Seuils cumulatifs. Aucun message n’est envoyé automatiquement : vous gardez le
-                      contrôle sur chaque relance.
+                      Les relances restent manuelles.
                     </p>
                   </div>
                   <div className="jc-v2-reminders-actions">
@@ -382,6 +357,9 @@ export function ManagerV2Dashboard({
                   </p>
                 )}
 
+                <details className="jc-v2-urgency-details">
+                  <summary>Détail des échéances (1, 3 et 7 jours)</summary>
+                  <p>Les seuils sont cumulatifs : ne pas additionner les trois compteurs.</p>
                 <div className="jc-v2-urgency-row">
                   {[
                     {
@@ -407,11 +385,12 @@ export function ManagerV2Dashboard({
                     </article>
                   ))}
                 </div>
+                </details>
               </div>
             </>
           )}
 
-          <div className="jc-v2-finance-block">
+          {financeOnly && <div className="jc-v2-finance-block">
             <div className="jc-v2-reminders-head">
               <div>
                 <h3>
@@ -423,12 +402,6 @@ export function ManagerV2Dashboard({
                   {format(data.finance.unallocated_periods)} période(s) sans affectation.
                 </p>
               </div>
-              {!financeOnly && (
-                <button type="button" onClick={onFinance}>
-                  <span>Ouvrir la finance</span>
-                  <ArrowUpRight size={15} aria-hidden="true" />
-                </button>
-              )}
             </div>
 
             {data.finance.reference_conflicts > 0 && (
@@ -483,7 +456,7 @@ export function ManagerV2Dashboard({
               rapprochement n’est pas validé. Les remboursements V2 sont présentés séparément et ne
               modifient pas la trésorerie historique Store.
             </p>
-          </div>
+          </div>}
         </>
       )}
     </section>
