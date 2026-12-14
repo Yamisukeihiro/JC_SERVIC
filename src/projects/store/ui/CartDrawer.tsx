@@ -55,34 +55,35 @@ export const CartDrawer: React.FC = () => {
   const [phone, setPhone] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
   const [copyStatus, setCopyStatus] = useState('');
-  const lastPrices = useRef('');
-  const [priceNotice, setPriceNotice] = useState(false);
-  const priceKey = JSON.stringify(cart.map((i) => [i.service.id, i.selectedDuration, i.unitPrice]));
-
+  // Retain the price seen for each line while the drawer is closed. Only
+  // explicit acceptance or removing the line clears an outstanding change.
+  const prices = useMemo(() => new Map(cart.map(item => [
+    JSON.stringify([item.service.id, item.selectedDuration]), item.unitPrice,
+  ])), [cart]);
+  const [accepted, setAccepted] = useState(prices);
+  const priceNotice = Array.from(prices).some(([key, price]) =>
+    accepted.has(key) && accepted.get(key) !== price
+  );
+  const unavailable = cart.some(item => item.service.availability === 'unavailable');
+  const ready = catalogueCanOrder && !priceNotice && !unavailable;
   useEffect(() => {
-    if (!isCartOpen) {
-      lastPrices.current = '';
-      setPriceNotice(false);
-      return;
-    }
-    if (lastPrices.current && lastPrices.current !== priceKey) {
-      const prior = JSON.parse(lastPrices.current) as [string, string, number][];
-      if (
-        cart.some((i) =>
-          prior.some(
-            ([id, d, p]) => id === i.service.id && d === i.selectedDuration && p !== i.unitPrice,
-          ),
-        )
-      ) {
-        setPriceNotice(true);
-        setStep('cart');
+    setAccepted(previous => {
+      const next = new Map(prices);
+      for (const [key, price] of previous) {
+        if (next.has(key)) next.set(key, price);
       }
+      return next;
+    });
+  }, [prices]);
+  useEffect(() => {
+    if (!ready || cart.length === 0) {
+      setStep('cart');
+      setCopyStatus('');
     }
-    lastPrices.current = priceKey;
-  }, [priceKey, isCartOpen, cart]);
+  }, [ready, cart.length]);
 
   const direct = useDirectCheckout(
-    catalogueCanOrder && !priceNotice && isCartOpen && cart.length > 0,
+    ready && isCartOpen && cart.length > 0,
     cart,
     cartTotal,
     name,
@@ -94,7 +95,7 @@ export const CartDrawer: React.FC = () => {
   const selectedIsDirect =
     directAvailable && selectedPayment !== null && direct.methods.includes(selectedPayment);
   const message =
-    catalogueCanOrder && !priceNotice ? prepareOrder(cart, selectedPayment, { name, phone }) : null;
+    ready ? prepareOrder(cart, selectedPayment, { name, phone }) : null;
 
   const promoSavings = useMemo(() => cartSavingsTotal(cart), [cart]);
   const cartSuggestion = useMemo(
@@ -232,6 +233,9 @@ export const CartDrawer: React.FC = () => {
                         />
                         <div className="flex-1 min-w-0">
                           <h3 className="text-sm font-bold leading-snug">{item.service.name}</h3>
+                          {item.service.availability === 'unavailable' && (
+                            <p className="text-sm font-bold text-[var(--jc-danger-fg)]">Indisponible</p>
+                          )}
                           <p className="text-sm text-[var(--text-muted)] mt-0.5 tabular-nums">
                             {item.selectedDuration} ·{' '}
                             {(() => {
@@ -265,7 +269,7 @@ export const CartDrawer: React.FC = () => {
                               <button
                                 type="button"
                                 aria-label={'Augmenter la quantité de ' + item.service.name}
-                                disabled={direct.busy || item.quantity >= MAX_QUANTITY}
+                                disabled={direct.busy || item.service.availability === 'unavailable' || item.quantity >= MAX_QUANTITY}
                                 onClick={() =>
                                   updateQuantity(item.service.id, item.selectedDuration, 1)
                                 }
@@ -564,7 +568,7 @@ export const CartDrawer: React.FC = () => {
                   {formatFCFA(cartTotal)}
                 </strong>
               </div>
-              {catalogueCanOrder && !priceNotice && (
+              {ready && (
                 <p className="text-sm text-[var(--text-muted)]">
                   {selectedIsDirect && step === 'cart'
                     ? 'Vérifiez le montant et le bénéficiaire avant tout transfert.'
@@ -572,7 +576,11 @@ export const CartDrawer: React.FC = () => {
                 </p>
               )}
 
-              {priceNotice ? (
+              {catalogueCanOrder && unavailable ? (
+                <p role="alert" className="rounded-lg bg-[var(--jc-warn-bg)] text-[var(--jc-warn-fg)] px-3 py-2 text-sm">
+                  Retirez les articles indisponibles pour continuer.
+                </p>
+              ) : catalogueCanOrder && priceNotice ? (
                 <>
                   <p
                     role="alert"
@@ -583,7 +591,7 @@ export const CartDrawer: React.FC = () => {
                   <button
                     type="button"
                     className="jc-primary w-full py-3.5 rounded-lg font-bold text-sm cursor-pointer"
-                    onClick={() => setPriceNotice(false)}
+                    onClick={() => setAccepted(prices)}
                   >
                     Confirmer les nouveaux tarifs
                   </button>
