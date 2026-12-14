@@ -33,8 +33,12 @@ module.exports=async function checkDirectBrowser({email,password,localOrigin,ref
   const cart=page.locator('dialog[aria-labelledby="cart-title"]');
   await cart.getByText(/Paiement direct disponible/).waitFor();
   const pay=cart.getByRole('button',{name:'Payer directement',exact:true});
-  assert.ok(await pay.isDisabled());
+  assert.equal(await pay.count(),0);
+  await cart.getByRole('button',{name:'Mobile Money',exact:true}).click();
+  assert.ok(await cart.getByRole('radio',{name:'À convenir sur WhatsApp'}).isChecked());
   await cart.getByRole('radio',{name:/Orange Money/}).check();
+  assert.ok(await pay.isDisabled());
+  assert.equal(await cart.getByRole('link',{name:'Continuer sur WhatsApp'}).count(),0);
   await cart.getByLabel('Nom',{exact:true}).fill('Client navigateur CI');
   await cart.getByLabel('Contact WhatsApp',{exact:true}).fill('70 00 00 16');
   assert.ok(await pay.isEnabled());

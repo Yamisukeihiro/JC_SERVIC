@@ -105,5 +105,6 @@ const responses = {
     assert.equal(await page.getByText('Journal des opérations',{exact:true}).count(),0);
     assert.deepEqual(errors,[]);
     console.log('Manager commercial • commandes, compteurs et navigation • 7 largeurs OK');
+    await require('./store-commerce-browser.cjs')(browser, base, project);
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode=1; });

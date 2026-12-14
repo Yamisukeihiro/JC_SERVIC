@@ -18,7 +18,6 @@ import {
   Heart,
   Scale,
   Clock,
-  Info,
   Plus,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -88,6 +87,7 @@ export const CatalogueSection: React.FC = () => {
     setSelectedServiceModal,
     selectedServiceModal,
     addToCart,
+    setIsCartOpen,
     showToast,
     catalogue,
     catalogueStatus,
@@ -278,12 +278,7 @@ export const CatalogueSection: React.FC = () => {
       <div className="store-shell">
         <div className="store-section-heading">
           <div>
-            <p className="store-overline">Abonnements &amp; accessoires</p>
             <h2>Explorez le catalogue.</h2>
-            <p>
-              {catalogue.length} offres, regroupées en {allowed.length} fiches. Comparez les durées
-              et tarifs en FCFA.
-            </p>
           </div>
           <button
             type="button"
@@ -311,37 +306,6 @@ export const CatalogueSection: React.FC = () => {
           </p>
         )}
 
-        <div className="store-collections" aria-label="Collections thématiques">
-          {collectionList.map((c) => {
-            const Icon = collectionIcons[c.id];
-            return (
-              <button
-                type="button"
-                key={c.id}
-                className={'store-collection collection-' + c.id}
-                aria-pressed={filter.collection === c.id}
-                onClick={() =>
-                  update({
-                    collection: filter.collection === c.id ? 'all' : c.id,
-                    category: 'all',
-                    query: '',
-                    favoritesOnly: false,
-                    budget: null,
-                    duration: 'all',
-                  })
-                }
-              >
-                <Icon size={23} aria-hidden="true" />
-                <span>
-                  <strong>{c.title}</strong>
-                  <small>{c.description}</small>
-                </span>
-                <ArrowUpRight size={16} aria-hidden="true" />
-              </button>
-            );
-          })}
-        </div>
-
         <div className="store-search-row">
           <div className="store-search-wrap">
             <div className="store-search">
@@ -368,7 +332,7 @@ export const CatalogueSection: React.FC = () => {
                   update({ query: e.target.value });
                   setSuggest(true);
                 }}
-                placeholder="Rechercher Netflix, Canva, ChatGPT, AirPods…"
+                placeholder="Rechercher"
               />
               {filter.query && (
                 <button
@@ -461,12 +425,44 @@ export const CatalogueSection: React.FC = () => {
             type="button"
             className="store-filter-toggle store-action store-action-outline"
             aria-expanded={filters}
-            aria-controls="store-categories"
+            aria-controls="store-categories store-collections"
             onClick={() => setFilters((v) => !v)}
           >
             <SlidersHorizontal size={17} aria-hidden="true" />
             <span>Filtres{visibleFilters.length > 0 ? ` (${visibleFilters.length})` : ''}</span>
           </button>
+        </div>
+
+        <div id="store-collections" className={'store-collections ' + (filters ? 'is-open' : '')} aria-label="Collections thématiques">
+          {collectionList.map((c) => {
+            const Icon = collectionIcons[c.id];
+            return (
+              <button
+                type="button"
+                key={c.id}
+                className={'store-collection collection-' + c.id}
+                aria-pressed={filter.collection === c.id}
+                onClick={() => {
+                  update({
+                    collection: filter.collection === c.id ? 'all' : c.id,
+                    category: 'all',
+                    query: '',
+                    favoritesOnly: false,
+                    budget: null,
+                    duration: 'all',
+                  });
+                  setFilters(false);
+                }}
+              >
+                <Icon size={23} aria-hidden="true" />
+                <span>
+                  <strong>{c.title}</strong>
+                  <small>{c.description}</small>
+                </span>
+                <ArrowUpRight size={16} aria-hidden="true" />
+              </button>
+            );
+          })}
         </div>
 
         <div className="store-catalogue-layout">
@@ -607,7 +603,7 @@ export const CatalogueSection: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  className="store-action store-action-outline"
+                  className={'store-action store-action-outline' + (compare.length ? '' : ' store-compare-empty')}
                   onClick={() => setCompareOpen(true)}
                 >
                   <Scale size={16} aria-hidden="true" /> Comparer ({compare.length}/3)
@@ -650,11 +646,6 @@ export const CatalogueSection: React.FC = () => {
                   </button>
                 )}
               </div>
-
-              <p className="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
-                <Info size={14} className="shrink-0 text-[var(--jc-amber-text)]" aria-hidden="true" />
-                <span>Disponibilité et modalités confirmées avant règlement.</span>
-              </p>
             </div>
 
             {!results.length ? (
@@ -697,7 +688,7 @@ export const CatalogueSection: React.FC = () => {
                     : 0;
                   const isFav = favorites.includes(g.id);
                   const isCompared = compare.includes(s.id);
-                  const canQuickAdd = catalogueCanOrder && s.availability !== 'unavailable';
+                  const canQuickAdd = catalogueCanOrder && g.variantCount === 1 && s.availability !== 'unavailable';
                   return (
                     <article key={g.id} className="store-product">
                       <div className={'store-product-art art-' + s.iconKey}>
@@ -712,7 +703,7 @@ export const CatalogueSection: React.FC = () => {
                           </span>
                         </button>
                         {promo && (
-                          <span className="absolute left-2.5 top-2.5 rounded-md bg-[var(--jc-forest-deep)] text-[#f6cb75] px-2 py-0.5 text-[11px] font-extrabold font-mono tabular-nums shadow-sm">
+                          <span className="store-discount absolute left-2.5 top-2.5 rounded-md bg-[var(--jc-forest-deep)] text-[#f6cb75] px-2 py-0.5 text-[11px] font-extrabold font-mono tabular-nums shadow-sm">
                             −{promoPct}%
                           </span>
                         )}
@@ -734,7 +725,7 @@ export const CatalogueSection: React.FC = () => {
                       </div>
 
                       <div className="store-product-info">
-                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 mb-1">
+                        <div className="store-product-meta flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 mb-1">
                           <span className="store-product-type !mb-0">
                             {groups.find((c) => c.id === s.category)?.label}
                           </span>
@@ -757,7 +748,7 @@ export const CatalogueSection: React.FC = () => {
                           {g.matches.length > 1 ? g.description : s.description}
                         </p>
 
-                        <div className="pt-2 border-t border-[var(--border-subtle)] mt-auto">
+                        <div className="store-product-rate pt-2 border-t border-[var(--border-subtle)] mt-auto">
                           <div className="store-product-price">
                             {g.matches.length > 1 && <small>À partir de</small>}
                             {promo && (
@@ -795,12 +786,15 @@ export const CatalogueSection: React.FC = () => {
                           {canQuickAdd && (
                             <button
                               type="button"
-                              aria-label={'Ajouter ' + g.title + ' au panier'}
+                              aria-label={'Ajouter ' + g.title + ' au panier (' + g.first.option.label + ')'}
                               title={'Ajouter au panier (' + g.first.option.label + ')'}
-                              onClick={() => addToCart(s, g.first.option.label)}
-                              className="min-w-[44px] min-h-[44px] rounded-lg border border-[var(--border-strong)] bg-[var(--bg-card)] hover:border-[var(--jc-amber)] hover:bg-[var(--bg-elevated)] text-[var(--text-main)] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                              onClick={() => {
+                                addToCart(s, g.first.option.label, true);
+                                setIsCartOpen(true);
+                              }}
+                              className="store-action store-action-outline store-quick-add"
                             >
-                              <Plus size={17} aria-hidden="true" />
+                              <Plus size={16} aria-hidden="true" /> Ajouter
                             </button>
                           )}
                         </div>

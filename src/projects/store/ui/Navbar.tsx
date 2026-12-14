@@ -22,9 +22,16 @@ export const Navbar: React.FC = () => {
       if (e.key === 'Escape') setOpen(false);
     };
     const closeMenu = () => setOpen(false);
+    const outside = (e: Event) => {
+      if (e.target instanceof Element && !e.target.closest('.store-header')) closeMenu();
+    };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('focusin', outside);
     window.addEventListener('keydown', key);
     window.addEventListener('jc:catalogue', closeMenu);
     return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('focusin', outside);
       window.removeEventListener('keydown', key);
       window.removeEventListener('jc:catalogue', closeMenu);
     };
@@ -92,7 +99,7 @@ export const Navbar: React.FC = () => {
             type="button"
             className="store-bag"
             aria-label={`Panier (${cartCount} article${cartCount > 1 ? 's' : ''})`}
-            onClick={() => setIsCartOpen(true)}
+            onClick={() => { setOpen(false); setIsCartOpen(true); }}
           >
             <ShoppingBag size={18} aria-hidden="true" />
             <span className="store-bag-label">Panier</span>

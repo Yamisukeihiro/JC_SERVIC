@@ -96,6 +96,7 @@ export function HeroSection() {
               src="/editorial/ecoute-1280.webp"
               srcSet="/editorial/ecoute-720.webp 720w, /editorial/ecoute-1280.webp 1280w"
               sizes="(max-width: 740px) 100vw, 48vw"
+              decoding="async"
               fetchPriority="high"
               width="1280"
               height="848"
@@ -144,7 +145,7 @@ export function HeroSection() {
                 key={u.id}
                 type="button"
                 onClick={() => exploreCategory(u.id)}
-                className="min-h-[38px] px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] hover:border-[var(--jc-amber)] hover:text-[var(--jc-amber-text)] text-xs font-semibold text-[var(--text-main)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="min-h-[44px] px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] hover:border-[var(--jc-amber)] hover:text-[var(--jc-amber-text)] text-sm font-semibold text-[var(--text-main)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 {u.label}
               </button>
@@ -161,7 +162,7 @@ export function HeroSection() {
                 key={tier.max}
                 type="button"
                 onClick={() => exploreBudget(tier.max)}
-                className="min-h-[38px] px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] hover:border-[var(--jc-amber)] font-mono text-[11.5px] font-semibold tabular-nums text-[var(--text-main)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="min-h-[44px] px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] hover:border-[var(--jc-amber)] font-mono text-[11.5px] font-semibold tabular-nums text-[var(--text-main)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 {tier.label}
               </button>

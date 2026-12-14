@@ -7,7 +7,6 @@ import {
   Copy,
   ExternalLink,
   ShieldCheck,
-  CreditCard,
   Clock,
   Tag,
   ArrowRight,
@@ -56,10 +55,15 @@ export const ServiceDetailModal: React.FC = () => {
     catalogueCanOrder,
   } = useApp();
   const dialog = useRef<HTMLDialogElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   const [shareStatus, setShareStatus] = useState('');
   const [choice, setChoice] = useState<{ id: string; label: string } | null>(null);
 
-  useEffect(() => setShareStatus(''), [service]);
+  useEffect(() => {
+    setShareStatus('');
+    body.current?.scrollTo(0, 0);
+    dialog.current?.scrollTo(0, 0);
+  }, [service?.id]);
 
   useEffect(() => {
     const el = dialog.current;
@@ -113,16 +117,6 @@ export const ServiceDetailModal: React.FC = () => {
     setIsCartOpen(true);
   };
 
-  const handleDirectPay = () => {
-    if (!service || !selected || !canOrderThis) return;
-    addToCart(service, selected.label, true);
-    close();
-    setIsCartOpen(true);
-    window.setTimeout(() => {
-      window.dispatchEvent(new CustomEvent('jc:focus-payment'));
-    }, 120);
-  };
-
   return (
     <dialog
       ref={dialog}
@@ -149,7 +143,7 @@ export const ServiceDetailModal: React.FC = () => {
               <h2 id="product-title" className="font-extrabold text-xl leading-snug mt-1">
                 {familyOf(service).title}
               </h2>
-              <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-1">{service.name}</p>
+              <p className="text-sm text-[var(--text-muted)] mt-1">{service.name}</p>
             </div>
             <button
               autoFocus
@@ -162,7 +156,7 @@ export const ServiceDetailModal: React.FC = () => {
             </button>
           </header>
 
-          <div className="overflow-y-auto p-5 sm:p-6 space-y-6">
+          <div ref={body} className="jc-detail-body overflow-y-auto p-5 sm:p-6 space-y-6">
             {promo && (
               <div
                 role="note"
@@ -233,7 +227,7 @@ export const ServiceDetailModal: React.FC = () => {
                     ? 'Unité de vente'
                     : 'Choisissez votre formule'}
               </legend>
-              <div className="grid sm:grid-cols-2 gap-2.5">
+              <div className="jc-plan-options grid sm:grid-cols-2 gap-2.5">
                 {options.map((o) => {
                   const isSelected = selected.label === o.label;
                   const optPromo = promotionFor(service, o);
@@ -301,7 +295,7 @@ export const ServiceDetailModal: React.FC = () => {
             )}
 
             <div className="grid sm:grid-cols-2 gap-3">
-              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 text-xs leading-relaxed text-[var(--text-muted)] space-y-1">
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 text-sm leading-relaxed text-[var(--text-muted)] space-y-1">
                 <p className="font-bold text-[var(--text-main)] flex items-center gap-1.5">
                   <ShieldCheck
                     size={15}
@@ -316,7 +310,7 @@ export const ServiceDetailModal: React.FC = () => {
                 </p>
               </div>
 
-              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 text-xs leading-relaxed text-[var(--text-muted)] space-y-1">
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 text-sm leading-relaxed text-[var(--text-muted)] space-y-1">
                 <p className="font-bold text-[var(--text-main)] flex items-center gap-1.5">
                   <Clock
                     size={15}
@@ -358,7 +352,7 @@ export const ServiceDetailModal: React.FC = () => {
             {complementary.length > 0 && (
               <div className="pt-3 border-t border-[var(--border-subtle)]">
                 <h3 className="font-bold text-sm mb-3">Offres complémentaires</h3>
-                <div className="grid sm:grid-cols-2 gap-2">
+                <div className="jc-related-grid grid sm:grid-cols-2 gap-2">
                   {complementary.map((s) => (
                     <button
                       key={s.id}
@@ -370,7 +364,7 @@ export const ServiceDetailModal: React.FC = () => {
                       }}
                     >
                       <BrandIconBadge iconKey={s.iconKey} logoUrl={s.logoUrl} size="sm" />
-                      <span className="font-semibold truncate">{familyOf(s).title}</span>
+                      <span className="font-semibold">{familyOf(s).title}</span>
                       <strong>{formatFCFA(baseUnitPriceFor(s))}</strong>
                       <ArrowRight size={13} className="shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
                     </button>
@@ -381,8 +375,8 @@ export const ServiceDetailModal: React.FC = () => {
           </div>
 
           <footer className="border-t border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 sm:p-5 flex flex-col gap-3">
-            <div className="flex justify-between items-baseline gap-2">
-              <span className="text-xs text-[var(--text-muted)]">
+            <div className="jc-price-line flex flex-wrap justify-between items-baseline gap-2">
+              <span className="text-sm text-[var(--text-muted)]">
                 {promo ? (
                   <>
                     <span className="font-bold text-[var(--jc-amber-text)]">
@@ -399,41 +393,32 @@ export const ServiceDetailModal: React.FC = () => {
               </span>
               <strong
                 data-testid="product-price"
-                className="font-mono text-2xl font-bold tabular-nums text-[var(--text-main)]"
+                className="font-mono text-xl sm:text-2xl font-bold tabular-nums text-[var(--text-main)]"
               >
                 {formatFCFA(price)}
               </strong>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid gap-2.5">
               <button
                 type="button"
-                className="jc-primary rounded-lg min-h-[44px] py-3 px-4 text-sm font-bold flex justify-center items-center gap-2 cursor-pointer disabled:opacity-50"
+                className="jc-primary rounded-lg min-h-[44px] py-3 px-4 text-base font-bold flex justify-center items-center gap-2 cursor-pointer disabled:opacity-50"
                 disabled={!canOrderThis}
                 onClick={handleAddToCart}
               >
                 <ShoppingBag size={17} aria-hidden="true" />
                 <span>Ajouter au panier</span>
               </button>
-              <button
-                type="button"
-                className="jc-secondary rounded-lg min-h-[44px] py-3 px-4 text-sm font-bold flex justify-center items-center gap-2 cursor-pointer disabled:opacity-50"
-                disabled={!canOrderThis}
-                onClick={handleDirectPay}
-              >
-                <CreditCard size={17} aria-hidden="true" />
-                <span>Choisir mon paiement</span>
-              </button>
             </div>
             <a
               href={whatsappUrl(
                 canOrderThis
-                  ? `Bonjour JC Services, je souhaite commander ${service.name} (${selected.label}) pour ${formatFCFA(price)}. Merci de confirmer les modalités.`
+                  ? `Bonjour JC Services, pourriez-vous me renseigner sur ${service.name} (${selected.label}) à ${formatFCFA(price)} ?`
                   : `Bonjour JC Services, pourriez-vous confirmer le tarif actuel de ${service.name} ?`
               )}
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => trackStoreEvent('open_whatsapp_contact', {offer_id:service.id,source:'offer_modal'})}
-              className="text-sm font-semibold text-center text-[var(--text-muted)] hover:text-[var(--text-main)] inline-flex items-center justify-center gap-1.5 py-1 underline underline-offset-4"
+              className="min-h-11 text-sm font-semibold text-center text-[var(--text-muted)] hover:text-[var(--text-main)] inline-flex items-center justify-center gap-1.5 py-1 underline underline-offset-4"
             >
               <MessageCircle size={14} aria-hidden="true" />
               <span>Poser une question sur WhatsApp</span>
