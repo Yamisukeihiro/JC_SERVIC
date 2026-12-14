@@ -4,25 +4,45 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
 const root = path.resolve('dist');
+const policy = require('../vercel.json').headers.find(rule => rule.source === '/(.*)')
+  .headers.find(h => h.key.toLowerCase() === 'content-security-policy').value;
+const collector = 'https://gateway.umami.is/api/send';
 
 (async () => {
   const browser = await chromium.launch({headless:true});
   try {
     const page = await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
     const errors = [];
+    const received = [];
     let loads = 0;
     page.on('pageerror', e => errors.push(e.message));
     await page.route('**/*', async route => {
       const url = new URL(route.request().url());
+      // Exercise the browser's real connect-src policy, keeping the collector offline.
+      if (url.href === collector) {
+        const request = route.request();
+        if (request.method() === 'POST') received.push(request.postDataJSON());
+        return route.fulfill({json:{},headers:{
+          'access-control-allow-origin':'https://jcservic.vercel.app',
+          'access-control-allow-headers':'content-type,x-umami-website-id',
+        }});
+      }
       if (url.href === 'https://cloud.umami.is/script.js') {
         loads++;
         return route.fulfill({contentType:'application/javascript', body:`
           const script = document.currentScript;
           const filter = window[script.dataset.beforeSend];
           window.events = [];
+          window.deliveries = [];
           window.umami = {track(name,data) {
             const clean = filter('event',{url:location.href, referrer:document.referrer, name, data});
-            if (clean) window.events.push(clean);
+            if (!clean) return;
+            window.events.push(clean);
+            window.deliveries.push(fetch('${collector}', {
+              method:'POST',
+              headers:{'content-type':'application/json','x-umami-website-id':script.dataset.websiteId},
+              body:JSON.stringify({type:'event',payload:clean}),
+            }));
           }};
           window.umami.track();
         `});
@@ -30,7 +50,7 @@ const root = path.resolve('dist');
       if (!['jcservic.vercel.app','preview.example.invalid'].includes(url.hostname)) return route.abort();
       const file = path.resolve(root, '.'+url.pathname+(url.pathname.endsWith('/')?'index.html':''));
       if (!file.startsWith(root+path.sep) || !fs.existsSync(file)) return route.abort();
-      return route.fulfill({path:file});
+      return route.fulfill({path:file,headers:{'content-security-policy':policy}});
     });
     await page.addInitScript(() => {
       document.addEventListener('click', e => {
@@ -55,7 +75,12 @@ const root = path.resolve('dist');
     await page.getByRole('link',{name:'Découvrir le catalogue',exact:true}).click();
     await page.setViewportSize({width:1280,height:860});
     await page.getByText('Budgets',{exact:true}).locator('..').getByRole('button').first().click();
-    const events = await page.evaluate(() => window.events);
+    const events = await page.evaluate(async () => {
+      await Promise.all(window.deliveries);
+      return window.events;
+    });
+    assert.equal(received.length, events.length);
+    assert.equal(received.filter(e => e.payload.name === 'view_catalogue' && e.payload.data.source === 'hero').length, 1);
     assert.deepEqual(events.filter(e=>e.name==='view_catalogue').map(e=>e.data), [
       {source:'hero'}, {source:'footer'}, {source:'navigation'}, {source:'empty_cart'}, {source:'budget'},
     ]);
