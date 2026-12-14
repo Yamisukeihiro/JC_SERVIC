@@ -47,7 +47,18 @@ const root = path.resolve('dist');
     await click('header a[href*="wa.me"]');
     await click('footer a[href*="wa.me"]');
     await click('#commande a[href*="wa.me"]');
+    await page.getByRole('link', {name: 'Explorer le catalogue', exact: true}).click();
+    await page.waitForURL(url => url.hash === '#catalogue');
+    await click('footer a[href="#catalogue"]');
+    await click('.store-mobile-bar a[href="#catalogue"]');
+    await page.getByRole('navigation',{name:'Navigation rapide'}).getByRole('button',{name:/Ouvrir le panier/}).click();
+    await page.getByRole('link',{name:'Découvrir le catalogue',exact:true}).click();
+    await page.setViewportSize({width:1280,height:860});
+    await page.getByText('Budgets',{exact:true}).locator('..').getByRole('button').first().click();
     const events = await page.evaluate(() => window.events);
+    assert.deepEqual(events.filter(e=>e.name==='view_catalogue').map(e=>e.data), [
+      {source:'hero'}, {source:'footer'}, {source:'navigation'}, {source:'empty_cart'}, {source:'budget'},
+    ]);
     assert.equal(events[0].url, '/');
     const contacts = events.filter(e => e.name==='open_whatsapp_contact');
     assert.deepEqual(contacts.map(e => e.data.source), ['mobile_bar','mobile_menu','header','footer','order_guide']);
@@ -61,6 +72,6 @@ const root = path.resolve('dist');
     }
     assert.equal(loads,1);
     assert.deepEqual(errors,[]);
-    console.log('Store • cinq contacts, URL épurée, pages privées et aperçu exclus');
+    console.log('Store • cinq accès catalogue, cinq contacts, URL épurée, pages privées et aperçu exclus');
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

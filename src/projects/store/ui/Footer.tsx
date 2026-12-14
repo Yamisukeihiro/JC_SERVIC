@@ -32,7 +32,9 @@ export const Footer: React.FC = () => (
               ['Questions fréquentes', '#faq'],
               ['Contact', '#contact'],
             ].map(([name, href]) => (
-              <a key={href} className="hover:underline underline-offset-4 w-fit" href={href}>
+              <a key={href} className="hover:underline underline-offset-4 w-fit" href={href}
+                onClick={href === '#catalogue' ? () => trackStoreEvent('view_catalogue', { source: 'footer' }) : undefined}
+              >
                 {name}
               </a>
             ))}
