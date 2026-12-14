@@ -12,7 +12,12 @@ module.exports = async function checkMobileHome(browser) {
   const home = page.locator('#accueil');
   const button = (name) => home.getByRole('button', { name, exact: true });
   try {
-    await page.goto('http://127.0.0.1:4173/');
+    await page.goto('http://127.0.0.1:4173/#catalogue');
+    await page.waitForFunction(() => {
+      const y = document.getElementById('catalogue')?.getBoundingClientRect().top;
+      return y >= 55 && y <= 90;
+    });
+    await page.locator('.store-mobile-bar [href="#accueil"]').click();
     await button('Sélection').waitFor();
     assert.equal(await home.locator('.v5-offer').count(), 6);
     for (const width of [320, 390, 700]) {
@@ -51,10 +56,54 @@ module.exports = async function checkMobileHome(browser) {
     await button('Ouvrir les filtres du catalogue').click();
     await page.locator('#store-categories.is-open').waitFor();
     assert.equal(await page.locator('#catalogue-search').inputValue(), 'Spotify');
+    await page.getByRole('button', { name: 'Fermer les filtres' }).click();
     await home.getByRole('link', { name: 'Explorer le catalogue' }).click();
     assert.equal(await page.locator('#catalogue-search').inputValue(), '');
+    const catalog = page.locator('#catalogue');
+    const compact = catalog.locator('.v5-entry .v5-offer');
+    const checkList = async () => {
+      await catalog.getByRole('heading', { name: 'Catalogue', exact: true }).waitFor();
+      assert.equal(await compact.count(), 20);
+      assert.match(await catalog.getByRole('status').textContent(), /26 offres/);
+      assert.equal(await catalog.locator('.store-product-art,.store-product-grid').count(), 0);
+      assert.ok(await compact.first().evaluate((node) => node.clientHeight < 110));
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    };
+    await checkList();
+    for (const width of [320, 390, 700]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.locator('.store-mobile-bar [href="#catalogue"]').click();
+      await checkList();
+    }
+    await catalog.getByRole('button', { name: 'Streaming', exact: true }).click();
+    assert.equal(await compact.count(), 3);
+    await catalog.getByRole('button', { name: /Options pour Netflix/ }).click();
+    await catalog.getByRole('button', { name: 'Favori', exact: true }).click();
+    await catalog.getByRole('button', { name: 'Comparer', exact: true }).click();
+    await catalog.getByRole('button', { name: 'Voir le comparatif' }).click();
+    await page.getByRole('button', { name: 'Fermer le comparateur' }).click();
+    await catalog.getByRole('button', { name: 'Réinitialiser' }).click();
+    await catalog.getByRole('button', { name: /Favoris/ }).click();
+    assert.equal(await compact.count(), 1);
+    assert.match(await compact.innerText(), /Netflix/);
+    await catalog.getByRole('button', { name: 'Réinitialiser' }).click();
+    await catalog.getByRole('button', { name: 'Filtres', exact: true }).click();
+    const filters = page.getByRole('dialog', { name: 'Filtrer les offres' });
+    await filters.getByLabel('Budget maximum').selectOption('3000');
+    await filters.getByLabel('Trier par').selectOption('price-asc');
+    await filters.getByRole('button', { name: 'Voir 6 offres' }).click();
+    const prices = (await catalog.locator('.v5-price strong').allTextContents()).map((x) =>
+      Number(x.replace(/\D/g, '')),
+    );
+    assert.ok(
+      prices.length > 0 && prices.every((p, i) => p > 0 && p <= 3000 && (!i || p >= prices[i - 1])),
+    );
+    await page.locator('.store-mobile-bar [href="#catalogue"]').click();
+    await checkList();
     await page.setViewportSize({ width: 701, height: 844 });
     await page.locator('.edition-cover').waitFor();
+    await catalog.locator('.store-product-grid').waitFor();
+    assert.equal(await compact.count(), 0);
     assert.equal(await page.locator('.v5-home').count(), 0);
     await page.setViewportSize({ width: 320, height: 640 });
     await button('Sélection').waitFor();
@@ -71,7 +120,7 @@ module.exports = async function checkMobileHome(browser) {
     await sheet.waitFor({ state: 'detached' });
     assert.deepEqual(errors, []);
     console.log(
-      'V5 mobile • sélection, 6 besoins, 6 budgets, filtres, rotation et renouvellement OK',
+      'V5 mobile • sélection, 6 besoins, 6 budgets, catalogue compact, favoris, comparateur, filtres, rotation et renouvellement OK',
     );
   } finally {
     await page.close();

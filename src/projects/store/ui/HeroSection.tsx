@@ -38,13 +38,15 @@ function subscribeMobile(notify: () => void) {
   media.addEventListener('change', notify);
   return () => media.removeEventListener('change', notify);
 }
-export function HeroSection() {
-  const mobile = useSyncExternalStore(
+export function useMobileStore() {
+  return useSyncExternalStore(
     subscribeMobile,
     () => window.matchMedia(mobileQuery).matches,
     () => false,
   );
-  return mobile ? <MobileHome /> : <DesktopHome />;
+}
+export function HeroSection() {
+  return useMobileStore() ? <MobileHome /> : <DesktopHome />;
 }
 
 const modes = [
@@ -71,10 +73,18 @@ const labels: Record<string, [string, string]> = {
   capcut: ['CapCut Pro', 'Montage vidéo'],
 };
 
-function MobileOffer({ group }: { group: StoreGroup }) {
+export function MobileOffer({
+  group,
+  inCatalogue = false,
+}: {
+  group: StoreGroup;
+  inCatalogue?: boolean;
+}) {
   const { setSelectedServiceModal } = useApp();
   const { service, option, price } = group.first;
   const [name, topic] = labels[group.id] ?? [group.title, ''];
+  const sub = inCatalogue && group.matches.length > 1 ? group.matches.length + ' variantes' : topic;
+  const priceId = (inCatalogue ? 'catalogue-price-' : 'v5-price-') + group.id;
   const period =
     option.label === '1 mois'
       ? '/ mois'
@@ -86,16 +96,18 @@ function MobileOffer({ group }: { group: StoreGroup }) {
     <button
       type="button"
       className="v5-offer"
-      aria-label={'Découvrir ' + name}
-      aria-describedby={'v5-price-' + group.id}
+      aria-label={inCatalogue ? 'Voir l’offre ' + group.title : 'Découvrir ' + name}
+      aria-describedby={priceId}
       onClick={() => setSelectedServiceModal(service, option.label)}
     >
       <BrandIconBadge iconKey={service.iconKey} logoUrl={service.logoUrl} size="md" />
       <span>
         <strong>{name}</strong>
-        {topic && <small>{topic}</small>}
+        {sub && <small>{sub}</small>}
+        {inCatalogue && promo && <small className="v5-promo">{promo.promotionName}</small>}
+        {service.availability === 'unavailable' && <small>Indisponible</small>}
       </span>
-      <span className="v5-price" id={'v5-price-' + group.id}>
+      <span className="v5-price" id={priceId}>
         {promo && (
           <small>
             <s>{formatFCFA(promo.regularPrice)}</s>
@@ -107,7 +119,7 @@ function MobileOffer({ group }: { group: StoreGroup }) {
         </strong>
         <small>{period}</small>
       </span>
-      <ChevronRight aria-hidden size={15} />
+      {!inCatalogue && <ChevronRight aria-hidden size={15} />}
     </button>
   );
 }
@@ -157,10 +169,10 @@ function MobileHome() {
     );
     if (action === 'all') return;
     const node = document.querySelector<HTMLElement>(
-      action === 'filters' ? '.store-filter-toggle' : '#catalogue-search',
+      action === 'filters' ? '.v5-filter-button' : '#catalogue-search',
     );
     node?.focus({ preventScroll: true });
-    node?.scrollIntoView({ block: 'center' });
+    document.getElementById('catalogue')?.scrollIntoView({ block: 'start', behavior: 'instant' });
   }
   return (
     <section id="accueil" className="v5-home store-shell" aria-labelledby="cover-title">
