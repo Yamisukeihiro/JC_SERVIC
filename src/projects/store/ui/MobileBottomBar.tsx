@@ -1,3 +1,4 @@
+import { trackStoreEvent } from '../domain/analytics';
 import React from 'react';
 import { Home, Grid2X2, ShoppingBag, MessageCircle } from 'lucide-react';
 import { useApp } from '../../../context/AppContext';
@@ -29,6 +30,7 @@ export const MobileBottomBar: React.FC = () => {
       </button>
       <a
         href={whatsappUrl('Bonjour JC Services, je souhaite des renseignements.')}
+        onClick={() => trackStoreEvent('open_whatsapp_contact', { source: 'mobile_bar' })}
         target="_blank"
         rel="noopener noreferrer"
       >

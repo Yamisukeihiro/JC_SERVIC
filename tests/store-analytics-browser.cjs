@@ -1,0 +1,77 @@
+// Serve the compiled public app from disk. No request goes to Umami, WhatsApp or Supabase.
+const {chromium} = require('playwright');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const fs = require('node:fs');
+const root = path.resolve('dist');
+
+(async () => {
+  const browser = await chromium.launch({headless:true});
+  try {
+    const page = await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
+    const errors = [];
+    let loads = 0;
+    page.on('pageerror', e => errors.push(e.message));
+    await page.route('**/*', async route => {
+      const url = new URL(route.request().url());
+      if (url.href === 'https://cloud.umami.is/script.js') {
+        loads++;
+        return route.fulfill({contentType:'application/javascript', body:`
+          const script = document.currentScript;
+          const filter = window[script.dataset.beforeSend];
+          window.events = [];
+          window.umami = {track(name,data) {
+            const clean = filter('event',{url:location.href, referrer:document.referrer, name, data});
+            if (clean) window.events.push(clean);
+          }};
+          window.umami.track();
+        `});
+      }
+      if (!['jcservic.vercel.app','preview.example.invalid'].includes(url.hostname)) return route.abort();
+      const file = path.resolve(root, '.'+url.pathname+(url.pathname.endsWith('/')?'index.html':''));
+      if (!file.startsWith(root+path.sep) || !fs.existsSync(file)) return route.abort();
+      return route.fulfill({path:file});
+    });
+    await page.addInitScript(() => {
+      document.addEventListener('click', e => {
+        if (e.target.closest?.('a[href*="wa.me"]')) e.preventDefault();
+      }, true);
+    });
+    const base = 'https://jcservic.vercel.app';
+    await page.goto(base+'/?source=private#accueil');
+    await page.waitForFunction(() => window.events?.length);
+    const click = selector => page.locator(selector).first().evaluate(a => a.click());
+    await click('.store-mobile-bar a[href*="wa.me"]');
+    await page.getByRole('button',{name:'Menu principal'}).click();
+    await click('#store-mobile-menu a[href*="wa.me"]');
+    await click('header a[href*="wa.me"]');
+    await click('footer a[href*="wa.me"]');
+    await click('#commande a[href*="wa.me"]');
+    await page.getByRole('link', {name: 'Explorer le catalogue', exact: true}).click();
+    await page.waitForURL(url => url.hash === '#catalogue');
+    await click('footer a[href="#catalogue"]');
+    await click('.store-mobile-bar a[href="#catalogue"]');
+    await page.getByRole('navigation',{name:'Navigation rapide'}).getByRole('button',{name:/Ouvrir le panier/}).click();
+    await page.getByRole('link',{name:'Découvrir le catalogue',exact:true}).click();
+    await page.setViewportSize({width:1280,height:860});
+    await page.getByText('Budgets',{exact:true}).locator('..').getByRole('button').first().click();
+    const events = await page.evaluate(() => window.events);
+    assert.deepEqual(events.filter(e=>e.name==='view_catalogue').map(e=>e.data), [
+      {source:'hero'}, {source:'footer'}, {source:'navigation'}, {source:'empty_cart'}, {source:'budget'},
+    ]);
+    assert.equal(events[0].url, '/');
+    const contacts = events.filter(e => e.name==='open_whatsapp_contact');
+    assert.deepEqual(contacts.map(e => e.data.source), ['mobile_bar','mobile_menu','header','footer','order_guide']);
+    for (const e of contacts) assert.deepEqual(Object.keys(e.data),['source']);
+    assert.doesNotMatch(JSON.stringify(events), /private|wa\.me|\+226|Bonjour/);
+    for (const url of [base+'/manager/',base+'/?paiement=1',base+'/#identite','https://preview.example.invalid/']) {
+      await page.goto(url);
+      await page.locator('#root > *').first().waitFor({state:'attached'});
+      await page.waitForLoadState('networkidle');
+      assert.equal(await page.locator('[data-jc-analytics]').count(),0);
+    }
+    assert.equal(loads,1);
+    assert.deepEqual(errors,[]);
+    console.log('Store • cinq accès catalogue, cinq contacts, URL épurée, pages privées et aperçu exclus');
+  } finally {await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1});

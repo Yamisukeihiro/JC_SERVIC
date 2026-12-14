@@ -1,3 +1,4 @@
+import { trackStoreEvent } from '../domain/analytics';
 import React from 'react';
 import {
   ShoppingBag,
@@ -99,6 +100,7 @@ export const OrderSteps: React.FC = () => (
       <a
         className="store-help-link"
         href={whatsappUrl('Bonjour JC Services, pouvez-vous me guider pour commander ?')}
+        onClick={() => trackStoreEvent('open_whatsapp_contact', { source: 'order_guide' })}
         target="_blank"
         rel="noopener noreferrer"
       >

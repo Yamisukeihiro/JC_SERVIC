@@ -23,6 +23,7 @@ const responses = {
     pending_activation: 0, planned: 0, other: 0 }, upcoming: { within_one_day: 0, within_three_days: 0, within_seven_days: 1 },
     finance: { store_verified: 0, manual_verified: 0, store_allocated: 0, manual_allocated: 0,
       unknown_price_periods: 0, unallocated_periods: 0, manual_refunded: 0, store_refunded: 0, reference_conflicts: 0 } },
+  jc_store_conversions: { from_day: '2026-12-07', to_day: today, requests: 6, proofs: 3, paid: 2, subscriptions: 4, activated: 3 },
   jc_subscription_register: { due: 0, expired: 0 }, jc_orders: orders, jc_order_settlements: settlements,
   jc_prices: [], jc_products: [], jc_customers: [],
 };
@@ -41,7 +42,9 @@ const responses = {
       if (req.method() === 'OPTIONS') return route.fulfill({status:204, headers});
       const key = url.pathname.split('/').pop();
       if (!Object.hasOwn(responses, key)) { errors.push(key); return route.abort(); }
-      const data = responses[key];
+      const data = key === 'jc_store_conversions' && req.postDataJSON().p_days === 1
+        ? { from_day: today, to_day: today, requests: 0, proofs: 0, paid: 0, subscriptions: 0, activated: 0 }
+        : responses[key];
       if (Array.isArray(data)) headers['content-range'] = '*/' + data.length;
       return route.fulfill({headers, json:data});
     });
@@ -70,7 +73,14 @@ const responses = {
       await details.locator('summary').click();
       assert.ok(await page.evaluate(() => !!(document.querySelector('.jc-v2-dashboard').compareDocumentPosition(document.querySelector('.manager-shortcuts')) & Node.DOCUMENT_POSITION_FOLLOWING)));
     }
+    const panel = page.locator('.jc-conversions');
+    await panel.locator('summary').click();
+    await panel.getByText('33,3 %', {exact: true}).waitFor();
+    await panel.getByText('75 %', {exact: true}).waitFor();
     await checkWidths('overview');
+    await panel.getByRole('button', {name:'Aujourd’hui'}).click();
+    await panel.getByText(/Aucune demande de paiement direct/).waitFor();
+    assert.equal(await panel.locator('meter').count(), 0);
     await navigateModule(page,'Commandes');
     const rows = page.locator('article.jc-orders-cols');
     await rows.first().waitFor();

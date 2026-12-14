@@ -44,6 +44,14 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4174/ >/dev/null && break; sleep 1; done
           node tests/manager-auth-browser.cjs
           node tests/manager-commercial-browser.cjs
+      - name: Vérifier les événements Store avec un collecteur simulé hors ligne
+        env:
+          NODE_PATH: ${{ runner.temp }}/jc-browser/node_modules
+          VITE_UMAMI_ENABLED: "true"
+          VITE_UMAMI_WEBSITE_ID: "00000000-0000-4000-8000-000000000042"
+        run: |
+          npm run build
+          node tests/store-analytics-browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -140,6 +148,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f docs/sql/promotions-checkout-v33.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/maintenance-security-baseline.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-commercial.test.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-store-conversions.test.sql
           bash docs/sql/manager-v2-p0b-concurrency.test.sh
       - uses: actions/upload-artifact@v4
         with:

@@ -1,3 +1,4 @@
+import { StoreConversions } from './StoreConversions';
 import { CommercialOverview } from './CommercialOverview';
 import React, { useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -646,6 +647,8 @@ export function ManagerWorkspace({
                 ))}
               </div>
             </section>
+
+            {role === 'owner' && <StoreConversions client={client} revision={revision} />}
 
             {unified && v2Dashboard && (
               <button

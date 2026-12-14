@@ -5,8 +5,7 @@ export type StoreAnalyticsEvent =
   | 'add_to_cart'
   | 'start_direct_payment'
   | 'open_whatsapp_order'
-  | 'open_whatsapp_contact'
-  | 'submit_payment_proof';
+  | 'open_whatsapp_contact';
 
 export type AnalyticsProvider = 'umami' | 'none';
 
@@ -64,15 +63,15 @@ export function isLocalPreviewHost(hostname: string | undefined): boolean {
   );
 }
 
-export function isPrivateRoute(pathname: string, search = ''): boolean {
-  if (pathname.startsWith('/manager')) return true;
+export function isPrivateRoute(pathname: string, search = '', hash = ''): boolean {
+  if (pathname.startsWith('/manager') || /^#identite(?:$|[?&/])/i.test(hash)) return true;
   const params = new URLSearchParams(search);
-  return params.get('identite') === '1' || params.get('paiement') === '1';
+  return params.getAll('identite').includes('1') || params.getAll('paiement').includes('1');
 }
 
 export function resolveAnalyticsConfig(
   env: AnalyticsEnv,
-  context?: { hostname?: string; pathname?: string; search?: string }
+  context?: { hostname?: string; pathname?: string; search?: string; hash?: string }
 ): AnalyticsConfig {
   const flag = env.VITE_UMAMI_ENABLED?.trim().toLowerCase();
   if (flag === 'false' || flag === '0' || flag === 'off') {
@@ -85,7 +84,7 @@ export function resolveAnalyticsConfig(
     };
   }
 
-  if (context?.pathname && isPrivateRoute(context.pathname, context.search)) {
+  if (context?.pathname && isPrivateRoute(context.pathname, context.search, context.hash)) {
     return {
       provider: 'none',
       enabled: false,
@@ -141,7 +140,9 @@ export function sanitizeAnalyticsProps(
     if (!ALLOWED_PROP_KEYS.has(key)) continue;
     if (typeof value === 'string') {
       const trimmed = value.trim().slice(0, 64);
-      if (trimmed) clean[key] = trimmed;
+      if (!trimmed || /[@?&#:/]|(?:\d[ .-]?){8}/.test(trimmed)) continue;
+      if (key !== 'duration' && !/^[a-z0-9_-]+$/i.test(trimmed)) continue;
+      clean[key] = trimmed;
     } else if (typeof value === 'number' && Number.isFinite(value)) {
       clean[key] = Math.round(value);
     } else if (typeof value === 'boolean') {
@@ -151,7 +152,22 @@ export function sanitizeAnalyticsProps(
   return clean;
 }
 
+// Never forward a payment token, search query or referring URL to the tracker.
+export function publicStorePayload(
+  type: string, payload: Record<string, unknown>,
+  location: Pick<Location, 'hostname' | 'pathname' | 'search' | 'hash'>,
+) {
+  if (type !== 'event' || location.hostname !== 'jcservic.vercel.app' ||
+      isPrivateRoute(location.pathname, location.search, location.hash)) return false;
+  const safe = { ...payload, url: location.pathname, referrer: '', title: 'JC Store' };
+  if (payload.data && typeof payload.data === 'object') {
+    return { ...safe, data: sanitizeAnalyticsProps(payload.data as Record<string, unknown>) };
+  }
+  return safe;
+}
+
 type AnalyticsWindow = {
+  jcBeforeSend?: (type: string, payload: Record<string, unknown>) => unknown;
   umami?: { track?: (event: string, data?: AnalyticsProps) => void };
 };
 
@@ -172,6 +188,7 @@ export function initStoreAnalytics(env?: AnalyticsEnv): AnalyticsConfig {
           hostname: window.location.hostname,
           pathname: window.location.pathname,
           search: window.location.search,
+          hash: window.location.hash,
         }
       : undefined;
   const config = resolveAnalyticsConfig(runtimeEnv, context);
@@ -196,6 +213,9 @@ export function initStoreAnalytics(env?: AnalyticsEnv): AnalyticsConfig {
   script.defer = true;
   script.src = config.scriptUrl;
   script.setAttribute('data-jc-analytics', config.provider);
+  (window as AnalyticsWindow).jcBeforeSend = (type, payload) =>
+    publicStorePayload(type, payload, window.location);
+  script.setAttribute('data-before-send', 'jcBeforeSend');
   script.setAttribute('data-auto-track', 'true');
   script.setAttribute('data-domains', 'jcservic.vercel.app');
   script.setAttribute('data-exclude-search', 'true');
@@ -218,7 +238,7 @@ export function trackStoreEvent(
   const target: AnalyticsWindow | undefined =
     win ?? (typeof window !== 'undefined' ? (window as unknown as AnalyticsWindow) : undefined);
   if (!target) return false;
-  if (!win && (window.location.hostname !== 'jcservic.vercel.app' || isPrivateRoute(window.location.pathname, window.location.search) || window.location.hash === '#identite')) return false;
+  if (!win && (window.location.hostname !== 'jcservic.vercel.app' || isPrivateRoute(window.location.pathname, window.location.search, window.location.hash))) return false;
 
   const props = sanitizeAnalyticsProps(rawProps);
   for (const [key, at] of recentEvents) if (nowMs - at >= DEDUPE_WINDOW_MS) recentEvents.delete(key);
@@ -231,7 +251,7 @@ export function trackStoreEvent(
   let dispatched = false;
   try {
     if (typeof target.umami?.track === 'function') {
-      target.umami.track(event, props);
+      void Promise.resolve(target.umami.track(event, props)).catch(() => {});
       recentEvents.set(signature, nowMs);
       dispatched = true;
     }

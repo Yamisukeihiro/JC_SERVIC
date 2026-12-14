@@ -156,3 +156,20 @@ for(const hostname of ['localhost','preview.vercel.app','example.test']) assert.
 assert.equal(resolveAnalyticsConfig(env,{hostname:'jcservic.vercel.app',pathname:'/',search:'?paiement=1'}).enabled,false);
 assert.equal(resolveAnalyticsConfig({VITE_UMAMI_WEBSITE_ID:env.VITE_UMAMI_WEBSITE_ID},{hostname:'jcservic.vercel.app',pathname:'/'}).enabled,false);
 });
+
+import { publicStorePayload } from '../src/projects/store/domain/analytics.ts';
+
+test('the last check before dispatch removes the complete URL, title, private fields and referrer', () => {
+  const location = {hostname:'jcservic.vercel.app', pathname:'/', search:'?offre=test', hash:'#catalogue'};
+  const payload = {url:'/?offre=test#catalogue', title:'not public', referrer:'https://wa.me/example',
+    name:'open_whatsapp_contact', data:{source:'mobile_bar', phone:'000000000', message:'not public'}};
+  assert.deepEqual(publicStorePayload('event',payload,location),{
+    url:'/', title:'JC Store', referrer:'', name:'open_whatsapp_contact', data:{source:'mobile_bar'}});
+  for (const patch of [{hostname:'preview.vercel.app'}, {pathname:'/manager/'},
+    {search:'?paiement=1'}, {search:'?paiement=0&paiement=1'}, {hash:'#identite'}]) {
+    assert.equal(publicStorePayload('event', payload, {...location,...patch}), false);
+  }
+  assert.equal(publicStorePayload('identify', payload, location), false);
+  assert.equal(resolveAnalyticsConfig({VITE_UMAMI_ENABLED:'true', VITE_UMAMI_WEBSITE_ID:'12345678'},
+    {...location,hash:'#identite'}).enabled,false);
+});

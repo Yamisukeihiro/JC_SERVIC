@@ -1,3 +1,4 @@
+import { trackStoreEvent } from '../domain/analytics';
 import React, { useState, useEffect } from 'react';
 import { Sun, Moon, ShoppingBag, Menu, X, Search, MessageCircle } from 'lucide-react';
 import { useApp } from '../../../context/AppContext';
@@ -43,6 +44,7 @@ export const Navbar: React.FC = () => {
           <span>Services numériques &amp; accessoires · Burkina Faso</span>
           <a
             href={whatsappUrl('Bonjour JC Services, je souhaite des renseignements.')}
+            onClick={() => trackStoreEvent('open_whatsapp_contact', { source: 'header' })}
             target="_blank"
             rel="noopener noreferrer"
           >
@@ -153,7 +155,10 @@ export const Navbar: React.FC = () => {
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--jc-forest)] dark:text-[var(--jc-sage-accent)]"
-              onClick={() => setOpen(false)}
+              onClick={() => {
+                trackStoreEvent('open_whatsapp_contact', { source: 'mobile_menu' });
+                setOpen(false);
+              }}
             >
               <MessageCircle size={15} aria-hidden="true" />
               <span>WhatsApp</span>

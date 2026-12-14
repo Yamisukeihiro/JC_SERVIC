@@ -201,7 +201,10 @@ export const CartDrawer: React.FC = () => {
             </div>
             <a
               href="#catalogue"
-              onClick={close}
+              onClick={() => {
+                trackStoreEvent('view_catalogue', { source: 'empty_cart' });
+                close();
+              }}
               className="jc-primary rounded-lg px-6 py-3 font-bold text-sm"
             >
               Découvrir le catalogue
