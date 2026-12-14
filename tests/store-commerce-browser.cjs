@@ -49,7 +49,7 @@ module.exports = async function checkStoreCommerce(browser, base, project) {
   const basket = page.locator('dialog[aria-labelledby="cart-title"]');
   const wa = basket.getByRole('link', {name: 'Continuer sur WhatsApp'});
   const pay = basket.getByRole('button', {name: 'Payer directement', exact: true});
-  const open = page.locator('.store-mobile-bar button');
+  const open = page.locator('.store-mobile-bar button[aria-label^="Ouvrir le panier"]');
   const close = basket.getByRole('button', {name: 'Fermer le panier'});
   const refresh = () => page.evaluate(() => window.dispatchEvent(new Event('focus')));
   const noOrder = async () => {
@@ -130,6 +130,22 @@ module.exports = async function checkStoreCommerce(browser, base, project) {
     assert.equal(await amount(), '4000');
     assert.equal(await basket.getByLabel('Nom',{exact:true}).inputValue(), '');
     assert.equal(await basket.getByLabel('Contact WhatsApp',{exact:true}).inputValue(), '');
+    await close.click();
+    const renew = page.locator('.v5-renew');
+    await page.getByRole('button',{name:'Renouveler',exact:true}).click();
+    await renew.getByLabel('Service à renouveler').selectOption(product.id);
+    await renew.getByLabel('Durée souhaitée').selectOption({index:1});
+    await renew.getByRole('link').waitFor();
+    discounted = true;
+    await refresh();
+    await renew.getByRole('alert').waitFor();
+    assert.equal(await renew.getByRole('link').count(),0);
+    await renew.getByLabel('Durée souhaitée').selectOption({index:1});
+    assert.match(await renew.innerText(),/3.000 FCFA/);
+    product.availability = 'unavailable';
+    await refresh();
+    await renew.getByLabel('Durée souhaitée').waitFor({state:'detached'});
+    assert.equal(await renew.getByRole('link').count(),0);
     assert.deepEqual(errors, []);
     console.log('Store configuré • opérateurs, relance, promo, stock, panne, reprise et confidentialité OK');
   } finally {

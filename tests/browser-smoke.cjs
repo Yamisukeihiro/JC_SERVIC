@@ -147,6 +147,7 @@ fs.mkdirSync('test-results/screenshots',{recursive:true});
   await mobile.getByRole('button',{name:'Rechercher une offre',exact:true}).first().click();
   assert.ok(await mc.locator('input[type="search"]').evaluate(el=>document.activeElement===el && parseFloat(getComputedStyle(el).fontSize)>=16));
   assert.deepEqual(mobileErrors,[]);
+  await require('./store-mobile-v5.cjs')(browser);
   console.log('Navigation ordinateur et smartphone : OK');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

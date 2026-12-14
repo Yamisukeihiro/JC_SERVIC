@@ -167,11 +167,14 @@ export const CatalogueSection: React.FC = () => {
       });
       setFilters(false);
     };
-    const catalogueHandler = () => {
-      trackStoreEvent('view_catalogue',{source:'navigation'});
-      setFilter(defaultFilters);
+    const catalogueHandler = (event: Event) => {
+      const detail = (event as CustomEvent).detail;
+      const fromHome = detail?.source === 'hero';
+      const query = fromHome && typeof detail.query === 'string' ? detail.query : '';
+      trackStoreEvent('view_catalogue',{source:fromHome ? 'hero' : 'navigation'});
+      setFilter({ ...defaultFilters, query });
       setLimit(8);
-      setFilters(false);
+      setFilters(fromHome && detail.filters === true);
       setSuggest(false);
     };
     window.addEventListener('jc:catalogue', catalogueHandler);

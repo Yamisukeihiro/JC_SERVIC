@@ -97,7 +97,7 @@ export const Navbar: React.FC = () => {
 
           <button
             type="button"
-            className="store-bag"
+            className={cartCount ? 'store-bag' : 'store-bag is-empty'}
             aria-label={`Panier (${cartCount} article${cartCount > 1 ? 's' : ''})`}
             onClick={() => { setOpen(false); setIsCartOpen(true); }}
           >
