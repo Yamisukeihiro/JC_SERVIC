@@ -7,7 +7,7 @@ import { BrandIconBadge } from '../../../components/ServiceIcons';
 import { BUSINESS, whatsappUrl } from '../../../config/business';
 
 export const Footer: React.FC = () => (
-  <footer className="bg-[var(--jc-forest-deep)] text-[#f3f2ec] pt-12 pb-24 md:pb-10 border-t border-white/10">
+  <footer className="store-footer bg-[var(--jc-forest-deep)] text-[#f3f2ec] pt-12 pb-24 md:pb-10 border-t border-white/10">
     <div className="store-shell">
       <div className="grid sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1.1fr] gap-8 pb-8">
         <div className="space-y-4">

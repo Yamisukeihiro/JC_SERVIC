@@ -116,6 +116,11 @@ export const CartDrawer: React.FC = () => {
     return lockDialogScroll();
   }, [isCartOpen]);
 
+  useEffect(() => {
+    // In landscape the dialog itself scrolls. Start each step at its heading.
+    if (isCartOpen) dialog.current?.scrollTo(0, 0);
+  }, [step, isCartOpen]);
+
   const close = () => {
     if (direct.busy) return;
     dialog.current?.close();
@@ -162,7 +167,7 @@ export const CartDrawer: React.FC = () => {
             <h2 id="cart-title" className="font-extrabold text-lg leading-tight">
               Votre panier
             </h2>
-            <p className="text-xs text-[var(--text-muted)] mt-0.5 tabular-nums">
+            <p className="text-sm text-[var(--text-muted)] mt-0.5 tabular-nums">
               {cartCount} article{cartCount === 1 ? '' : 's'}
             </p>
           </div>
@@ -211,7 +216,7 @@ export const CartDrawer: React.FC = () => {
           </div>
         ) : (
           <>
-            <div key={step} className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+            <div key={step} className="jc-cart-body min-h-0 flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
               {step === 'cart' ? (
                 <>
                   <div className="space-y-3">
@@ -227,7 +232,7 @@ export const CartDrawer: React.FC = () => {
                         />
                         <div className="flex-1 min-w-0">
                           <h3 className="text-sm font-bold leading-snug">{item.service.name}</h3>
-                          <p className="text-xs text-[var(--text-muted)] mt-0.5 tabular-nums">
+                          <p className="text-sm text-[var(--text-muted)] mt-0.5 tabular-nums">
                             {item.selectedDuration} ·{' '}
                             {(() => {
                               const o = resolveDuration(item.service, item.selectedDuration);
@@ -492,35 +497,18 @@ export const CartDrawer: React.FC = () => {
                 <>
                   <div>
                     <h3 className="font-extrabold text-lg">Vérifiez votre demande</h3>
-                    <p className="mt-1.5 text-sm text-[var(--text-muted)] leading-relaxed">
-                      Contrôlez le récapitulatif avant d’ouvrir WhatsApp. Aucun paiement ni commande
-                      n’est confirmé à cette étape.
+                    <p className="mt-1.5 text-sm text-[var(--text-muted)]">
+                      Relisez le message avant l’envoi. La commande reste à confirmer.
                     </p>
                   </div>
 
-                  <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3.5 space-y-1 text-xs">
-                    <strong className="flex items-center gap-1.5 text-[var(--text-main)]">
-                      <ShieldCheck
-                        size={15}
-                        className="text-[var(--jc-amber-text)]"
-                        aria-hidden="true"
-                      />
-                      <span>Confirmation sur WhatsApp</span>
-                    </strong>
-                    <p className="text-[var(--text-muted)] leading-relaxed">
-                      Réglez seulement selon les instructions confirmées. JC Services vérifie la
-                      réception réelle du transfert Mobile Money avant livraison. Ne partagez jamais
-                      de code PIN, OTP ou mot de passe.
-                    </p>
-                  </div>
-
-                  <label className="block text-xs font-bold">
+                  <label className="block text-sm font-bold">
                     Message préparé
                     <textarea
                       readOnly
                       value={message ?? ''}
-                      rows={11}
-                      className="jc-checkout-input resize-y font-mono text-xs leading-relaxed"
+                      rows={8}
+                      className="jc-checkout-input resize-y text-base leading-relaxed"
                     />
                   </label>
 
@@ -539,7 +527,7 @@ export const CartDrawer: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      className="text-sm font-semibold flex items-center gap-1.5 underline underline-offset-4 cursor-pointer"
+                      className="min-h-11 text-sm font-semibold flex items-center gap-1.5 underline underline-offset-4 cursor-pointer"
                       onClick={() => {
                         setStep('cart');
                         setCopyStatus('');
@@ -548,6 +536,11 @@ export const CartDrawer: React.FC = () => {
                       <ArrowLeft size={14} aria-hidden="true" />
                       <span>Modifier ma sélection</span>
                     </button>
+                  </div>
+                  <div className="flex items-start gap-2 rounded-xl bg-[var(--bg-subtle)] p-3 text-sm">
+                    <ShieldCheck className="shrink-0" size={18} aria-hidden="true" />
+                    <p>Vérifiez le bénéficiaire avant tout transfert. Ne partagez jamais de code secret.
+                      JC Services vérifie la réception du paiement avant livraison.</p>
                   </div>
                   {copyStatus && (
                     <p role="status" className="text-xs font-medium text-[var(--jc-ok-fg)]">

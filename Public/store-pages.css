@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap") screen and (min-width: 901px);
 
 @font-face {
   font-family: "DM Sans";
@@ -72,7 +72,7 @@ header {
   border-bottom: 1px solid var(--sp-border);
 }
 
-header a:first-child {
+header > a:first-child {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -380,4 +380,17 @@ footer {
   header nav {
     gap: 12px;
   }
+}
+
+@media (max-width: 700px) {
+  header { gap: 4px 18px; padding-block: 12px; }
+  header nav a, footer a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  h1 { font-size: clamp(1.8rem, 8vw, 2.3rem); overflow-wrap: anywhere; }
+  .price { display: flex; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; font-size: 1.5rem; }
+  .price small { white-space: nowrap; }
+  .primary, .secondary { width: 100%; margin-inline: 0; text-align: center; }
 }
