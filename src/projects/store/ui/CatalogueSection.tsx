@@ -778,7 +778,7 @@ export const CatalogueSection: React.FC = () => {
             type="button"
             className="store-filter-toggle store-action store-action-outline"
             aria-expanded={filters}
-            aria-controls="store-categories store-collections"
+            aria-controls="store-categories"
             onClick={() => setFilters((v) => !v)}
           >
             <SlidersHorizontal size={17} aria-hidden="true" />
@@ -786,38 +786,40 @@ export const CatalogueSection: React.FC = () => {
           </button>
         </div>
 
-        <div id="store-collections" className={'store-collections ' + (filters ? 'is-open' : '')} aria-label="Collections thématiques">
-          {collectionList.map((c) => {
-            const Icon = collectionIcons[c.id];
-            return (
-              <button
-                type="button"
-                key={c.id}
-                className={'store-collection collection-' + c.id}
-                aria-pressed={filter.collection === c.id}
-                onClick={() => {
-                  update({
-                    collection: filter.collection === c.id ? 'all' : c.id,
-                    category: 'all',
-                    query: '',
-                    favoritesOnly: false,
-                    budget: null,
-                    duration: 'all',
-                  });
-                  setFilters(false);
-                }}
-              >
-                <Icon size={23} aria-hidden="true" />
-                <span>
-                  <strong>{c.title}</strong>
-                  <small>{c.description}</small>
-                </span>
-                <ArrowUpRight size={16} aria-hidden="true" />
-              </button>
-            );
-          })}
-        </div>
-
+        <details className="store-discovery">
+          <summary>Collections thématiques</summary>
+          <div id="store-collections" className="store-collections" aria-label="Collections thématiques">
+            {collectionList.map((c) => {
+              const Icon = collectionIcons[c.id];
+              return (
+                <button
+                  type="button"
+                  key={c.id}
+                  className={'store-collection collection-' + c.id}
+                  aria-pressed={filter.collection === c.id}
+                  onClick={() => {
+                    update({
+                      collection: filter.collection === c.id ? 'all' : c.id,
+                      category: 'all',
+                      query: '',
+                      favoritesOnly: false,
+                      budget: null,
+                      duration: 'all',
+                    });
+                    setFilters(false);
+                  }}
+                >
+                  <Icon size={23} aria-hidden="true" />
+                  <span>
+                    <strong>{c.title}</strong>
+                    <small>{c.description}</small>
+                  </span>
+                  <ArrowUpRight size={16} aria-hidden="true" />
+                </button>
+              );
+            })}
+          </div>
+        </details>
         <div className="store-catalogue-layout">
           <aside
             id="store-categories"

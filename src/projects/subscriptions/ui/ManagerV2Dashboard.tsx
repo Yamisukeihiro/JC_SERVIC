@@ -242,9 +242,7 @@ export function ManagerV2Dashboard({
     >
       <div className="jc-v2-dash-header">
         <div>
-          <span className="manager-eyebrow">
-            {financeOnly ? 'FINANCE V2' : 'ÉCHÉANCES'}
-          </span>
+          {financeOnly && <span className="manager-eyebrow">Finance</span>}
           <h2>
             {financeOnly
               ? 'Rapprochement financier des abonnements'
@@ -252,7 +250,7 @@ export function ManagerV2Dashboard({
           </h2>
           <p className="jc-v2-dash-subtitle">
             {data
-              ? `Situation au ${formatFrenchDate(data.today)} · Les échéances du registre incluent les accès dont le règlement reste à vérifier.`
+              ? `Situation au ${formatFrenchDate(data.today)} · Accès en attente de vérification inclus.`
               : 'Seules les fiches du registre actuel sont incluses.'}
           </p>
         </div>
@@ -269,7 +267,7 @@ export function ManagerV2Dashboard({
       )}
       {!data && !error && (
         <p role="status" className="jc-v2-loading">
-          Chargement des indicateurs V2…
+          Chargement des indicateurs…
         </p>
       )}
 
@@ -302,15 +300,14 @@ export function ManagerV2Dashboard({
                     key={m.status}
                     className={`manager-card jc-v2-kpi-card is-${m.tone}`}
                   >
-                    <p className="jc-v2-kpi-label">{m.label}</p>
-                    <strong>{format(m.value)}</strong>
                     <button
                       type="button"
                       className="jc-v2-kpi-action"
                       onClick={() => onFilter(m.status)}
                     >
-                      <span>Consulter</span>
-                      <ArrowUpRight size={13} aria-hidden="true" />
+                      <span className="jc-v2-kpi-label">{m.label}</span>
+                      <strong>{format(m.value)}</strong>
+                      <ArrowUpRight size={16} aria-hidden="true" />
                     </button>
                   </article>
                 ))}

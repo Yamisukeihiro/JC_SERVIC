@@ -54,7 +54,7 @@
 }
 
 .manager-brand {
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -84,7 +84,7 @@
   padding: 9px 14px;
   border-radius: var(--jc-radius-sm);
   font-weight: 600;
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
@@ -214,7 +214,7 @@
 .manager-form label {
   display: grid;
   gap: 5px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text-main);
 }
@@ -273,7 +273,7 @@
   gap: 10px;
   flex-wrap: wrap;
   margin: 18px 0 12px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-muted);
 }
 
@@ -310,7 +310,7 @@
 }
 
 .manager-card p {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text-muted);
   margin: 12px 0 6px;
@@ -333,7 +333,7 @@
 .manager-card small,
 .manager-panel p,
 .manager-footnote {
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--text-muted);
   line-height: 1.55;
 }
@@ -387,7 +387,7 @@
 
 .manager-message {
   padding: 12px 14px;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--jc-warn-fg);
   background: var(--jc-warn-bg);
   border: 1px solid var(--jc-warn-border);
@@ -399,7 +399,7 @@
   border: 1px dashed var(--border-strong);
   padding: 22px;
   border-radius: var(--jc-radius-md);
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-muted);
   text-align: center;
   background: var(--bg-subtle);
@@ -454,7 +454,7 @@
 
 .manager-identity small,
 .manager-nav-label {
-  font-size: 10px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -493,7 +493,7 @@
   min-height: 36px;
   padding: 6px 11px;
   border-radius: var(--jc-radius-sm);
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
   color: #cdd8e6;
   background: transparent;
@@ -518,7 +518,7 @@
   padding: 0 6px;
   border-radius: 6px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
@@ -610,11 +610,11 @@
 .manager-account strong,
 .manager-account small {
   display: block;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .manager-account small {
-  font-size: 10.5px;
+  font-size: 14px;
   color: #9cb4a7;
   margin-top: 2px;
 }
@@ -650,12 +650,12 @@
 .manager-topbar-btn {
   min-height: 36px !important;
   padding: 6px 11px !important;
-  font-size: 12.5px !important;
+  font-size: 14px !important;
 }
 
 .manager-eyebrow {
   display: block;
-  font-size: 10.5px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -680,7 +680,7 @@
   color: var(--text-main);
   border-radius: var(--jc-radius-sm);
   padding: 7px 11px;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 700;
 }
 
@@ -700,7 +700,7 @@
   border: 1px solid var(--jc-warn-border);
   border-radius: var(--jc-radius-sm);
   padding: 9px 13px;
-  font-size: 12.5px;
+  font-size: 14px;
   margin-bottom: 14px;
 }
 
@@ -740,7 +740,7 @@
 
 .manager-priorities-kicker {
   display: block;
-  font-size: 10.5px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -761,7 +761,7 @@
   color: #f3f2ec !important;
   min-height: 36px !important;
   padding: 7px 13px !important;
-  font-size: 12.5px !important;
+  font-size: 14px !important;
 }
 
 .manager-priorities-link:hover:not(:disabled) {
@@ -804,7 +804,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 }
 
 .manager-priority-tile span {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: #d2e0d7;
 }
@@ -819,7 +819,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 }
 
 .manager-priority-tile small {
-  font-size: 11px;
+  font-size: 14px;
   color: #adc2b5;
 }
 
@@ -841,7 +841,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 }
 
 .manager-shortcuts {
-  margin: 0 0 18px;
+  margin: 18px 0;
 }
 
 .manager-shortcuts h2 {
@@ -925,7 +925,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 
 .jc-v2-dash-subtitle {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-muted);
 }
 
@@ -943,24 +943,9 @@ button.manager-priority-tile:hover:not(:disabled) {
   margin-bottom: 12px;
 }
 
-.jc-v2-kpi-card {
-  position: relative;
-  display: flex !important;
-  flex-direction: column;
-  align-items: flex-start !important;
-  gap: 5px !important;
-  padding: 15px 16px !important;
-  border-radius: var(--jc-radius-md) !important;
-  border: 1px solid var(--border-subtle) !important;
-  background: var(--bg-card) !important;
-  text-align: left;
-  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.jc-v2-kpi-card:hover {
-  border-color: var(--jc-amber) !important;
-  background: var(--bg-card-hover) !important;
-  box-shadow: var(--jc-shadow-xs);
+.jc-v2-kpi-card.manager-card {
+  padding: 0;
+  min-width: 0;
 }
 
 .jc-v2-kpi-card.is-ok .jc-v2-kpi-label::before,
@@ -993,7 +978,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 }
 
 .jc-v2-kpi-card .jc-v2-kpi-label {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text-muted);
   margin: 0;
@@ -1009,36 +994,24 @@ button.manager-priority-tile:hover:not(:disabled) {
 }
 
 .manager-app .jc-v2-kpi-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  min-height: 0;
-  padding: 2px 0;
-  margin-top: 2px;
-  border: 0;
-  background: transparent;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--jc-forest);
-}
-
-.manager-app .jc-v2-kpi-action::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
-
-.manager-app .jc-v2-kpi-action:hover:not(:disabled) {
-  background: transparent;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  padding: 14px;
+  white-space: normal;
+  text-align: left;
   border-color: transparent;
+  background: var(--bg-subtle);
 }
-
-[data-theme="dark"] .manager-app .jc-v2-kpi-action {
-  color: var(--jc-sage-accent);
+.manager-app .jc-v2-kpi-action:hover:not(:disabled) {
+  border-color: var(--jc-amber);
+  background: var(--bg-card-hover);
 }
 
 .jc-v2-summary-meta {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--text-muted);
   margin: 8px 0 0;
   line-height: 1.55;
@@ -1071,7 +1044,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 
 .jc-v2-reminders-head p {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--text-muted);
 }
 
@@ -1114,7 +1087,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 }
 
 .jc-v2-urgency-card span {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--text-muted);
 }
@@ -1141,7 +1114,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 }
 
 .jc-v2-urgency-card small {
-  font-size: 11.5px;
+  font-size: 14px;
   color: var(--text-muted);
 }
 
@@ -1161,7 +1134,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 
 .jc-v2-finance-col h4 {
   margin: 0 0 8px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -1174,7 +1147,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 
 .jc-v2-finance-col dl > div {
   padding: 9px 0;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 /* Mobile Bottom Bar & Full Modules Drawer */
@@ -1224,7 +1197,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 }
 
 .manager-mobile-sheet-head small {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--text-muted);
 }
 
@@ -1241,7 +1214,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 }
 
 .manager-mobile-sheet-label {
-  font-size: 10.5px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -1308,7 +1281,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   border-radius: var(--jc-radius-sm);
   border: 1px solid var(--border-subtle);
   background: var(--bg-subtle);
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text-main);
 }
@@ -1372,7 +1345,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   padding: 13px 14px;
   background: var(--bg-subtle);
   overflow-wrap: anywhere;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .manager-list article span {
@@ -1407,7 +1380,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 .manager-filterbar label {
   display: grid;
   gap: 5px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -1420,11 +1393,11 @@ button.manager-priority-tile:hover:not(:disabled) {
   border-radius: var(--jc-radius-sm);
   padding: 8px 10px;
   max-width: 100%;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .manager-filterbar > span {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--text-muted);
 }
 
@@ -1454,7 +1427,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 }
 
 .manager-detail-panel p {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-muted);
 }
 
@@ -1466,7 +1439,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   text-decoration: underline;
   text-underline-offset: 4px;
   font-weight: 600;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--jc-forest);
 }
 
@@ -1502,7 +1475,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 
 .manager-order-total span,
 .manager-order-total small {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--text-muted);
 }
 
@@ -1523,7 +1496,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 .manager-password-row button {
   flex-shrink: 0;
   padding: 10px;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 /* ==========================================================================
@@ -1557,7 +1530,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 }
 
 .manager-catalogue-summary article span {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--text-muted);
 }
 
@@ -1572,7 +1545,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   border-radius: var(--jc-radius-sm);
   margin-top: 12px;
   font-weight: 700;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .manager-catalogue-state.is-match {
@@ -1614,12 +1587,12 @@ button.manager-priority-tile:hover:not(:disabled) {
   max-width: 100%;
   display: grid;
   gap: 3px;
-  font-size: 13px;
+  font-size: 14px;
   overflow-wrap: anywhere;
 }
 
 .manager-catalogue-detail small {
-  font-size: 11px;
+  font-size: 14px;
   color: var(--text-muted);
   overflow-wrap: anywhere;
 }
@@ -1634,7 +1607,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 .manager-catalogue-table table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12.5px;
+  font-size: 14px;
 }
 
 .manager-catalogue-table th,
@@ -1653,7 +1626,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 .manager-catalogue-differences {
   padding: 12px 12px 12px 28px;
   color: var(--jc-warn-fg);
-  font-size: 13px;
+  font-size: 14px;
   list-style: disc;
 }
 
@@ -1713,7 +1686,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 
 .manager-access-kicker {
   color: #e3b15c;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -1737,7 +1710,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 .manager-access-security {
   display: grid;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: 14px;
   color: #e2ece6;
 }
 
@@ -1753,7 +1726,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   gap: 6px;
   width: fit-content;
   color: #f3efe6;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -1805,7 +1778,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   border-top: 1px solid var(--border-subtle);
   padding-top: 16px;
   margin-top: 20px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .manager-access-help strong {
@@ -1858,7 +1831,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 }
 
 .jc-office-subtitle {
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
   margin-top: 6px;
   color: var(--text-muted);
@@ -1877,7 +1850,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 12.5px;
+  font-size: 14px;
   color: inherit;
   min-width: 0;
   max-width: 100%;
@@ -1921,7 +1894,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 
 .local-summary span {
   color: var(--text-muted);
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -2000,7 +1973,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   background: var(--jc-info-bg);
   color: var(--jc-info-fg) !important;
   border: 1px solid var(--jc-info-border);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
 }
 
@@ -2040,13 +2013,13 @@ button.manager-priority-tile:hover:not(:disabled) {
 }
 
 .jc-subscription-dates dt {
-  font-size: 11px;
+  font-size: 14px;
   color: var(--text-muted);
 }
 
 .manager-panel .jc-subscription-dates dd,
 .jc-subscription-dates dd {
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 700;
   text-align: left;
   white-space: nowrap;
@@ -2065,7 +2038,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 .jc-office-toolbar label {
   display: grid;
   gap: 5px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   flex: 1;
   min-width: 0;
@@ -2177,7 +2150,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 .jc-install-control > button {
   background: var(--bg-card);
   color: var(--text-main);
-  font-size: 12px;
+  font-size: 14px;
   padding: 8px 11px;
 }
 
@@ -2198,7 +2171,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 .jc-transfer label {
   display: grid;
   gap: 5px;
-  font-size: 13px;
+  font-size: 14px;
   min-width: 0;
   max-width: 100%;
 }
@@ -2234,7 +2207,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 }
 
 .jc-v2-panel input[type="file"] {
-  font-size: 12.5px;
+  font-size: 14px;
   white-space: normal;
 }
 
@@ -2274,7 +2247,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 
 .jc-v2-section-navigation p,
 .jc-v2-register-head p {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-muted);
   line-height: 1.5;
 }
@@ -2303,7 +2276,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 }
 
 .jc-v2-muted {
-  font-size: 12px !important;
+  font-size: 14px !important;
   color: var(--text-muted);
 }
 
@@ -2364,7 +2337,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 .jc-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .jc-table th,
@@ -2376,7 +2349,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 }
 
 .jc-table th {
-  font-size: 11.5px;
+  font-size: 14px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -2429,7 +2402,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   max-width: 100%;
   padding: 3px 9px;
   border-radius: 6px;
-  font-size: 11.5px;
+  font-size: 14px;
   font-weight: 700;
   line-height: 1.3;
   letter-spacing: 0.01em;
@@ -2473,7 +2446,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   border: 1px solid var(--border-subtle);
   background: var(--bg-subtle);
   color: var(--text-main);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
 }
 
@@ -2544,7 +2517,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text-muted);
 }
@@ -2607,7 +2580,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 
 .jc-empty-desc {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-muted);
   max-width: 560px;
   line-height: 1.5;
@@ -2649,7 +2622,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 
 .jc-danger-zone-head p {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--text-main);
   line-height: 1.5;
 }
@@ -2694,7 +2667,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 
 .jc-section-eyebrow {
   display: block;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -2713,7 +2686,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 .jc-sub-panel-head p,
 .jc-module-bar p {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-muted);
   line-height: 1.5;
 }
@@ -2738,7 +2711,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 
 .jc-summary-box-title {
   margin: 0;
-  font-size: 11.5px;
+  font-size: 14px;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -2765,13 +2738,13 @@ button.manager-priority-tile:hover:not(:disabled) {
 }
 
 .jc-summary-grid dt {
-  font-size: 11.5px;
+  font-size: 14px;
   color: var(--text-muted);
 }
 
 .jc-summary-grid dd {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text-main);
   text-align: left !important;
@@ -2790,7 +2763,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 
 .jc-summary-note {
   margin: 0;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--text-muted);
 }
 
@@ -2833,11 +2806,11 @@ button.manager-priority-tile:hover:not(:disabled) {
   border-radius: var(--jc-radius-sm);
   border: 1px solid var(--border-subtle);
   background: var(--bg-card);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .jc-readonly-field span {
-  font-size: 11.5px;
+  font-size: 14px;
   color: var(--text-muted);
 }
 
@@ -2864,7 +2837,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 .manager-app .jc-preset-btn {
   min-height: 36px;
   padding: 6px 12px;
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 650;
   border-radius: var(--jc-radius-sm);
   background: var(--bg-subtle);
@@ -2901,7 +2874,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   border-radius: var(--jc-radius-pill);
   background: rgba(19, 38, 30, 0.12);
   color: inherit;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 800;
 }
 
@@ -2916,7 +2889,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--text-muted);
   margin: 8px 0;
 }
@@ -2927,14 +2900,14 @@ button.manager-priority-tile:hover:not(:disabled) {
   justify-content: flex-start;
   flex-wrap: wrap;
   gap: 5px;
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--text-muted);
   margin: 4px 0 8px;
 }
 
 .jc-results-hint {
   margin: 4px 0 8px;
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--text-muted);
   line-height: 1.5;
 }
@@ -2951,7 +2924,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   border: 1px solid var(--jc-warn-border);
   background: var(--jc-warn-bg);
   color: var(--jc-warn-fg);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 650;
 }
 
@@ -2972,7 +2945,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   border-radius: var(--jc-radius-sm);
   background: var(--bg-card);
   color: var(--text-main);
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -3004,7 +2977,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   background: transparent;
   min-height: 36px;
   padding: 6px 10px;
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text-main);
   border-radius: 6px;
@@ -3084,7 +3057,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 }
 
 .jc-cell-label {
-  font-size: 10.5px;
+  font-size: 14px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -3098,14 +3071,14 @@ button.manager-priority-tile:hover:not(:disabled) {
 .jc-cell-dates small,
 .jc-cell-price small,
 .jc-cell-meta small {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--text-muted);
   line-height: 1.4;
 }
 
 .jc-mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .manager-app .jc-row-link-btn {
@@ -3118,7 +3091,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   border-radius: var(--jc-radius-sm);
   background: var(--bg-subtle);
   color: var(--jc-forest);
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 650;
   text-decoration: none;
 }
@@ -3148,7 +3121,7 @@ button.manager-priority-tile:hover:not(:disabled) {
     padding: 10px 14px;
     background: var(--bg-subtle);
     border-bottom: 1px solid var(--border-subtle);
-    font-size: 11px;
+    font-size: 14px;
     font-weight: 750;
     text-transform: uppercase;
     letter-spacing: 0.07em;
@@ -3247,7 +3220,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   flex-wrap: wrap;
   gap: 10px;
   margin-top: 14px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-muted);
 }
 
@@ -3308,7 +3281,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 
 .jc-drawer-title-group p {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--text-muted);
 }
 
@@ -3345,7 +3318,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 .jc-drawer-kpis > div span,
 .jc-drawer-kpis > article span,
 .jc-drawer-summary-card span {
-  font-size: 11.5px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text-muted);
 }
@@ -3410,7 +3383,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   gap: 12px;
   padding: 8px 0;
   border-bottom: 1px solid var(--border-subtle);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .jc-kv-list > div:last-child {
@@ -3484,7 +3457,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 
 .jc-confirm-desc {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 1.55;
   color: var(--text-muted);
 }
@@ -3553,12 +3526,12 @@ button.manager-priority-tile:hover:not(:disabled) {
   border-radius: var(--jc-radius-sm);
   background: var(--bg-subtle);
   border: 1px solid var(--border-subtle);
-  font-size: 12.5px;
+  font-size: 14px;
 }
 
 .jc-proof-meta-grid span {
   display: block;
-  font-size: 11px;
+  font-size: 14px;
   color: var(--text-muted);
 }
 
@@ -3580,7 +3553,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   border-radius: 6px;
   background: var(--bg-subtle);
   border: 1px solid var(--border-subtle);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text-main);
 }
@@ -3640,7 +3613,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 }
 
 .jc-account-tile small {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--text-muted);
   overflow-wrap: anywhere;
 }
@@ -3732,7 +3705,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 
 .jc-tariff-fieldset legend {
   padding: 0 6px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--text-main);
 }
@@ -3792,7 +3765,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 
 .jc-historical-meta-box span,
 .jc-historical-meta-box small {
-  font-size: 11.5px;
+  font-size: 14px;
   color: var(--text-muted);
 }
 
@@ -3806,7 +3779,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 .jc-store-version-status {
   margin: 0 0 4px;
   font-weight: 700;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-main);
 }
 
@@ -3818,7 +3791,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   margin-top: 16px;
   padding-top: 12px;
   border-top: 1px solid var(--border-subtle);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .jc-advanced-disclosure {
@@ -3887,11 +3860,11 @@ button.manager-priority-tile:hover:not(:disabled) {
   align-items: baseline;
   justify-content: space-between;
   gap: 10px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .jc-breakdown-item small {
-  font-size: 11.5px;
+  font-size: 14px;
   color: var(--text-muted);
 }
 
@@ -3920,7 +3893,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 }
 
 .jc-void-note small {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--text-muted);
 }
 
@@ -3932,7 +3905,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   background: var(--jc-danger-bg);
   color: var(--jc-danger-fg);
   border: 1px solid color-mix(in srgb, var(--jc-danger-fg) 22%, transparent);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
   line-height: 1.35;
 }
@@ -3953,7 +3926,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   border-radius: var(--jc-radius-sm);
   background: var(--bg-subtle);
   border: 1px solid var(--border-subtle);
-  font-size: 12.5px;
+  font-size: 14px;
 }
 
 .jc-legacy-overview {
@@ -4008,9 +3981,7 @@ button.manager-priority-tile:hover:not(:disabled) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .jc-v2-kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+
 
   .manager-bilan {
     grid-template-columns: 1fr;
@@ -4087,7 +4058,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   }
 
   .manager-env {
-    font-size: 10.5px;
+    font-size: 14px;
     padding: 6px 9px;
   }
 
@@ -4132,7 +4103,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   }
 
   .manager-shortcuts button {
-    font-size: 12.5px;
+    font-size: 14px;
     padding: 10px 10px;
   }
 
@@ -4179,7 +4150,7 @@ button.manager-priority-tile:hover:not(:disabled) {
     border-radius: 10px;
     background: transparent;
     color: var(--text-muted);
-    font-size: 10px;
+    font-size: 14px;
     font-weight: 650;
   }
 
@@ -4215,7 +4186,7 @@ button.manager-priority-tile:hover:not(:disabled) {
     padding: 0 4px;
     border-radius: var(--jc-radius-pill);
     font-family: var(--font-mono);
-    font-size: 9.5px;
+    font-size: 14px;
     font-weight: 700;
     display: inline-flex;
     align-items: center;
@@ -4278,7 +4249,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 
   .subscription-office .manager-tabs button {
     flex-direction: column;
-    font-size: 11.5px;
+    font-size: 14px;
     line-height: 1.25;
     min-height: 54px;
   }
@@ -4405,7 +4376,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   }
 
   .manager-mobile-sheet-grid button {
-    font-size: 12px;
+    font-size: 14px;
   }
 }
 
@@ -4419,7 +4390,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   }
 
   .manager-panel dl > div {
-    font-size: 12.5px;
+    font-size: 14px;
   }
 
   .jc-v2-dashboard .manager-grid,
@@ -4479,7 +4450,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   border: 1px solid rgba(255, 255, 255, 0.28);
   background: rgba(255, 255, 255, 0.12);
   color: #f3f2ec;
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 650;
   cursor: pointer;
 }
@@ -4520,7 +4491,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 }
 
 .jc-local-offline-label {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-muted);
   line-height: 1.4;
 }
@@ -4556,13 +4527,13 @@ button.manager-priority-tile:hover:not(:disabled) {
 
 .jc-local-notice strong {
   display: block;
-  font-size: 13px;
+  font-size: 14px;
   margin-bottom: 2px;
 }
 
 .jc-local-notice p {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--text-muted);
   line-height: 1.5;
 }
@@ -4602,7 +4573,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 650;
 }
 
@@ -4617,7 +4588,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 
 .jc-drawer-section h4 {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 750;
   color: var(--text-main);
 }
@@ -4638,12 +4609,12 @@ button.manager-priority-tile:hover:not(:disabled) {
 
 .jc-drawer-subcard strong {
   display: block;
-  font-size: 13.5px;
+  font-size: 14px;
 }
 
 .jc-drawer-subcard small {
   display: block;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--text-muted);
   margin-top: 2px;
 }
@@ -4675,7 +4646,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 
 .jc-promo-targets legend {
   padding: 0 6px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--text-main);
 }
@@ -4785,3 +4756,30 @@ button.manager-priority-tile:hover:not(:disabled) {
 .manager-app .jc-v2-reminders-head p, .manager-app .jc-v2-dash-subtitle, .manager-app .jc-v2-urgency-card span, .manager-app .jc-v2-urgency-card small { font-size: max(14px, .875rem); line-height: 1.45; }
 .manager-app .manager-shortcuts h2, .manager-app .manager-shortcuts button { font-size: max(14px, .875rem); }
 .manager-app .jc-v2-urgency-card { min-width: 0; overflow-wrap: anywhere; }
+
+.manager-app .manager-shortcuts > div {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+}
+.manager-app .manager-shortcuts button, .manager-app .manager-panel button { font-size: 15px; }
+.manager-app .manager-panel :is(input, select, textarea) { font-size: 16px; }
+.manager-app .manager-panel h2, .manager-app .jc-commercial h2 { font-size: clamp(22px, 2vw, 26px); }
+.manager-app .jc-conversions h3 { font-size: 17px; margin: 8px 0 12px; }
+.jc-audience { padding: 10px 0 16px; border-top: 1px solid var(--border-subtle); }
+.jc-audience a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (max-width: 1100px) {
+  .manager-app .jc-v2-kpi-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .manager-app .jc-v2-kpi-action { padding: 10px 12px; min-height: 48px; }
+}
+@media (max-width: 370px) {
+  .manager-mobile-bar {
+    grid-template-columns: auto auto auto auto auto;
+  }
+  .manager-mobile-bar button { letter-spacing: -.025em; padding-inline: 0; }
+}

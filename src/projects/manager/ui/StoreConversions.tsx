@@ -6,6 +6,9 @@ import {
   parseStoreCohort,
 } from '../../store/domain/conversionMetrics';
 
+// Espace Umami protégé. Aucun script de suivi dans Manager.
+const audienceUrl = 'https://cloud.umami.is/analytics/eu/websites/938bdccd-26ca-4c57-95ea-f5e7d06b766b';
+
 const dateLabel = (iso: string) => new Intl.DateTimeFormat('fr-FR', {
   day: 'numeric', month: 'short', timeZone: 'Africa/Ouagadougou',
 }).format(new Date(iso));
@@ -58,8 +61,9 @@ export function StoreConversions({ client, revision }: { client: SupabaseClient;
 
   return (
     <details className="manager-panel jc-conversions" onToggle={e => setOpen(e.currentTarget.open)}>
-      <summary>Conversion des demandes de paiement</summary>
+      <summary>Statistiques de la boutique</summary>
       {open && <>
+        <h3>Paiements directs</h3>
         <div className="manager-line">
           {([1, 7] as const).map(n => (
             <button key={n} type="button" aria-pressed={days === n} className={days === n ? 'jc-v2-primary' : ''}
@@ -71,19 +75,26 @@ export function StoreConversions({ client, revision }: { client: SupabaseClient;
             <p>Demandes créées {days === 1 ? 'le ' + dateLabel(data.to_day)
               : 'du ' + dateLabel(data.from_day) + ' au ' + dateLabel(data.to_day)} · Heure de Ouagadougou</p>
             {data.requests === 0 ? <p>Aucune demande de paiement direct sur cette période.</p> : <>
-              <p>Demandes reçues <b>{data.requests}</b> · Avec justificatif <b>{data.proofs}</b></p>
+              <p>Demandes <b>{data.requests}</b> · Avec justificatif <b>{data.proofs}</b> · Sans justificatif <b>{data.requests - data.proofs}</b></p>
               <div className="jc-rates">
-                <Rate label="Demandes intégralement payées" count={data.paid} total={data.requests}
+                <Rate label="Demandes payées et vérifiées" count={data.paid} total={data.requests}
                   rate={computeRequestTransformationRate({ cohortRequests: data.requests, verifiedPaidRequests: data.paid }).ratePercent}
                   empty="Aucune demande" />
-                <Rate label="Abonnements payés puis activés" count={data.activated} total={data.subscriptions}
+                <Rate label="Activations parmi les abonnements payés" count={data.activated} total={data.subscriptions}
                   rate={computeActivationRate({ paidSubscriptions: data.subscriptions, activatedSubscriptions: data.activated }).ratePercent}
                   empty="Aucun abonnement payé" />
               </div>
             </>}
           </>}
-        <p>Seules les demandes de paiement direct enregistrées dans la base sont suivies, essais compris. Les paiements remboursés, même en partie, sont exclus du total payé.</p>
-        <p>Un clic WhatsApp ne suffit pas à identifier un acheteur. Le taux de conversion des visiteurs reste indisponible.</p>
+        <p>Les demandes incluent les essais. Seuls les paiements intégraux vérifiés et sans remboursement comptent. Un reçu seul ne valide aucune vente.</p>
+        <section className="jc-audience" aria-label="Audience de la boutique">
+          <h3>Audience sur Umami</h3>
+          <p>Un clic WhatsApp indique une intention. Sans lien entre visiteur et paiement, le taux de conversion des visiteurs reste inconnu.</p>
+          <div className="manager-line">
+            <a href={audienceUrl} target="_blank" rel="noopener noreferrer">Visiteurs et visites</a>
+            <a href={audienceUrl + '/events'} target="_blank" rel="noopener noreferrer">Clics et paniers</a>
+          </div>
+        </section>
       </>}
     </details>
   );

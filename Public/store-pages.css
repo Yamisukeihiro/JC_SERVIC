@@ -150,10 +150,10 @@ h2 {
 }
 
 .eyebrow {
-  text-transform: uppercase;
+  text-transform: none;
   font-weight: 700;
-  letter-spacing: 0.14em;
-  font-size: 0.74rem;
+  letter-spacing: 0.02em;
+  font-size: 0.875rem;
   color: var(--sp-accent-text);
 }
 
