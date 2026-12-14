@@ -7,7 +7,6 @@ import {
   Copy,
   ExternalLink,
   ShieldCheck,
-  CreditCard,
   Clock,
   Tag,
   ArrowRight,
@@ -113,16 +112,6 @@ export const ServiceDetailModal: React.FC = () => {
     setIsCartOpen(true);
   };
 
-  const handleDirectPay = () => {
-    if (!service || !selected || !canOrderThis) return;
-    addToCart(service, selected.label, true);
-    close();
-    setIsCartOpen(true);
-    window.setTimeout(() => {
-      window.dispatchEvent(new CustomEvent('jc:focus-payment'));
-    }, 120);
-  };
-
   return (
     <dialog
       ref={dialog}
@@ -149,7 +138,7 @@ export const ServiceDetailModal: React.FC = () => {
               <h2 id="product-title" className="font-extrabold text-xl leading-snug mt-1">
                 {familyOf(service).title}
               </h2>
-              <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-1">{service.name}</p>
+              <p className="text-sm text-[var(--text-muted)] mt-1">{service.name}</p>
             </div>
             <button
               autoFocus
@@ -301,7 +290,7 @@ export const ServiceDetailModal: React.FC = () => {
             )}
 
             <div className="grid sm:grid-cols-2 gap-3">
-              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 text-xs leading-relaxed text-[var(--text-muted)] space-y-1">
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 text-sm leading-relaxed text-[var(--text-muted)] space-y-1">
                 <p className="font-bold text-[var(--text-main)] flex items-center gap-1.5">
                   <ShieldCheck
                     size={15}
@@ -316,7 +305,7 @@ export const ServiceDetailModal: React.FC = () => {
                 </p>
               </div>
 
-              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 text-xs leading-relaxed text-[var(--text-muted)] space-y-1">
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 text-sm leading-relaxed text-[var(--text-muted)] space-y-1">
                 <p className="font-bold text-[var(--text-main)] flex items-center gap-1.5">
                   <Clock
                     size={15}
@@ -404,30 +393,21 @@ export const ServiceDetailModal: React.FC = () => {
                 {formatFCFA(price)}
               </strong>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid gap-2.5">
               <button
                 type="button"
-                className="jc-primary rounded-lg min-h-[44px] py-3 px-4 text-sm font-bold flex justify-center items-center gap-2 cursor-pointer disabled:opacity-50"
+                className="jc-primary rounded-lg min-h-[44px] py-3 px-4 text-base font-bold flex justify-center items-center gap-2 cursor-pointer disabled:opacity-50"
                 disabled={!canOrderThis}
                 onClick={handleAddToCart}
               >
                 <ShoppingBag size={17} aria-hidden="true" />
                 <span>Ajouter au panier</span>
               </button>
-              <button
-                type="button"
-                className="jc-secondary rounded-lg min-h-[44px] py-3 px-4 text-sm font-bold flex justify-center items-center gap-2 cursor-pointer disabled:opacity-50"
-                disabled={!canOrderThis}
-                onClick={handleDirectPay}
-              >
-                <CreditCard size={17} aria-hidden="true" />
-                <span>Choisir mon paiement</span>
-              </button>
             </div>
             <a
               href={whatsappUrl(
                 canOrderThis
-                  ? `Bonjour JC Services, je souhaite commander ${service.name} (${selected.label}) pour ${formatFCFA(price)}. Merci de confirmer les modalités.`
+                  ? `Bonjour JC Services, pourriez-vous me renseigner sur ${service.name} (${selected.label}) à ${formatFCFA(price)} ?`
                   : `Bonjour JC Services, pourriez-vous confirmer le tarif actuel de ${service.name} ?`
               )}
               target="_blank"

@@ -1055,7 +1055,8 @@ main[id] {
 
 .store-product-actions .store-action {
   flex: 1;
-  padding: 9px 10px;
+  padding: 9px 6px;
+  gap: 4px;
   border-radius: var(--jc-radius-sm);
 }
 
@@ -1508,7 +1509,7 @@ main[id] {
   }
 
   .store-search-row {
-    margin-bottom: 12px;
+    margin-bottom: 6px;
     flex-wrap: wrap;
   }
 
@@ -1565,11 +1566,47 @@ main[id] {
   }
 
   .store-results {
+    margin-bottom: 8px;
     gap: 6px;
   }
 
   .store-results select {
     max-width: 140px;
+  }
+
+  .store-section.store-catalogue {
+    padding-top: 12px;
+  }
+
+  .store-catalogue .store-section-heading {
+    margin-bottom: 8px;
+    align-items: center;
+    gap: 0 12px;
+  }
+
+  .store-catalogue .store-section-heading .edition-text-link {
+    min-height: 44px;
+  }
+
+  .store-catalogue .store-section-heading h2 {
+    font-size: 26px;
+  }
+
+  .store-search input,
+  .jc-checkout-input,
+  .store-filter-field input,
+  .store-filter-field select {
+    font-size: 16px;
+  }
+
+  .store-compare-strip .store-action {
+    min-height: 44px;
+    font-size: 14px;
+  }
+
+  .store-compare-strip .store-compare-empty,
+  .store-collections:not(.is-open) {
+    display: none;
   }
 
   .store-collections {
@@ -1583,11 +1620,11 @@ main[id] {
   }
 
   .store-collection strong {
-    font-size: 12px;
+    font-size: 14px;
   }
 
   .store-collection small {
-    font-size: 10px;
+    font-size: 12px;
   }
 
   .store-collection > svg:first-child {
@@ -1599,63 +1636,113 @@ main[id] {
   }
 
   .store-product-grid {
-    gap: 10px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .store-product {
+    display: grid;
+    grid-template-columns: 32% minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto auto;
   }
 
   .store-product-art {
-    height: 106px;
+    grid-row: 1 / 4;
+    height: auto;
+    min-height: 134px;
+    padding-top: 40px;
+    border-bottom: 0;
   }
 
   .store-art-mark > span {
-    width: 66px;
-    height: 66px;
+    width: 64px;
+    height: 64px;
     padding: 11px;
   }
 
-  .store-art-mark .brand-text-fallback {
-    font-size: 12px;
+  .store-product-art .store-discount {
+    top: 4px;
+    left: 4px;
+    padding-inline: 3px;
   }
 
   .store-card-heart {
-    width: 44px;
-    height: 44px;
-    right: 6px;
-    top: 6px;
+    right: 4px;
+    top: 4px;
   }
 
   .store-product-info {
-    padding: 10px;
+    display: contents;
   }
 
-  .store-product-name {
-    font-size: 14px;
+  .store-product-meta,
+  .store-product-name,
+  .store-product-rate {
+    grid-column: 2;
+    margin-inline: 12px;
   }
 
-  .store-product-price {
-    display: block;
-  }
-
-  .store-product-price strong {
-    display: block;
-    font-size: 16px;
-  }
-
-  .store-product-actions {
-    gap: 5px;
-  }
-
-  .store-product-actions .store-action {
-    font-size: 12px;
-    padding: 8px 6px;
-    gap: 4px;
-  }
-
-  .store-product-account {
-    font-size: 11px;
+  .store-product-meta {
+    margin-top: 12px;
   }
 
   .store-product-type {
-    font-size: 10px;
+    font-size: 12px;
+    text-transform: none;
+    letter-spacing: normal;
+  }
+
+  .store-product-name {
+    align-self: start;
+    font-size: 19px;
+    min-height: 36px;
+  }
+
+  .store-product-account {
+    display: none;
+  }
+
+  .store-product-rate {
+    padding-block: 6px 12px;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .store-product-price {
+    row-gap: 0;
+  }
+
+  .store-product-price strong {
+    font-size: 18px;
+  }
+
+  .store-product-price small,
+  .store-compare-check {
+    font-size: 14px;
+  }
+
+  .store-compare-check {
+    grid-area: 4 / 1;
+    padding: 0;
+    justify-content: center;
+    gap: 5px;
+  }
+
+  .store-product-actions {
+    grid-area: 4 / 2;
+    margin: 10px 10px 10px 0;
+    gap: 6px;
+  }
+
+  .store-product-actions .store-action {
+    min-height: 44px;
+    padding: 8px 4px;
+    font-size: 14px;
+    gap: 4px;
+  }
+
+  .store-product-actions:has(.store-quick-add) svg {
+    display: none;
   }
 
   .store-variant-grid {
@@ -1749,8 +1836,23 @@ main[id] {
 }
 
 @media (max-width: 360px) {
-  .store-product-grid {
-    grid-template-columns: 1fr;
+  .store-product-art .store-discount {
+    top: auto;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .store-product-art:has(.store-discount) {
+    padding-bottom: 24px;
+  }
+
+  .store-product-actions:has(.store-quick-add) {
+    flex-direction: column;
+  }
+
+  .store-compare-check {
+    flex-direction: column;
   }
 
   .store-nav-actions {
