@@ -788,3 +788,660 @@
   .jc-product-dialog header h2 { font-size: 17px; margin: 0; }
   .jc-cart-dialog > div > .flex-1:not(.jc-cart-body) { padding: 20px; }
 }
+
+/* V5 Synthèse — accueil mobile */
+@media (max-width: 700px) {
+  .store-nav-actions > button[aria-label='Rechercher une offre'] {
+    display: none;
+  }
+  .store-nav {
+    min-height: 66px;
+  }
+  .store-nav-actions .store-bag.is-empty,
+  .store-nav-actions .store-menu.store-icon {
+    min-width: 44px;
+    min-height: 44px;
+    color: var(--text-main);
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+  }
+  .store-nav-actions .store-bag.is-empty .store-count {
+    display: none;
+  }
+  .store-nav-actions .store-bag.is-empty svg {
+    width: 22px;
+    height: 22px;
+  }
+  .store-nav .store-nav-actions {
+    gap: 0;
+  }
+  .store-mobile-bar > button,
+  .store-mobile-bar > a {
+    min-height: 56px;
+    color: var(--text-muted);
+  }
+  .store-mobile-bar a[aria-current] {
+    background: transparent;
+    color: var(--text-main);
+  }
+  .v5-home {
+    padding-top: 4px;
+    color: var(--text-main);
+  }
+  .v5-hero {
+    isolation: isolate;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: clamp(202px, 47vw, 277px);
+    padding: 20px 0 43px 18px;
+    border-radius: 21px;
+    background: #113e30;
+    color: white;
+  }
+  .v5-hero img {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 66%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 51% 44%;
+    z-index: -2;
+  }
+  .v5-hero::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, #0d392cf7, #113e30 34%, #113e30cd 47%, transparent 73%);
+    z-index: -1;
+  }
+  .v5-hero p {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    text-transform: uppercase;
+    color: #ffe1af;
+    font-size: clamp(9px, 2.45vw, 12px);
+    font-weight: 650;
+    letter-spacing: 0.085em;
+  }
+  .v5-hero p::before {
+    content: '';
+    height: 2px;
+    width: 16px;
+    background: #edb654;
+  }
+  .v5-hero h1 {
+    font:
+      400 clamp(25px, 7.4vw, 47px) / 1.07 Georgia,
+      serif;
+    color: white;
+    letter-spacing: -0.052em;
+    margin: 14px 0 0;
+  }
+  .v5-hero em {
+    color: #ffcf86;
+  }
+  .v5-search,
+  .v5-budgets button,
+  .v5-needs button,
+  .v5-list {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 16px;
+  }
+  .v5-search {
+    display: flex;
+    align-items: center;
+    position: relative;
+    min-height: 55px;
+    margin: -28px 15px 0;
+    border-radius: 14px;
+    box-shadow: 0 4px 15px #18392312;
+  }
+  .v5-search:focus-within {
+    outline: 2px solid var(--text-main);
+  }
+  .v5-search input {
+    background: none;
+    min-width: 0;
+    flex: 1;
+    font: inherit;
+    font-size: 16px;
+    color: inherit;
+    outline: none;
+    height: 48px;
+  }
+  .v5-search input::placeholder {
+    color: var(--text-muted);
+  }
+  .v5-search button,
+  .v5-renew button {
+    display: grid;
+    place-items: center;
+    min-width: 46px;
+    min-height: 44px;
+  }
+  .v5-search button:last-child {
+    border-left: 1px solid var(--border-subtle);
+    width: 54px;
+  }
+  .v5-main {
+    padding: 0 6px 10px;
+  }
+  .v5-modes {
+    display: flex;
+    gap: 3px;
+    margin: 21px auto 15px;
+    background: var(--bg-subtle);
+    border-radius: 16px;
+    padding: 4px;
+  }
+  .v5-modes button {
+    flex: 1;
+    min-height: 44px;
+    border-radius: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: clamp(14px, 3.8vw, 16px);
+  }
+  .v5-modes button:first-child {
+    flex: 1.18;
+  }
+  .v5-modes button[aria-pressed='true'] {
+    color: white;
+    background: #103e30;
+    box-shadow: 0 2px 6px #14392822;
+  }
+  [data-theme='dark'] .v5-modes button[aria-pressed='true'] {
+    background: #dce7be;
+    color: #13261e;
+  }
+  .v5-heading,
+  .v5-heading a,
+  .v5-back {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    min-height: 44px;
+  }
+  .v5-heading {
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  .v5-heading h2 {
+    font-size: clamp(20px, 5.5vw, 26px);
+    letter-spacing: -0.045em;
+    font-weight: 750;
+    line-height: 1.15;
+  }
+  .v5-heading a,
+  .v5-back {
+    font-size: 14px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .v5-back {
+    margin: -6px 0 5px;
+    color: var(--text-muted);
+  }
+  .v5-offer,
+  .v5-needs button {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    width: 100%;
+    text-align: left;
+    line-height: 1.28;
+    font-size: 16px;
+  }
+  .v5-list {
+    padding: 0 13px;
+    border-radius: 20px;
+  }
+  .v5-offer {
+    min-height: 78px;
+    padding: 10px 0;
+    letter-spacing: -0.025em;
+  }
+  .v5-offer + .v5-offer {
+    border-top: 1px solid var(--border-subtle);
+  }
+  .v5-offer > span:nth-child(2) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .v5-offer > svg,
+  .v5-needs button > svg {
+    flex-shrink: 0;
+    color: var(--text-muted);
+  }
+  .v5-offer small,
+  .v5-budgets small,
+  .v5-budgets span {
+    display: block;
+    font-size: 13px;
+    color: var(--text-muted);
+    letter-spacing: 0;
+    margin-top: 2px;
+  }
+  .v5-price {
+    margin-left: auto;
+    text-align: right;
+    font-size: 15px;
+    max-width: 44%;
+    margin-right: -7px;
+  }
+  .v5-budgets {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+  .v5-budgets button {
+    padding: 14px;
+    text-align: left;
+    display: grid;
+    gap: 5px;
+    font-size: 17px;
+    letter-spacing: -0.03em;
+  }
+  .v5-budgets span {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .v5-needs {
+    display: grid;
+    gap: 11px;
+  }
+  .v5-needs button {
+    font-weight: 700;
+    min-height: 65px;
+    padding: 10px 14px 10px 10px;
+    letter-spacing: -0.02em;
+  }
+  .v5-needs button > svg {
+    margin-left: auto;
+  }
+  .v5-needs span {
+    display: grid;
+    place-items: center;
+    min-width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: #deebde;
+    color: #18503f;
+  }
+  .v5-needs button:nth-child(2) span {
+    background: #ffedc9;
+    color: #8b4c03;
+  }
+  .v5-needs button:nth-child(3) span {
+    background: #ebe7fa;
+    color: #514693;
+  }
+  .v5-needs button:nth-child(4) span {
+    background: #f9e1d6;
+    color: #ad4313;
+  }
+  .v5-needs button:nth-child(5) span {
+    background: #e2eef2;
+    color: #22637a;
+  }
+  .v5-main button:active {
+    opacity: 0.78;
+  }
+}
+@media (max-width: 365px) {
+  .v5-main {
+    padding-inline: 0;
+  }
+  .v5-modes button {
+    gap: 3px;
+    font-size: 13px;
+  }
+  .v5-offer {
+    font-size: 14px;
+    gap: 7px;
+  }
+  .v5-offer > span:first-child {
+    width: 39px;
+    height: 39px;
+    padding: 5px;
+  }
+  .v5-price {
+    font-size: 14px;
+    margin-right: -5px;
+  }
+  .v5-list {
+    padding: 0 8px;
+  }
+  .v5-search {
+    margin-inline: 7px;
+  }
+  .v5-hero {
+    padding-left: 13px;
+  }
+  .v5-budgets button {
+    padding: 10px;
+    font-size: 16px;
+  }
+}
+
+/* Keep the renewal form usable when the phone rotates. */
+.v5-renew {
+  margin: auto;
+  width: min(440px, calc(100% - 24px));
+  max-height: 90dvh;
+  overflow: auto;
+  border: 1px solid var(--border-subtle);
+  padding: 20px;
+  border-radius: 22px;
+  color: var(--text-main);
+  background: var(--bg-card);
+}
+.v5-renew::backdrop {
+  background: #061d17a6;
+}
+.v5-renew .v5-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.v5-renew h2 {
+  font-size: 21px;
+  font-weight: 750;
+  line-height: 1.18;
+}
+.v5-renew button {
+  min-width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+}
+.v5-renew label,
+.v5-renew p {
+  display: block;
+  font-size: 14px;
+  margin-top: 17px;
+  color: var(--text-muted);
+}
+.v5-renew label {
+  font-weight: 700;
+}
+.v5-renew select,
+.v5-draft {
+  width: 100%;
+  font-size: 16px;
+  margin-top: 6px;
+  color: var(--text-main);
+  background: var(--bg-main);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 13px;
+  font-weight: 500;
+}
+.v5-renew a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
+  border-radius: 13px;
+  background: #113e30;
+  color: white;
+  font-size: 15px;
+  font-weight: 700;
+  min-height: 50px;
+  text-align: center;
+}
+[data-theme='dark'] .v5-renew a {
+  color: #13261e;
+  background: #dce7be;
+}
+/* V5 — catalogue et filtres sur téléphone */
+@media (max-width: 700px) {
+  .v5-catalogue-section {
+    padding: 22px 0;
+    color: var(--text-main);
+    scroll-margin-top: 66px;
+  }
+  .v5-catalogue {
+    padding: 0 6px;
+  }
+  .v5-catalogue > .v5-heading:first-child h2 {
+    font-size: 29px;
+  }
+  .v5-catalogue .v5-heading button,
+  .v5-filters .v5-heading button,
+  .v5-tools button,
+  .v5-apply button,
+  .v5-no-results button {
+    min-height: 44px;
+    min-width: 44px;
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .v5-catalogue .v5-search {
+    margin: 14px 0;
+    box-shadow: 0 3px 10px #12302508;
+  }
+  .v5-catalogue .v5-search > svg {
+    margin: 0 12px 0 15px;
+    flex-shrink: 0;
+  }
+  .v5-catalogue .v5-search input::-webkit-search-cancel-button {
+    display: none;
+  }
+  .v5-chips,
+  .v5-pills,
+  .v5-tools {
+    display: flex;
+    gap: 7px;
+  }
+  .v5-chips {
+    overflow-x: auto;
+    padding: 2px 0 3px;
+    margin-right: -8px;
+    padding-right: 8px;
+    scrollbar-width: none;
+  }
+  .v5-chips button,
+  .v5-pills button,
+  .v5-tools button {
+    border-radius: 24px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    min-height: 44px;
+    font-size: 14px;
+    font-weight: 650;
+    padding: 0 15px;
+    white-space: nowrap;
+  }
+  .v5-pills button {
+    white-space: normal;
+  }
+  .v5-chips button[aria-pressed='true'],
+  .v5-pills button[aria-pressed='true'],
+  .v5-tools button[aria-pressed='true'],
+  .v5-apply button:last-child {
+    background: #123d30;
+    border-color: #123d30;
+    color: white;
+  }
+  [data-theme='dark'] :is(.v5-chips, .v5-pills, .v5-tools) button[aria-pressed='true'],
+  [data-theme='dark'] .v5-apply button:last-child {
+    background: #dce7be;
+    color: #13261e;
+  }
+  .v5-catalogue .v5-count {
+    margin: 12px 0 8px;
+    flex-wrap: wrap;
+  }
+  .v5-count p {
+    font-size: 21px;
+    letter-spacing: -0.035em;
+    font-weight: 750;
+    margin-right: auto;
+  }
+  .v5-catalogue .v5-list {
+    padding: 0 0 0 12px;
+  }
+  .v5-list .v5-entry {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    grid-template-rows: auto;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    transform: none;
+    overflow: visible;
+  }
+  .v5-entry + .v5-entry {
+    border-top: 1px solid var(--border-subtle);
+  }
+  .v5-entry .v5-offer {
+    min-width: 0;
+    gap: 9px;
+  }
+  .v5-entry .v5-price {
+    margin-right: 0;
+    flex-shrink: 0;
+    overflow-wrap: anywhere;
+  }
+  .v5-entry .v5-promo {
+    color: var(--jc-amber-text);
+    font-weight: 700;
+  }
+  .v5-more {
+    color: var(--text-muted);
+    height: 48px;
+    align-self: center;
+    display: grid;
+    place-items: center;
+  }
+  .v5-more[aria-expanded='true'] {
+    color: var(--text-main);
+    background: var(--bg-subtle);
+    border-radius: 18px;
+  }
+  .v5-tools {
+    grid-column: 1/-1;
+    flex-wrap: wrap;
+    padding: 0 11px 11px 0;
+  }
+  .v5-tools button {
+    flex: 1;
+    gap: 4px;
+    padding: 0 7px;
+  }
+  .v5-pills {
+    flex-wrap: wrap;
+    margin: 14px 0;
+  }
+  .v5-no-results {
+    padding: 18px;
+    background: var(--bg-card);
+    border-radius: 18px;
+    text-align: center;
+  }
+  .v5-filters {
+    margin: auto auto 0;
+    max-height: 90dvh;
+    width: 100%;
+    max-width: 540px;
+    overscroll-behavior: contain;
+    overflow-y: auto;
+    border: 0;
+    border-radius: 24px 24px 0 0;
+    color: var(--text-main);
+    background: var(--bg-card);
+    padding: 0 18px;
+  }
+  .v5-filters::backdrop {
+    background: #071c16a6;
+  }
+  .v5-filters .v5-heading {
+    padding: 10px 0;
+    position: sticky;
+    top: 0;
+    background: var(--bg-card);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .v5-filters label {
+    display: block;
+    font-size: 14px;
+    font-weight: 650;
+    margin: 15px 0;
+  }
+  .v5-filters select {
+    display: block;
+    width: 100%;
+    min-height: 48px;
+    margin-top: 5px;
+    padding: 0 11px;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--text-main);
+    background: var(--bg-main);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+  }
+  .v5-filters h3 {
+    font-size: 17px;
+    font-weight: 750;
+    margin-top: 23px;
+  }
+  .v5-apply {
+    display: flex;
+    gap: 18px;
+    align-items: center;
+    border-top: 1px solid var(--border-subtle);
+    position: sticky;
+    bottom: 0;
+    background: var(--bg-card);
+    padding: 12px 0 max(12px, env(safe-area-inset-bottom));
+  }
+  .v5-apply button:last-child {
+    flex: 1;
+    border-radius: 14px;
+    min-height: 48px;
+  }
+}
+@media (max-width: 365px) {
+  .v5-catalogue {
+    padding: 0;
+  }
+  .v5-catalogue .v5-list {
+    padding-left: 8px;
+  }
+  .v5-entry .v5-offer {
+    gap: 6px;
+  }
+  .v5-tools button {
+    font-size: 13px;
+    padding: 0 6px;
+  }
+  .v5-tools button svg {
+    display: none;
+  }
+  .v5-entry .v5-price {
+    font-size: 13px;
+  }
+  .v5-count p {
+    font-size: 18px;
+  }
+}

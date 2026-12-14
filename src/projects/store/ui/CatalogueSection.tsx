@@ -1,6 +1,7 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import {
   Search,
+  Ellipsis,
   X,
   ArrowRight,
   ArrowUpRight,
@@ -43,6 +44,10 @@ import { BrandIconBadge } from '../../../components/ServiceIcons';
 import { CompareCatalogue } from './CompareCatalogue';
 import {trackStoreEvent} from '../domain/analytics';
 
+import { MobileOffer, useMobileStore } from './HeroSection';
+import { lockDialogScroll } from '../../../domain/dialogScroll';
+
+const mobileBudgets = [2000, 2500, 3000, 5000, 10000, 15000, 25000, 50000, 70000];
 const icons = {
   all: Grid2X2,
   ai: Sparkles,
@@ -167,11 +172,14 @@ export const CatalogueSection: React.FC = () => {
       });
       setFilters(false);
     };
-    const catalogueHandler = () => {
-      trackStoreEvent('view_catalogue',{source:'navigation'});
-      setFilter(defaultFilters);
+    const catalogueHandler = (event: Event) => {
+      const detail = (event as CustomEvent).detail;
+      const fromHome = detail?.source === 'hero';
+      const query = fromHome && typeof detail.query === 'string' ? detail.query : '';
+      trackStoreEvent('view_catalogue',{source:fromHome ? 'hero' : 'navigation'});
+      setFilter({ ...defaultFilters, query });
       setLimit(8);
-      setFilters(false);
+      setFilters(fromHome && detail.filters === true);
       setSuggest(false);
     };
     window.addEventListener('jc:catalogue', catalogueHandler);
@@ -273,9 +281,354 @@ export const CatalogueSection: React.FC = () => {
     filter.favoritesOnly ||
     Boolean(filter.promotionsOnly);
 
+  const mobile = useMobileStore();
+  const [expanded, setExpanded] = useState<string>();
+  const rail = React.useRef<HTMLDivElement>(null);
+  const modal = React.useRef<HTMLDialogElement>(null);
+  // The Store renders asynchronously, after the browser's initial anchor lookup.
+  const pendingAnchor = React.useRef(mobile && window.location.hash === '#catalogue');
+  useEffect(() => {
+    if (!pendingAnchor.current || catalogueStatus === 'loading') return;
+    const frame = requestAnimationFrame(() => {
+      pendingAnchor.current = false;
+      if (mobile && window.location.hash === '#catalogue') {
+        document.getElementById('catalogue')?.scrollIntoView({ block: 'start', behavior: 'instant' });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [catalogueStatus, mobile]);
+
+  useEffect(() => {
+    if (!mobile || !filters || !modal.current) return;
+    const dialog = modal.current;
+    const unlock = lockDialogScroll();
+    dialog.showModal();
+    return () => {
+      dialog.close();
+      unlock();
+    };
+  }, [mobile, filters]);
+  useEffect(() => {
+    setExpanded(undefined);
+    const chips = rail.current;
+    const current = chips?.querySelector<HTMLElement>('button[aria-pressed="true"]');
+    if (chips && current) {
+      const edge = current.getBoundingClientRect(),
+        bounds = chips.getBoundingClientRect();
+      if (edge.left < bounds.left || edge.right > bounds.right) {
+        chips.scrollLeft += edge.left - bounds.left - 5;
+      }
+    }
+  }, [filter]);
+
+  const count = results.reduce((n, g) => n + g.matches.length, 0);
+  const totalLabel = count + ' offre' + (count === 1 ? '' : 's');
+  const categories = groups.filter((c) => c.id === 'all' || catalogue.some((s) => s.category === c.id));
+  const compactLabels: Partial<Record<ServiceCategory, string>> = {
+    all: 'Tout',
+    ai: 'IA',
+    storage: 'Stockage',
+    music: 'Musique & social',
+  };
+  // The active category already has its own selected button on the rail.
+  const extraFilters = filter.category === 'all' ? visibleFilters : visibleFilters.slice(1);
+  const chooseCategory = (category: ServiceCategory) => {
+    trackStoreEvent('view_catalogue', { category });
+    update({ category, collection: 'all' });
+    setFilters(false);
+  };
+  const mobileCatalogue = mobile && (
+    <div className="v5-catalogue">
+      <div className="v5-heading">
+        <h2>Catalogue</h2>
+        {active ? (
+          <button type="button" onClick={reset}>
+            Réinitialiser
+          </button>
+        ) : (
+          <button type="button" onClick={() => update({ favoritesOnly: true })}>
+            <Heart size={17} aria-hidden />
+            Favoris{favorites.length ? ' (' + favorites.length + ')' : ''}
+          </button>
+        )}
+      </div>
+      <div className="v5-search">
+        <Search size={20} aria-hidden />
+        <input
+          id="catalogue-search"
+          type="search"
+          autoComplete="off"
+          aria-label="Rechercher dans le catalogue"
+          placeholder="Netflix, Spotify, ChatGPT…"
+          value={filter.query}
+          onChange={(e) => update({ query: e.target.value })}
+        />
+        {filter.query && (
+          <button
+            type="button"
+            aria-label="Effacer la recherche"
+            onClick={() => {
+              update({ query: '' });
+              document.getElementById('catalogue-search')?.focus();
+            }}
+          >
+            <X size={18} />
+          </button>
+        )}
+        <button
+          type="button"
+          className="v5-filter-button"
+          aria-label="Affiner la recherche"
+          aria-haspopup="dialog"
+          aria-expanded={filters}
+          onClick={() => setFilters(true)}
+        >
+          <SlidersHorizontal size={20} />
+        </button>
+      </div>
+      <div className="v5-chips no-scrollbar" ref={rail} role="group" aria-label="Univers">
+        {categories.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            aria-pressed={filter.category === c.id && filter.collection === 'all'}
+            onClick={() => chooseCategory(c.id)}
+          >
+            {compactLabels[c.id] ?? c.label}
+          </button>
+        ))}
+        <button
+          type="button"
+          aria-pressed={!!filter.promotionsOnly}
+          onClick={() => update({ promotionsOnly: !filter.promotionsOnly })}
+        >
+          Promotions
+        </button>
+      </div>
+      <div className="v5-heading v5-count" id="catalogue-results">
+        <p role="status">
+          <span className="sr-only">
+            {results.length} fiche{results.length === 1 ? '' : 's'} ·{' '}
+          </span>
+          {totalLabel}
+        </p>
+        {compare.length > 0 && (
+          <button type="button" onClick={() => setCompareOpen(true)}>
+            <Scale size={16} aria-hidden />
+            Comparer ({compare.length})
+          </button>
+        )}
+        <button type="button" aria-haspopup="dialog" onClick={() => setFilters(true)}>
+          <SlidersHorizontal size={16} aria-hidden />
+          Filtres{extraFilters.length > 0 ? ' (' + extraFilters.length + ')' : ''}
+        </button>
+      </div>
+      {extraFilters.length > 0 && (
+        <div className="jc-active-filters" aria-label="Filtres actifs">
+          {extraFilters.map((f) => (
+            <button
+              type="button"
+              key={f.label}
+              aria-label={'Retirer le filtre ' + f.label}
+              onClick={f.clear}
+            >
+              {f.label}
+              <X size={14} aria-hidden />
+            </button>
+          ))}
+          {filter.favoritesOnly && favorites.length > 0 && (
+            <button type="button" onClick={() => setFavorites([])}>
+              Vider les favoris
+            </button>
+          )}
+        </div>
+      )}
+      {!catalogueCanOrder ? (
+        <p role="alert">
+          {catalogueStatus === 'loading'
+            ? 'Vérification des offres…'
+            : 'Catalogue indisponible. Actualisez la page pour réessayer.'}
+        </p>
+      ) : results.length === 0 ? (
+        <div className="v5-no-results">
+          <p>
+            {filter.favoritesOnly && !favorites.length
+              ? 'Ouvrez le menu ⋯ d’une offre pour l’ajouter à vos favoris.'
+              : 'Aucune offre trouvée.'}
+          </p>
+          <button type="button" onClick={reset}>
+            Voir toutes les offres
+          </button>
+        </div>
+      ) : (
+        <div className="v5-list">
+          {results.map((g) => {
+            const s = g.first.service;
+            const isFav = favorites.includes(g.id);
+            const selected = compare.includes(s.id);
+            const showActions = expanded === g.id;
+            const quick = g.variantCount === 1 && s.availability !== 'unavailable';
+            return (
+              <article key={g.id} className="store-product v5-entry">
+                <MobileOffer group={g} inCatalogue />
+                <button
+                  className="v5-more"
+                  type="button"
+                  aria-label={'Options pour ' + g.title}
+                  aria-expanded={showActions}
+                  onClick={() => setExpanded(showActions ? undefined : g.id)}
+                >
+                  <Ellipsis size={20} aria-hidden />
+                </button>
+                {showActions && (
+                  <div className="v5-tools">
+                    <button type="button" aria-pressed={isFav} onClick={() => toggleFavorite(g.id)}>
+                      <Heart size={16} fill={isFav ? 'currentColor' : 'none'} aria-hidden />
+                      Favori
+                    </button>
+                    <button type="button" aria-pressed={selected} onClick={() => toggleCompare(s.id)}>
+                      <Scale size={16} aria-hidden />
+                      Comparer
+                    </button>
+                    {selected && (
+                      <button type="button" onClick={() => setCompareOpen(true)}>
+                        Voir le comparatif
+                      </button>
+                    )}
+                    {quick && (
+                      <button
+                        className="store-quick-add"
+                        type="button"
+                        title={'Ajouter au panier (' + g.first.option.label + ')'}
+                        onClick={() => {
+                          addToCart(s, g.first.option.label, true);
+                          setIsCartOpen(true);
+                        }}
+                      >
+                        <Plus size={16} aria-hidden />
+                        Ajouter
+                      </button>
+                    )}
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      )}
+      {filters && (
+        <dialog
+          ref={modal}
+          id="store-categories"
+          className="v5-filters is-open"
+          aria-labelledby="v5-filter-title"
+          onCancel={() => setFilters(false)}
+        >
+          <div className="v5-heading">
+            <h2 id="v5-filter-title">Filtrer les offres</h2>
+            <button type="button" aria-label="Fermer les filtres" onClick={() => setFilters(false)}>
+              <X size={20} />
+            </button>
+          </div>
+          <label>
+            Budget maximum
+            <select
+              value={filter.budget ?? ''}
+              onChange={(e) => update({ budget: e.target.value ? Number(e.target.value) : null })}
+            >
+              <option value="">Tous les budgets</option>
+              {mobileBudgets.map((n) => (
+                <option value={n} key={n}>
+                  {formatFCFA(n)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Trier par
+            <select value={filter.sort} onChange={(e) => update({ sort: e.target.value as SortOrder })}>
+              <option value="default">Sélection JC Store</option>
+              <option value="price-asc">Prix croissant</option>
+              <option value="price-desc">Prix décroissant</option>
+              <option value="name">Nom A–Z</option>
+            </select>
+          </label>
+          <label>
+            Durée / unité
+            <select
+              value={filter.duration}
+              onChange={(e) => update({ duration: e.target.value as DurationFilter })}
+            >
+              {durationFilters.map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="v5-pills">
+            <button
+              type="button"
+              aria-pressed={!!filter.promotionsOnly}
+              onClick={() => update({ promotionsOnly: !filter.promotionsOnly })}
+            >
+              Promotions en cours
+            </button>
+            <button
+              type="button"
+              aria-pressed={filter.favoritesOnly}
+              onClick={() => update({ favoritesOnly: !filter.favoritesOnly })}
+            >
+              Mes favoris
+            </button>
+          </div>
+          <h3>Univers</h3>
+          <div className="v5-pills">
+            {categories.map((c) => (
+              <button
+                type="button"
+                key={c.id}
+                aria-pressed={filter.category === c.id && filter.collection === 'all'}
+                onClick={() => chooseCategory(c.id)}
+              >
+                {c.label}{' '}
+                {c.id === 'all' ? catalogue.length : catalogue.filter((s) => s.category === c.id).length}
+              </button>
+            ))}
+          </div>
+          <h3>Collections</h3>
+          <div className="v5-pills">
+            {collectionList.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                aria-pressed={filter.collection === c.id}
+                onClick={() => {
+                  update({ collection: filter.collection === c.id ? 'all' : c.id, category: 'all' });
+                  setFilters(false);
+                }}
+              >
+                {c.title}
+              </button>
+            ))}
+          </div>
+          <div className="v5-apply">
+            <button type="button" onClick={reset}>
+              Tout effacer
+            </button>
+            <button type="button" onClick={() => setFilters(false)}>
+              Voir {totalLabel}
+            </button>
+          </div>
+        </dialog>
+      )}
+    </div>
+  );
+
   return (
-    <section id="catalogue" className="store-section store-catalogue">
+    <section id="catalogue" className={mobile ? "v5-catalogue-section" : "store-section store-catalogue"}>
       <div className="store-shell">
+        {mobile ? mobileCatalogue : <>
         <div className="store-section-heading">
           <div>
             <h2>Explorez le catalogue.</h2>
@@ -831,6 +1184,7 @@ export const CatalogueSection: React.FC = () => {
           </div>
         </div>
 
+        </>}
         {recent.length > 0 && (
           <div className="store-recent">
             <h3>
