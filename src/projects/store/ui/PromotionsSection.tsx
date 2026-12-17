@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { QuickAdd } from './QuickAdd';
+import { QuickAdd } from './CatalogueSection';
 import { CalendarClock } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { BrandIconBadge } from '../../../shared/ui/ServiceIcons';
