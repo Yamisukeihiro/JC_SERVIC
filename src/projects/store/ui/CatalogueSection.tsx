@@ -35,7 +35,6 @@ import {
   familyOf,
   readIdList,
   rememberId,
-  STORE_BUDGET_TIERS,
   type StoreFilters,
   type DurationFilter,
 } from '../../../domain/storeCatalogue';
@@ -48,7 +47,7 @@ import {trackStoreEvent} from '../domain/analytics';
 import { MobileOffer, useMobileStore } from './HeroSection';
 import { lockDialogScroll } from '../../../domain/dialogScroll';
 
-const mobileBudgets = [2000, 2500, 3000, 5000, 10000, 15000, 25000, 50000, 70000];
+const budgetOptions = [2000, 2500, 3000, 5000, 10000, 15000, 25000, 50000, 70000];
 const icons = {
   all: Grid2X2,
   ai: Sparkles,
@@ -144,7 +143,10 @@ export const CatalogueSection: React.FC = () => {
   useEffect(() => {
     const categoryHandler = (e: Event) => {
       const category = (e as CustomEvent).detail;
-      if (groups.some((c) => c.id === category)) selectCategory(category);
+      if (groups.some((c) => c.id === category)) {
+        selectCategory(category);
+        update({ promotionsOnly: false });
+      }
     };
     const budgetHandler = (e: Event) => {
       const budget = (e as CustomEvent).detail;
@@ -538,7 +540,7 @@ export const CatalogueSection: React.FC = () => {
               onChange={(e) => update({ budget: e.target.value ? Number(e.target.value) : null })}
             >
               <option value="">Tous les budgets</option>
-              {mobileBudgets.map((n) => (
+              {budgetOptions.map((n) => (
                 <option value={n} key={n}>
                   {formatFCFA(n)}
                 </option>
@@ -871,7 +873,7 @@ export const CatalogueSection: React.FC = () => {
                   onChange={(e) => update({ budget: e.target.value ? Number(e.target.value) : null })}
                 >
                   <option value="">Sans limite</option>
-                  {[2000, 2500, 5000, 10000, 15000, 25000, 50000, 70000].map((n) => (
+                  {budgetOptions.map((n) => (
                     <option key={n} value={n}>
                       {formatFCFA(n)}
                     </option>
@@ -978,19 +980,6 @@ export const CatalogueSection: React.FC = () => {
                   <span>Favoris</span>{' '}
                   <span aria-hidden="true">({favorites.length})</span>
                 </button>
-                {STORE_BUDGET_TIERS.map((tier) => (
-                  <button
-                    key={tier.max}
-                    type="button"
-                    className="store-action store-action-outline store-budget-shortcut tabular-nums"
-                    aria-pressed={filter.budget === tier.max}
-                    onClick={() =>
-                      update({ budget: filter.budget === tier.max ? null : tier.max })
-                    }
-                  >
-                    ≤ {formatFCFA(tier.max)}
-                  </button>
-                ))}
                 {compare.length > 0 && (
                   <button type="button" className="store-reset" onClick={() => setCompare([])}>
                     Effacer la sélection

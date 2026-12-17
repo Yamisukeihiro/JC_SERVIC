@@ -60,10 +60,10 @@ function AppContent() {
         <HeroSection />
         <PromotionsSection />
         <CatalogueSection />
-        <PacksSection />
-        <JournalSection />
         <OrderSteps />
+        <PacksSection />
         <FAQSection />
+        <JournalSection />
         <ContactSection />
       </main>
 

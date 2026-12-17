@@ -11,8 +11,23 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  assert.doesNotMatch(url.searchParams.get('text'),/\d|FCFA/);
 }
 await page.goto(base);const version=await page.request.get(base+'/catalogue-version.json');assert.equal(version.status(),200);const manifest=await version.json();assert.match(manifest.version,/^[0-9a-f]{64}$/);assert.equal(manifest.payload.products.length,26);assert.equal(manifest.payload.products.reduce((n,p)=>n+p.prices.length,0),63);await page.locator('#catalogue').getByRole('heading',{name:width<=700?'Catalogue':'Explorez le catalogue.',exact:true}).waitFor();
-const shortcuts=page.locator('#catalogue .store-budget-shortcut:visible');
-assert.equal(await shortcuts.count(),width<768?0:3);
+const home=page.locator('#accueil');
+const shortcuts=home.getByRole('group',{name:'Budgets'}).getByRole('button');
+assert.equal(await shortcuts.count(),width<=700?0:3);
+assert.deepEqual(await page.locator('#contenu > section').evaluateAll(nodes=>nodes.map(n=>n.id)),['accueil','catalogue','commande','tarifs','faq','journal','contact']);
+if(width>700){
+ const prices=await home.locator('.edition-featured small').allTextContents();
+ assert.deepEqual(prices.map(label=>label.replace(/\s/g,'')),['3000FCFA/mois','2000FCFA/mois','4000FCFA/mois','5000FCFA/an']);
+ assert.ok(await shortcuts.first().isVisible());
+ assert.equal(await home.getByRole('group',{name:'Univers'}).getByRole('button').count(),7);
+ await shortcuts.first().click();
+ assert.equal(await page.locator('#catalogue').getByLabel('Budget maximum').inputValue(),'2500');
+ await home.getByRole('group',{name:'Univers'}).getByRole('button',{name:'Musique'}).click();
+ assert.equal(await page.locator('#catalogue').getByLabel('Budget maximum').inputValue(),'');
+ await page.goto(base);
+}else{
+ await home.getByText('Offres en FCFA · Commande sur WhatsApp').waitFor();
+}
 if(width<701){await page.getByRole('button',{name:'Menu principal'}).click();await page.getByRole('button',{name:'Thème sombre',exact:true}).click()}else await page.getByRole('button',{name:'Activer le mode sombre'}).click();
 await page.waitForFunction(()=>document.documentElement.dataset.theme==='dark');
 await page.locator('#accueil').getByRole('button',{name:'Rechercher une offre',exact:true}).click();assert.equal(await page.evaluate(()=>document.activeElement.id),'catalogue-search');await page.getByLabel('Rechercher dans le catalogue').fill('Netflix');await page.getByRole('button',{name:'Effacer la recherche'}).click();

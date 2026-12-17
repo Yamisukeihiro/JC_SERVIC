@@ -64,6 +64,16 @@ module.exports = async function checkStoreCommerce(browser, base, project) {
   };
   try {
     await page.goto(base + '/');
+    await page.setViewportSize({width:1280,height:840});
+    const promoLink = page.locator('#accueil a[href="#promotions"]');
+    await promoLink.waitFor();
+    assert.deepEqual(await page.locator('#contenu > section').evaluateAll(nodes=>nodes.map(n=>n.id)),['accueil','promotions','catalogue','commande','tarifs','faq','journal','contact']);
+    assert.equal((await page.locator('#featured-price-chatgpt').innerText()).replace(/\s/g,''),'3000FCFA/mois');
+    await promoLink.click();
+    await page.waitForURL(url=>url.hash==='#promotions');
+    await page.setViewportSize({width:320,height:640});
+    // Start the checkout scenario at the storefront, without the desktop anchor.
+    await page.goto(base + '/');
     const card = page.locator('.store-product').filter({hasText: promo.promotionName}).first();
     await card.getByRole('button', {name: 'Voir l’offre'}).click();
     await page.getByRole('button', {name: 'Ajouter au panier', exact: true}).click();

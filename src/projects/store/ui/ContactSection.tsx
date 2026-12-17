@@ -69,10 +69,10 @@ export const ContactSection: React.FC = () => {
               </div>
               <div className="space-y-0.5">
                 <strong className="text-base font-bold block text-[var(--text-main)]">
-                  Horaires d&apos;intervention
+                  Disponibilité et délais
                 </strong>
                 <p className="text-sm text-[var(--text-muted)]">
-                  Horaires à confirmer directement
+                  Avant de régler, écrivez-nous sur WhatsApp pour vérifier la disponibilité et le délai d’activation.
                 </p>
               </div>
             </div>

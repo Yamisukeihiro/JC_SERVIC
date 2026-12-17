@@ -1,4 +1,3 @@
-import { whatsappOnly } from '../../../domain/catalogue';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { trackStoreEvent } from '../domain/analytics';
 import { useApp } from '../context/AppContext';
@@ -9,7 +8,9 @@ import {
   ArrowUpRight,
   Headphones,
   Search,
-  Sparkles,
+  ShieldCheck,
+  BadgeCheck,
+  MessageCircle,
   Tag,
   BookOpen,
   ChevronRight,
@@ -31,7 +32,7 @@ import {
   type StoreGroup,
 } from '../domain/storeCatalogue';
 import { formatFCFA } from '../../../data/services';
-import { promotionFor } from '../../../domain/catalogue';
+import { baseUnitPriceFor, durationOptions, promotionFor, whatsappOnly } from '../../../domain/catalogue';
 
 const mobileQuery = '(max-width: 700px)';
 function subscribeMobile(notify: () => void) {
@@ -223,6 +224,9 @@ function MobileHome() {
           <SlidersHorizontal size={19} />
         </button>
       </form>
+      <p className="v54-mobile-note">
+        <MessageCircle size={16} aria-hidden /> Offres en FCFA · Commande sur WhatsApp
+      </p>
       <div className="v5-main">
         <div className="v5-modes" role="group" aria-label="Parcourir les offres">
           {modes.map(({ name, icon: Icon }, i) => (
@@ -313,11 +317,17 @@ function MobileHome() {
 }
 
 const featured = [
-  { id: 'netflix', name: 'Netflix', topic: 'Films & séries' },
-  { id: 'spotify', name: 'Spotify', topic: 'Musique' },
-  { id: 'chatgpt', name: 'ChatGPT', topic: 'Intelligence artificielle' },
-  { id: 'canva', name: 'Canva', topic: 'Création' },
+  { id: 'netflix', name: 'Netflix' },
+  { id: 'spotify', name: 'Spotify' },
+  { id: 'chatgpt', name: 'ChatGPT' },
+  { id: 'canva', name: 'Canva' },
 ];
+
+function pricePeriod(label: string) {
+  if (label === '1 mois') return 'mois';
+  if (label === '1 an (365 jours)' || label === '1 an') return 'an';
+  return label.split(' (')[0];
+}
 
 const universeShortcuts: { id: ServiceCategory; label: string }[] = [
   { id: 'streaming', label: 'Streaming' },
@@ -330,7 +340,7 @@ const universeShortcuts: { id: ServiceCategory; label: string }[] = [
 ];
 
 function DesktopHome() {
-  const { setSelectedServiceModal, catalogue } = useApp();
+  const { setSelectedServiceModal, catalogue, catalogueCanOrder } = useApp();
   const activePromos = useMemo(() => activePromotionsSummary(catalogue), [catalogue]);
 
   function searchOffer() {
@@ -365,7 +375,7 @@ function DesktopHome() {
               <em>votre univers.</em>
             </h1>
             <p className="edition-intro">
-              Comparez {catalogue.length} offres d’abonnements, de logiciels et d’accessoires en FCFA.
+              Streaming, IA et logiciels en FCFA. Choisissez votre formule et confirmez votre commande sur WhatsApp.
             </p>
             <div className="edition-actions">
               <a
@@ -382,13 +392,11 @@ function DesktopHome() {
               >
                 <Search size={15} aria-hidden="true" /> Rechercher une offre
               </button>
-              {activePromos.length > 0 && (
-                <a href="#promotions" className="edition-text-link !text-[var(--jc-amber-text)]">
-                  <Tag size={15} aria-hidden="true" /> {activePromos.length} promo
-                  {activePromos.length > 1 ? 's' : ''} en cours
-                </a>
-              )}
             </div>
+            <ul className="v54-assurances">
+              <li><ShieldCheck size={18} aria-hidden /> Sans débit automatique</li>
+              <li><BadgeCheck size={18} aria-hidden /> Accès après vérification du paiement</li>
+            </ul>
           </div>
           <div className="edition-portrait">
             <img
@@ -401,76 +409,61 @@ function DesktopHome() {
               height="848"
               alt="Une jeune femme en chemise ocre écoute de la musique au casque, les yeux fermés au soleil."
             />
-            <button type="button" onClick={() => exploreCategory('music')}>
-              <Headphones size={16} aria-hidden="true" /> Explorer la musique{' '}
-              <ArrowUpRight size={14} aria-hidden="true" />
-            </button>
+            {activePromos.length > 0 ? (
+              <a href="#promotions">
+                <Tag size={16} aria-hidden /> Voir les promotions <ArrowUpRight size={15} aria-hidden />
+              </a>
+            ) : (
+              <button type="button" onClick={() => exploreCategory('music')}>
+                <Headphones size={16} aria-hidden /> Explorer la musique <ArrowUpRight size={15} aria-hidden />
+              </button>
+            )}
           </div>
         </div>
 
         <div className="edition-featured" aria-label="Accès direct aux plateformes">
-          {featured.map(({ id, name, topic }) => {
+          {featured.map(({ id, name }) => {
             const offer = catalogue.find((s) => s.id === id);
+            if (!offer || offer.availability === 'unavailable') return null;
+            const option = durationOptions(offer)[0];
+            const canQuote = catalogueCanOrder && option && !whatsappOnly(offer);
             return (
-              offer && (
-                <button
-                  key={id}
-                  type="button"
-                  aria-label={'Découvrir ' + name}
-                  onClick={() => setSelectedServiceModal(offer)}
-                >
-                  <BrandIconBadge iconKey={offer.iconKey} logoUrl={offer.logoUrl} size="md" />
-                  <span>
-                    <small>{topic}</small>
-                    <strong>{name}</strong>
-                  </span>
-                  <ArrowUpRight size={16} aria-hidden="true" />
-                </button>
-              )
+              <button
+                key={id}
+                type="button"
+                aria-label={'Découvrir ' + name}
+                aria-describedby={'featured-price-' + id}
+                onClick={() => setSelectedServiceModal(offer, option?.label)}
+              >
+                <BrandIconBadge iconKey={offer.iconKey} logoUrl={offer.logoUrl} size="md" />
+                <span>
+                  <strong>{name}{id === 'chatgpt' && <span className="v54-variant"> · partagé</span>}</strong>
+                  <small id={'featured-price-' + id}>
+                    {canQuote ? formatFCFA(baseUnitPriceFor(offer)) + ' / ' + pricePeriod(option.label) : 'Voir les formules'}
+                  </small>
+                </span>
+                <ArrowUpRight size={16} aria-hidden />
+              </button>
             );
           })}
         </div>
 
-        <details className="store-discovery">
-          <summary>Explorer par univers ou budget</summary>
-          <div
-            className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 py-3.5 border-b border-[var(--border-subtle)]"
-            aria-label="Raccourcis par univers et budget"
-          >
-            <div className="flex items-center gap-1.5 overflow-x-auto md:overflow-visible md:flex-wrap no-scrollbar pb-1 md:pb-0">
-              <span className="text-sm font-semibold text-[var(--text-muted)] shrink-0 mr-1.5">
-                Univers
-              </span>
-              {universeShortcuts.map((u) => (
-                <button
-                  key={u.id}
-                  type="button"
-                  onClick={() => exploreCategory(u.id)}
-                  className="min-h-[44px] px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] hover:border-[var(--jc-amber)] hover:text-[var(--jc-amber-text)] text-sm font-semibold text-[var(--text-main)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-                >
-                  {u.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="hidden md:flex items-center gap-1.5 flex-wrap">
-              <span className="text-sm font-semibold text-[var(--text-muted)] shrink-0 mr-1.5 inline-flex items-center gap-1">
-                <Sparkles size={12} className="text-[var(--jc-amber)]" aria-hidden="true" />
-                Budgets
-              </span>
-              {STORE_BUDGET_TIERS.map((tier) => (
-                <button
-                  key={tier.max}
-                  type="button"
-                  onClick={() => exploreBudget(tier.max)}
-                  className="min-h-[44px] px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] hover:border-[var(--jc-amber)] text-[15px] font-semibold tabular-nums text-[var(--text-main)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-                >
-                  {tier.label}
-                </button>
-              ))}
-            </div>
+        <div className="v54-shortcuts">
+          <div role="group" aria-label="Budgets">
+            <span><Wallet size={17} aria-hidden /> Budgets</span>
+            {STORE_BUDGET_TIERS.map(({ max, label }) => (
+              <button key={max} type="button" aria-label={label} onClick={() => exploreBudget(max)}>
+                ≤ {formatFCFA(max)}
+              </button>
+            ))}
           </div>
-        </details>
+          <div role="group" aria-label="Univers">
+            <span><Compass size={17} aria-hidden /> Univers</span>
+            {universeShortcuts.map(({ id, label }) => (
+              <button key={id} type="button" onClick={() => exploreCategory(id)}>{label}</button>
+            ))}
+          </div>
+        </div>
       </div>
     </section>
   );
