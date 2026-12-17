@@ -1,9 +1,11 @@
 import {SERVICES_DATA} from '../data/services.ts';
-import {durationOptions,unitPriceFor} from './catalogue.ts';
+import {durationOptions,unitPriceFor,whatsappOnly} from './catalogue.ts';
 
 export const PUBLIC_CATALOGUE_PATH='/catalogue-version.json';
 export function cataloguePayload(){
- return {schema:'jc-public-catalogue-v1' as const,currency:'XOF' as const,products:SERVICES_DATA.map(s=>({id:s.id,name:s.name,category:s.category,baseDuration:s.duration,basePrice:s.basePrice,prices:durationOptions(s).map(o=>({duration:o.label,unitPrice:unitPriceFor(s,o)}))}))};
+ return {schema:'jc-public-catalogue-v1' as const,currency:'XOF' as const,products:SERVICES_DATA.map(s=>whatsappOnly(s)
+   ? {id:s.id,name:s.name,category:s.category,channel:'whatsapp' as const,prices:[]}
+   : ({id:s.id,name:s.name,category:s.category,baseDuration:s.duration,basePrice:s.basePrice,prices:durationOptions(s).map(o=>({duration:o.label,unitPrice:unitPriceFor(s,o)}))}))};
 }
 export type PublicCatalogue={version:string;payload:ReturnType<typeof cataloguePayload>};
 export async function catalogueDigest(value:unknown){

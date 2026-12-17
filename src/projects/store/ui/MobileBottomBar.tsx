@@ -1,3 +1,4 @@
+import { whatsappOnly } from '../../../domain/catalogue';
 import { trackStoreEvent } from '../domain/analytics';
 import React, { useEffect, useState } from 'react';
 import { Home, Grid2X2, ShoppingBag, MessageCircle, RefreshCw, X } from 'lucide-react';
@@ -88,7 +89,7 @@ function RenewalDialog({ dismiss }: { dismiss: () => void }) {
     .filter((s) => productKind(s) === 'subscription' && s.availability !== 'unavailable')
     .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   const service = subscriptions.find((s) => s.id === id);
-  const choices = service
+  const choices = service && !whatsappOnly(service)
     ? durationOptions(service).map((option) => {
         const price = unitPriceFor(service, option);
         return {
@@ -100,7 +101,9 @@ function RenewalDialog({ dismiss }: { dismiss: () => void }) {
     : [];
   const choice = choices.find((o) => o.key === formula);
   const message =
-    service && choice
+    service && whatsappOnly(service)
+      ? 'Bonjour JC Services, je souhaite renouveler Google One. Quelles sont les formules disponibles ?'
+      : service && choice
       ? 'Bonjour JC Services, je souhaite renouveler mon abonnement ' +
         service.name +
         ' pour la formule « ' +
@@ -149,7 +152,7 @@ function RenewalDialog({ dismiss }: { dismiss: () => void }) {
               ))}
             </select>
           </label>
-          {service && (
+          {service && !whatsappOnly(service) && (
             <label>
               Durée souhaitée
               <select value={choice?.key ?? ''} onChange={(e) => setFormula(e.target.value)}>

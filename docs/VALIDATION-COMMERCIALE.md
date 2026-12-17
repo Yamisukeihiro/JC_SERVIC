@@ -15,7 +15,7 @@ Décision : pas de vidéo au lancement. 26 références et 66 tarifs préservés
 | canva, pack-crea | Éligibilité Éducation/Équipe, autorisations |
 | netflix, prime, pack-cinema | Modalités de partage et droits |
 | iptv | Autorisation de diffusion des contenus |
-| google-one-400 | Capacité réellement fournie (100 ou 400 Go) |
+| google-one-400 | Formule et prix à convenir uniquement sur WhatsApp |
 | airpods-pro-2-standard, airpods-pro-2-premium, airpods-4-standard, airpods-4-premium | Provenance, authenticité, photos et caractéristiques réelles |
 | Toutes les autres références | Formules, disponibilité, droits de revente, conditions et prix |
 
@@ -31,10 +31,10 @@ Toutes les offres, formulaires, thèmes, liens, commandes WhatsApp et pages stat
 
 ## Point de validation du 7 décembre 2026
 - Le propriétaire a approuvé visuellement la prévisualisation e7b8ecb. CI 47871259303 : 24/24 tests métier et trois jobs réussis. Vercel preview READY.
-- Le propriétaire indique avoir confirmé la capacité Google One, sans transmettre la valeur 100/400 Go. Ne pas déduire la capacité du titre contradictoire; conserver la réserve publique jusqu'à réception de la valeur exacte.
+- Décision du 17 décembre 2026 pour Google One. Les 26 offres restent visibles, avec 63 tarifs publics et 66 tarifs internes dans Manager. Aucun montant ni volume de stockage sur la fiche Google One. Un contact WhatsApp ne constitue ni une vente ni un abonnement. Les forfaits gratuits sont conservés pour la phase de test.
 - Le propriétaire indique avoir validé les mentions légales et CGV. Le code contient encore des pages informatives explicitement provisoires, pas les textes définitifs ni les informations légales complètes. Demander le document approuvé ou les informations manquantes avant mise en production; ne pas supprimer les réserves sur la seule base du statut.
 - Droits de commercialisation et forfait d'hébergement: à traiter. Voir AUDIT-OFFRES.md et HEBERGEMENT.md.
 - La vidéo est facultative. Aucun changement de tarif, aucune suppression de référence ni modification de la production. L'accord visuel ne vaut pas accord de mise en production ni autorisation de dépenses.
 
 ## Registre exécutable
-Le statut de revue commerciale est maintenant indépendant du prix et du stock (`src/domain/commercialReview.ts`). Les 26 références restent en attente de justificatifs ; les packs dépendent de leurs composants. Aucun état approuvé inventé. Les libellés du catalogue, du comparateur et des fiches indiquent ce contrôle, sans révéler de justificatif. Le panier reste un parcours de démonstration sur la branche de validation ; aucune modification de disponibilité ni publication commerciale n'est autorisée par ce changement. `npm run release:check` est une vérification manuelle de prépublication, distincte des tests CI ; elle doit échouer tant que subsistent des réserves. Le build de développement reste possible. Les textes légaux définitifs et la capacité chiffrée Google One n'ont pas été fournis. Le choix de Vercel Hobby ne valide pas l'hébergement commercial. Validation visuelle enregistrée pour la version précédemment approuvée ; contrôler les nouveaux libellés avant promotion.
+Le statut de revue commerciale est maintenant indépendant du prix et du stock (`src/domain/commercialReview.ts`). Les 26 références restent en attente de justificatifs ; les packs dépendent de leurs composants. Aucun état approuvé inventé. Les libellés du catalogue, du comparateur et des fiches indiquent ce contrôle, sans révéler de justificatif. Le panier reste un parcours de démonstration sur la branche de validation ; aucune modification de disponibilité ni publication commerciale n'est autorisée par ce changement. `npm run release:check` est une vérification manuelle de prépublication, distincte des tests CI ; elle doit échouer tant que subsistent des réserves. Le build de développement reste possible. Les textes légaux définitifs restent à fournir. Le choix de Vercel Hobby ne valide pas l'hébergement commercial. Validation visuelle enregistrée pour la version précédemment approuvée ; contrôler les nouveaux libellés avant promotion.

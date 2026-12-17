@@ -5,7 +5,8 @@ import {cataloguePayload,createPublicCatalogue,verifyPublicCatalogue,catalogueDi
 test('instantané public déterministe, complet, sans données privées',async()=>{
  const a=await createPublicCatalogue(),b=await createPublicCatalogue();
  assert.deepEqual(a,b);assert.equal(a.payload.products.length,26);
- assert.equal(a.payload.products.reduce((n,p)=>n+p.prices.length,0),66);
+ assert.equal(a.payload.products.reduce((n,p)=>n+p.prices.length,0),63);
+ assert.deepEqual(a.payload.products.find(p=>p.id==='google-one-400'),{id:'google-one-400',name:'Google One',category:'storage',channel:'whatsapp',prices:[]});
  assert.equal(a.version,createHash('sha256').update(JSON.stringify(cataloguePayload())).digest('hex'));
  assert.deepEqual(Object.keys(a.payload.products[0]),['id','name','category','baseDuration','basePrice','prices']);
  assert.deepEqual(await verifyPublicCatalogue(JSON.parse(JSON.stringify(a))),a);

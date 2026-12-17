@@ -316,14 +316,14 @@ export const SERVICES_DATA: Service[] = [
   // 6. Stockage & Sécurité
   {
     id: 'google-one-400',
-    name: 'Google One 400 Go',
+    name: 'Google One',
     category: 'storage',
     iconKey: 'google-one',
     basePrice: 4000,
     duration: '1 mois',
-    description: 'L’espace Google One se partage entre Photos, Drive et Gmail. Pour cette offre, faites confirmer la capacité exacte (100 Go ou 400 Go) avant de commander.',
+    description: 'Plus d’espace pour vos photos, vos fichiers et vos e-mails. Choisissez votre formule avec JC Services sur WhatsApp.',
     features: [
-      'Capacité exacte indiquée par écrit',
+      'Formule personnalisée sur WhatsApp',
       'Compte Google concerné par l’activation',
       'Conditions de renouvellement du stockage',
     ],

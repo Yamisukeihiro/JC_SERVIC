@@ -1,4 +1,9 @@
 import type { Service } from '../types/index.ts';
+// Identifiant historique conservé pour les commandes et le registre Manager.
+export const GOOGLE_ONE_ID = 'google-one-400';
+export const whatsappOnly = (s: Pick<Service, 'id'>) => s.id === GOOGLE_ONE_ID;
+export const googleOneMessage = 'Bonjour JC Services, je souhaite choisir une formule Google One. Quelles sont les options disponibles et leurs tarifs ?';
+
 export type ProductKind = 'physical' | 'subscription' | 'fixed-pack';
 export interface DurationOption {
   label: string;

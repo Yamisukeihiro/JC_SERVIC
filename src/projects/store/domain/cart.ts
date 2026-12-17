@@ -1,5 +1,5 @@
 import type { CartItem, Service } from '../../../types/index.ts';
-import { resolveDuration, unitPriceFor } from '../../../domain/catalogue.ts';
+import { resolveDuration, unitPriceFor, whatsappOnly } from '../../../domain/catalogue.ts';
 export const MAX_QUANTITY = 99;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -10,6 +10,7 @@ export function serializeCart(cart: CartItem[]): string {
   })));
 }
 export function makeCartItem(service: Service, label?: string, quantity = 1): CartItem | undefined {
+  if (whatsappOnly(service)) return undefined;
   const option = resolveDuration(service, label);
   if (!option || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY) return undefined;
   return { service, quantity, selectedDuration: option.label,

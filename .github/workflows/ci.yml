@@ -149,6 +149,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f docs/sql/maintenance-security-baseline.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-commercial.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-store-conversions.test.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261217163000_manager_v2_google_one_whatsapp.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-google-one.test.sql
           bash docs/sql/manager-v2-p0b-concurrency.test.sh
       - uses: actions/upload-artifact@v4
         with:
@@ -248,6 +250,11 @@ jobs:
           git diff --name-only "$baseline" HEAD > "$RUNNER_TEMP/jc-release-changes.txt"
           while IFS= read -r file; do
             case "$file" in
+              # Google One sur WhatsApp. Seules les versions contrôlées sont admises.
+              src/data/services.ts) test "$(git rev-parse HEAD:src/data/services.ts)" = c83e209f47a88884c3affdd9961866dbec439e3f ;;
+              src/domain/releaseReadiness.ts) test "$(git rev-parse HEAD:src/domain/releaseReadiness.ts)" = 7e1f9aa8a4c052b6c6096a28c9605ba6a160f2a7 ;;
+              src/domain/publicCatalogue.ts) test "$(git rev-parse HEAD:src/domain/publicCatalogue.ts)" = 5351fd2e814ad66c3bffc9ee62006a95b7ab5227 ;;
+              src/projects/store/domain/cart.ts) test "$(git rev-parse HEAD:src/projects/store/domain/cart.ts)" = c1ef3816069a00badeada8bf6c3b9b86688faa35 ;;
               # Correctif Vite 8.3.8 uniquement. Toute autre modification des
               # dépendances exige une nouvelle vérification de ces deux fichiers.
               package.json) test "$(git rev-parse HEAD:package.json)" = f24691577b740b770f2b963f508be490183e8101 ;;
