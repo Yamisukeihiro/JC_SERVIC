@@ -8,6 +8,20 @@ import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url);
 const {chromium}=require('playwright');
 
+// The initial line price is visible before the catalogue and method checks finish.
+// Wait for both responses before changing the campaign or removing the local routes.
+async function checkQuotedTotal(store, expected) {
+  const basket = store.locator('dialog[aria-labelledby="cart-title"]');
+  await basket.getByText(/Paiement direct (?:disponible|indisponible)/).waitFor();
+  const link = basket.getByRole('link', { name: 'Continuer sur WhatsApp', exact: true });
+  await link.waitFor();
+  const url = new URL(await link.getAttribute('href'));
+  assert.equal(url.hostname, 'wa.me');
+  const total = url.searchParams.get('text')?.match(/TOTAL INDICATIF : ([\s\d]+)FCFA/);
+  assert.ok(total, 'Le récapitulatif doit contenir le montant vérifié');
+  assert.equal(Number(total[1].replace(/\s/g, '')), expected);
+}
+
 async function confirmDialog(page, buttonLabel) {
   const dlg = page.locator('dialog.jc-confirm-dialog[open]');
   await dlg.waitFor();
@@ -202,6 +216,7 @@ try{
  await productDialog.getByRole('radio',{name:/3 mois/}).check();
  await productDialog.getByRole('button',{name:'Ajouter au panier'}).click();
  await storePage.locator('dialog[aria-labelledby="cart-title"]').getByText(/4[\s\u00a0\u202f]000/).first().waitFor();
+ await checkQuotedTotal(storePage, 4000);
  // Drain in-flight RPC handlers before disposing their response objects.
  await storePage.unrouteAll({behavior:'wait'});
  await storePage.close();
@@ -248,6 +263,7 @@ try{
  await promoStore.locator('dialog[aria-labelledby="product-title"]').getByRole('button',{name:'Ajouter au panier'}).click();
  const promoCart=promoStore.locator('dialog[aria-labelledby="cart-title"]');
  await promoCart.getByText(/3[\s\u00a0\u202f]200/).first().waitFor();
+ await checkQuotedTotal(promoStore, 3200);
  await page.setViewportSize({width:1440,height:900});
  await promoCard.getByRole('button',{name:'Désactiver',exact:true}).click();
  await confirmDialog(page,'Désactiver la campagne');
@@ -255,6 +271,8 @@ try{
  await promoStore.evaluate(()=>window.dispatchEvent(new Event('focus')));
  await promoCart.getByRole('button',{name:'Confirmer les nouveaux tarifs'}).waitFor();
  await promoCart.getByText(/4[\s\u00a0\u202f]000/).first().waitFor();
+ await promoCart.getByText(/Paiement direct (?:disponible|indisponible)/).waitFor();
+ assert.equal(await promoCart.getByRole('link', {name:'Continuer sur WhatsApp'}).count(), 0);
  await promoStore.unrouteAll({behavior:'wait'});await promoStore.close();
  console.log('Promotions : création mobile, filtre Store desktop, panier réduit, désactivation et confirmation du nouveau prix validés.');
  await navigateModule(page,'Abonnements');
