@@ -25,3 +25,12 @@ test('la FAQ couvre les cinq décisions du client', () => {
   }
   assert.match(PUBLIC_FAQ[1].answer, /après vérification effective du paiement/);
 });
+
+test('les anciens liens Google One renvoient à la fiche sans capacité',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const {redirects}=JSON.parse(await readFile(new URL('../vercel.json',import.meta.url),'utf8'));
+ for(const suffix of ['', '/', '/index.html']){
+  const rule=redirects.find(r=>r.source==='/offres/google-one-400'+suffix);
+  assert.equal(rule?.destination,'/offres/google-one/');
+ }
+});
