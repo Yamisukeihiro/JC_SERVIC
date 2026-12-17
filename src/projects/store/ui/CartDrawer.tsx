@@ -1,3 +1,4 @@
+import type { PaymentMethodId } from '../../../types';
 import { whatsappOnly } from '../../../domain/catalogue';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -43,6 +44,9 @@ export const CartDrawer: React.FC = () => {
     clearCart,
     selectedPayment,
     setSelectedPayment,
+    directMethods,
+    verifyBasket,
+    checkingBasket,
     setSelectedServiceModal,
     catalogue,
     catalogueCanOrder,
@@ -66,7 +70,12 @@ export const CartDrawer: React.FC = () => {
     accepted.has(key) && accepted.get(key) !== price
   );
   const unavailable = cart.some(item => item.service.availability === 'unavailable');
-  const ready = catalogueCanOrder && !priceNotice && !unavailable;
+  const hasItems = cart.length > 0;
+  // Capture the quoted prices before the lazy drawer starts its server check.
+  React.useLayoutEffect(() => {
+    if (isCartOpen && hasItems) verifyBasket();
+  }, [isCartOpen, hasItems, verifyBasket]);
+  const ready = catalogueCanOrder && !checkingBasket && !priceNotice && !unavailable;
   useEffect(() => {
     setAccepted(previous => {
       const next = new Map(prices);
@@ -84,6 +93,7 @@ export const CartDrawer: React.FC = () => {
   }, [ready, cart.length]);
 
   const direct = useDirectCheckout(
+    directMethods,
     ready && isCartOpen && cart.length > 0,
     cart,
     cartTotal,
@@ -95,15 +105,25 @@ export const CartDrawer: React.FC = () => {
   const directAvailable = direct.status === 'ready' && direct.methods.length > 0;
   const selectedIsDirect =
     directAvailable && selectedPayment !== null && direct.methods.includes(selectedPayment);
+  const [expectedDirect, setExpectedDirect] = useState<PaymentMethodId | null>(null);
+  useEffect(() => {
+    if (!selectedPayment) setExpectedDirect(null);
+    else if (selectedIsDirect) setExpectedDirect(selectedPayment);
+  }, [selectedPayment, selectedIsDirect]);
+  const methodChanged = !!selectedPayment && selectedPayment === expectedDirect && !selectedIsDirect;
+  useEffect(() => {
+    if (methodChanged) setStep('cart');
+    if (!cart.length) { setName(''); setPhone(''); }
+  }, [methodChanged, cart.length]);
   const message =
-    ready ? prepareOrder(cart, selectedPayment, { name, phone }) : null;
+    ready && !methodChanged ? prepareOrder(cart, selectedPayment, { name, phone }) : null;
 
   const promoSavings = useMemo(() => cartSavingsTotal(cart), [cart]);
   const cartSuggestion = useMemo(
     () => (cart.length > 0 ? complementaryServices(catalogue.filter(s => !whatsappOnly(s)), cart.map((i) => i.service), 1)[0] : undefined),
     [catalogue, cart]
   );
-  const activeGuide = selectedPayment ? OPERATOR_CHECKOUT_GUIDES[selectedPayment] : null;
+  const activeGuide = selectedIsDirect && selectedPayment ? OPERATOR_CHECKOUT_GUIDES[selectedPayment] : null;
 
   useEffect(() => {
     const el = dialog.current;
@@ -340,7 +360,8 @@ export const CartDrawer: React.FC = () => {
                   </div>
 
                   <fieldset ref={paymentSectionRef} className="scroll-mt-4" disabled={direct.busy}>
-                    <legend className="font-bold text-base mb-2">Moyen de règlement</legend>
+                    <legend className="font-bold text-base mb-2">Mode souhaité</legend>
+                    <p className="mb-3 text-sm text-[var(--text-muted)]">Sur WhatsApp, JC Services confirme le destinataire et le montant avant tout transfert.</p>
                     <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
                       <label
                         className={`flex items-center gap-2.5 p-3 min-h-[48px] rounded-xl border cursor-pointer col-span-full transition-colors ${
@@ -374,7 +395,10 @@ export const CartDrawer: React.FC = () => {
                               type="radio"
                               name="payment"
                               checked={isSelected}
-                              onChange={() => setSelectedPayment(m.id)}
+                              onChange={() => {
+                                setExpectedDirect(isDirect ? m.id : null);
+                                setSelectedPayment(m.id);
+                              }}
                               className="accent-[var(--jc-forest)] dark:accent-[var(--jc-amber)] w-4 h-4 shrink-0"
                             />
                             <BrandIconBadge iconKey={m.iconKey} size="sm" />
@@ -414,8 +438,9 @@ export const CartDrawer: React.FC = () => {
                   </fieldset>
 
                   {activeGuide && (
-                    <details className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-2.5 text-sm space-y-1">
+                    <details key={selectedPayment} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-2.5 text-sm space-y-1">
                       <summary className="cursor-pointer font-bold">{activeGuide.title}</summary>
+                      <p>Vérifiez le montant reçu par le bénéficiaire et les frais dans l’application de l’opérateur avant de valider.</p>
                       <ul className="space-y-0.5 text-[var(--text-muted)] list-disc pl-4 leading-snug">
                         {activeGuide.steps.map((s) => (
                           <li key={s}>{s}</li>
@@ -577,7 +602,9 @@ export const CartDrawer: React.FC = () => {
                 </p>
               )}
 
-              {catalogueCanOrder && unavailable ? (
+              {checkingBasket ? (
+                <p role="status">Vérification des tarifs du panier…</p>
+              ) : catalogueCanOrder && unavailable ? (
                 <p role="alert" className="rounded-lg bg-[var(--jc-warn-bg)] text-[var(--jc-warn-fg)] px-3 py-2 text-sm">
                   Retirez les articles indisponibles pour continuer.
                 </p>
@@ -616,6 +643,14 @@ export const CartDrawer: React.FC = () => {
                     </a>
                   )}
                 </>
+              ) : methodChanged ? (
+                direct.status === 'checking' ? <p role="status">Vérification du mode choisi…</p> :
+                <div role="alert" className="space-y-2 text-sm">
+                  <p>Le paiement direct choisi n’est plus disponible. Choisissez un autre mode ou confirmez votre préférence sur WhatsApp.</p>
+                  <button type="button" className="jc-secondary w-full min-h-11 rounded-lg font-bold" onClick={() => setExpectedDirect(null)}>
+                    Confirmer ce mode via WhatsApp
+                  </button>
+                </div>
               ) : step === 'cart' ? (
                 <>
                   {selectedIsDirect ? (

@@ -61,6 +61,11 @@ const collector = 'https://gateway.umami.is/api/send';
     await page.goto(base+'/?source=private#accueil');
     await page.waitForFunction(() => window.events?.length);
     const click = selector => page.locator(selector).first().evaluate(a => a.click());
+    for (const label of ['Sélection','Budget','Budget','Besoin','Budget','Sélection']) {
+      await page.locator('#accueil').getByRole('button',{name:label, exact:true}).click();
+    }
+    await click('#faq button');
+    await click('#faq button');
     await page.getByRole('button',{name:'Renouveler',exact:true}).click();
     const renew = page.getByRole('dialog',{name:'Renouveler un abonnement'});
     await renew.getByLabel('Service à renouveler').selectOption('netflix');
@@ -85,11 +90,17 @@ const collector = 'https://gateway.umami.is/api/send';
     const budgets = page.locator('#accueil').getByRole('group', {name:'Budgets'});
     await budgets.waitFor({state:'visible'});
     await budgets.getByRole('button').first().click();
+    await click('.edition-featured button');
     const events = await page.evaluate(async () => {
       await Promise.all(window.deliveries);
       return window.events;
     });
     assert.equal(received.length, events.length);
+    const dataFor = name => events.filter(e=>e.name===name).map(e=>e.data);
+    assert.deepEqual(dataFor('select_mobile_mode'), ['budget','need','budget','selection'].map(mode=>({mode})));
+    assert.deepEqual(dataFor('expand_faq'), [{faq_id:'faq-1'}]);
+    assert.deepEqual(dataFor('open_renewal_modal'), [{source:'mobile_bar'}]);
+    assert.deepEqual(dataFor('click_hero_featured'), [{offer_id:'netflix'}]);
     assert.equal(received.filter(e => e.payload.name === 'view_catalogue' && e.payload.data.source === 'hero').length, 1);
     assert.deepEqual(events.filter(e=>e.name==='view_catalogue').map(e=>e.data), [
       {source:'hero'}, {source:'footer'}, {source:'navigation'}, {source:'empty_cart'}, {source:'budget'},

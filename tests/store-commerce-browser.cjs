@@ -20,6 +20,9 @@ module.exports = async function checkStoreCommerce(browser, base, project) {
     promotionName: 'Promotion de test', endsAt: new Date(Date.now() + 600000).toISOString(),
   };
   let offline = false, discounted = true, paymentError = 'Method unavailable';
+  let operators = ['orange', 'wave', 'moov', 'mtn'];
+  const secondPromo = {...promo, productId:'spotify', regularPrice:2000, price:1500};
+  let multiple = false;
   let release;
   const waitForMethods = new Promise(resolve => { release = resolve; });
   await page.route('**/*', async route => {
@@ -40,8 +43,8 @@ module.exports = async function checkStoreCommerce(browser, base, project) {
     const responses = {
       jc_historical_catalogue_v3: offline ? [] : rows,
       jc_public_manager_offers_v2: [],
-      jc_public_promotions_v33: discounted ? [promo] : [],
-      jc_direct_methods: ['orange', 'wave', 'moov', 'mtn'],
+      jc_public_promotions_v33: discounted ? (multiple ? [promo, secondPromo] : [promo]) : [],
+      jc_direct_methods: operators,
     };
     if (!(rpc in responses)) return route.abort();
     return route.fulfill({headers, json: responses[rpc]});
@@ -74,9 +77,20 @@ module.exports = async function checkStoreCommerce(browser, base, project) {
     await page.setViewportSize({width:320,height:640});
     // Start the checkout scenario at the storefront, without the desktop anchor.
     await page.goto(base + '/');
-    const card = page.locator('.store-product').filter({hasText: promo.promotionName}).first();
-    await card.getByRole('button', {name: 'Voir l’offre'}).click();
-    await page.getByRole('button', {name: 'Ajouter au panier', exact: true}).click();
+    const home = page.locator('#accueil');
+    const promos = home.getByRole('button', {name:'Promos', exact:true});
+    await promos.click();
+    assert.equal(await home.locator('.v5-offer').count(),1);
+    assert.match(await home.locator('.v5-offer').innerText(),/−25%/);
+    assert.ok(await home.evaluate(el=>el.scrollWidth <= el.clientWidth + 1));
+    multiple = true;
+    await refresh();
+    await home.locator('.v5-offer').nth(1).waitFor();
+    assert.equal(await page.locator('#promotions article').count(),2);
+    multiple = false;
+    await refresh();
+    await home.locator('.v5-offer').nth(1).waitFor({state:'detached'});
+    await page.locator('#promotions .store-quick-add').click();
     await basket.getByText(/Vérification du paiement direct/).waitFor();
     assert.equal(await amount(), '3000', 'WhatsApp reste accessible pendant la vérification opérateur');
     assert.equal(await pay.count(), 0);
@@ -85,6 +99,8 @@ module.exports = async function checkStoreCommerce(browser, base, project) {
     for (const name of [/Wave Mobile Money/, /Orange Money/, /Moov Money/, /MTN Mobile Money/]) {
       await basket.getByRole('radio', {name}).check();
       assert.ok(await pay.isDisabled());
+      await basket.locator('summary').click();
+      await basket.getByText(/les frais dans l’application/).waitFor();
       assert.equal(await wa.count(), 0);
     }
     await basket.getByRole('radio', {name: /Orange Money/}).check();
@@ -96,6 +112,7 @@ module.exports = async function checkStoreCommerce(browser, base, project) {
     assert.ok(await pay.isEnabled());
     await pay.click();
     await basket.getByText(/Ce moyen de paiement est indisponible/).waitFor();
+    await pay.waitFor();
     paymentError = 'Price changed';
     await pay.click();
     await basket.getByText(/Le tarif a changé/).waitFor();
@@ -105,16 +122,29 @@ module.exports = async function checkStoreCommerce(browser, base, project) {
     assert.equal(attempts[0].p_method, 'orange');
     assert.equal(attempts[0].p_phone, '+22670000000');
     assert.equal(new URL(page.url()).hash, '');
+    operators = ['wave'];
+    await close.click();
+    await page.locator('#promotions .store-quick-add').filter({hasText:/Voir au panier/}).click();
+    const consent = basket.getByRole('button', {name:'Confirmer ce mode via WhatsApp'});
+    await consent.waitFor();
+    await noOrder();
+    await consent.click();
+    assert.equal(await amount(),'3000');
     await basket.getByRole('radio', {name: /À convenir sur WhatsApp/}).check();
     await basket.getByRole('button', {name:'Vérifier ma demande'}).click();
     await basket.locator('textarea').waitFor();
-    discounted = false;
+    promo.endsAt = new Date(Date.now() - 1000).toISOString();
     await refresh();
     const confirm = basket.getByRole('button', {name:'Confirmer les nouveaux tarifs'});
     await confirm.waitFor();
+    discounted = false;
+    promo.endsAt = new Date(Date.now() + 600000).toISOString();
+    assert.equal(await promos.count(), 0);
+    assert.equal(await home.locator('.v5-modes button').first().getAttribute('aria-pressed'), 'true');
     await noOrder();
     await close.click();
     await open.click();
+    await confirm.waitFor();
     assert.equal(await confirm.count(), 1, 'Fermer puis rouvrir ne vaut pas acceptation du nouveau tarif');
     await confirm.click();
     assert.equal(await amount(), '4000');

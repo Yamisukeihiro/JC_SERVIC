@@ -1,4 +1,5 @@
 import { trackStoreEvent } from '../domain/analytics';
+import { useApp } from '../context/AppContext';
 import React from 'react';
 import { MessageCircle } from 'lucide-react';
 import { PAYMENT_METHODS } from '../../../data/services';
@@ -6,7 +7,9 @@ import { SiteLogo } from '../../../components/SiteLogo';
 import { BrandIconBadge } from '../../../components/ServiceIcons';
 import { BUSINESS, whatsappUrl } from '../../../config/business';
 
-export const Footer: React.FC = () => (
+export const Footer: React.FC = () => {
+  const { operatorNames } = useApp();
+  return (
   <footer className="store-footer bg-[var(--jc-forest-deep)] text-[#f3f2ec] pt-12 pb-24 md:pb-10 border-t border-white/10">
     <div className="store-shell">
       <div className="grid sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1.1fr] gap-8 pb-8">
@@ -61,9 +64,8 @@ export const Footer: React.FC = () => (
             ))}
           </div>
           <p className="text-sm text-[#b7c8be] leading-relaxed">
-            Quatre moyens : Wave, Orange Money, Moov Money et MTN MoMo. Instructions à confirmer sur
-            WhatsApp si le transfert direct est indisponible. Le numéro affiché est un contact, pas
-            une instruction de transfert.
+            {operatorNames ? 'Paiement direct avec ' + operatorNames + '. ' : 'Règlement à convenir sur WhatsApp. '}
+            Ce numéro sert uniquement à nous contacter. Vérifiez le destinataire avant tout transfert.
           </p>
         </div>
       </div>
@@ -92,3 +94,4 @@ export const Footer: React.FC = () => (
     </div>
   </footer>
 );
+};

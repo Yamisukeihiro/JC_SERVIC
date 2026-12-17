@@ -36,6 +36,7 @@ import { trackStoreEvent } from '../domain/analytics';
 function formatPromoDate(iso: string): string {
   try {
     return new Intl.DateTimeFormat('fr-FR', {
+      timeZone: 'Africa/Ouagadougou',
       day: 'numeric',
       month: 'short',
       year: 'numeric',

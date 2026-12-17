@@ -1,4 +1,4 @@
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { trackStoreEvent } from '../domain/analytics';
 import { useApp } from '../context/AppContext';
 import { BrandIconBadge } from '../../../components/ServiceIcons';
@@ -30,6 +30,8 @@ import {
   browseStore,
   defaultFilters,
   type StoreGroup,
+  variantLabel,
+  comparablePrices,
 } from '../domain/storeCatalogue';
 import { formatFCFA } from '../../../data/services';
 import { baseUnitPriceFor, durationOptions, promotionFor, whatsappOnly } from '../../../domain/catalogue';
@@ -56,6 +58,8 @@ const modes = [
   { name: 'Budget', heading: 'Votre budget', icon: Wallet },
   { name: 'Besoin', heading: 'Quel est votre besoin ?', icon: Compass },
 ];
+const promoMode = { name: 'Promos', heading: 'Promotions en cours', icon: Tag };
+const modeKeys = ['selection', 'budget', 'need', 'promos'] as const;
 const limits = [2000, 3000, 5000, 10000, 15000, 25000];
 const needs: { label: string; categories: ServiceCategory[]; icon: typeof Film }[] = [
   { label: 'Regarder des films', categories: ['streaming'], icon: Film },
@@ -85,7 +89,7 @@ export function MobileOffer({
   const { setSelectedServiceModal } = useApp();
   const { service, option, price } = group.first;
   const [name, topic] = labels[group.id] ?? [group.title, ''];
-  const sub = inCatalogue && group.matches.length > 1 ? group.matches.length + ' variantes' : topic;
+  const sub = group.variantCount > 1 ? variantLabel(service) : topic;
   const priceId = (inCatalogue ? 'catalogue-price-' : 'v5-price-') + group.id;
   const period =
     option.label === '1 mois'
@@ -94,6 +98,7 @@ export function MobileOffer({
         ? '/ an'
         : option.label;
   const promo = promotionFor(service, option);
+  const discount = promo && Math.round(100 * (promo.regularPrice - promo.price) / promo.regularPrice);
   return (
     <button
       type="button"
@@ -106,7 +111,7 @@ export function MobileOffer({
       <span>
         <strong>{name}</strong>
         {sub && <small>{sub}</small>}
-        {inCatalogue && promo && <small className="v5-promo">{promo.promotionName}</small>}
+        {promo && <small className="v5-promo">{inCatalogue && promo.promotionName + ' '}{discount ? '−' + discount + '%' : 'Remise'}</small>}
         {service.availability === 'unavailable' && <small>Indisponible</small>}
       </span>
       <span className="v5-price" id={priceId}>
@@ -117,7 +122,7 @@ export function MobileOffer({
           </small>
         )}
         <strong>
-          {group.matches.length > 1 && 'Dès '}
+          {comparablePrices(group) && 'Dès '}
           {formatFCFA(price)}
         </strong>
         <small>{period}</small>
@@ -130,7 +135,13 @@ export function MobileOffer({
 
 function MobileHome() {
   const { catalogue, catalogueCanOrder, catalogueStatus } = useApp();
-  const [mode, setMode] = useState(0);
+  const [selectedMode, setMode] = useState(0);
+  const hasPromos = useMemo(() => activePromotionsSummary(catalogue).length > 0, [catalogue]);
+  const availableModes = hasPromos ? [...modes, promoMode] : modes;
+  const mode = selectedMode === 3 && !hasPromos ? 0 : selectedMode;
+  useEffect(() => {
+    if (mode !== selectedMode) setMode(mode);
+  }, [mode, selectedMode]);
   const [budget, setBudget] = useState<number | null>(null);
   const [need, setNeed] = useState<(typeof needs)[number]>();
   const [search, setSearch] = useState('');
@@ -144,16 +155,16 @@ function MobileHome() {
       !query && need
         ? available.filter((s) => need.categories.includes(s.category) && s.iconKey !== 'snapchat')
         : available;
-    const groups = browseStore(items, { ...defaultFilters, query, budget: query ? null : budget });
-    if (query || budget || need) return groups;
+    const groups = browseStore(items, { ...defaultFilters, query, promotionsOnly: !query && mode === 3, budget: query ? null : budget });
+    if (query || budget || need || mode === 3) return groups;
     const picks = essentials.flatMap((id) => groups.filter((g) => g.id === id));
     return picks.length ? picks : groups.slice(0, 6);
-  }, [available, query, budget, need]);
+  }, [available, query, budget, need, mode]);
   const heading = query
     ? 'Résultats'
     : budget
       ? 'Jusqu’à ' + formatFCFA(budget)
-      : (need?.label ?? modes[mode].heading);
+      : (need?.label ?? availableModes[mode].heading);
   const choosing = !query && !budget && !need;
   const reset = (index: number) => {
     setMode(index);
@@ -229,12 +240,15 @@ function MobileHome() {
       </p>
       <div className="v5-main">
         <div className="v5-modes" role="group" aria-label="Parcourir les offres">
-          {modes.map(({ name, icon: Icon }, i) => (
+          {availableModes.map(({ name, icon: Icon }, i) => (
             <button
               type="button"
               key={name}
               aria-pressed={!query && mode === i}
-              onClick={() => reset(i)}
+              onClick={() => {
+                if (mode !== i) trackStoreEvent('select_mobile_mode', { mode: modeKeys[i] });
+                reset(i);
+              }}
             >
               <Icon size={16} aria-hidden />
               {name}
@@ -340,7 +354,7 @@ const universeShortcuts: { id: ServiceCategory; label: string }[] = [
 ];
 
 function DesktopHome() {
-  const { setSelectedServiceModal, catalogue, catalogueCanOrder } = useApp();
+  const { setSelectedServiceModal, catalogue, catalogueCanOrder, operatorNames } = useApp();
   const activePromos = useMemo(() => activePromotionsSummary(catalogue), [catalogue]);
 
   function searchOffer() {
@@ -375,7 +389,7 @@ function DesktopHome() {
               <em>votre univers.</em>
             </h1>
             <p className="edition-intro">
-              Streaming, IA et logiciels en FCFA. Choisissez votre formule et confirmez votre commande sur WhatsApp.
+              Streaming, IA et logiciels en FCFA. Confirmez votre formule et votre règlement sur WhatsApp.
             </p>
             <div className="edition-actions">
               <a
@@ -394,7 +408,9 @@ function DesktopHome() {
               </button>
             </div>
             <ul className="v54-assurances">
-              <li><ShieldCheck size={18} aria-hidden /> Sans débit automatique</li>
+              <li><Wallet size={18} aria-hidden /> Prix en FCFA</li>
+              <li><ShieldCheck size={18} aria-hidden /> Sans prélèvement automatique</li>
+              {operatorNames && <li>Paiement direct · {operatorNames}</li>}
               <li><BadgeCheck size={18} aria-hidden /> Accès après vérification du paiement</li>
             </ul>
           </div>
@@ -433,11 +449,14 @@ function DesktopHome() {
                 type="button"
                 aria-label={'Découvrir ' + name}
                 aria-describedby={'featured-price-' + id}
-                onClick={() => setSelectedServiceModal(offer, option?.label)}
+                onClick={() => {
+                  trackStoreEvent('click_hero_featured', { offer_id: id });
+                  setSelectedServiceModal(offer, option?.label);
+                }}
               >
                 <BrandIconBadge iconKey={offer.iconKey} logoUrl={offer.logoUrl} size="md" />
                 <span>
-                  <strong>{name}{id === 'chatgpt' && <span className="v54-variant"> · partagé</span>}</strong>
+                  <strong>{id === 'chatgpt' ? 'ChatGPT · partagé' : offer.name}</strong>
                   <small id={'featured-price-' + id}>
                     {canQuote ? formatFCFA(baseUnitPriceFor(offer)) + ' / ' + pricePeriod(option.label) : 'Voir les formules'}
                   </small>

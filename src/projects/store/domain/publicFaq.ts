@@ -1,23 +1,13 @@
-/**
- * Délais cibles configurables (à valider par le propriétaire selon sa capacité réelle).
- * Le décompte commence uniquement après vérification effective du paiement.
- */
-export const ACTIVATION_TIMELINES = {
-  expressLabel: '15 à 30 minutes',
-  extendedLabel: 'jusqu’à 72 heures',
-  startsAfterRule: 'après vérification effective du paiement',
-} as const;
-
 export const PUBLIC_FAQ = [
   {
     id: 'faq-1',
     question: 'Comment commander et payer ?',
-    answer: 'Ajoutez une formule au panier. Choisissez WhatsApp pour être accompagné, ou payez par Mobile Money. Vérifiez le destinataire et le montant avant le transfert, puis envoyez la référence et le reçu.',
+    answer: 'Ajoutez votre formule au panier et envoyez votre demande sur WhatsApp. JC Services vous confirme la disponibilité, le montant et le destinataire avant le transfert. Envoyez ensuite votre justificatif pour vérification.',
   },
   {
     id: 'faq-3',
     question: 'Quel est le délai d’activation ?',
-    answer: `Comptez généralement ${ACTIVATION_TIMELINES.expressLabel} pour un abonnement standard et ${ACTIVATION_TIMELINES.extendedLabel} pour certaines offres, ${ACTIVATION_TIMELINES.startsAfterRule}. Nous confirmons le délai sur WhatsApp.`,
+    answer: `Le délai dépend de la formule et commence après vérification effective du paiement. Demandez le délai sur WhatsApp avant de régler.`,
   },
   {
     id: 'faq-5',

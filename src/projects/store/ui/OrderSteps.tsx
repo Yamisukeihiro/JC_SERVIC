@@ -1,4 +1,5 @@
 import { trackStoreEvent } from '../domain/analytics';
+import { useApp } from '../context/AppContext';
 import React from 'react';
 import {
   ShoppingBag,
@@ -17,7 +18,7 @@ const steps = [
   {
     icon: ListChecks,
     title: 'Confirmez le montant',
-    copy: 'Avant le transfert, vérifiez le total et le destinataire sur WhatsApp ou dans les instructions de paiement direct.',
+    copy: 'Attendez la confirmation du montant et du destinataire par JC Services sur WhatsApp avant de régler.',
   },
   {
     icon: MessageCircle,
@@ -26,7 +27,9 @@ const steps = [
   },
 ] as const;
 
-export const OrderSteps: React.FC = () => (
+export const OrderSteps: React.FC = () => {
+  const { operatorNames } = useApp();
+  return (
   <section id="commande" className="store-section store-order">
     <div className="store-shell">
       <div className="store-section-heading">
@@ -45,7 +48,9 @@ export const OrderSteps: React.FC = () => (
               <span>0{i + 1}</span>
             </div>
             <h3>{title}</h3>
-            <p>{copy}</p>
+            <p>{i === 1 && operatorNames
+              ? 'Sur WhatsApp, confirmez le destinataire et le total. Pour payer directement, suivez les instructions du panier avec ' + operatorNames + '.'
+              : copy}</p>
           </article>
         ))}
       </div>
@@ -63,3 +68,4 @@ export const OrderSteps: React.FC = () => (
     </div>
   </section>
 );
+};

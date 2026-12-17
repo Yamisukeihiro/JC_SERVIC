@@ -1528,3 +1528,31 @@
   .v54-shortcuts > div:last-child { column-gap: 2px; }
   .v54-shortcuts > div:last-child button { padding-inline: 5px; }
 }
+
+/* La durée reste visible avant chaque ajout, y compris au clavier. */
+.store-quick-add { white-space: normal; overflow-wrap: anywhere; }
+.store-quick-add:disabled { opacity: .6; cursor: wait; }
+.edition-featured button strong { overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .v5-entry .v55-action {
+    grid-column: 1 / -1;
+    justify-self: end;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 5px;
+    min-height: 44px;
+    max-width: 100%;
+    margin: 0 10px 8px 0;
+    padding: 6px 14px;
+    border-radius: 12px;
+    background: var(--bg-subtle);
+    color: var(--text-main);
+    font-weight: 650;
+    font-size: 14px;
+  }
+  .v5-entry .v55-action:is(:hover,:focus-visible) { background: var(--jc-amber-soft); }
+  .v5-home .v5-promo { color: var(--jc-amber-text); font-weight: 700; }
+  .v5-modes:has(button:nth-child(4)) button { min-width: max-content; flex-direction: column; gap: 2px; min-height: 52px; }
+  .v5-modes:has(button:nth-child(4)) { flex-wrap: wrap; }
+}

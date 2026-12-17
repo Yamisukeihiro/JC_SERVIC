@@ -1,4 +1,10 @@
+import { PUBLIC_FAQ } from './publicFaq.ts';
+
 export type StoreAnalyticsEvent =
+  | 'click_hero_featured'
+  | 'select_mobile_mode'
+  | 'open_renewal_modal'
+  | 'expand_faq'
   | 'view_catalogue'
   | 'view_offer'
   | 'select_plan'
@@ -36,7 +42,26 @@ const ALLOWED_PROP_KEYS = new Set([
   'method',
   'item_count',
   'source',
+  'mode',
+  'faq_id',
 ]);
+
+const modeValues = ['selection', 'budget', 'need', 'promos'];
+const faqIds = PUBLIC_FAQ.map(({ id }) => id);
+const interactionProps = new Map<string, [string, string[]]>([
+  ['click_hero_featured', ['offer_id', ['netflix', 'spotify', 'chatgpt', 'canva']]],
+  ['select_mobile_mode', ['mode', modeValues]],
+  ['open_renewal_modal', ['source', ['mobile_bar']]],
+  ['expand_faq', ['faq_id', faqIds]],
+]);
+
+function eventProps(event: unknown, data?: Record<string, unknown>): AnalyticsProps | null {
+  const rule = typeof event === 'string' && interactionProps.get(event);
+  if (!rule) return sanitizeAnalyticsProps(data);
+  const [key, allowed] = rule;
+  const value = data?.[key];
+  return typeof value === 'string' && allowed.includes(value) ? { [key]: value } : null;
+}
 
 export function isSafeHttpsUrl(raw: string | undefined): string | null {
   if (!raw || typeof raw !== 'string') return null;
@@ -138,6 +163,8 @@ export function sanitizeAnalyticsProps(
   const clean: AnalyticsProps = {};
   for (const [key, value] of Object.entries(raw)) {
     if (!ALLOWED_PROP_KEYS.has(key)) continue;
+    if (key === 'mode' && (typeof value !== 'string' || !modeValues.includes(value))) continue;
+    if (key === 'faq_id' && (typeof value !== 'string' || !faqIds.includes(value))) continue;
     if (typeof value === 'string') {
       const trimmed = value.trim().slice(0, 64);
       if (!trimmed || /[@?&#:/]|(?:\d[ .-]?){8}/.test(trimmed)) continue;
@@ -160,8 +187,9 @@ export function publicStorePayload(
   if (type !== 'event' || location.hostname !== 'jcservic.vercel.app' ||
       isPrivateRoute(location.pathname, location.search, location.hash)) return false;
   const safe = { ...payload, url: location.pathname, referrer: '', title: 'JC Store' };
-  if (payload.data && typeof payload.data === 'object') {
-    return { ...safe, data: sanitizeAnalyticsProps(payload.data as Record<string, unknown>) };
+  if (payload.data !== undefined || interactionProps.has(String(payload.name))) {
+    const data = eventProps(payload.name, payload.data as Record<string, unknown>);
+    return data ? { ...safe, data } : false;
   }
   return safe;
 }
@@ -240,11 +268,12 @@ export function trackStoreEvent(
   if (!target) return false;
   if (!win && (window.location.hostname !== 'jcservic.vercel.app' || isPrivateRoute(window.location.pathname, window.location.search, window.location.hash))) return false;
 
-  const props = sanitizeAnalyticsProps(rawProps);
+  const props = eventProps(event, rawProps);
+  if (!props) return false;
   for (const [key, at] of recentEvents) if (nowMs - at >= DEDUPE_WINDOW_MS) recentEvents.delete(key);
   const signature = `${event}:${JSON.stringify(props)}`;
   const previous = recentEvents.get(signature);
-  if (previous !== undefined && nowMs - previous < DEDUPE_WINDOW_MS) {
+  if (!interactionProps.has(event) && previous !== undefined && nowMs - previous < DEDUPE_WINDOW_MS) {
     return false;
   }
 
