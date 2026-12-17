@@ -1,3 +1,4 @@
+import { whatsappOnly } from '../../../domain/catalogue';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { trackStoreEvent } from '../domain/analytics';
 import { useApp } from '../context/AppContext';
@@ -108,6 +109,7 @@ export function MobileOffer({
         {service.availability === 'unavailable' && <small>Indisponible</small>}
       </span>
       <span className="v5-price" id={priceId}>
+        {whatsappOnly(service) ? <strong>WhatsApp</strong> : (<>
         {promo && (
           <small>
             <s>{formatFCFA(promo.regularPrice)}</s>
@@ -118,6 +120,7 @@ export function MobileOffer({
           {formatFCFA(price)}
         </strong>
         <small>{period}</small>
+        </>)}
       </span>
       {!inCatalogue && <ChevronRight aria-hidden size={15} />}
     </button>

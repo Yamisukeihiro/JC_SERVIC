@@ -92,6 +92,7 @@
     }
   ],
   "redirects": [
+    { "source": "/offres/google-one-400", "destination": "/offres/google-one/", "permanent": true },
     {
       "source": "/manager/local",
       "destination": "/manager/mobile/",

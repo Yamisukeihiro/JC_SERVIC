@@ -1,3 +1,4 @@
+import { whatsappOnly } from '../../../domain/catalogue';
 import React, { useMemo, useState, useEffect } from 'react';
 import {
   Search,
@@ -467,7 +468,7 @@ export const CatalogueSection: React.FC = () => {
             const isFav = favorites.includes(g.id);
             const selected = compare.includes(s.id);
             const showActions = expanded === g.id;
-            const quick = g.variantCount === 1 && s.availability !== 'unavailable';
+            const quick = !whatsappOnly(s) && g.variantCount === 1 && s.availability !== 'unavailable';
             return (
               <article key={g.id} className="store-product v5-entry">
                 <MobileOffer group={g} inCatalogue />
@@ -731,11 +732,11 @@ export const CatalogueSection: React.FC = () => {
                           <>
                             <s className="mr-1.5 opacity-60">{formatFCFA(promo.regularPrice)}</s>
                             <span className="text-[var(--jc-amber-text)]">
-                              {formatFCFA(g.first.price)}
+                              {whatsappOnly(g.first.service) ? 'Sur WhatsApp' : formatFCFA(g.first.price)}
                             </span>
                           </>
                         ) : (
-                          formatFCFA(g.first.price)
+                          whatsappOnly(g.first.service) ? 'Sur WhatsApp' : formatFCFA(g.first.price)
                         )}
                       </span>
                       <ArrowRight size={15} aria-hidden="true" />
@@ -1043,7 +1044,7 @@ export const CatalogueSection: React.FC = () => {
                     : 0;
                   const isFav = favorites.includes(g.id);
                   const isCompared = compare.includes(s.id);
-                  const canQuickAdd = catalogueCanOrder && g.variantCount === 1 && s.availability !== 'unavailable';
+                  const canQuickAdd = catalogueCanOrder && !whatsappOnly(s) && g.variantCount === 1 && s.availability !== 'unavailable';
                   return (
                     <article key={g.id} className="store-product">
                       <div className={'store-product-art art-' + s.iconKey}>
@@ -1112,9 +1113,9 @@ export const CatalogueSection: React.FC = () => {
                               </small>
                             )}
                             <strong className="text-[var(--jc-forest)] dark:text-[var(--jc-sage-accent)]">
-                              {formatFCFA(g.first.price)}
+                              {whatsappOnly(g.first.service) ? 'Sur WhatsApp' : formatFCFA(g.first.price)}
                             </strong>
-                            <small>/ {g.first.option.label}</small>
+                            {!whatsappOnly(s) && <small>/ {g.first.option.label}</small>}
                           </div>
 
                           {promo && (
@@ -1231,7 +1232,7 @@ export const CatalogueSection: React.FC = () => {
                     <span className="min-w-0">
                       <span className="block font-bold text-sm truncate">{fam.title}</span>
                       <span className="block text-[11px] text-[var(--text-muted)] truncate">
-                        {rec.duration} · {formatFCFA(rec.basePrice)}
+                        {whatsappOnly(rec) ? 'Sur WhatsApp' : rec.duration + ' · ' + formatFCFA(rec.basePrice)}
                       </span>
                     </span>
                     <ArrowRight size={15} className="shrink-0 text-[var(--text-muted)]" aria-hidden="true" />

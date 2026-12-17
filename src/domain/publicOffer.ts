@@ -1,4 +1,5 @@
 import type { Service } from '../types/index.ts';
+import { GOOGLE_ONE_ID } from './catalogue.ts';
 import { commercialLabel } from './commercialReview.ts';
 
 function offerType(service: Service) {
@@ -20,6 +21,8 @@ export function publicOffer(service: Service) {
  };
 }
 
-export const offerPath = (id: string) => id.startsWith('manager-')?'/?'+new URLSearchParams({offre:id}).toString()+'#catalogue':'/offres/' + encodeURIComponent(id) + '/';
+const publicId = (id:string) => id===GOOGLE_ONE_ID ? 'google-one' : id;
+export const catalogueId = (id:string|null) => id==='google-one' ? GOOGLE_ONE_ID : id;
+export const offerPath = (id: string) => id.startsWith('manager-')?'/?'+new URLSearchParams({offre:id}).toString()+'#catalogue':'/offres/' + encodeURIComponent(publicId(id)) + '/';
 export const offerEntry = (id: string, duration?: string) =>
- '/?' + new URLSearchParams({ offre: id, ...(duration ? { duree: duration } : {}) }).toString() + '#catalogue';
+ '/?' + new URLSearchParams({ offre: publicId(id), ...(duration && id!==GOOGLE_ONE_ID ? { duree: duration } : {}) }).toString() + '#catalogue';

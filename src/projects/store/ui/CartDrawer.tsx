@@ -1,3 +1,4 @@
+import { whatsappOnly } from '../../../domain/catalogue';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   X,
@@ -99,7 +100,7 @@ export const CartDrawer: React.FC = () => {
 
   const promoSavings = useMemo(() => cartSavingsTotal(cart), [cart]);
   const cartSuggestion = useMemo(
-    () => (cart.length > 0 ? complementaryServices(catalogue, cart.map((i) => i.service), 1)[0] : undefined),
+    () => (cart.length > 0 ? complementaryServices(catalogue.filter(s => !whatsappOnly(s)), cart.map((i) => i.service), 1)[0] : undefined),
     [catalogue, cart]
   );
   const activeGuide = selectedPayment ? OPERATOR_CHECKOUT_GUIDES[selectedPayment] : null;

@@ -1,3 +1,4 @@
+import { catalogueId } from '../../../domain/publicOffer';
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import type { Service, CartItem, PaymentMethodId } from '../../../types';
 import {createManagerClient} from '../../manager/domain/client';
@@ -75,8 +76,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [selectedPayment, setSelectedPayment] = useState<PaymentMethodId | null>(null);
-  const [selectedServiceModal, setProduct] = useState<Service | null>(()=>{const id=new URLSearchParams(window.location.search).get('offre');return SERVICES_DATA.find(s=>s.id===id)??null});
-  const [initialProductDuration, setInitialProductDuration] = useState<string>(()=>{const params=new URLSearchParams(window.location.search);const service=SERVICES_DATA.find(s=>s.id===params.get('offre'));return service?resolveDuration(service,params.get('duree')??undefined)?.label??'':''});
+  const [selectedServiceModal, setProduct] = useState<Service | null>(()=>{const id=catalogueId(new URLSearchParams(window.location.search).get('offre'));return SERVICES_DATA.find(s=>s.id===id)??null});
+  const [initialProductDuration, setInitialProductDuration] = useState<string>(()=>{const params=new URLSearchParams(window.location.search);const service=SERVICES_DATA.find(s=>s.id===catalogueId(params.get('offre')));return service?resolveDuration(service,params.get('duree')??undefined)?.label??'':''});
   const setSelectedServiceModal = (service: Service | null, duration?: string) => {setInitialProductDuration(duration??'');setProduct(service);const url=new URL(window.location.href);if(url.searchParams.has('offre')){url.searchParams.delete('offre');url.searchParams.delete('duree');window.history.replaceState(null,'',url.pathname+url.search+url.hash)}};
 
   useEffect(()=>{
@@ -92,7 +93,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const initial=!loadedOnce.current;loadedOnce.current=true;
         setCatalogue(old=>JSON.stringify(old)===JSON.stringify(all)?old:all);
         setCart(prev=>{const next=restoreCart(initial&&!cartTouched.current?initialCart.current:serializeCart(prev),all);return JSON.stringify(prev)===JSON.stringify(next)?prev:next});
-        const params=new URLSearchParams(window.location.search),entry=all.find(s=>s.id===params.get('offre'));
+        const params=new URLSearchParams(window.location.search),entry=all.find(s=>s.id===catalogueId(params.get('offre')));
         if(initial&&entry){setProduct(entry);setInitialProductDuration(resolveDuration(entry,params.get('duree')??undefined)?.label??'')}
         else setProduct(old=>{const next=old?all.find(s=>s.id===old.id)??null:null;return JSON.stringify(old)===JSON.stringify(next)?old:next});
         setCatalogueStatus('ready');

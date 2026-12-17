@@ -1,5 +1,5 @@
 import type {Service,ServiceCategory} from '../../../types/index.ts';
-import {durationOptions,unitPriceFor,promotionFor,type DurationOption} from '../../../domain/catalogue.ts';
+import {durationOptions,unitPriceFor,promotionFor,whatsappOnly,type DurationOption} from '../../../domain/catalogue.ts';
 import {filterCatalogue,type SortOrder} from '../../../domain/catalogueSearch.ts';
 export type DurationFilter='all'|'1m'|'3m'|'6m'|'1y'|'2y'|'unit'|'pack';
 export const durationFilters:[DurationFilter,string][]=[['all','Toutes les durées'],['1m','1 mois'],['3m','3 mois'],['6m','6 mois'],['1y','1 an'],['2y','2 ans'],['unit','À l’unité'],['pack','Pack fixe']];
@@ -33,6 +33,7 @@ export function browseStore(services:Service[],filter:StoreFilters):StoreGroup[]
  const collection=collectionList.find(c=>c.id===filter.collection);
  const eligible=services.filter(s=>(filter.category==='all'||s.category===filter.category)&&(!collection||(collection.categories as readonly string[]).includes(s.category)||(collection.ids as readonly string[]).includes(s.id))&&(!filter.favoritesOnly||filter.favorites.includes(familyOf(s).id)));
  const matches=eligible.flatMap(service=>{
+  if (whatsappOnly(service) && (filter.budget !== null || filter.duration !== 'all' || filter.promotionsOnly)) return [];
   const options=durationOptions(service).filter(o=>filter.duration==='all'||durationKey(o)===filter.duration).map(option=>({service,option,price:unitPriceFor(service,option)})).filter(m=>(filter.budget===null||m.price<=filter.budget)&&(!filter.promotionsOnly||!!promotionFor(m.service,m.option)));
   return options.length?[options[0]]:[];
  });
@@ -43,6 +44,10 @@ export function browseStore(services:Service[],filter:StoreFilters):StoreGroup[]
  if(filter.sort==='price-asc')groups.sort((a,b)=>a.first.price-b.first.price);
  if(filter.sort==='price-desc')groups.sort((a,b)=>b.first.price-a.first.price);
  if(filter.sort==='name')groups.sort((a,b)=>a.title.localeCompare(b.title,'fr'));
+ if (filter.sort === 'price-asc' || filter.sort === 'price-desc') {
+  // Les offres sur demande sont en fin de liste, quel que soit le sens du tri.
+  groups.sort((a,b) => Number(whatsappOnly(a.first.service)) - Number(whatsappOnly(b.first.service)));
+ }
  return groups;
 }
 export function readIdList(raw:string|null,allowed:string[],max=100):string[]{try{const v:unknown=JSON.parse(raw??'[]');return Array.isArray(v)?[...new Set(v.filter((x):x is string=>typeof x==='string'&&allowed.includes(x)))].slice(0,max):[]}catch{return []}}

@@ -1,3 +1,4 @@
+import { whatsappOnly, googleOneMessage } from '../../../domain/catalogue';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   X,
@@ -88,7 +89,7 @@ export const ServiceDetailModal: React.FC = () => {
     options[0];
   const variants = service ? variantsFor(catalogue, service) : [];
   const complementary = useMemo(
-    () => (service ? complementaryServices(catalogue, service, 2) : []),
+    () => (service ? complementaryServices(catalogue.filter(s => !whatsappOnly(s)), service, 2) : []),
     [catalogue, service]
   );
   const price = service && selected ? unitPriceFor(service, selected) : 0;
@@ -98,7 +99,7 @@ export const ServiceDetailModal: React.FC = () => {
   const physical = service ? productKind(service) === 'physical' : false;
   const display = service ? publicOffer(service) : null;
   const unavailable = service?.availability === 'unavailable';
-  const canOrderThis = catalogueCanOrder && !unavailable;
+  const canOrderThis = catalogueCanOrder && !unavailable && !!service && !whatsappOnly(service);
 
   const copyOffer = async () => {
     if (!service) return;
@@ -143,7 +144,7 @@ export const ServiceDetailModal: React.FC = () => {
               <h2 id="product-title" className="font-extrabold text-xl leading-snug mt-1">
                 {familyOf(service).title}
               </h2>
-              <p className="text-sm text-[var(--text-muted)] mt-1">{service.name}</p>
+              {!whatsappOnly(service) && <p className="text-sm text-[var(--text-muted)] mt-1">{service.name}</p>}
             </div>
             <button
               autoFocus
@@ -155,6 +156,20 @@ export const ServiceDetailModal: React.FC = () => {
               <X size={20} aria-hidden="true" />
             </button>
           </header>
+          {whatsappOnly(service) ? (
+            <div className="p-5 sm:p-6 space-y-5 text-base leading-relaxed overflow-y-auto">
+              <p>{service.description}</p>
+              <a
+                href={whatsappUrl(googleOneMessage)}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => trackStoreEvent('open_whatsapp_contact', {offer_id:service.id,source:'offer_modal'})}
+                className="store-action store-action-dark w-full min-h-12"
+              >
+                <MessageCircle size={20} aria-hidden /> Choisir sur WhatsApp
+              </a>
+            </div>
+          ) : (<>
 
           <div ref={body} className="jc-detail-body overflow-y-auto p-5 sm:p-6 space-y-6">
             {promo && (
@@ -424,6 +439,7 @@ export const ServiceDetailModal: React.FC = () => {
               <span>Poser une question sur WhatsApp</span>
             </a>
           </footer>
+          </>)}
         </div>
       )}
     </dialog>
