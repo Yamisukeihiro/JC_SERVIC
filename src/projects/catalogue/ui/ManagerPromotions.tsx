@@ -493,10 +493,10 @@ export function ManagerPromotions({
             />
           ) : null}
 
-          {assessment?.unknownCostTargets.length ? (
+          {assessment?.lossTargets.length ? (
             <FeedbackBanner
               tone="warning"
-              message="Coût fournisseur par formule non renseigné : rentabilité non vérifiable. Contrôlez vos coûts avant activation."
+              message="Certaines formules sont vendues à perte : le prix promotionnel est inférieur au coût fournisseur renseigné."
             />
           ) : null}
 
@@ -518,7 +518,7 @@ export function ManagerPromotions({
                 disabled={busy}
                 onChange={(e) => setConfirmed(e.target.checked)}
               />
-              <span>Je confirme les prix, dates et la vérification de la rentabilité.</span>
+              <span>Je confirme les prix et les dates de la campagne.</span>
             </label>
           )}
 
