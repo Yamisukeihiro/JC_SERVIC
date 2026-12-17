@@ -24,3 +24,28 @@ test('Google One reste visible sans prix et sort des paniers existants',()=>{
  const old=[service.id,'netflix'].map(serviceId=>({serviceId,selectedDuration:'1 mois',quantity:1}));
  assert.deepEqual(restoreCart(JSON.stringify(old),SERVICES_DATA).map(i=>i.service.id),['netflix']);
 });
+
+import {packSavings, comparablePrices} from '../src/projects/store/domain/storeCatalogue.ts';
+import {durationOptions} from '../src/domain/catalogue.ts';
+
+test('Économies des packs uniquement à droits, montants et périodes vérifiés', () => {
+  const service = id => SERVICES_DATA.find(s => s.id === id);
+  const saving = (id, parts, items = SERVICES_DATA) => {
+    const pack = service(id);
+    return packSavings(items, pack, durationOptions(pack)[0], parts);
+  };
+  const pair = ['netflix','prime'];
+  assert.equal(saving('pack-cinema'), null);
+  assert.equal(saving('pack-cinema', pair), 500);
+  assert.equal(saving('pack-ia', ['chatgpt','claude']), null);
+  assert.equal(saving('pack-crea', ['canva','capcut']), null);
+  assert.equal(saving('pack-cinema', ['canva','prime']), null);
+  assert.equal(saving('pack-cinema', ['netflix','missing']), null);
+  const promo = price => SERVICES_DATA.map(s => s.id !== 'prime' ? s :
+    {...s, promotions:[{duration:'1 mois', regularPrice:2500, price}]});
+  assert.equal(saving('pack-cinema', pair, promo(2300)), 300);
+  assert.equal(saving('pack-cinema', pair, promo(1900)), null);
+  for (const id of ['snapchat','chatgpt']) {
+    assert.equal(comparablePrices(browseStore(SERVICES_DATA,defaultFilters).find(g=>g.id===id)), false);
+  }
+});

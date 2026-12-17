@@ -1,3 +1,4 @@
+import { useApp } from '../context/AppContext';
 import React, { useState } from 'react';
 import { MessageCircle, Clock, Smartphone, Send, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { PAYMENT_METHODS } from '../../../data/services';
@@ -6,6 +7,7 @@ import { BrandIconBadge } from '../../../components/ServiceIcons';
 import {trackStoreEvent} from '../domain/analytics';
 
 export const ContactSection: React.FC = () => {
+  const { operatorNames } = useApp();
   const [formData, setFormData] = useState({
     name: '',
     contact: '',
@@ -69,10 +71,10 @@ export const ContactSection: React.FC = () => {
               </div>
               <div className="space-y-0.5">
                 <strong className="text-base font-bold block text-[var(--text-main)]">
-                  Horaires d&apos;intervention
+                  Disponibilité et délais
                 </strong>
                 <p className="text-sm text-[var(--text-muted)]">
-                  Horaires à confirmer directement
+                  Avant de régler, écrivez-nous sur WhatsApp pour vérifier la disponibilité et le délai d’activation.
                 </p>
               </div>
             </div>
@@ -86,8 +88,8 @@ export const ContactSection: React.FC = () => {
                   Moyens de règlement
                 </strong>
                 <p className="text-sm text-[var(--text-muted)] leading-relaxed">
-                  {PAYMENT_METHODS.map((m) => m.name).join(', ')}. Instructions à confirmer sur
-                  WhatsApp si le paiement direct n’est pas utilisé.
+                  {operatorNames ? 'Paiement direct disponible avec ' + operatorNames + '.' :
+                    'Indiquez votre préférence dans le panier. JC Services confirme le montant et le destinataire sur WhatsApp.'}
                 </p>
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   {PAYMENT_METHODS.map((m) => (

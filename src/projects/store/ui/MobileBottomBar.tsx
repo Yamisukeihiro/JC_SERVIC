@@ -83,6 +83,7 @@ export const MobileBottomBar: React.FC = () => {
 function RenewalDialog({ dismiss }: { dismiss: () => void }) {
   const { catalogue, catalogueCanOrder } = useApp();
   const ref = React.useRef<HTMLDialogElement>(null);
+  const opened = React.useRef(false);
   const [id, setId] = useState('');
   const [formula, setFormula] = useState('');
   const subscriptions = catalogue
@@ -117,6 +118,10 @@ function RenewalDialog({ dismiss }: { dismiss: () => void }) {
     const dialog = ref.current!;
     const unlock = lockDialogScroll();
     dialog.showModal();
+    if (!opened.current) {
+      opened.current = true;
+      trackStoreEvent('open_renewal_modal', { source: 'mobile_bar' });
+    }
     return () => {
       dialog.close();
       unlock();

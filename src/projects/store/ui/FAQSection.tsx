@@ -1,3 +1,4 @@
+import { useApp } from '../context/AppContext';
 import React, { useState } from 'react';
 import { ChevronDown, MessageCircle } from 'lucide-react';
 import { PUBLIC_FAQ } from '../../../domain/publicFaq';
@@ -5,9 +6,11 @@ import { whatsappUrl } from '../../../config/business';
 import { trackStoreEvent } from '../domain/analytics';
 
 export const FAQSection: React.FC = () => {
+  const { operatorNames } = useApp();
   const [openId, setOpenId] = useState<string | null>(null);
 
   const toggleFaq = (id: string) => {
+    if (openId !== id) trackStoreEvent('expand_faq', { faq_id: id });
     setOpenId((prev) => (prev === id ? null : id));
   };
 
@@ -39,6 +42,7 @@ export const FAQSection: React.FC = () => {
                 </h3>
                 <p id={id} hidden={!expanded} className="px-5 pb-5 text-base leading-relaxed text-[var(--text-muted)] max-w-prose">
                   {answer}
+                  {id === 'faq-1' && operatorNames && ' Vous pouvez aussi choisir le paiement direct dans le panier avec ' + operatorNames + '.'}
                 </p>
               </div>
             );

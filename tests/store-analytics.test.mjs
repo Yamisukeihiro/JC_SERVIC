@@ -173,3 +173,24 @@ test('the last check before dispatch removes the complete URL, title, private fi
   assert.equal(resolveAnalyticsConfig({VITE_UMAMI_ENABLED:'true', VITE_UMAMI_WEBSITE_ID:'12345678'},
     {...location,hash:'#identite'}).enabled,false);
 });
+
+test('V5.5 — seules les propriétés prévues sont envoyées, y compris lors de deux ouvertures rapides', () => {
+  const calls = [];
+  const win = { umami: { track: (event, data) => calls.push({event, data}) } };
+  for (const [event, key, value] of [
+    ['click_hero_featured', 'offer_id', 'canva'],
+    ['select_mobile_mode', 'mode', 'promos'],
+    ['open_renewal_modal', 'source', 'mobile_bar'],
+    ['expand_faq', 'faq_id', 'faq-7'],
+  ]) {
+    for (const invalid of ['unknown', 'faq-2', 42, true, undefined]) {
+      assert.equal(trackStoreEvent(event, {[key]:invalid}, win, 100), false);
+    }
+    for (const time of [100, 200]) {
+      assert.equal(trackStoreEvent(event, {category:'private', name:'client', [key]:value}, win, time), true);
+      assert.deepEqual(calls.at(-1), {event, data:{[key]:value}});
+    }
+  }
+  assert.equal(calls.length, 8);
+  assert.deepEqual(sanitizeAnalyticsProps({mode:'custom',faq_id:'faq-4'}), {});
+});

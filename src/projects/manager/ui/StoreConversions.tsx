@@ -23,7 +23,7 @@ function Rate({ label, rate, count, total, empty }: {
   return (
     <div className="jc-rate">
       <span>{label}</span>
-      {rate == null ? <span>{empty}</span> : (
+      {rate == null ? <span>Données indisponibles · {count} sur {total} ({empty})</span> : (
         <>
           <strong>{rate.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %</strong>
           <span>{count} sur {total}</span>
@@ -74,8 +74,8 @@ export function StoreConversions({ client, revision }: { client: SupabaseClient;
           : !data ? <p role="status">Chargement des demandes…</p> : <>
             <p>Demandes créées {days === 1 ? 'le ' + dateLabel(data.to_day)
               : 'du ' + dateLabel(data.from_day) + ' au ' + dateLabel(data.to_day)} · Heure de Ouagadougou</p>
-            {data.requests === 0 ? <p>Aucune demande de paiement direct sur cette période.</p> : <>
-              <p>Demandes <b>{data.requests}</b> · Avec justificatif <b>{data.proofs}</b> · Sans justificatif <b>{data.requests - data.proofs}</b></p>
+            {data.requests === 0 && <p>Aucune demande de paiement direct sur cette période.</p>}
+            <p>Demandes <b>{data.requests}</b> · Avec justificatif <b>{data.proofs}</b> · Sans justificatif <b>{data.requests - data.proofs}</b></p>
               <div className="jc-rates">
                 <Rate label="Demandes payées et vérifiées" count={data.paid} total={data.requests}
                   rate={computeRequestTransformationRate({ cohortRequests: data.requests, verifiedPaidRequests: data.paid }).ratePercent}
@@ -84,12 +84,12 @@ export function StoreConversions({ client, revision }: { client: SupabaseClient;
                   rate={computeActivationRate({ paidSubscriptions: data.subscriptions, activatedSubscriptions: data.activated }).ratePercent}
                   empty="Aucun abonnement payé" />
               </div>
-            </>}
           </>}
+        <p>Couverture limitée aux demandes de paiement direct. Les commandes WhatsApp seules sont exclues.</p>
         <p>Les demandes incluent les essais. Seuls les paiements intégraux vérifiés et sans remboursement comptent. Un reçu seul ne valide aucune vente.</p>
         <section className="jc-audience" aria-label="Audience de la boutique">
           <h3>Audience sur Umami</h3>
-          <p>Un clic WhatsApp indique une intention. Sans lien entre visiteur et paiement, le taux de conversion des visiteurs reste inconnu.</p>
+          <p>Pour mesurer l’intérêt, divisez le nombre de visiteurs distincts ayant ouvert WhatsApp par le nombre de visiteurs mesurés sur la même période. Un clic WhatsApp indique une intention. Sans lien entre visiteur et paiement, le taux de conversion des visiteurs reste inconnu.</p>
           <div className="manager-line">
             <a href={audienceUrl} target="_blank" rel="noopener noreferrer">Visiteurs et visites</a>
             <a href={audienceUrl + '/events'} target="_blank" rel="noopener noreferrer">Clics et paniers</a>

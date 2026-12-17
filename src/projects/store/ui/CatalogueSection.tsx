@@ -2,6 +2,7 @@ import { whatsappOnly } from '../../../domain/catalogue';
 import React, { useMemo, useState, useEffect } from 'react';
 import {
   Search,
+  Plus,
   Ellipsis,
   X,
   ArrowRight,
@@ -20,14 +21,16 @@ import {
   Heart,
   Scale,
   Clock,
-  Plus,
+
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { promotionFor } from '../../../domain/catalogue';
 import { formatFCFA } from '../../../data/services';
 import { CATEGORIES, type SortOrder } from '../../../domain/catalogueSearch';
 import {
+  activePromotionsSummary,
   browseStore,
+  comparablePrices,
   complementaryServices,
   defaultFilters,
   collectionList,
@@ -35,7 +38,6 @@ import {
   familyOf,
   readIdList,
   rememberId,
-  STORE_BUDGET_TIERS,
   type StoreFilters,
   type DurationFilter,
 } from '../../../domain/storeCatalogue';
@@ -45,10 +47,11 @@ import { BrandIconBadge } from '../../../components/ServiceIcons';
 import { CompareCatalogue } from './CompareCatalogue';
 import {trackStoreEvent} from '../domain/analytics';
 
+import type { Service } from '../../../types';
 import { MobileOffer, useMobileStore } from './HeroSection';
 import { lockDialogScroll } from '../../../domain/dialogScroll';
 
-const mobileBudgets = [2000, 2500, 3000, 5000, 10000, 15000, 25000, 50000, 70000];
+const budgetOptions = [2000, 2500, 3000, 5000, 10000, 15000, 25000, 50000, 70000];
 const icons = {
   all: Grid2X2,
   ai: Sparkles,
@@ -88,12 +91,38 @@ const groups = order.map((id) => CATEGORIES.find((c) => c.id === id)!).filter(Bo
 
 const QUICK_SEARCH_TERMS = ['Netflix', 'ChatGPT', 'Canva', 'Spotify', 'AirPods'] as const;
 
+export function QuickAdd({ service, duration, className }: {
+  service: Service;
+  duration: string;
+  className: string;
+}) {
+  const { cart, addToCart, isCartOpen, setIsCartOpen, catalogueCanOrder } = useApp();
+  if (whatsappOnly(service)) return null;
+  const inCart = cart.some(item => item.service.id === service.id && item.selectedDuration === duration);
+  const label = duration.replace(/ \((?:365 jours|Remise|-\d+%)\)$/, '');
+  return (
+    <button
+      type="button"
+      className={'store-quick-add ' + className}
+      aria-label={(inCart ? 'Voir dans le panier ' : 'Ajouter au panier ') + service.name + ' (' + duration + ')'}
+      title={(inCart ? 'Voir dans le panier' : 'Ajouter au panier') + ' (' + duration + ')'}
+      disabled={!catalogueCanOrder || isCartOpen || service.availability === 'unavailable'}
+      onClick={() => {
+        if (!inCart) addToCart(service, duration, true);
+        setIsCartOpen(true);
+      }}
+    >
+      {!inCart && <Plus size={15} aria-hidden />}
+      {inCart ? 'Voir au panier' : 'Ajouter'} · {label}
+    </button>
+  );
+}
+
 export const CatalogueSection: React.FC = () => {
   const {
     setSelectedServiceModal,
     selectedServiceModal,
-    addToCart,
-    setIsCartOpen,
+
     showToast,
     catalogue,
     catalogueStatus,
@@ -101,6 +130,12 @@ export const CatalogueSection: React.FC = () => {
   } = useApp();
   const allowed = useMemo(() => [...new Set(catalogue.map((s) => familyOf(s).id))], [catalogue]);
   const [filter, setFilter] = useState<StoreFilters>(defaultFilters);
+  const hasPromotions = useMemo(() => activePromotionsSummary(catalogue).length > 0, [catalogue]);
+  useEffect(() => {
+    if (!hasPromotions && filter.promotionsOnly) {
+      setFilter(old => ({ ...old, promotionsOnly: false }));
+    }
+  }, [hasPromotions, filter.promotionsOnly]);
   const [limit, setLimit] = useState(() => new URLSearchParams(window.location.search).get('catalogue') === 'tout' ? Number.POSITIVE_INFINITY : 8);
   const [filters, setFilters] = useState(false);
   const [suggest, setSuggest] = useState(false);
@@ -144,7 +179,10 @@ export const CatalogueSection: React.FC = () => {
   useEffect(() => {
     const categoryHandler = (e: Event) => {
       const category = (e as CustomEvent).detail;
-      if (groups.some((c) => c.id === category)) selectCategory(category);
+      if (groups.some((c) => c.id === category)) {
+        selectCategory(category);
+        update({ promotionsOnly: false });
+      }
     };
     const budgetHandler = (e: Event) => {
       const budget = (e as CustomEvent).detail;
@@ -398,13 +436,15 @@ export const CatalogueSection: React.FC = () => {
             {compactLabels[c.id] ?? c.label}
           </button>
         ))}
-        <button
-          type="button"
-          aria-pressed={!!filter.promotionsOnly}
-          onClick={() => update({ promotionsOnly: !filter.promotionsOnly })}
-        >
-          Promotions
-        </button>
+        {hasPromotions && (
+          <button
+            type="button"
+            aria-pressed={!!filter.promotionsOnly}
+            onClick={() => update({ promotionsOnly: !filter.promotionsOnly })}
+          >
+            Promotions
+          </button>
+        )}
       </div>
       <div className="v5-heading v5-count" id="catalogue-results">
         <p role="status">
@@ -481,6 +521,13 @@ export const CatalogueSection: React.FC = () => {
                 >
                   <Ellipsis size={20} aria-hidden />
                 </button>
+                {quick ? (
+                  <QuickAdd className="v55-action" service={s} duration={g.first.option.label} />
+                ) : !whatsappOnly(s) && s.availability !== 'unavailable' && (
+                  <button type="button" className="v55-action" onClick={() => setSelectedServiceModal(s, g.first.option.label)}>
+                    Choisir une variante <ArrowRight size={15} aria-hidden />
+                  </button>
+                )}
                 {showActions && (
                   <div className="v5-tools">
                     <button type="button" aria-pressed={isFav} onClick={() => toggleFavorite(g.id)}>
@@ -494,20 +541,6 @@ export const CatalogueSection: React.FC = () => {
                     {selected && (
                       <button type="button" onClick={() => setCompareOpen(true)}>
                         Voir le comparatif
-                      </button>
-                    )}
-                    {quick && (
-                      <button
-                        className="store-quick-add"
-                        type="button"
-                        title={'Ajouter au panier (' + g.first.option.label + ')'}
-                        onClick={() => {
-                          addToCart(s, g.first.option.label, true);
-                          setIsCartOpen(true);
-                        }}
-                      >
-                        <Plus size={16} aria-hidden />
-                        Ajouter
                       </button>
                     )}
                   </div>
@@ -538,7 +571,7 @@ export const CatalogueSection: React.FC = () => {
               onChange={(e) => update({ budget: e.target.value ? Number(e.target.value) : null })}
             >
               <option value="">Tous les budgets</option>
-              {mobileBudgets.map((n) => (
+              {budgetOptions.map((n) => (
                 <option value={n} key={n}>
                   {formatFCFA(n)}
                 </option>
@@ -568,13 +601,15 @@ export const CatalogueSection: React.FC = () => {
             </select>
           </label>
           <div className="v5-pills">
-            <button
-              type="button"
-              aria-pressed={!!filter.promotionsOnly}
-              onClick={() => update({ promotionsOnly: !filter.promotionsOnly })}
-            >
-              Promotions en cours
-            </button>
+            {hasPromotions && (
+              <button
+                type="button"
+                aria-pressed={!!filter.promotionsOnly}
+                onClick={() => update({ promotionsOnly: !filter.promotionsOnly })}
+              >
+                Promotions en cours
+              </button>
+            )}
             <button
               type="button"
               aria-pressed={filter.favoritesOnly}
@@ -856,14 +891,16 @@ export const CatalogueSection: React.FC = () => {
 
             <div className="store-filter-controls">
               <h3>Affiner les résultats</h3>
-              <label className="store-favorites-filter">
-                <input
-                  type="checkbox"
-                  checked={!!filter.promotionsOnly}
-                  onChange={(e) => update({ promotionsOnly: e.target.checked })}
-                />{' '}
-                Promotions en cours
-              </label>
+              {hasPromotions && (
+                <label className="store-favorites-filter">
+                  <input
+                    type="checkbox"
+                    checked={!!filter.promotionsOnly}
+                    onChange={(e) => update({ promotionsOnly: e.target.checked })}
+                  />{' '}
+                  Promotions en cours
+                </label>
+              )}
               <label className="store-filter-field">
                 Budget maximum
                 <select
@@ -871,7 +908,7 @@ export const CatalogueSection: React.FC = () => {
                   onChange={(e) => update({ budget: e.target.value ? Number(e.target.value) : null })}
                 >
                   <option value="">Sans limite</option>
-                  {[2000, 2500, 5000, 10000, 15000, 25000, 50000, 70000].map((n) => (
+                  {budgetOptions.map((n) => (
                     <option key={n} value={n}>
                       {formatFCFA(n)}
                     </option>
@@ -949,14 +986,16 @@ export const CatalogueSection: React.FC = () => {
 
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div className="store-compare-strip !mb-0">
-                <button
-                  type="button"
-                  className="store-action store-action-outline"
-                  aria-pressed={!!filter.promotionsOnly}
-                  onClick={() => update({ promotionsOnly: !filter.promotionsOnly })}
-                >
-                  Promotions
-                </button>
+                {hasPromotions && (
+                  <button
+                    type="button"
+                    className="store-action store-action-outline"
+                    aria-pressed={!!filter.promotionsOnly}
+                    onClick={() => update({ promotionsOnly: !filter.promotionsOnly })}
+                  >
+                    Promotions
+                  </button>
+                )}
                 <button
                   type="button"
                   className={'store-action store-action-outline' + (compare.length ? '' : ' store-compare-empty')}
@@ -978,19 +1017,6 @@ export const CatalogueSection: React.FC = () => {
                   <span>Favoris</span>{' '}
                   <span aria-hidden="true">({favorites.length})</span>
                 </button>
-                {STORE_BUDGET_TIERS.map((tier) => (
-                  <button
-                    key={tier.max}
-                    type="button"
-                    className="store-action store-action-outline store-budget-shortcut tabular-nums"
-                    aria-pressed={filter.budget === tier.max}
-                    onClick={() =>
-                      update({ budget: filter.budget === tier.max ? null : tier.max })
-                    }
-                  >
-                    ≤ {formatFCFA(tier.max)}
-                  </button>
-                ))}
                 {compare.length > 0 && (
                   <button type="button" className="store-reset" onClick={() => setCompare([])}>
                     Effacer la sélection
@@ -1106,7 +1132,7 @@ export const CatalogueSection: React.FC = () => {
 
                         <div className="store-product-rate pt-2 border-t border-[var(--border-subtle)] mt-auto">
                           <div className="store-product-price">
-                            {g.matches.length > 1 && <small>À partir de</small>}
+                            {comparablePrices(g) && <small>À partir de</small>}
                             {promo && (
                               <small>
                                 <s>{formatFCFA(promo.regularPrice)}</s>
@@ -1137,21 +1163,10 @@ export const CatalogueSection: React.FC = () => {
                             className="store-action store-action-dark"
                             onClick={() => setSelectedServiceModal(s, g.first.option.label)}
                           >
-                            Voir l’offre <ArrowRight size={15} aria-hidden="true" />
+                            {g.variantCount > 1 ? 'Choisir' : 'Voir l’offre'} <ArrowRight size={15} aria-hidden="true" />
                           </button>
                           {canQuickAdd && (
-                            <button
-                              type="button"
-                              aria-label={'Ajouter ' + g.title + ' au panier (' + g.first.option.label + ')'}
-                              title={'Ajouter au panier (' + g.first.option.label + ')'}
-                              onClick={() => {
-                                addToCart(s, g.first.option.label, true);
-                                setIsCartOpen(true);
-                              }}
-                              className="store-action store-action-outline store-quick-add"
-                            >
-                              <Plus size={16} aria-hidden="true" /> Ajouter
-                            </button>
+                            <QuickAdd className="store-action store-action-outline" service={s} duration={g.first.option.label} />
                           )}
                         </div>
 

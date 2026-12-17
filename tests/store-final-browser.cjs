@@ -1,5 +1,5 @@
 const {chromium}=require('playwright');const assert=require('node:assert/strict');const fs=require('node:fs');fs.mkdirSync('test-results/screenshots',{recursive:true});
-(async()=>{const browser=await chromium.launch({headless:true});try{const base='http://127.0.0.1:4173';for(const width of [320,390,1440]){const page=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message));for(const path of ['/offres/google-one/','/?offre=google-one','/?offre=google-one-400&duree=1+mois']){
+(async()=>{const browser=await chromium.launch({headless:true});try{const base='http://127.0.0.1:4173';for(const width of [320,390,768,1280,1440]){const page=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message));for(const path of ['/offres/google-one/','/?offre=google-one','/?offre=google-one-400&duree=1+mois']){
  await page.goto(base+path);
  const detail=page.locator(path.startsWith('/offres/')?'article':'dialog[aria-labelledby="product-title"]');
  await detail.getByRole('heading',{name:'Google One',exact:true}).waitFor();
@@ -11,8 +11,23 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  assert.doesNotMatch(url.searchParams.get('text'),/\d|FCFA/);
 }
 await page.goto(base);const version=await page.request.get(base+'/catalogue-version.json');assert.equal(version.status(),200);const manifest=await version.json();assert.match(manifest.version,/^[0-9a-f]{64}$/);assert.equal(manifest.payload.products.length,26);assert.equal(manifest.payload.products.reduce((n,p)=>n+p.prices.length,0),63);await page.locator('#catalogue').getByRole('heading',{name:width<=700?'Catalogue':'Explorez le catalogue.',exact:true}).waitFor();
-const shortcuts=page.locator('#catalogue .store-budget-shortcut:visible');
-assert.equal(await shortcuts.count(),width<768?0:3);
+const home=page.locator('#accueil');
+const shortcuts=home.getByRole('group',{name:'Budgets'}).getByRole('button');
+assert.equal(await shortcuts.count(),width<=700?0:3);
+assert.deepEqual(await page.locator('#contenu > section').evaluateAll(nodes=>nodes.map(n=>n.id)),['accueil','catalogue','commande','tarifs','faq','journal','contact']);
+if(width>700){
+ const prices=await home.locator('.edition-featured small').allTextContents();
+ assert.deepEqual(prices.map(label=>label.replace(/\s/g,'')),['3000FCFA/mois','2000FCFA/mois','4000FCFA/mois','5000FCFA/an']);
+ assert.ok(await shortcuts.first().isVisible());
+ assert.equal(await home.getByRole('group',{name:'Univers'}).getByRole('button').count(),7);
+ await shortcuts.first().click();
+ assert.equal(await page.locator('#catalogue').getByLabel('Budget maximum').inputValue(),'2500');
+ await home.getByRole('group',{name:'Univers'}).getByRole('button',{name:'Musique'}).click();
+ assert.equal(await page.locator('#catalogue').getByLabel('Budget maximum').inputValue(),'');
+ await page.goto(base);
+}else{
+ await home.getByText('Offres en FCFA · Commande sur WhatsApp').waitFor();
+}
 if(width<701){await page.getByRole('button',{name:'Menu principal'}).click();await page.getByRole('button',{name:'Thème sombre',exact:true}).click()}else await page.getByRole('button',{name:'Activer le mode sombre'}).click();
 await page.waitForFunction(()=>document.documentElement.dataset.theme==='dark');
 await page.locator('#accueil').getByRole('button',{name:'Rechercher une offre',exact:true}).click();assert.equal(await page.evaluate(()=>document.activeElement.id),'catalogue-search');await page.getByLabel('Rechercher dans le catalogue').fill('Netflix');await page.getByRole('button',{name:'Effacer la recherche'}).click();
@@ -23,4 +38,4 @@ await page.getByRole('button',{name:'Découvrir Netflix',exact:true}).click();co
 assert.equal(await page.evaluate(()=>JSON.stringify(localStorage).includes('TEST CI')),false);
 await page.goto(base+'/guides/');assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');assert.equal(await page.getByRole('link',{name:'Espace équipe · JC Manager',exact:true}).getAttribute('href'),'/manager/');
 await page.goto(base+'/offres/');assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');const links=await page.locator('.listing a').evaluateAll(a=>a.map(x=>x.getAttribute('href')));assert.equal(links.length,26);for(const path of links){const r=await page.request.get(base+path);assert.equal(r.status(),200,path);const html=await r.text();assert.match(html,path==='/offres/google-one/'?/Choisir sur WhatsApp/:/Formules et montants indicatifs/,path);assert.ok(html.includes('href="/manager/"'),path)}
-await page.getByRole('link',{name:'Espace équipe · JC Manager',exact:true}).click();await page.getByRole('heading',{name:'Espace non configuré'}).waitFor();assert.equal(new URL(page.url()).pathname,'/manager/');assert.equal(await page.locator('meta[name="robots"][content="noindex,nofollow"]').count(),1);assert.deepEqual(errors,[]);await page.close()}console.log('Recette finale: 320/390/1440px, sombre, dialogue, confidentialité, 26 fiches : OK')}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
+await page.getByRole('link',{name:'Espace équipe · JC Manager',exact:true}).click();await page.getByRole('heading',{name:'Espace non configuré'}).waitFor();assert.equal(new URL(page.url()).pathname,'/manager/');assert.equal(await page.locator('meta[name="robots"][content="noindex,nofollow"]').count(),1);assert.deepEqual(errors,[]);await page.close()}console.log('Recette finale: 320/390/768/1280/1440px, sombre, dialogue, confidentialité, 26 fiches : OK')}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});

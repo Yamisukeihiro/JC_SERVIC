@@ -27,6 +27,12 @@ export function durationKey(o:DurationOption):DurationFilter {
 }
 export interface Match {service:Service;option:DurationOption;price:number}
 export interface StoreGroup {id:string;title:string;description:string;matches:Match[];first:Match;variantCount:number}
+export function comparablePrices(group: StoreGroup) {
+  return group.matches.length > 1 && group.matches.every(m =>
+    m.service.availability !== 'unavailable' && m.option.label === group.first.option.label
+    && m.service.accountType === group.first.service.accountType);
+}
+
 export interface StoreFilters {category:ServiceCategory;collection:CollectionId;query:string;sort:SortOrder;duration:DurationFilter;budget:number|null;favoritesOnly:boolean;favorites:string[];promotionsOnly?:boolean}
 export const defaultFilters:StoreFilters={category:'all',collection:'all',query:'',sort:'default',duration:'all',budget:null,favoritesOnly:false,favorites:[],promotionsOnly:false};
 export function browseStore(services:Service[],filter:StoreFilters):StoreGroup[]{
@@ -69,7 +75,7 @@ export function activePromotionsSummary(services: Service[]): ActivePromotionSpo
   const seen = new Set<string>();
   const items: ActivePromotionSpotlight[] = [];
   for (const service of services) {
-    if (service.availability === 'unavailable') continue;
+    if (whatsappOnly(service) || service.availability === 'unavailable') continue;
     for (const option of durationOptions(service)) {
       const promo = promotionFor(service, option);
       if (!promo) continue;
@@ -178,7 +184,7 @@ export const OPERATOR_CHECKOUT_GUIDES: Record<
     title: 'Conseils Wave Mobile Money',
     steps: [
       'Ouvrez l’application Wave sur votre téléphone.',
-      'Vérifiez le numéro de réception et le nom du titulaire affichés après validation.',
+      'Comparez le nom et le numéro affichés aux instructions avant de confirmer.',
       'Conservez l’ID de transaction et la capture du reçu pour le dépôt du justificatif.',
     ],
   },
@@ -186,7 +192,7 @@ export const OPERATOR_CHECKOUT_GUIDES: Record<
     title: 'Conseils Orange Money',
     steps: [
       'Utilisez votre application Orange Money ou votre menu officiel Orange Money.',
-      'Contrôlez le titulaire et le montant exact en FCFA (frais éventuels inclus) avant de valider.',
+      'Contrôlez le titulaire et le montant à transférer en FCFA avant de valider.',
       'Ne partagez jamais votre code secret ; gardez le SMS de confirmation pour la référence.',
     ],
   },
@@ -207,3 +213,27 @@ export const OPERATOR_CHECKOUT_GUIDES: Record<
     ],
   },
 };
+
+// Renseigner uniquement les équivalences de droits validées par le responsable.
+// Les logos et anciens prix ne prouvent pas le contenu commercial du pack.
+const verifiedComponents: Record<string, readonly string[]> = {};
+
+export function packSavings(
+  catalogue: Service[], pack: Service, option: DurationOption,
+  components = verifiedComponents[pack.id],
+): number | null {
+  if (pack.category !== 'packs' || pack.availability === 'unavailable' ||
+      !components || components.length < 2 || new Set(components).size !== components.length ||
+      !['1m', '3m', '6m', '1y', '2y'].includes(durationKey(option))) return null;
+  let total = 0;
+  for (const id of components) {
+    const service = catalogue.find(s => s.id === id);
+    if (!service || service.category === 'packs' || whatsappOnly(service) ||
+        service.availability === 'unavailable') return null;
+    const equivalent = durationOptions(service).find(o => o.label === option.label);
+    if (!equivalent) return null;
+    total += unitPriceFor(service, equivalent);
+  }
+  const saving = total - unitPriceFor(pack, option);
+  return Number.isSafeInteger(saving) && saving > 0 ? saving : null;
+}

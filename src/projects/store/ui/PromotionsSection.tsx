@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { ArrowRight, CalendarClock } from 'lucide-react';
+import { QuickAdd } from './CatalogueSection';
+import { CalendarClock } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { BrandIconBadge } from '../../../shared/ui/ServiceIcons';
 import { formatFCFA } from '../../../data/services';
@@ -8,6 +9,7 @@ import { activePromotionsSummary, familyOf } from '../domain/storeCatalogue';
 function formatEndDate(iso: string): string {
   try {
     return new Intl.DateTimeFormat('fr-FR', {
+      timeZone: 'Africa/Ouagadougou',
       day: 'numeric',
       month: 'short',
       year: 'numeric',
@@ -99,13 +101,13 @@ export const PromotionsSection: React.FC = () => {
                   <CalendarClock size={13} aria-hidden="true" />
                   <span>Jusqu’au {formatEndDate(p.endsAt)}</span>
                 </span>
+                <QuickAdd className="jc-primary inline-flex items-center gap-1.5 px-4 py-2 min-h-11 rounded-lg text-sm font-bold" service={p.service} duration={p.option.label} />
                 <button
                   type="button"
                   onClick={() => setSelectedServiceModal(p.service, p.option.label)}
-                  className="jc-primary inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] rounded-lg text-xs font-bold cursor-pointer"
+                  className="min-h-11 text-sm underline cursor-pointer"
                 >
-                  <span>Profiter de l’offre</span>
-                  <ArrowRight size={14} aria-hidden="true" />
+                  Voir la formule
                 </button>
               </div>
             </article>

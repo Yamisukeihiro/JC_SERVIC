@@ -11,7 +11,15 @@ import { resolveDuration } from '../../../domain/catalogue';
 import { readStorage, writeStorage } from '../../../domain/storage';
 import { trackStoreEvent } from '../domain/analytics';
 
+import { useDirectMethods } from '../../payments/domain/useDirectCheckout';
+import { directLabels } from '../../payments/domain/paymentLink';
+
 interface AppContextType {
+  verifyBasket: () => void;
+  checkingBasket: boolean;
+  directMethods: ReturnType<typeof useDirectMethods>;
+  operatorNames: string;
+
   catalogue: Service[];
   catalogueStatus: 'loading'|'ready'|'unavailable';
   catalogueCanOrder:boolean;
@@ -75,14 +83,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {if(catalogueCanOrder&&(catalogueStatus==='ready'||cartTouched.current))writeStorage('jc_cart',serializeCart(cart));}, [cart,catalogueStatus,catalogueCanOrder]);
 
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const directMethods = useDirectMethods(isCartOpen);
+  const operatorNames = directMethods.methods.map(m => directLabels[m]).join(', ');
   const [selectedPayment, setSelectedPayment] = useState<PaymentMethodId | null>(null);
+  useEffect(() => {
+    if (!cart.length) setSelectedPayment(null);
+  }, [cart.length]);
+  const [checkingBasket, setCheckingBasket] = useState(false);
+  const verifyBasket = React.useCallback(() => {
+    if (!configured) return;
+    setCheckingBasket(true);
+    refreshCatalogue.current();
+  }, [configured]);
   const [selectedServiceModal, setProduct] = useState<Service | null>(()=>{const id=catalogueId(new URLSearchParams(window.location.search).get('offre'));return SERVICES_DATA.find(s=>s.id===id)??null});
   const [initialProductDuration, setInitialProductDuration] = useState<string>(()=>{const params=new URLSearchParams(window.location.search);const service=SERVICES_DATA.find(s=>s.id===catalogueId(params.get('offre')));return service?resolveDuration(service,params.get('duree')??undefined)?.label??'':''});
   const setSelectedServiceModal = (service: Service | null, duration?: string) => {setInitialProductDuration(duration??'');setProduct(service);const url=new URL(window.location.href);if(url.searchParams.has('offre')){url.searchParams.delete('offre');url.searchParams.delete('duree');window.history.replaceState(null,'',url.pathname+url.search+url.hash)}};
 
   useEffect(()=>{
     const client=createManagerClient(false);let live=true,busy=false;let controller:AbortController|null=null;
-    if(!client){setCatalogueStatus('unavailable');return;}
+    if(!client){setCatalogueStatus('unavailable');refreshCatalogue.current=()=>setCheckingBasket(false);return;}
     const load=async()=>{if(!live||busy)return;busy=true;const request=new AbortController();controller=request;const timeout=window.setTimeout(()=>request.abort(),8000);
       try{
         const [r,h,p]=await Promise.all([client.rpc('jc_public_manager_offers_v2').abortSignal(request.signal),client.rpc('jc_historical_catalogue_v3').abortSignal(request.signal),client.rpc('jc_public_promotions_v33').abortSignal(request.signal)]);
@@ -98,7 +117,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         else setProduct(old=>{const next=old?all.find(s=>s.id===old.id)??null:null;return JSON.stringify(old)===JSON.stringify(next)?old:next});
         setCatalogueStatus('ready');
       }catch{if(live){setCatalogueStatus('unavailable');setCatalogue(old=>applyPublicPromotions(old,[],Date.now()));setCart(prev=>restoreCart(serializeCart(prev),applyPublicPromotions(prev.map(i=>i.service),[],Date.now())));setProduct(old=>old?applyPublicPromotions([old],[],Date.now())[0]:null)}}
-      finally{busy=false;window.clearTimeout(timeout)}
+      finally{busy=false;window.clearTimeout(timeout);if(live)setCheckingBasket(false)}
     };
     refreshCatalogue.current=()=>void load();void load();
     const interval=window.setInterval(()=>void load(),30000);
@@ -134,7 +153,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if(!catalogueCanOrder){showToast('Attendez la vérification du catalogue actualisé.');return;}
     const canonical = catalogue.find(candidate => candidate.id === service.id);
     const item = canonical && makeCartItem(canonical, duration);
-    if (!item) return;
+    if (!item || !canonical || canonical.availability === 'unavailable') return;
+    const deadline = nextPromotionExpiry([canonical]);
+    if (deadline !== null && deadline <= Date.now()) {
+      refreshCatalogue.current();
+      showToast('La promotion a expiré. Vérifiez le nouveau tarif.');
+      return;
+    }
     cartTouched.current=true;
     setCart(prev => addCartItem(prev, item));
     trackStoreEvent('add_to_cart', {offer_id:item.service.id, duration:item.selectedDuration, quantity:1});
@@ -165,7 +190,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   return (
     <AppContext.Provider
       value={{
-        catalogue,catalogueStatus,catalogueCanOrder,
+        catalogue,catalogueStatus,catalogueCanOrder,directMethods,operatorNames,verifyBasket,checkingBasket,
         isDarkMode,
         toggleDarkMode,
         cart,
