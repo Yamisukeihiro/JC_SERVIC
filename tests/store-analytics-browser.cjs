@@ -82,6 +82,7 @@ const collector = 'https://gateway.umami.is/api/send';
     await page.getByRole('navigation',{name:'Navigation rapide'}).getByRole('button',{name:/Ouvrir le panier/}).click();
     await page.getByRole('link',{name:'Découvrir le catalogue',exact:true}).click();
     await page.setViewportSize({width:1280,height:860});
+    await page.locator('#accueil .store-discovery summary').click();
     await page.getByText('Budgets',{exact:true}).locator('..').getByRole('button').first().click();
     const events = await page.evaluate(async () => {
       await Promise.all(window.deliveries);

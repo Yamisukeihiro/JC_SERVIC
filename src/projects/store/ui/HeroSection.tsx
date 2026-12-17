@@ -185,7 +185,7 @@ function MobileHome() {
           height="477"
         />
         <div>
-          <p>JC Services · Burkina Faso</p>
+          <p>JC Services</p>
           <h1 id="cover-title">
             Vos plateformes,
             <br />
@@ -362,7 +362,7 @@ function DesktopHome() {
               <em>votre univers.</em>
             </h1>
             <p className="edition-intro">
-              Comparez les abonnements, logiciels et accessoires en FCFA.
+              Comparez {catalogue.length} offres d’abonnements, de logiciels et d’accessoires en FCFA.
             </p>
             <div className="edition-actions">
               <a
@@ -386,15 +386,6 @@ function DesktopHome() {
                 </a>
               )}
             </div>
-            <p className="edition-trust-line">
-              <span>
-                <strong>{catalogue.length} offres</strong> référencées en FCFA
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>Wave, Orange Money, Moov Money &amp; MTN MoMo</span>
-              <span aria-hidden="true">·</span>
-              <span>Vérification manuelle avant livraison</span>
-            </p>
           </div>
           <div className="edition-portrait">
             <img
@@ -437,43 +428,46 @@ function DesktopHome() {
           })}
         </div>
 
-        <div
-          className="mt-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3 py-3.5 border-b border-[var(--border-subtle)]"
-          aria-label="Raccourcis par univers et budget"
-        >
-          <div className="flex items-center gap-1.5 overflow-x-auto md:overflow-visible md:flex-wrap no-scrollbar pb-1 md:pb-0">
-            <span className="text-[11px] font-bold uppercase tracking-widest text-[var(--text-muted)] shrink-0 mr-1.5">
-              Univers
-            </span>
-            {universeShortcuts.map((u) => (
-              <button
-                key={u.id}
-                type="button"
-                onClick={() => exploreCategory(u.id)}
-                className="min-h-[44px] px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] hover:border-[var(--jc-amber)] hover:text-[var(--jc-amber-text)] text-sm font-semibold text-[var(--text-main)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-              >
-                {u.label}
-              </button>
-            ))}
-          </div>
+        <details className="store-discovery">
+          <summary>Explorer par univers ou budget</summary>
+          <div
+            className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 py-3.5 border-b border-[var(--border-subtle)]"
+            aria-label="Raccourcis par univers et budget"
+          >
+            <div className="flex items-center gap-1.5 overflow-x-auto md:overflow-visible md:flex-wrap no-scrollbar pb-1 md:pb-0">
+              <span className="text-sm font-semibold text-[var(--text-muted)] shrink-0 mr-1.5">
+                Univers
+              </span>
+              {universeShortcuts.map((u) => (
+                <button
+                  key={u.id}
+                  type="button"
+                  onClick={() => exploreCategory(u.id)}
+                  className="min-h-[44px] px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] hover:border-[var(--jc-amber)] hover:text-[var(--jc-amber-text)] text-sm font-semibold text-[var(--text-main)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                >
+                  {u.label}
+                </button>
+              ))}
+            </div>
 
-          <div className="hidden md:flex items-center gap-1.5 flex-wrap">
-            <span className="text-[11px] font-bold uppercase tracking-widest text-[var(--text-muted)] shrink-0 mr-1.5 inline-flex items-center gap-1">
-              <Sparkles size={12} className="text-[var(--jc-amber)]" aria-hidden="true" />
-              Budgets
-            </span>
-            {STORE_BUDGET_TIERS.map((tier) => (
-              <button
-                key={tier.max}
-                type="button"
-                onClick={() => exploreBudget(tier.max)}
-                className="min-h-[44px] px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] hover:border-[var(--jc-amber)] font-mono text-[11.5px] font-semibold tabular-nums text-[var(--text-main)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-              >
-                {tier.label}
-              </button>
-            ))}
+            <div className="hidden md:flex items-center gap-1.5 flex-wrap">
+              <span className="text-sm font-semibold text-[var(--text-muted)] shrink-0 mr-1.5 inline-flex items-center gap-1">
+                <Sparkles size={12} className="text-[var(--jc-amber)]" aria-hidden="true" />
+                Budgets
+              </span>
+              {STORE_BUDGET_TIERS.map((tier) => (
+                <button
+                  key={tier.max}
+                  type="button"
+                  onClick={() => exploreBudget(tier.max)}
+                  className="min-h-[44px] px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] hover:border-[var(--jc-amber)] text-[15px] font-semibold tabular-nums text-[var(--text-main)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                >
+                  {tier.label}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        </details>
       </div>
     </section>
   );

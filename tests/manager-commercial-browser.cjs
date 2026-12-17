@@ -57,6 +57,13 @@ const responses = {
     const checkWidths = async name => {
       for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
         await page.setViewportSize({width, height:900});
+        if (name === 'overview' && width < 768) {
+          const kpis = page.locator('.jc-v2-kpi-action');
+          if (await kpis.count()) {
+            assert.equal(await kpis.count(), 3);
+            assert.ok(await kpis.evaluateAll(list => list.every(el => el.clientWidth >= 200 && el.clientHeight >= 44)));
+          }
+        }
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), name + width);
       }
     };
@@ -77,6 +84,9 @@ const responses = {
     await panel.locator('summary').click();
     await panel.getByText('33,3 %', {exact: true}).waitFor();
     await panel.getByText('75 %', {exact: true}).waitFor();
+    assert.equal(await panel.locator('.jc-audience a[target="_blank"][rel~="noreferrer"]').count(), 2);
+    assert.equal(await page.locator('script[src*="umami"]').count(), 0);
+    await panel.getByText(/Sans justificatif/).waitFor();
     await checkWidths('overview');
     await panel.getByRole('button', {name:'Aujourd’hui'}).click();
     await panel.getByText(/Aucune demande de paiement direct/).waitFor();

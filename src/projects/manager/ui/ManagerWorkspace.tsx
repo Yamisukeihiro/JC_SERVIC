@@ -389,7 +389,6 @@ export function ManagerWorkspace({
           <img src="/brands/jc-services.svg" alt="" width={40} height={40} />
           <div className="min-w-0">
             <strong>JC Manager</strong>
-            <small>JC Services · Cockpit</small>
           </div>
           <div className="manager-mobile-top-actions">
             <button
@@ -477,13 +476,11 @@ export function ManagerWorkspace({
       <main className="manager-content" id="manager-main">
         <header className="manager-topbar">
           <div className="min-w-0">
-            <span className="manager-eyebrow">
-              JC SERVICES · {currentGroupLabel.toUpperCase()}
-            </span>
+            {view !== 'overview' && <span className="manager-eyebrow">{currentGroupLabel}</span>}
             <h1 tabIndex={-1} ref={heading}>
               {current.label}
             </h1>
-            <p className="jc-office-subtitle">{current.subtitle}</p>
+            {view !== 'overview' && <p className="jc-office-subtitle">{current.subtitle}</p>}
           </div>
 
           <div className="manager-topbar-actions">
@@ -557,7 +554,6 @@ export function ManagerWorkspace({
               <section className="manager-priorities" aria-label="Actions prioritaires du jour">
                 <div className="manager-priorities-head">
                   <div>
-                    <span className="manager-priorities-kicker">COCKPIT QUOTIDIEN</span>
                     <h2>À traiter aujourd’hui</h2>
                   </div>
                   <button
@@ -626,8 +622,7 @@ export function ManagerWorkspace({
               <h2>Accès rapides</h2>
               <div>
                 {[
-                  { id: 'clients' as View, label: 'Clients', Icon: Users },
-                  { id: 'commandes' as View, label: 'Commandes', Icon: ShoppingBag },
+                  ...(role === 'owner' ? [] : [{ id: 'commandes' as View, label: 'Commandes', Icon: ShoppingBag }]),
                   { id: 'abonnements' as View, label: 'Gérer les abonnements', Icon: CalendarClock },
                   ...(role === 'owner'
                     ? [

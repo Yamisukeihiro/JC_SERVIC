@@ -25,12 +25,28 @@ fs.mkdirSync('test-results/screenshots',{recursive:true});
   await cat.getByRole('heading',{name:'Explorez le catalogue.'}).waitFor();
   assert.match(await cat.getByRole('status').textContent(),/20 fiches.*26 offres/);
   await page.screenshot({path:'test-results/screenshots/01-accueil-desktop.png',animations:'disabled'});
+  const faq = page.locator('#faq');
+  const questions = faq.getByRole('button');
+  assert.equal(await questions.count(), 5);
+  assert.equal(await faq.locator('[aria-expanded="true"]').count(), 0);
+  for (const question of await questions.all()) {
+    await question.click();
+    assert.equal(await faq.locator('[aria-expanded="true"]').count(), 1);
+    const answer = faq.locator('#' + await question.getAttribute('aria-controls'));
+    assert.ok(await answer.isVisible());
+    assert.ok(await answer.evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 16));
+  }
+  await questions.last().click();
+  assert.equal(await faq.locator('[aria-expanded="true"]').count(), 0);
   await cat.scrollIntoViewIfNeeded();
   await page.screenshot({path:'test-results/screenshots/02-catalogue-desktop.png',animations:'disabled'});
   await cat.getByRole('button',{name:'Afficher plus d’offres'}).click();
   assert.equal(await cat.locator('.store-product').count(),16);
   await cat.getByRole('button',{name:'Afficher plus d’offres'}).click();
   assert.equal(await cat.locator('.store-product').count(),20);
+  const collections = cat.locator('details.store-discovery');
+  assert.equal(await collections.evaluate(el => el.open), false);
+  await collections.locator('summary').click();
   await cat.getByRole('button',{name:'Univers étudiants'}).click();
   assert.match(await cat.getByRole('status').textContent(),/3 fiches.*3 offres/);
   await cat.getByRole('button',{name:'Réinitialiser'}).click();

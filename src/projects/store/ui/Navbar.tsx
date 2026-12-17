@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { Sun, Moon, ShoppingBag, Menu, X, Search, MessageCircle } from 'lucide-react';
 import { useApp } from '../../../context/AppContext';
 import { SiteLogo } from '../../../shared/ui/SiteLogo';
-import { BUSINESS, whatsappUrl } from '../../../config/business';
+import { whatsappUrl } from '../../../config/business';
 
 const links = [
   ['Catalogue', '#catalogue'],
@@ -46,21 +46,6 @@ export const Navbar: React.FC = () => {
 
   return (
     <header className="store-header">
-      <div className="store-utility">
-        <div className="store-shell">
-          <span>Services numériques &amp; accessoires · Burkina Faso</span>
-          <a
-            href={whatsappUrl('Bonjour JC Services, je souhaite des renseignements.')}
-            onClick={() => trackStoreEvent('open_whatsapp_contact', { source: 'header' })}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <MessageCircle size={14} aria-hidden="true" />
-            <span>{BUSINESS.whatsappDisplay}</span>
-          </a>
-        </div>
-      </div>
-
       <div className="store-shell store-nav">
         <a href="#accueil" aria-label="JC Services — Accueil" onClick={() => setOpen(false)}>
           <SiteLogo store />
@@ -77,6 +62,17 @@ export const Navbar: React.FC = () => {
         </nav>
 
         <div className="store-nav-actions">
+          <a
+            className="store-icon store-contact"
+            aria-label="Contacter JC Services sur WhatsApp"
+            title="WhatsApp"
+            href={whatsappUrl('Bonjour JC Services, je souhaite des renseignements.')}
+            onClick={() => trackStoreEvent('open_whatsapp_contact', { source: 'header' })}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <MessageCircle size={19} aria-hidden="true" />
+          </a>
           <button
             type="button"
             className="store-icon"
