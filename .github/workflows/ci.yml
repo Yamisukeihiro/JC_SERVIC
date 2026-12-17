@@ -149,7 +149,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f docs/sql/maintenance-security-baseline.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-commercial.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-store-conversions.test.sql
-          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261217163000_manager_v2_google_one_whatsapp.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261217163001_manager_v2_google_one_whatsapp.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-google-one.test.sql
           bash docs/sql/manager-v2-p0b-concurrency.test.sh
       - uses: actions/upload-artifact@v4
