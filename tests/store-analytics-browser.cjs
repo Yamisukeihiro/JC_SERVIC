@@ -61,8 +61,8 @@ const collector = 'https://gateway.umami.is/api/send';
     await page.goto(base+'/?source=private#accueil');
     await page.waitForFunction(() => window.events?.length);
     const click = selector => page.locator(selector).first().evaluate(a => a.click());
-    for (const label of ['Sélection','Budget','Budget','Besoin','Budget','Sélection']) {
-      await page.locator('#accueil').getByRole('button',{name:label, exact:true}).click();
+    for (const label of ['Univers','Budget','Budget','Besoin','Budget','Univers']) {
+      await page.locator('#catalogue').getByRole('button',{name:label, exact:true}).click();
     }
     await click('#faq button');
     await click('#faq button');
