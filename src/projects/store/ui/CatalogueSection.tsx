@@ -21,7 +21,6 @@ import {
   Heart,
   Scale,
   Clock,
-
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { promotionFor } from '../../../domain/catalogue';
@@ -38,6 +37,7 @@ import {
   familyOf,
   readIdList,
   rememberId,
+  type StoreGroup,
   type StoreFilters,
   type DurationFilter,
 } from '../../../domain/storeCatalogue';
@@ -48,7 +48,7 @@ import { CompareCatalogue } from './CompareCatalogue';
 import {trackStoreEvent} from '../domain/analytics';
 
 import type { Service } from '../../../types';
-import { MobileOffer, useMobileStore } from './HeroSection';
+import { offerHeading, useMobileStore } from './HeroSection';
 import { lockDialogScroll } from '../../../domain/dialogScroll';
 
 const budgetOptions = [2000, 2500, 3000, 5000, 10000, 15000, 25000, 50000, 70000];
@@ -115,6 +115,113 @@ export function QuickAdd({ service, duration, className }: {
       {!inCart && <Plus size={15} aria-hidden />}
       {inCart ? 'Voir au panier' : 'Ajouter'} · {label}
     </button>
+  );
+}
+
+function OfferCard({
+  group, mobile, favorite, compared, expanded, onFavorite, onCompare, onOptions, onComparison,
+}: {
+  group: StoreGroup;
+  mobile: boolean;
+  favorite: boolean;
+  compared: boolean;
+  expanded: boolean;
+  onFavorite: () => void;
+  onCompare: () => void;
+  onOptions: () => void;
+  onComparison: () => void;
+}) {
+  const { catalogueCanOrder, setSelectedServiceModal } = useApp();
+  const { service, option, price } = group.first;
+  const manual = whatsappOnly(service);
+  const unavailable = service.availability === 'unavailable';
+  const multiple = group.variantCount > 1;
+  const quick = catalogueCanOrder && !manual && !multiple && !unavailable;
+  const promo = !manual && catalogueCanOrder && !unavailable && promotionFor(service, option);
+  const percent = promo && Math.round(100 * (promo.regularPrice - promo.price) / promo.regularPrice);
+  const [name, plan] = offerHeading(group);
+  const period = option.label.replace(' (365 jours)', '');
+  const planId = 'catalogue-plan-' + group.id;
+  const priceId = 'catalogue-price-' + group.id;
+  const details = () => setSelectedServiceModal(service, option.label);
+  const showVariants = multiple && !unavailable;
+  return (
+    <article className={'store-product jc-offer-card' + (mobile ? ' v5-entry' : '')}
+      aria-label={group.title} data-brand={service.iconKey}>
+      <div className="jc-offer-top">
+        <button type="button" className={'jc-offer-open' + (mobile ? ' v5-offer' : '')}
+          aria-label={(mobile ? 'Voir l’offre ' : 'Voir les détails de ') + group.title}
+          aria-describedby={planId + ' ' + priceId} onClick={details}>
+          <BrandIconBadge iconKey={service.iconKey} logoUrl={service.logoUrl} size="md" />
+          <span>
+            <strong>{name}</strong>
+            <small id={planId}>{plan || groups.find(c => c.id === service.category)?.label}</small>
+          </span>
+        </button>
+        {mobile ? (
+          <button type="button" className="jc-offer-icon" aria-label={'Options pour ' + group.title}
+            aria-expanded={expanded} onClick={onOptions}>
+            <Ellipsis size={21} aria-hidden />
+          </button>
+        ) : (
+          <button type="button" className="jc-offer-icon" aria-pressed={favorite}
+            aria-label={(favorite ? 'Retirer des favoris ' : 'Ajouter aux favoris ') + group.title}
+            onClick={onFavorite}>
+            <Heart size={18} fill={favorite ? 'currentColor' : 'none'} aria-hidden />
+          </button>
+        )}
+      </div>
+      {promo && (
+        <p className="jc-offer-promo">
+          <b>{percent ? '−' + percent + ' %' : 'Promo'}</b> {promo.promotionName}
+        </p>
+      )}
+      <div className="jc-offer-bottom">
+        <div id={priceId} className={'jc-offer-quote ' + (mobile ? 'v5-price' : 'store-product-price')}>
+          {unavailable ? <span>Indisponible</span> : manual ? <span>Sur demande</span>
+            : !catalogueCanOrder ? <span>Tarif à vérifier</span> : (
+            <>
+              {promo && <s>{formatFCFA(promo.regularPrice)}</s>}
+              {comparablePrices(group) && <span>Dès</span>}
+              <strong>{formatFCFA(price).replaceAll('\u202f', '\u00a0')}</strong>
+              <small>{mobile ? period : '/ ' + period}</small>
+            </>
+          )}
+        </div>
+        {quick ? (
+          <QuickAdd className="jc-offer-action" service={service} duration={option.label} />
+        ) : (
+          <button type="button" className="jc-offer-action" onClick={details}
+            aria-describedby={planId + ' ' + priceId}>
+            {manual ? 'WhatsApp' : showVariants ? 'Choisir' : 'Voir l’offre'}
+            <ArrowRight size={16} aria-hidden />
+          </button>
+        )}
+      </div>
+      {!mobile ? (
+        <div className="jc-offer-footer">
+          {quick ? (
+            <button type="button" onClick={details}>Voir l’offre <ArrowUpRight size={15} aria-hidden /></button>
+          ) : (
+            <span>{multiple ? group.variantCount + ' variantes' : manual ? 'Tarif sur WhatsApp' : 'Détails sur la fiche'}</span>
+          )}
+          <label className="store-compare-check">
+            <input type="checkbox" checked={compared} onChange={onCompare} />
+            Comparer
+          </label>
+        </div>
+      ) : expanded && (
+        <div className="v5-tools">
+          <button type="button" aria-pressed={favorite} onClick={onFavorite}>
+            <Heart size={16} fill={favorite ? 'currentColor' : 'none'} aria-hidden /> Favori
+          </button>
+          <button type="button" aria-pressed={compared} onClick={onCompare}>
+            <Scale size={16} aria-hidden /> Comparer
+          </button>
+          {compared && <button type="button" onClick={onComparison}>Voir le comparatif</button>}
+        </div>
+      )}
+    </article>
   );
 }
 
@@ -376,6 +483,16 @@ export const CatalogueSection: React.FC = () => {
     update({ category, collection: 'all' });
     setFilters(false);
   };
+  const renderCard = (group: StoreGroup) => (
+    <OfferCard key={group.id} group={group} mobile={mobile}
+      favorite={favorites.includes(group.id)} compared={compare.includes(group.first.service.id)}
+      expanded={expanded === group.id}
+      onFavorite={() => toggleFavorite(group.id)}
+      onCompare={() => toggleCompare(group.first.service.id)}
+      onOptions={() => setExpanded(expanded === group.id ? undefined : group.id)}
+      onComparison={() => setCompareOpen(true)}
+    />
+  );
   const mobileCatalogue = mobile && (
     <div className="v5-catalogue">
       <div className="v5-heading">
@@ -503,51 +620,7 @@ export const CatalogueSection: React.FC = () => {
         </div>
       ) : (
         <div className="v5-list">
-          {results.map((g) => {
-            const s = g.first.service;
-            const isFav = favorites.includes(g.id);
-            const selected = compare.includes(s.id);
-            const showActions = expanded === g.id;
-            const quick = !whatsappOnly(s) && g.variantCount === 1 && s.availability !== 'unavailable';
-            return (
-              <article key={g.id} className="store-product v5-entry">
-                <MobileOffer group={g} inCatalogue />
-                <button
-                  className="v5-more"
-                  type="button"
-                  aria-label={'Options pour ' + g.title}
-                  aria-expanded={showActions}
-                  onClick={() => setExpanded(showActions ? undefined : g.id)}
-                >
-                  <Ellipsis size={20} aria-hidden />
-                </button>
-                {quick ? (
-                  <QuickAdd className="v55-action" service={s} duration={g.first.option.label} />
-                ) : !whatsappOnly(s) && s.availability !== 'unavailable' && (
-                  <button type="button" className="v55-action" onClick={() => setSelectedServiceModal(s, g.first.option.label)}>
-                    Choisir une variante <ArrowRight size={15} aria-hidden />
-                  </button>
-                )}
-                {showActions && (
-                  <div className="v5-tools">
-                    <button type="button" aria-pressed={isFav} onClick={() => toggleFavorite(g.id)}>
-                      <Heart size={16} fill={isFav ? 'currentColor' : 'none'} aria-hidden />
-                      Favori
-                    </button>
-                    <button type="button" aria-pressed={selected} onClick={() => toggleCompare(s.id)}>
-                      <Scale size={16} aria-hidden />
-                      Comparer
-                    </button>
-                    {selected && (
-                      <button type="button" onClick={() => setCompareOpen(true)}>
-                        Voir le comparatif
-                      </button>
-                    )}
-                  </div>
-                )}
-              </article>
-            );
-          })}
+          {results.map(renderCard)}
         </div>
       )}
       {filters && (
@@ -1062,126 +1135,7 @@ export const CatalogueSection: React.FC = () => {
               </div>
             ) : (
               <div className="store-product-grid">
-                {results.slice(0, limit).map((g) => {
-                  const s = g.first.service;
-                  const promo = promotionFor(s, g.first.option);
-                  const promoPct = promo
-                    ? Math.max(1, Math.round(((promo.regularPrice - promo.price) / promo.regularPrice) * 100))
-                    : 0;
-                  const isFav = favorites.includes(g.id);
-                  const isCompared = compare.includes(s.id);
-                  const canQuickAdd = catalogueCanOrder && !whatsappOnly(s) && g.variantCount === 1 && s.availability !== 'unavailable';
-                  return (
-                    <article key={g.id} className="store-product">
-                      <div className={'store-product-art art-' + s.iconKey}>
-                        <button
-                          type="button"
-                          className="store-card-open"
-                          aria-label={'Voir les détails de ' + g.title}
-                          onClick={() => setSelectedServiceModal(s, g.first.option.label)}
-                        >
-                          <span className="store-art-mark">
-                            <BrandIconBadge iconKey={s.iconKey} logoUrl={s.logoUrl} size="xl" />
-                          </span>
-                        </button>
-                        {promo && (
-                          <span className="store-discount absolute left-2.5 top-2.5 rounded-md bg-[var(--jc-forest-deep)] text-[#f6cb75] px-2 py-0.5 text-[11px] font-extrabold font-mono tabular-nums shadow-sm">
-                            −{promoPct}%
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          className="store-card-heart"
-                          aria-label={
-                            (isFav ? 'Retirer des favoris ' : 'Ajouter aux favoris ') + g.title
-                          }
-                          aria-pressed={isFav}
-                          onClick={() => toggleFavorite(g.id)}
-                        >
-                          <Heart
-                            size={17}
-                            aria-hidden="true"
-                            fill={isFav ? 'currentColor' : 'none'}
-                          />
-                        </button>
-                      </div>
-
-                      <div className="store-product-info">
-                        <div className="store-product-meta flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 mb-1">
-                          <span className="store-product-type !mb-0">
-                            {groups.find((c) => c.id === s.category)?.label}
-                          </span>
-                          {g.variantCount > 1 && (
-                            <span className="text-[11px] font-semibold text-[var(--text-muted)] whitespace-nowrap shrink-0">
-                              {g.matches.length} variante{g.matches.length > 1 ? 's' : ''}
-                            </span>
-                          )}
-                        </div>
-
-                        <button
-                          type="button"
-                          className="store-product-name"
-                          onClick={() => setSelectedServiceModal(s, g.first.option.label)}
-                        >
-                          {g.title}
-                        </button>
-
-                        <p className="store-product-account line-clamp-2">
-                          {g.matches.length > 1 ? g.description : s.description}
-                        </p>
-
-                        <div className="store-product-rate pt-2 border-t border-[var(--border-subtle)] mt-auto">
-                          <div className="store-product-price">
-                            {comparablePrices(g) && <small>À partir de</small>}
-                            {promo && (
-                              <small>
-                                <s>{formatFCFA(promo.regularPrice)}</s>
-                              </small>
-                            )}
-                            <strong className="text-[var(--jc-forest)] dark:text-[var(--jc-sage-accent)]">
-                              {whatsappOnly(g.first.service) ? 'Sur WhatsApp' : formatFCFA(g.first.price)}
-                            </strong>
-                            {!whatsappOnly(s) && <small>/ {g.first.option.label}</small>}
-                          </div>
-
-                          {promo && (
-                            <p className="text-xs font-semibold text-[var(--jc-amber-text)] mt-1">
-                              {promo.promotionName} · −{formatFCFA(promo.regularPrice - promo.price)}
-                            </p>
-                          )}
-
-                          {s.availability === 'unavailable' && (
-                            <p className="text-[11px] font-semibold text-[var(--jc-danger-fg)] mt-1">
-                              Momentanément indisponible
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="store-product-actions">
-                          <button
-                            type="button"
-                            className="store-action store-action-dark"
-                            onClick={() => setSelectedServiceModal(s, g.first.option.label)}
-                          >
-                            {g.variantCount > 1 ? 'Choisir' : 'Voir l’offre'} <ArrowRight size={15} aria-hidden="true" />
-                          </button>
-                          {canQuickAdd && (
-                            <QuickAdd className="store-action store-action-outline" service={s} duration={g.first.option.label} />
-                          )}
-                        </div>
-
-                        <label className="store-compare-check">
-                          <input
-                            type="checkbox"
-                            checked={isCompared}
-                            onChange={() => toggleCompare(s.id)}
-                          />
-                          <span>Comparer</span>
-                        </label>
-                      </div>
-                    </article>
-                  );
-                })}
+                {results.slice(0, limit).map(renderCard)}
               </div>
             )}
 

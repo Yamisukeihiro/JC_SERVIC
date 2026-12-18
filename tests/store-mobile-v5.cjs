@@ -61,9 +61,27 @@ module.exports = async function checkMobileHome(browser) {
     assert.equal(await page.locator('#catalogue-search').inputValue(), '');
     const catalog = page.locator('#catalogue');
     const compact = catalog.locator('.v5-entry .v5-offer');
+    const cards = catalog.locator('.jc-offer-card');
+    const checkCards = async () => {
+      const unsuitable = await cards.evaluateAll(nodes => nodes.flatMap(card =>
+        [...card.querySelectorAll('button')].filter(b => b.offsetHeight < 44 || b.scrollWidth > b.clientWidth + 1)
+          .map(b => b.getAttribute('aria-label') || b.innerText)));
+      assert.deepEqual(unsuitable, []);
+      const chat = cards.filter({hasText:'ChatGPT'}).first();
+      assert.match(await chat.innerText(), /Compte partagé/);
+      assert.equal(await chat.locator('.store-quick-add').count(), 0);
+      const canva = cards.filter({hasText:'Canva Pro'}).first();
+      assert.match(await canva.locator('.jc-offer-quote').innerText(), /5\s?000 FCFA\s*\/?\s*1 an/);
+      assert.match(await canva.locator('.store-quick-add').innerText(), /Ajouter · 1 an/);
+    };
     const checkList = async () => {
       await catalog.getByRole('heading', { name: 'Catalogue', exact: true }).waitFor();
       assert.equal(await compact.count(), 20);
+      await checkCards();
+      const google = cards.filter({hasText:'Google One'});
+      assert.equal(await google.locator('.store-quick-add').count(), 0);
+      assert.doesNotMatch(await google.innerText(), /FCFA|[0-9]+ (Go|To)/);
+      assert.match(await google.innerText(), /WhatsApp/);
       assert.match(await catalog.getByRole('status').textContent(), /26 offres/);
       assert.equal(await catalog.locator('.store-product-art,.store-product-grid').count(), 0);
       assert.ok(await compact.first().evaluate((node) => node.clientHeight < 110));
@@ -104,6 +122,7 @@ module.exports = async function checkMobileHome(browser) {
     await page.locator('.edition-cover').waitFor();
     await catalog.locator('.store-product-grid').waitFor();
     assert.equal(await compact.count(), 0);
+    await checkCards();
     assert.equal(await page.locator('.v5-home').count(), 0);
     await page.setViewportSize({ width: 320, height: 640 });
     await button('Sélection').waitFor();

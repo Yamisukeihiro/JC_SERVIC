@@ -79,18 +79,17 @@ const labels: Record<string, [string, string]> = {
   capcut: ['CapCut Pro', 'Montage vidéo'],
 };
 
-export function MobileOffer({
-  group,
-  inCatalogue = false,
-}: {
-  group: StoreGroup;
-  inCatalogue?: boolean;
-}) {
+export function offerHeading(group: StoreGroup) {
+  const service = group.first.service;
+  const [name, topic] = labels[group.id] ?? [group.title, ''];
+  return [name, group.variantCount > 1 ? variantLabel(service) : topic] as const;
+}
+
+function MobileOffer({ group }: { group: StoreGroup }) {
   const { setSelectedServiceModal } = useApp();
   const { service, option, price } = group.first;
-  const [name, topic] = labels[group.id] ?? [group.title, ''];
-  const sub = group.variantCount > 1 ? variantLabel(service) : topic;
-  const priceId = (inCatalogue ? 'catalogue-price-' : 'v5-price-') + group.id;
+  const [name, sub] = offerHeading(group);
+  const priceId = 'v5-price-' + group.id;
   const period =
     option.label === '1 mois'
       ? '/ mois'
@@ -103,7 +102,7 @@ export function MobileOffer({
     <button
       type="button"
       className="v5-offer"
-      aria-label={inCatalogue ? 'Voir l’offre ' + group.title : 'Découvrir ' + name}
+      aria-label={'Découvrir ' + name}
       aria-describedby={priceId}
       onClick={() => setSelectedServiceModal(service, option.label)}
     >
@@ -111,7 +110,7 @@ export function MobileOffer({
       <span>
         <strong>{name}</strong>
         {sub && <small>{sub}</small>}
-        {promo && <small className="v5-promo">{inCatalogue && promo.promotionName + ' '}{discount ? '−' + discount + '%' : 'Remise'}</small>}
+        {promo && <small className="v5-promo">{discount ? '−' + discount + '%' : 'Remise'}</small>}
         {service.availability === 'unavailable' && <small>Indisponible</small>}
       </span>
       <span className="v5-price" id={priceId}>
@@ -128,7 +127,7 @@ export function MobileOffer({
         <small>{period}</small>
         </>)}
       </span>
-      {!inCatalogue && <ChevronRight aria-hidden size={15} />}
+      <ChevronRight aria-hidden size={15} />
     </button>
   );
 }
