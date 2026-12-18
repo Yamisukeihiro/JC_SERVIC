@@ -1,8 +1,7 @@
 import { useApp } from '../context/AppContext';
 import React, { useState } from 'react';
-import { ChevronDown, MessageCircle } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { PUBLIC_FAQ } from '../../../domain/publicFaq';
-import { whatsappUrl } from '../../../config/business';
 import { trackStoreEvent } from '../domain/analytics';
 
 export const FAQSection: React.FC = () => {
@@ -47,18 +46,6 @@ export const FAQSection: React.FC = () => {
               </div>
             );
           })}
-        </div>
-        <div className="mt-6 text-center">
-          <a
-            href={whatsappUrl('Bonjour JC Services, j’ai une question spécifique.')}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => trackStoreEvent('open_whatsapp_contact', { source: 'faq' })}
-            className="jc-primary inline-flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-base whitespace-nowrap"
-          >
-            <MessageCircle className="w-4 h-4" aria-hidden="true" />
-            <span>Écrire sur WhatsApp</span>
-          </a>
         </div>
       </div>
     </section>

@@ -14,7 +14,25 @@ await page.goto(base);const version=await page.request.get(base+'/catalogue-vers
 const home=page.locator('#accueil');
 const shortcuts=home.getByRole('group',{name:'Budgets'}).getByRole('button');
 assert.equal(await shortcuts.count(),width<=700?0:3);
-assert.deepEqual(await page.locator('#contenu > section').evaluateAll(nodes=>nodes.map(n=>n.id)),['accueil','catalogue','commande','tarifs','faq','journal','contact']);
+assert.deepEqual(await page.locator('#contenu > section').evaluateAll(nodes=>nodes.map(n=>n.id)),['accueil','catalogue','tarifs','commande','faq','contact']);
+assert.equal(await page.locator('#journal, header a[href="#journal"], header a[href="/guides/"]').count(), 0);
+assert.equal(await page.locator('#faq h3 button').count(), 5);
+assert.equal(await page.locator('#contact form').count(), 0);
+const support = page.locator('#contact').getByRole('link', {name:'Écrire sur WhatsApp'});
+const contactUrl = new URL(await support.getAttribute('href'));
+assert.equal(contactUrl.origin + contactUrl.pathname, 'https://wa.me/22660084067');
+assert.match(contactUrl.searchParams.get('text'), /Bonjour JC Services/);
+assert.equal(await page.locator('#faq a[href*="wa.me"],#contact a[href*="wa.me"]').count(), 1);
+assert.equal(await page.locator('footer').getByRole('link',{name:'Guides pratiques'}).getAttribute('href'), '/guides/');
+if (width <= 900) await page.getByRole('button', {name:'Menu principal'}).click();
+const navigation = page.locator(width <= 900 ? '#store-mobile-menu' : '.store-nav-links');
+assert.deepEqual(await navigation.locator('a').evaluateAll(links => links.slice(0,4).map(a => a.textContent.trim())),
+ ['Catalogue','Packs','Comment commander','Aide']);
+assert.equal(await navigation.locator('a[href="#journal"],a[href="/guides/"]').count(), 0);
+await navigation.getByRole('link',{name:'Comment commander'}).click();
+await page.waitForURL(url => url.hash === '#commande');
+await page.locator('#commande h2').waitFor();
+assert.equal(await page.locator('#store-mobile-menu').count(), 0);
 if(width>700){
  const prices=await home.locator('.edition-featured small').allTextContents();
  assert.deepEqual(prices.map(label=>label.replace(/\s/g,'')),['3000FCFA/mois','2000FCFA/mois','4000FCFA/mois','5000FCFA/an']);
@@ -30,7 +48,7 @@ if(width>700){
 }
 if(width<701){await page.getByRole('button',{name:'Menu principal'}).click();await page.getByRole('button',{name:'Thème sombre',exact:true}).click()}else await page.getByRole('button',{name:'Activer le mode sombre'}).click();
 await page.waitForFunction(()=>document.documentElement.dataset.theme==='dark');
-await page.locator('#accueil').getByRole('button',{name:'Rechercher une offre',exact:true}).click();assert.equal(await page.evaluate(()=>document.activeElement.id),'catalogue-search');await page.getByLabel('Rechercher dans le catalogue').fill('Netflix');await page.getByRole('button',{name:'Effacer la recherche'}).click();
+await page.locator(width<=700?'#catalogue':'#accueil').getByRole('button',{name:'Rechercher une offre',exact:true}).click();assert.equal(await page.evaluate(()=>document.activeElement.id),'catalogue-search');await page.getByLabel('Rechercher dans le catalogue').fill('Netflix');await page.getByRole('button',{name:'Effacer la recherche'}).click();
 const managerLink=page.getByRole('link',{name:'Espace équipe · JC Manager',exact:true});assert.equal(await managerLink.count(),1);assert.equal(await managerLink.getAttribute('href'),'/manager/');assert.match(await managerLink.getAttribute('rel'),/nofollow/);
 await page.screenshot({path:'test-results/screenshots/final-dark-'+width+'.png',animations:'disabled'});
 const overflow=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,items:[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.right>innerWidth+1&&!e.closest('.no-scrollbar,.store-recent,.store-compare-scroll')}).slice(0,15).map(e=>({tag:e.tagName,cls:String(e.className).slice(0,120),right:Math.round(e.getBoundingClientRect().right)}))}));assert.ok(overflow.scroll<=overflow.width+1,JSON.stringify(overflow));

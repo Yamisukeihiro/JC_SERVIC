@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useMobileStore } from './HeroSection';
 import { QuickAdd } from './CatalogueSection';
 import { CalendarClock } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -24,7 +25,9 @@ export const PromotionsSection: React.FC = () => {
 
   const promotions = useMemo(() => activePromotionsSummary(catalogue), [catalogue]);
 
-  if (promotions.length === 0) return null;
+  // On mobile, Promos filters the shared catalogue instead of repeating its cards.
+  const mobile = useMobileStore();
+  if (mobile || promotions.length === 0) return null;
 
   return (
     <section

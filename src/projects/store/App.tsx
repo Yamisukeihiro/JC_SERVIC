@@ -14,7 +14,6 @@ import { OrderSteps } from './ui/OrderSteps';
 import { PacksSection } from './ui/PacksSection';
 import { FAQSection } from './ui/FAQSection';
 import { ContactSection } from './ui/ContactSection';
-import { JournalSection } from './ui/JournalSection';
 import { Footer } from './ui/Footer';
 import { MobileBottomBar } from './ui/MobileBottomBar';
 import { Toast } from './ui/Toast';
@@ -27,13 +26,32 @@ const ServiceDetailModal = lazy(() =>
 );
 
 function AppContent() {
-  const { isCartOpen, selectedServiceModal } = useApp();
+  const { isCartOpen, selectedServiceModal, catalogueStatus } = useApp();
+  const initialSection = React.useRef(window.location.hash.slice(1));
   const [cartEverOpened, setCartEverOpened] = useState(false);
   const [detailEverOpened, setDetailEverOpened] = useState(false);
 
   useEffect(() => {
+    // Preserve bookmarks for the former home-page guides section.
+    if (window.location.hash === '#journal' && !window.location.search) {
+      window.location.replace('/guides/');
+      return;
+    }
     initStoreAnalytics();
   }, []);
+
+  // Direct links to sections below the catalogue need its final layout.
+  useEffect(() => {
+    const id = initialSection.current;
+    if (catalogueStatus === 'loading' || !['tarifs', 'commande', 'faq', 'contact'].includes(id)) return;
+    const frame = requestAnimationFrame(() => {
+      initialSection.current = '';
+      if (window.location.hash === '#' + id && !selectedServiceModal && !isCartOpen) {
+        document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: 'instant' });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [catalogueStatus, selectedServiceModal, isCartOpen]);
 
   useEffect(() => {
     if (isCartOpen && !cartEverOpened) setCartEverOpened(true);
@@ -60,10 +78,9 @@ function AppContent() {
         <HeroSection />
         <PromotionsSection />
         <CatalogueSection />
-        <OrderSteps />
         <PacksSection />
+        <OrderSteps />
         <FAQSection />
-        <JournalSection />
         <ContactSection />
       </main>
 
