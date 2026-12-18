@@ -80,6 +80,7 @@ const collector = 'https://gateway.umami.is/api/send';
     await click('header a[href*="wa.me"]');
     await click('footer a[href*="wa.me"]');
     await click('#commande a[href*="wa.me"]');
+    await click('#contact a[href*="wa.me"]');
     await page.getByRole('link', {name: 'Explorer le catalogue', exact: true}).click();
     await page.waitForURL(url => url.hash === '#catalogue');
     await click('footer a[href="#catalogue"]');
@@ -107,7 +108,7 @@ const collector = 'https://gateway.umami.is/api/send';
     ]);
     assert.equal(events[0].url, '/');
     const contacts = events.filter(e => e.name==='open_whatsapp_contact');
-    assert.deepEqual(contacts.map(e => e.data.source), ['mobile_bar','mobile_menu','header','footer','order_guide']);
+    assert.deepEqual(contacts.map(e => e.data.source), ['mobile_bar','mobile_menu','header','footer','order_guide','contact_direct']);
     for (const e of contacts) assert.deepEqual(Object.keys(e.data),['source']);
     assert.doesNotMatch(JSON.stringify(events), /private|wa\.me|\+226|Bonjour/);
     for (const url of [base+'/manager/',base+'/?paiement=1',base+'/#identite','https://preview.example.invalid/']) {
@@ -118,6 +119,6 @@ const collector = 'https://gateway.umami.is/api/send';
     }
     assert.equal(loads,1);
     assert.deepEqual(errors,[]);
-    console.log('Store • cinq accès catalogue, cinq contacts, URL épurée, pages privées et aperçu exclus');
+    console.log('Store • cinq accès catalogue, six contacts, URL épurée, pages privées et aperçu exclus');
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

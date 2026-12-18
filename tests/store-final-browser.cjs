@@ -14,7 +14,25 @@ await page.goto(base);const version=await page.request.get(base+'/catalogue-vers
 const home=page.locator('#accueil');
 const shortcuts=home.getByRole('group',{name:'Budgets'}).getByRole('button');
 assert.equal(await shortcuts.count(),width<=700?0:3);
-assert.deepEqual(await page.locator('#contenu > section').evaluateAll(nodes=>nodes.map(n=>n.id)),['accueil','catalogue','commande','tarifs','faq','journal','contact']);
+assert.deepEqual(await page.locator('#contenu > section').evaluateAll(nodes=>nodes.map(n=>n.id)),['accueil','catalogue','tarifs','commande','faq','contact']);
+assert.equal(await page.locator('#journal, header a[href="#journal"], header a[href="/guides/"]').count(), 0);
+assert.equal(await page.locator('#faq h3 button').count(), 5);
+assert.equal(await page.locator('#contact form').count(), 0);
+const support = page.locator('#contact').getByRole('link', {name:'Écrire sur WhatsApp'});
+const contactUrl = new URL(await support.getAttribute('href'));
+assert.equal(contactUrl.origin + contactUrl.pathname, 'https://wa.me/22660084067');
+assert.match(contactUrl.searchParams.get('text'), /Bonjour JC Services/);
+assert.equal(await page.locator('#faq a[href*="wa.me"],#contact a[href*="wa.me"]').count(), 1);
+assert.equal(await page.locator('footer').getByRole('link',{name:'Guides pratiques'}).getAttribute('href'), '/guides/');
+if (width <= 900) await page.getByRole('button', {name:'Menu principal'}).click();
+const navigation = page.locator(width <= 900 ? '#store-mobile-menu' : '.store-nav-links');
+assert.deepEqual(await navigation.locator('a').evaluateAll(links => links.slice(0,4).map(a => a.textContent.trim())),
+ ['Catalogue','Packs','Comment commander','Aide']);
+assert.equal(await navigation.locator('a[href="#journal"],a[href="/guides/"]').count(), 0);
+await navigation.getByRole('link',{name:'Comment commander'}).click();
+await page.waitForURL(url => url.hash === '#commande');
+await page.locator('#commande h2').waitFor();
+assert.equal(await page.locator('#store-mobile-menu').count(), 0);
 if(width>700){
  const prices=await home.locator('.edition-featured small').allTextContents();
  assert.deepEqual(prices.map(label=>label.replace(/\s/g,'')),['3000FCFA/mois','2000FCFA/mois','4000FCFA/mois','5000FCFA/an']);

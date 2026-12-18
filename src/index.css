@@ -1532,8 +1532,4 @@ main[id] {
   .store-filter-toggle {
     padding-inline: 8px;
   }
-
-  #contact .flex.items-start {
-    gap: 10px;
-  }
 }

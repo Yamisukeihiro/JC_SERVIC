@@ -7,10 +7,9 @@ import { whatsappUrl } from '../../../config/business';
 
 const links = [
   ['Catalogue', '#catalogue'],
-  ['Commander', '#commande'],
   ['Packs', '#tarifs'],
+  ['Comment commander', '#commande'],
   ['Aide', '#faq'],
-  ['Le journal', '#journal'],
 ] as const;
 
 export const Navbar: React.FC = () => {

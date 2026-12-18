@@ -70,7 +70,7 @@ module.exports = async function checkStoreCommerce(browser, base, project) {
     await page.setViewportSize({width:1280,height:840});
     const promoLink = page.locator('#accueil a[href="#promotions"]');
     await promoLink.waitFor();
-    assert.deepEqual(await page.locator('#contenu > section').evaluateAll(nodes=>nodes.map(n=>n.id)),['accueil','promotions','catalogue','commande','tarifs','faq','journal','contact']);
+    assert.deepEqual(await page.locator('#contenu > section').evaluateAll(nodes=>nodes.map(n=>n.id)),['accueil','promotions','catalogue','tarifs','commande','faq','contact']);
     assert.equal((await page.locator('#featured-price-chatgpt').innerText()).replace(/\s/g,''),'3000FCFA/mois');
     await promoLink.click();
     await page.waitForURL(url=>url.hash==='#promotions');
