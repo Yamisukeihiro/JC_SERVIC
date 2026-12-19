@@ -53,7 +53,7 @@ try {
   await page.route('**/*',async route=>{const u=new URL(route.request().url());if(u.origin===origin||u.protocol==='data:')return route.continue();if(u.origin!==apiOrigin)return route.abort();return route.fulfill({response:await route.fetch({url:settings.API_URL+u.pathname+u.search,maxRedirects:0})})});
   await page.goto(origin+'/manager/');
   await page.getByLabel('Adresse e-mail').fill(email);await page.getByLabel('Mot de passe').fill(password);await page.getByRole('button',{name:'Se connecter',exact:true}).click();
-  await page.getByRole('heading',{name:"Vue d'ensemble",exact:true}).waitFor();
+  await page.getByRole('heading',{name:width<=768?"Abonnements":"Vue d'ensemble",exact:true,level:1}).waitFor();
   await navigateModule(page,'Abonnements');
   const sections=page.getByRole('navigation',{name:'Sections des abonnements'});
   await sections.getByRole('button',{name:'Reprise des données',exact:true}).click();
@@ -132,6 +132,11 @@ try {
   console.log('P1 receipt, correction and calendar reminder verified at '+width+'px');
   await detailRegion.getByRole('button',{name:'Fermer la fiche',exact:true}).click();
   await detailRegion.waitFor({state:'hidden'});
+  if(width<=768){
+   await page.getByRole('navigation',{name:'Navigation rapide mobile'}).getByRole('button',{name:'Échéances',exact:true}).click();
+   assert.equal(await register.getByRole('combobox',{name:'Statut V2',exact:true}).inputValue(),'due_soon');
+   await page.setViewportSize({width:1440,height:900});
+  }
   await navigateModule(page,"Vue d'ensemble");
   const dashboard=page.getByRole('region',{name:'Tableau de bord des abonnements V2'});
   assert.equal(await page.locator('#jc-legacy-overview').isVisible(),false);
