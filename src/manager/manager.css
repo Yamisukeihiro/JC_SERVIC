@@ -4798,3 +4798,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   .manager-app .jc-v2-section-navigation > div > p,
   .manager-app .jc-v2-section-navigation > .jc-v2-muted { display: none; }
 }
+
+@media (max-width: 768px) {
+  .manager-app .manager-desktop-finance { display: none; }
+}
