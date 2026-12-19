@@ -25,7 +25,7 @@ const responses = {
       unknown_price_periods: 0, unallocated_periods: 0, manual_refunded: 0, store_refunded: 0, reference_conflicts: 0 } },
   jc_store_conversions: { from_day: '2026-12-07', to_day: today, requests: 6, proofs: 3, paid: 2, subscriptions: 4, activated: 3 },
   jc_subscription_register: { due: 0, expired: 0 }, jc_orders: orders, jc_order_settlements: settlements,
-  jc_prices: [], jc_products: [], jc_customers: [],
+  jc_prices: [], jc_products: [], jc_customers: [], jc_subscriptions: [],
 };
 (async () => {
   const browser = await chromium.launch({headless:true});
