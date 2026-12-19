@@ -244,10 +244,12 @@ try{
  await promoPanel.getByLabel('Rechercher une offre').fill(newOffer);
  await promoPanel.getByRole('checkbox',{name:new RegExp(newOffer+' · 3 mois')}).check();
  await promoPanel.getByRole('checkbox',{name:'Activer ou programmer la campagne'}).check();
- await promoPanel.getByRole('checkbox',{name:'Je confirme les prix, dates et la vérification de la rentabilité.'}).check();
+ assert.equal(await promoPanel.getByRole('checkbox',{name:/Je confirme les prix/}).count(),0);
+ assert.equal(await promoPanel.getByRole('button',{name:'Enregistrer la campagne'}).isEnabled(),true);
  await promoPanel.getByRole('button',{name:'Enregistrer la campagne'}).click();
  const promoCard=promoPanel.locator('.manager-list article').filter({hasText:promoName});
  await promoCard.waitFor();
+ await promoCard.locator('summary').filter({hasText:'Options avancées'}).click();
  await promoCard.getByRole('button',{name:'Statistiques',exact:true}).click();
  await promoPanel.getByRole('region',{name:'Statistiques de campagne'}).waitFor();
  await promoPanel.getByRole('button',{name:'Fermer les statistiques'}).click();
