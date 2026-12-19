@@ -104,14 +104,14 @@ const responses = {
     await checkWidths('orders');
     await page.setViewportSize({width:390,height:844});
     await navigateModule(page,'Paramètres');
-    await page.getByRole('heading',{name:'Outils avancés'}).waitFor();
+    assert.equal(await page.getByRole('heading',{name:'Outils avancés'}).isVisible(),false);
     assert.equal(await page.getByRole('button',{name:'Historique des opérations',exact:true}).count(),0);
     await page.getByRole('navigation',{name:'Navigation rapide mobile'}).getByRole('button',{name:'Plus',exact:true}).click();
     const menu = page.getByRole('dialog',{name:'Tous les modules JC Manager'});
     await menu.waitFor();
     assert.equal(await menu.getByRole('button',{name:'Activité',exact:true}).count(),0);
     await page.evaluate(() => { location.hash = 'activity'; });
-    await summary.waitFor();
+    await page.getByRole('heading',{name:'Abonnements',exact:true,level:1}).waitFor();
     assert.equal(await page.getByText('Journal des opérations',{exact:true}).count(),0);
     assert.deepEqual(errors,[]);
     console.log('Manager commercial • commandes, compteurs et navigation • 7 largeurs OK');
