@@ -26,7 +26,7 @@ module.exports = async function checkBrowser({email,password,localOrigin,inviteE
     await page.getByLabel('Adresse e-mail').fill(email);
     await page.getByLabel('Mot de passe').fill(password);
     await page.getByRole('button',{name:'Se connecter'}).click();
-    await page.getByRole('heading',{name:"Vue d'ensemble",exact:true}).waitFor();
+    await page.getByRole('heading',{name:'Abonnements',exact:true,level:1}).waitFor();
     const modules=await openModules(page);
     assert.equal(await modules.count(),1);
     assert.equal(await modules.getByRole('group',{name:'Gestion commerciale',exact:true}).getByRole('button',{name:'Promotions',exact:true}).count(),0);
@@ -34,8 +34,13 @@ module.exports = async function checkBrowser({email,password,localOrigin,inviteE
     assert.equal(await modules.getByRole('button',{name:/^(Gérer les promotions|Promotions)$/}).count(),0);
     await modules.getByRole('button',{name:'Fermer le menu des modules'}).click();
     await page.evaluate(()=>{location.hash='promotions'});
-    await page.getByRole('heading',{name:"Vue d'ensemble",exact:true,level:1}).waitFor();
+    await page.getByRole('heading',{name:'Abonnements',exact:true,level:1}).waitFor();
     assert.equal(await page.getByRole('region',{name:'Gestion des promotions'}).count(),0);
+    const mobileNav = page.getByRole('navigation',{name:'Navigation rapide mobile'});
+    assert.deepEqual(await mobileNav.getByRole('button').allTextContents(), ['Abonnements','Clients','Échéances','Plus']);
+    await mobileNav.getByRole('button',{name:'Échéances',exact:true}).click();
+    assert.equal(await page.getByLabel('Filtrer la liste').inputValue(),'due');
+    await page.setViewportSize({width:1440,height:900});
     await navigateModule(page,'Priorités');
     await page.getByRole('heading',{name:'Priorités opérationnelles'}).waitFor();
     await page.getByRole('navigation',{name:'Files de priorités'}).getByRole('button',{name:'Soldes à recouvrer',exact:true}).click();
@@ -44,6 +49,7 @@ module.exports = async function checkBrowser({email,password,localOrigin,inviteE
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     await navigateModule(page,'Règlements');
     await page.getByText('Seul le propriétaire peut enregistrer les règlements.').waitFor();
+    await page.setViewportSize({width:390,height:844});
     await navigateModule(page,'Clients');
     await page.getByRole('heading',{name:'Clients',exact:true}).waitFor();
     const newClient = page.locator('.jc-module-bar').getByRole('button',{name:'Nouveau client',exact:true});
