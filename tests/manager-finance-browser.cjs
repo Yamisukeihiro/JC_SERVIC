@@ -7,7 +7,7 @@ module.exports=async function checkFinanceBrowser({email,password,localOrigin,re
  const uiOrigin='http://127.0.0.1:4173',projectOrigin='https://iuhepuyfkplgznrqmxyn.supabase.co';
  const browser=await chromium.launch({headless:true});
  try{
-  const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
+  const page=await browser.newPage({viewport:{width:1440,height:900},serviceWorkers:'block'});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',async route=>{
    const req=route.request(),url=new URL(req.url());
@@ -46,6 +46,7 @@ module.exports=async function checkFinanceBrowser({email,password,localOrigin,re
   assert.ok(await register.getByRole('button',{name:'Enregistrer l’abonnement',exact:true}).isDisabled());await register.getByRole('checkbox',{name:'J’ai vérifié les dates et je confirme le transfert de cette fiche.'}).check();
   await register.getByRole('button',{name:'Enregistrer l’abonnement',exact:true}).click();await register.locator('article').filter({hasText:'Ancien abonnement CI'}).waitFor();
   await sub.getByRole('button',{name:'Voir la commande et le règlement'}).click();await page.getByRole('heading',{name:'Détail de commande',exact:true}).waitFor();await page.getByRole('button',{name:'Fermer la fiche'}).click();
+  await page.setViewportSize({width:1440,height:900});
   await navigateModule(page,"Vue d'ensemble");
 
   await page.reload();await page.getByRole('heading',{name:"Vue d'ensemble",exact:true}).waitFor();assert.equal(await page.getByLabel('Adresse e-mail').count(),0);
