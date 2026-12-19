@@ -58,7 +58,7 @@ try{
  await page.getByLabel('Adresse e-mail').fill(email);
  await page.getByLabel('Mot de passe').fill(password);
  await page.getByRole('button',{name:'Se connecter',exact:true}).click();
- await page.getByRole('heading',{name:"Vue d'ensemble",exact:true}).waitFor();
+ await page.getByRole('heading',{name:'Abonnements',exact:true,level:1}).waitFor();
  await navigateModule(page,'Abonnements');
  const panel=page.getByRole('region',{name:'Registre canonique V2'});
  await panel.getByRole('heading',{name:'Gestion des abonnements V2'}).waitFor();
@@ -223,7 +223,8 @@ try{
  // Promotions E2E: use the published synthetic product, never production or a real payment.
  await page.getByRole('button',{name:'Ouvrir tous les modules',exact:true}).click();
  const mobileModules=page.getByRole('dialog',{name:'Tous les modules JC Manager',exact:true});
- assert.equal(await mobileModules.getByRole('group').count(),5);
+ assert.deepEqual(await mobileModules.getByRole('group').evaluateAll(groups=>groups.map(g=>g.getAttribute('aria-label'))),['Gestion commerciale','Paiements','Administration']);
+ for(const label of ['Vue d’ensemble','Priorités','Commandes','Règlements','Finance']) assert.equal(await mobileModules.getByRole('button',{name:label,exact:true}).count(),0);
  await mobileModules.getByRole('group',{name:'Gestion commerciale',exact:true}).getByRole('button',{name:'Promotions',exact:true}).click();
  assert.equal(new URL(page.url()).hash,'#promotions');
  await page.getByRole('heading',{name:'Promotions',exact:true,level:1}).waitFor();
