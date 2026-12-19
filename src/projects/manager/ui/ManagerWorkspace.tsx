@@ -195,8 +195,11 @@ export function ManagerWorkspace({
   error: string;
 }) {
   const visible = MODULES.filter((m) => !m.ownerOnly || role === 'owner');
-  const readView = (): View =>
-    visible.find((m) => m.id === window.location.hash.slice(1))?.id ?? 'overview';
+  const readView = (): View => {
+    const requested = visible.find((m) => m.id === window.location.hash.slice(1))?.id;
+    const mobile = window.matchMedia('(max-width: 768px)').matches;
+    return mobile && (!requested || requested === 'overview') ? 'abonnements' : requested ?? 'overview';
+  };
 
   const [view, setView] = useState<View>(readView);
   const [initialFilter, setInitialFilter] = useState('');
@@ -357,10 +360,7 @@ export function ManagerWorkspace({
     return null;
   };
 
-  const mobilePrimaryIds: View[] =
-    role === 'owner'
-      ? ['overview', 'automation', 'abonnements', 'direct-payments']
-      : ['overview', 'automation', 'abonnements', 'commandes'];
+  const mobilePrimaryIds: View[] = ['abonnements', 'clients', 'automation'];
   const mobilePrimary = mobilePrimaryIds
     .map((id) => visible.find((m) => m.id === id))
     .filter((m): m is ModuleDef => Boolean(m));
@@ -370,6 +370,11 @@ export function ManagerWorkspace({
     ...group,
     items: visible.filter((m) => m.group === group.id && m.id !== 'finance'),
   })).filter((g) => g.items.length > 0);
+
+  const mobileGroups = groupedVisible.map((group) => ({
+    ...group,
+    items: group.items.filter((m) => !['overview', 'commandes', 'paiements', 'finance'].includes(m.id) && !mobilePrimaryIds.includes(m.id)),
+  })).filter((group) => group.items.length > 0);
 
   return (
     <div className="manager-app">
@@ -912,7 +917,7 @@ export function ManagerWorkspace({
                   </span>
                 )}
               </span>
-              <span>{shortLabel}</span>
+              <span>{id === 'abonnements' ? 'Abonnements' : shortLabel}</span>
             </button>
           );
         })}
@@ -959,7 +964,7 @@ export function ManagerWorkspace({
             </div>
 
             <div className="manager-mobile-sheet-body">
-              {groupedVisible.map((group) => (
+              {mobileGroups.map((group) => (
                 <div key={group.id} className="manager-mobile-sheet-group" role="group" aria-label={group.label}>
                   <span className="manager-mobile-sheet-label">{group.label}</span>
                   <div className="manager-mobile-sheet-grid">
