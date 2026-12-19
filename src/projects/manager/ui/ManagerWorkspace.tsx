@@ -198,7 +198,7 @@ export function ManagerWorkspace({
   const readView = (): View => {
     const requested = visible.find((m) => m.id === window.location.hash.slice(1))?.id;
     const mobile = window.matchMedia('(max-width: 768px)').matches;
-    return mobile && (!requested || ['overview', 'finance', 'commandes', 'paiements'].includes(requested)) ? 'abonnements' : requested ?? 'overview';
+    return mobile && (!requested || ['overview', 'finance', 'automation'].includes(requested)) ? 'abonnements' : requested ?? 'overview';
   };
 
   const [view, setView] = useState<View>(readView);
@@ -365,6 +365,8 @@ export function ManagerWorkspace({
     .map((id) => visible.find((m) => m.id === id))
     .filter((m): m is ModuleDef => Boolean(m));
   const isOverflowViewActive = !mobilePrimaryIds.includes(view);
+  const mobileDueFilter = unified ? 'v2-due_soon' : role === 'owner' ? 'register-due' : 'due';
+  const mobileDueActive = view === 'abonnements' && initialFilter === mobileDueFilter;
 
   const groupedVisible = NAV_GROUPS.map((group) => ({
     ...group,
@@ -906,7 +908,7 @@ export function ManagerWorkspace({
             <button
               key={id}
               type="button"
-              aria-pressed={view === id && !mobileMenuOpen}
+              aria-pressed={view === id && !mobileMenuOpen && !(id === 'abonnements' && mobileDueActive)}
               onClick={() => navigate(id)}
             >
               <span className="manager-mobile-bar-icon">
@@ -923,8 +925,8 @@ export function ManagerWorkspace({
         })}
         <button
           type="button"
-          aria-pressed={view === 'abonnements' && initialFilter === (unified ? 'v2-due_soon' : role === 'owner' ? 'register-due' : 'due') && !mobileMenuOpen}
-          onClick={() => navigate('abonnements', unified ? 'v2-due_soon' : role === 'owner' ? 'register-due' : 'due')}
+          aria-pressed={mobileDueActive && !mobileMenuOpen}
+          onClick={() => navigate('abonnements', mobileDueFilter)}
         >
           <span className="manager-mobile-bar-icon"><BellRing size={20} aria-hidden="true" /></span>
           <span>Échéances</span>
