@@ -198,7 +198,7 @@ export function ManagerWorkspace({
   const readView = (): View => {
     const requested = visible.find((m) => m.id === window.location.hash.slice(1))?.id;
     const mobile = window.matchMedia('(max-width: 768px)').matches;
-    return mobile && (!requested || requested === 'overview') ? 'abonnements' : requested ?? 'overview';
+    return mobile && (!requested || ['overview', 'finance', 'commandes', 'paiements'].includes(requested)) ? 'abonnements' : requested ?? 'overview';
   };
 
   const [view, setView] = useState<View>(readView);
@@ -360,7 +360,7 @@ export function ManagerWorkspace({
     return null;
   };
 
-  const mobilePrimaryIds: View[] = ['abonnements', 'clients', 'automation'];
+  const mobilePrimaryIds: View[] = ['abonnements', 'clients'];
   const mobilePrimary = mobilePrimaryIds
     .map((id) => visible.find((m) => m.id === id))
     .filter((m): m is ModuleDef => Boolean(m));
@@ -373,7 +373,7 @@ export function ManagerWorkspace({
 
   const mobileGroups = groupedVisible.map((group) => ({
     ...group,
-    items: group.items.filter((m) => !['overview', 'commandes', 'paiements', 'finance'].includes(m.id) && !mobilePrimaryIds.includes(m.id)),
+    items: group.items.filter((m) => !['overview', 'commandes', 'paiements', 'finance', 'automation'].includes(m.id) && !mobilePrimaryIds.includes(m.id)),
   })).filter((group) => group.items.length > 0);
 
   return (
@@ -785,7 +785,7 @@ export function ManagerWorkspace({
         {view === 'settings' && (
           <div className="manager-settings-grid">
             {role === 'owner' && (
-              <section className="manager-panel manager-settings">
+              <section className="manager-panel manager-settings manager-desktop-finance">
                 <h2>Outils avancés</h2>
                 <div className="manager-line">
                   <button type="button" onClick={() => navigate('finance')}><TrendingUp size={16} /> Finance</button>
@@ -921,6 +921,14 @@ export function ManagerWorkspace({
             </button>
           );
         })}
+        <button
+          type="button"
+          aria-pressed={view === 'abonnements' && initialFilter === (unified ? 'v2-due_soon' : role === 'owner' ? 'register-due' : 'due') && !mobileMenuOpen}
+          onClick={() => navigate('abonnements', unified ? 'v2-due_soon' : role === 'owner' ? 'register-due' : 'due')}
+        >
+          <span className="manager-mobile-bar-icon"><BellRing size={20} aria-hidden="true" /></span>
+          <span>Échéances</span>
+        </button>
         <button
           type="button"
           aria-pressed={mobileMenuOpen || isOverflowViewActive}
