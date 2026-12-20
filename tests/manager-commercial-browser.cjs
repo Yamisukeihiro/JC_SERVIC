@@ -73,8 +73,17 @@ const responses = {
       await noPayments();
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'overflow '+width);
     }
+    const register = page.locator('.jc-v2-register');
+    if (await register.count()) {
+      await register.getByText('Aucun abonnement dans cette sélection.').waitFor();
+      assert.equal(await register.getByRole('button',{name:'Nouvel abonnement',exact:true}).count(),1);
+      assert.equal(await register.locator('.jc-pagination-bar').count(),0);
+    }
     await navigateModule(page,'Clients');
     await page.getByRole('heading',{name:'Clients',level:1}).waitFor();
+    await page.getByText('Aucun client enregistré.',{exact:true}).waitFor();
+    assert.equal(await page.getByRole('button',{name:'Nouveau client',exact:true}).count(),1);
+    assert.equal(await page.getByRole('button',{name:'Page suivante',exact:true}).count(),0);
     await noPayments();
     await page.setViewportSize({width:390,height:844});
     await navigateModule(page,'Paramètres');

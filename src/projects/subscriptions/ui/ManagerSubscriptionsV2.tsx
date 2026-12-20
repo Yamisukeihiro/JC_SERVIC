@@ -1023,11 +1023,14 @@ export function ManagerSubscriptionsV2({
         <>
           <div className="jc-results-meta">
             <p role="status" aria-live="polite">
-              <strong>{result.count}</strong> abonnement(s) · Au {result.today}
+              <strong>{result.count}</strong> {result.count > 1 ? 'abonnements' : 'abonnement'} ·{' '}
+              {new Date(result.today + 'T00:00:00Z').toLocaleDateString('fr-FR', {
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric',
+                timeZone: 'UTC',
+              })}
             </p>
-            <span className="jc-results-hint">
-              Tableau sur ordinateur · cartes compactes sur smartphone
-            </span>
           </div>
 
           {result.rows.length > 0 ? (
@@ -1192,40 +1195,33 @@ export function ManagerSubscriptionsV2({
           ) : (
             <EmptyState
               title="Aucun abonnement dans cette sélection."
-              description="Ajustez les filtres ou créez un nouvel abonnement pour commencer le suivi."
-              action={
-                <button
-                  type="button"
-                  className="jc-v2-primary"
-                  onClick={() => {
-                    reset();
-                    setEditorOpen(true);
-                  }}
-                >
-                  <Plus size={15} aria-hidden="true" />
-                  <span>Nouvel abonnement</span>
-                </button>
+              description={
+                query || status !== 'all'
+                  ? 'Modifiez la recherche ou le statut pour afficher d’autres abonnements.'
+                  : 'Après votre échange sur WhatsApp, choisissez « Nouvel abonnement ».'
               }
             />
           )}
 
-          <div className="manager-line jc-pagination-bar">
-            <button
-              type="button"
-              disabled={page === 0 || busy}
-              onClick={() => setPage((v) => v - 1)}
-            >
-              Précédente
-            </button>
-            <span>Page {page + 1}</span>
-            <button
-              type="button"
-              disabled={(page + 1) * 30 >= result.count || busy}
-              onClick={() => setPage((v) => v + 1)}
-            >
-              Suivante
-            </button>
-          </div>
+          {(page > 0 || result.count > 30) && (
+            <div className="manager-line jc-pagination-bar">
+              <button
+                type="button"
+                disabled={page === 0 || busy}
+                onClick={() => setPage((v) => v - 1)}
+              >
+                Précédente
+              </button>
+              <span>Page {page + 1}</span>
+              <button
+                type="button"
+                disabled={(page + 1) * 30 >= result.count || busy}
+                onClick={() => setPage((v) => v + 1)}
+              >
+                Suivante
+              </button>
+            </div>
+          )}
         </>
       )}
 

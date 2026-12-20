@@ -453,15 +453,6 @@ export function ManagerWorkspace({
             </div>
           </div>
 
-          <button
-            type="button"
-            className="manager-sidebar-theme"
-            onClick={() => setIsDark((d) => !d)}
-          >
-            {isDark ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
-            <span>{isDark ? 'Mode clair' : 'Mode sombre'}</span>
-          </button>
-
           <a href="/">
             <span>Boutique JC Store</span>
             <ArrowUpRight size={15} aria-hidden="true" />

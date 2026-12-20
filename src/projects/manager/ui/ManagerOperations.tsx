@@ -442,7 +442,7 @@ export function ManagerOperations({
               )
             )}
             <div className="jc-module-bar-right">
-              <span className="jc-count-pill">{count === null ? '—' : count} résultat(s)</span>
+              <span className="jc-count-pill">{count ?? '—'} {count !== null && count > 1 ? 'résultats' : 'résultat'}</span>
               {showCreateButton && (
                 <button
                   type="button"
@@ -559,13 +559,15 @@ export function ManagerOperations({
               <LoadingState label="Chargement des clients…" rows={4} />
             ) : data.customers.length === 0 ? (
               <EmptyState
-                title="Aucun client enregistré."
-                description="Créez votre première fiche client ou ajustez vos critères de recherche."
-                action={
-                  <button type="button" className="jc-v2-primary" onClick={() => setFormOpen(true)}>
-                    <Plus size={15} aria-hidden="true" />
-                    <span>Nouveau client</span>
-                  </button>
+                title={
+                  query ? 'Aucun client trouvé.' : archivedClients ? 'Aucun client archivé.' : 'Aucun client enregistré.'
+                }
+                description={
+                  query
+                    ? 'Modifiez votre recherche pour retrouver un client.'
+                    : archivedClients
+                      ? 'Les fiches archivées apparaîtront ici.'
+                      : 'Choisissez « Nouveau client » pour créer votre première fiche.'
                 }
               />
             ) : (
@@ -839,19 +841,23 @@ export function ManagerOperations({
 
       {tab !== 'catalogue' && tab !== 'promotions' && (
         <div className="manager-line jc-pagination-bar">
-          <button type="button" disabled={busy || page === 0} onClick={() => setPage((n) => n - 1)}>
-            Page précédente
-          </button>
-          <span>
-            Page {page + 1} · {PAGE_SIZE} entrées maximum
-          </span>
-          <button
-            type="button"
-            disabled={busy || count === null || (page + 1) * PAGE_SIZE >= count}
-            onClick={() => setPage((n) => n + 1)}
-          >
-            Page suivante
-          </button>
+          {(page > 0 || (count ?? 0) > PAGE_SIZE) && (
+            <>
+              <button type="button" disabled={busy || page === 0} onClick={() => setPage((n) => n - 1)}>
+                Page précédente
+              </button>
+              <span>
+                Page {page + 1} · {PAGE_SIZE} entrées maximum
+              </span>
+              <button
+                type="button"
+                disabled={busy || count === null || (page + 1) * PAGE_SIZE >= count}
+                onClick={() => setPage((n) => n + 1)}
+              >
+                Page suivante
+              </button>
+            </>
+          )}
           <button
             type="button"
             disabled={busy}
