@@ -20,9 +20,11 @@ import {
 export function ManagerHistoricalOfferEditor({
   client,
   onChanged,
+  initialId,
 }: {
   client: SupabaseClient;
   onChanged: () => Promise<void>;
+  initialId?: string;
 }) {
   const [rows, setRows] = useState<HistoricalState[]>([]);
   const [search, setSearch] = useState('');
@@ -49,8 +51,14 @@ export function ManagerHistoricalOfferEditor({
     try {
       const r = await client.rpc('jc_historical_catalogue_v3');
       if (r.error) throw Error();
-      setRows(parseHistoricalCatalogue(r.data, SERVICES_DATA));
-      setSelected('');
+      const nextRows = parseHistoricalCatalogue(r.data, SERVICES_DATA);
+      setRows(nextRows);
+      const initial = nextRows.find(x => x.id === initialId);
+      const initialService = SERVICES_DATA.find(x => x.id === initialId);
+      setSelected(initial?.id ?? '');
+      setBase(initial ? String(initial.basePrice) : '');
+      setDescription(initial?.description ?? initialService?.description ?? '');
+      setLogo(initial?.logo && initial.mime ? { mime: initial.mime, logo: initial.logo } : null);
       setConfirmed(false);
     } catch {
       setRows([]);
