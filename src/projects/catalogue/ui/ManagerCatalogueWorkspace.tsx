@@ -52,7 +52,7 @@ export function ManagerCatalogueWorkspace({
   const managerAddedCount = products.length - storeProducts.length;
 
   const tabs: { id: CatalogueView; label: string }[] = [
-    { id: 'active', label: 'Catalogue actif' },
+    { id: 'active', label: `Catalogue (${products.length})` },
     {
       id: 'add',
       label:
@@ -60,7 +60,7 @@ export function ManagerCatalogueWorkspace({
           ? `Ajouter une offre (${managerAddedCount})`
           : 'Ajouter une offre',
     },
-    { id: 'historical', label: 'Offres historiques (26)' },
+    { id: 'historical', label: `Offres historiques (${storeProducts.length})` },
     { id: 'promotions', label: 'Campagnes promo' },
     { id: 'advanced', label: 'Outils avancés & Archives' },
   ];
@@ -89,11 +89,25 @@ export function ManagerCatalogueWorkspace({
       </nav>
 
       {view === 'active' && (
-        <ManagerCatalogue
-          products={storeProducts}
-          prices={storePrices}
-          counts={storeCounts}
-        />
+        <>
+          <section className="manager-panel">
+            <h3>Catalogue complet</h3>
+            <p className="manager-footnote">{products.length} références chargées · {products.filter(p => p.active && p.availability === 'available').length} actives et disponibles en base</p>
+            <div className="manager-list">
+              {products.map(p => (
+                <article key={p.id} className="jc-offer-added-card">
+                  <strong>{p.name}</strong>
+                  <p className="manager-footnote">{p.category} · {prices.filter(q => q.product_id === p.id).length} formule(s)</p>
+                  {owner && <button type="button" onClick={() => setView(p.id.startsWith('manager-') ? 'add' : 'historical')}>Gérer la fiche</button>}
+                </article>
+              ))}
+            </div>
+          </section>
+          <details>
+            <summary>Contrôle des références historiques</summary>
+            <ManagerCatalogue products={storeProducts} prices={storePrices} counts={storeCounts} />
+          </details>
+        </>
       )}
 
       {owner && view === 'add' && (
