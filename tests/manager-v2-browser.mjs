@@ -203,7 +203,10 @@ try{
  await pub.getByRole('checkbox').check();
  await pub.getByRole('button',{name:'Publier sur JC Store'}).click();
  await confirmDialog(page,'Publier sur JC Store');
- await additions.getByText(newOffer,{exact:true}).waitFor();
+ // The form preview already contains this name. Only the reloaded card proves persistence.
+ const saved=additions.locator('article.jc-offer-added-card').filter({hasText:newOffer});
+ await saved.getByText('Publiée sur JC Store',{exact:true}).waitFor();
+ assert.equal(await saved.locator('.jc-price-chip').count(),2);
  assert.deepEqual((await totals.allTextContents()).map(Number),
    [beforeOffer[0]+1,beforeOffer[1]+2,beforeOffer[2]+1,beforeOffer[3]]);
  await page.getByRole('button',{name:'Toutes les offres',exact:true}).click();
