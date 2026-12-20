@@ -217,6 +217,7 @@ export function ManagerOperations({
       setCount(
         tab === 'clients' ? results[0].count : tab === 'abonnements' ? results[3].count : null
       );
+      setCatalogueCounts({ products: results[1].count, prices: results[2].count });
       setData(
         Object.fromEntries(
           Object.keys(blank).map((key, i) => [key, results[i].data ?? []])
