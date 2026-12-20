@@ -25,7 +25,6 @@ import { ManagerSubscriptionsV2 } from '../../subscriptions/ui/ManagerSubscripti
 import { ManagerSubscriptionRegister } from '../../subscriptions/ui/ManagerSubscriptionRegister';
 import { readStorage, writeStorage } from '../../../domain/storage';
 
-type SubscriptionView = 'canonical' | 'migration' | 'legacy' | 'store';
 type View = 'overview' | ManagerModule | 'settings';
 
 const desktopOnly: View[] = ['overview'];
@@ -79,7 +78,7 @@ const MODULES: readonly ModuleDef[] = [
     id: 'catalogue',
     label: 'Catalogue',
     shortLabel: 'Catalogue',
-    subtitle: 'Administrez les 26 offres historiques, les offres dynamiques et les tarifs.',
+    subtitle: 'Gérez les offres et leurs tarifs.',
     group: 'commercial',
     icon: Library,
   },
@@ -87,7 +86,7 @@ const MODULES: readonly ModuleDef[] = [
     id: 'promotions',
     label: 'Promotions',
     shortLabel: 'Promotions',
-    subtitle: 'Créez vos campagnes, suivez leurs ventes et leurs périodes de validité.',
+    subtitle: 'Créez vos campagnes et choisissez leurs dates de validité.',
     group: 'commercial',
     ownerOnly: true,
     icon: Tag,
@@ -147,7 +146,7 @@ export function ManagerWorkspace({
   const [initialFilter, setInitialFilter] = useState('');
   const [dueSelected, setDueSelected] = useState(false);
   const [filterRevision, resetFilter] = useState(0);
-  const [subscriptionView, setSubscriptionView] = useState<SubscriptionView>('canonical');
+  const [importOpen, setImportOpen] = useState(false);
   const [revision, refreshOverview] = useState(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isDark, setIsDark] = useState<boolean>(readInitialDark);
@@ -175,7 +174,7 @@ export function ManagerWorkspace({
   useEffect(() => {
     const restore = () => {
       setInitialFilter('');
-      setSubscriptionView('canonical');
+      setImportOpen(false);
       setMobileMenuOpen(false);
       setView(readView());
     };
@@ -285,7 +284,7 @@ export function ManagerWorkspace({
       if (!mobile.matches) return;
       history.replaceState(history.state, '', '#abonnements');
       setInitialFilter('');
-      setSubscriptionView('canonical');
+      setImportOpen(false);
       setMobileMenuOpen(false);
       setView('abonnements');
     };
@@ -308,8 +307,8 @@ export function ManagerWorkspace({
       if (filter === initialFilter && dueSelected !== (filter === mobileDueFilter)) {
         resetFilter((n) => n + 1);
       }
-      setSubscriptionView(filter.startsWith('register-') ? 'legacy' : 'canonical');
     }
+    if (v !== 'settings') setImportOpen(false);
     setMobileMenuOpen(false);
     setView(v);
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -334,7 +333,7 @@ export function ManagerWorkspace({
     .filter((m): m is ModuleDef => Boolean(m));
   const isOverflowViewActive = !mobilePrimaryIds.includes(view);
   const mobileDueActive =
-    view === 'abonnements' && dueSelected && (!unified || subscriptionView === 'canonical');
+    view === 'abonnements' && dueSelected;
 
   const extraGroups = NAV_GROUPS.map((group) => ({
     ...group,
@@ -408,7 +407,7 @@ export function ManagerWorkspace({
               )
             )}
           </div>
-          <details className="manager-extra">
+          <details className="manager-extra" open>
             <summary>Plus</summary>
             {extraGroups.map((group) => (
               <div
@@ -481,14 +480,14 @@ export function ManagerWorkspace({
             {!(
               unified &&
               ((view === 'overview' && v2Dashboard) ||
-                (view === 'abonnements' && subscriptionView === 'canonical'))
+                view === 'abonnements')
             ) && (
               <button
                 type="button"
                 className="manager-topbar-btn"
                 disabled={busy}
                 onClick={() => {
-                  if (view === 'overview') refreshOverview((n) => n + 1);
+                  if (view === 'overview' || view === 'catalogue') refreshOverview((n) => n + 1);
                   onRefresh();
                 }}
                 title="Actualiser les données"
@@ -581,7 +580,7 @@ export function ManagerWorkspace({
           </>
         )}
 
-        {view === 'abonnements' && unified && subscriptionView === 'canonical' && (
+        {view === 'abonnements' && unified && (
           <ManagerSubscriptionsV2
             key={'canonical-v2:' + initialFilter + ':' + filterRevision}
             onDueChange={setDueSelected}
@@ -590,50 +589,10 @@ export function ManagerWorkspace({
           />
         )}
 
-        {view === 'abonnements' && unified && (
-          <details
-            className="jc-v2-section-navigation jc-register-sources"
-            key={subscriptionView}
-            open={subscriptionView !== 'canonical'}
-          >
-            <summary>Autres registres et reprise des données</summary>
-            <nav aria-label="Sections des abonnements" className="jc-v2-section-tabs">
-              {(
-                [
-                  { id: 'canonical', label: 'Registre actuel' },
-                  { id: 'migration', label: 'Reprise des données' },
-                  { id: 'legacy', label: 'Ancien registre' },
-                  { id: 'store', label: 'Anciens abonnements Store' },
-                ] as { id: SubscriptionView; label: string }[]
-              )
-                .filter((s) => s.id !== 'migration' || migrationEnabled)
-                .map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    aria-pressed={subscriptionView === s.id}
-                    onClick={() => {
-                      setInitialFilter('');
-                      setSubscriptionView(s.id);
-                    }}
-                  >
-                    {s.label}
-                  </button>
-                ))}
-            </nav>
-          </details>
-        )}
-
-        {view === 'abonnements' && migrationEnabled && subscriptionView === 'migration' && (
-          <ManagerMigrationV2 client={client} />
-        )}
-
-        {view === 'abonnements' &&
-          role === 'owner' &&
-          (!unified || subscriptionView === 'legacy') && (
+        {view === 'abonnements' && role === 'owner' && !unified && (
             <ManagerSubscriptionRegister
               key={'legacy-register:' + initialFilter + ':' + filterRevision}
-              onDueChange={unified ? undefined : setDueSelected}
+              onDueChange={setDueSelected}
               client={client}
               initialFilter={
                 initialFilter === 'register-expired'
@@ -735,12 +694,19 @@ export function ManagerWorkspace({
                 </a>
               </div>
             </section>
+            {migrationEnabled && (
+              <details className="manager-panel jc-import-backup"
+                onToggle={(event) => setImportOpen(event.currentTarget.open)}>
+                <summary>Importer une sauvegarde d’abonnements</summary>
+                {importOpen && <ManagerMigrationV2 client={client} />}
+              </details>
+            )}
           </div>
         )}
 
         {view !== 'overview' &&
           view !== 'settings' &&
-          (view !== 'abonnements' || !unified || subscriptionView === 'store') && (
+          (view !== 'abonnements' || !unified) && (
             <div className="manager-module-body">
               {view === 'abonnements' && role === 'owner' && (
                 <h2 className="jc-register-linked">Anciens abonnements Store</h2>
@@ -758,6 +724,7 @@ export function ManagerWorkspace({
                 client={client}
                 role={role}
                 tab={view}
+                catalogueRevision={revision}
                 onOpenPromotions={() => navigate('promotions')}
                 onChanged={onRefresh}
                 onDenied={onSignOut}
@@ -832,7 +799,7 @@ export function ManagerWorkspace({
           <div className="manager-mobile-sheet">
             <div className="manager-mobile-sheet-head">
               <div>
-                <strong>Tous les modules</strong>
+                <strong>Plus</strong>
                 <small>{role === 'owner' ? 'Propriétaire' : 'Opérateur'} · Session active</small>
               </div>
               <button

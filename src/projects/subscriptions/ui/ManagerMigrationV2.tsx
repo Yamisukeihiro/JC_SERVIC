@@ -11,6 +11,7 @@ const canImportLocal=(r:LocalRow)=>!!r.startsOn&&!!r.endsOn&&!r.problems.some(p=
 const labels:Record<string,string>={ready:'Prêt à reprendre',match_customer:'Client à rapprocher',imported:'Déjà repris',source_changed:'Source modifiée — à vérifier',missing_dates:'Dates manquantes'};
 const warnings:Record<string,string>={invalid_id:'Identifiant non valide',missing_dates:'Dates manquantes',overlap:'Chevauchement de périodes',service_changed:'Service modifié',phone_review:'Téléphone à vérifier'};
 export function ManagerMigrationV2({client}:{client:SupabaseClient}){
+ const [sources,setSources]=useState<Source[]|null>(null);
  const [source,setSource]=useState<Source>('manual_register'),[offset,setOffset]=useState(0),[revision,refresh]=useState(0);
  const [preview,setPreview]=useState<Preview|null>(null),[loadError,setLoadError]=useState(false);
  const [selection,setSelection]=useState<PreviewRow|null>(null),[query,setQuery]=useState(''),[contacts,setContacts]=useState<Customer[]>([]),[customer,setCustomer]=useState(''),[searchBusy,setSearchBusy]=useState(false),[searchError,setSearchError]=useState(false);
@@ -19,7 +20,26 @@ export function ManagerMigrationV2({client}:{client:SupabaseClient}){
  const [localSelection,setLocalSelection]=useState<LocalRow|null>(null),[imported,setImported]=useState<Record<string,string>>({});
  const lock=useRef(false),fileVersion=useRef(0);
  const close=()=>{setLocalSelection(null);setSelection(null);setConfirm(false);setActivation(false);setCustomer('');setQuery('');setContacts([])};
- useEffect(()=>{let live=true;setPreview(null);setLoadError(false);void(async()=>{try{const r=await client.rpc('jc_preview_import_v2',{p_source:source,p_offset:offset});if(r.error||!Array.isArray(r.data?.rows)||!Number.isSafeInteger(r.data?.count))throw Error();if(live)setPreview(r.data)}catch{if(live)setLoadError(true)}})();return()=>{live=false}},[client,source,offset,revision]);
+ // Only look for older server records when the owner opens the import tool.
+ useEffect(()=>{
+  let live=true;
+  const keys:Source[]=['manual_register','store_subscription'];
+  void (async()=>{
+   try {
+    const available=await Promise.all(keys.map(async key=>{
+     const result=await client.rpc('jc_preview_import_v2',{p_source:key,p_offset:100000});
+     if(result.error || !Number.isSafeInteger(result.data?.count))throw Error();
+     return result.data.count>0;
+    }));
+    if(!live)return;
+    const visible=keys.filter((_,i)=>available[i]);
+    if(visible.length)setSource(visible[0]);
+    setSources(visible);
+   } catch {if(live)setLoadError(true)}
+  })();
+  return()=>{live=false};
+ },[client]);
+ useEffect(()=>{if(!sources?.includes(source))return;let live=true;setPreview(null);setLoadError(false);void(async()=>{try{const r=await client.rpc('jc_preview_import_v2',{p_source:source,p_offset:offset});if(r.error||!Array.isArray(r.data?.rows)||!Number.isSafeInteger(r.data?.count))throw Error();if(live)setPreview(r.data)}catch{if(live)setLoadError(true)}})();return()=>{live=false}},[client,source,offset,revision,sources]);
  useEffect(()=>{let live=true;setContacts([]);setSearchError(false);setSearchBusy(false);if((!localSelection&&(!selection||source!=='manual_register'))||!query.trim())return;setSearchBusy(true);const timer=window.setTimeout(()=>{void(async()=>{try{const r=await client.rpc('jc_find_customers_v2',{p_query:query.trim()});if(r.error||!Array.isArray(r.data))throw Error();if(live)setContacts(r.data)}catch{if(live)setSearchError(true)}finally{if(live)setSearchBusy(false)}})()},250);return()=>{live=false;clearTimeout(timer)}},[client,selection,localSelection,source,query]);
  const choose=(r:PreviewRow)=>{close();setNotice('');setSelection(r);setQuery([r.last_name,r.first_name].filter(Boolean).join(' ').slice(0,100))};
  const submit=async()=>{if(lock.current||!selection||!confirm||(source==='manual_register'&&!customer)||!['ready','match_customer'].includes(selection.status))return;lock.current=true;setBusy(true);setNotice('');try{
@@ -33,9 +53,10 @@ export function ManagerMigrationV2({client}:{client:SupabaseClient}){
  const fromDevice=()=>{++fileVersion.current;close();setImported({});setLocal(null);try{const raw=localStorage.getItem(LOCAL_KEY);if(!raw){setLocalError('Aucune sauvegarde locale sur cet appareil.');return}inspect(raw)}catch{setLocalError('Impossible de lire cette sauvegarde locale.')}};
  return <section className="manager-panel jc-v2-panel jc-v2-migration" aria-label="Rapprochement des anciens abonnements">
  <h2>Reprise des anciens abonnements</h2><p>Prévisualisez les sources, vérifiez les identités et confirmez une seule fiche à la fois. Les sources sont conservées.</p>
- <label>Source synchronisée<select aria-label="Source synchronisée" value={source} disabled={busy} onChange={e=>{close();setNotice('');setOffset(0);setSource(e.target.value as Source)}}><option value="manual_register">Ancien registre Manager</option><option value="store_subscription">Abonnements Store</option></select></label>
- <button type="button" disabled={busy} onClick={()=>{close();refresh(v=>v+1)}}>Actualiser le rapprochement</button>
- {notice&&<p role="status">{notice}</p>}{loadError&&<p role="alert">Source indisponible. Aucune importation automatique.</p>}{!preview&&!loadError&&<p role="status">Lecture de la source…</p>}
+ {sources && sources.length>0 && <>
+ <label>Source synchronisée<select aria-label="Source synchronisée" value={source} disabled={busy} onChange={e=>{close();setNotice('');setOffset(0);setSource(e.target.value as Source)}}>{sources.includes('manual_register')&&<option value="manual_register">Ancien registre Manager</option>}{sources.includes('store_subscription')&&<option value="store_subscription">Abonnements Store</option>}</select></label>
+ <button type="button" disabled={busy} onClick={()=>{close();refresh(v=>v+1)}}>Actualiser le rapprochement</button></>}
+ {notice&&<p role="status">{notice}</p>}{loadError&&<p role="alert">Source indisponible. Aucune importation automatique.</p>}{!!sources?.length&&!preview&&!loadError&&<p role="status">Lecture de la source…</p>}
  {preview&&<><p>{preview.count} fiche(s) dans la source</p><div className="manager-list jc-subscription-grid">{preview.rows.map(r=><article className="jc-subscription-card" key={r.id}><strong>{r.service}</strong><span>{[r.last_name,r.first_name].filter(Boolean).join(' ')||'Client lié à la commande'}</span><span>{r.phone||'Téléphone non renseigné'}</span><span>{r.starts_on||'Début inconnu'} — {r.expires_on||'Fin inconnue'}</span><span>{r.archived?'Archivée · ':''}{labels[r.status]??r.status}</span><button type="button" disabled={busy||!['ready','match_customer'].includes(r.status)} onClick={()=>choose(r)}>Vérifier cette fiche</button></article>)}</div>
  {!preview.rows.length&&<p>Aucune fiche dans cette source.</p>}<div className="manager-line"><button type="button" disabled={busy||offset===0} onClick={()=>{close();setOffset(v=>v-30)}}>Précédente</button><span>Page {offset/30+1}</span><button type="button" disabled={busy||offset+30>=preview.count} onClick={()=>{close();setOffset(v=>v+30)}}>Suivante</button></div></>}
  {selection&&<section aria-label="Confirmation de reprise" className="manager-form"><h3>Confirmer : {selection.service}</h3><p>{selection.starts_on} — {selection.expires_on}</p>

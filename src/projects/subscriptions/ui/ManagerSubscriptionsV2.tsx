@@ -526,7 +526,7 @@ export function ManagerSubscriptionsV2({
   const requestActivatePeriod = (periodId: string, labelText: string) => {
     setConfirmRequest({
       title: 'Confirmer l’activation du service',
-      message: `Confirmez-vous que le service « ${labelText} » est réellement disponible et actif pour ce client ?`,
+      message: `Le client a-t-il bien reçu son accès à « ${labelText} » ? Cette confirmation met uniquement à jour le suivi dans Manager.`,
       confirmLabel: 'Confirmer l’activation',
       tone: 'primary',
       onConfirm: () =>
@@ -897,7 +897,7 @@ export function ManagerSubscriptionsV2({
               { label: 'Durée', value: summaryDuration },
               { label: 'Fin de validité (non incluse)', value: end || '—', strong: true },
             ]}
-            note="Vérifiez les dates convenues avec le client. Vous confirmerez l’activation dans la fiche."
+            note="Après avoir remis l’accès au client, cliquez sur « Activer » pour le confirmer dans Manager."
           />
 
           <div className="manager-line">
@@ -1016,6 +1016,13 @@ export function ManagerSubscriptionsV2({
           <span>Actualiser</span>
         </button>
       </div>
+
+      {status === 'pending_activation' && (
+        <p className="manager-footnote">
+          Une fois l’accès remis au client, choisissez « Activer » pour démarrer le suivi des échéances.
+          Les dates convenues restent inchangées.
+        </p>
+      )}
 
       {!result && !error && <LoadingState label="Chargement du registre…" rows={4} />}
 

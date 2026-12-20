@@ -64,9 +64,7 @@ try{
  await panel.getByRole('heading',{name:'Registre des abonnements'}).waitFor();
  await panel.getByText('Chargement du registre…').waitFor({state:'hidden'});
  const openEditor=panel.getByRole('button',{name:'Nouvel abonnement',exact:true}).and(panel.locator('[aria-controls="jc-v2-editor"]'));
- await page.locator('.jc-register-sources > summary').click();
- const sections=page.getByRole('navigation',{name:'Sections des abonnements'});
- assert.equal(await sections.getByRole('button',{name:'Registre actuel',exact:true}).getAttribute('aria-pressed'),'true');
+ assert.equal(await page.getByRole('navigation',{name:'Sections des abonnements'}).count(),0);
  assert.equal(await page.getByRole('region',{name:'Rapprochement des anciens abonnements'}).count(),0);
  assert.equal(await panel.getByRole('checkbox',{name:'Nouveau client'}).isVisible(),false);
  const baselineReads=editorReads.length;
@@ -146,13 +144,10 @@ try{
  const after=await owner.rpc('jc_dashboard');assert.ifError(after.error);assert.equal(after.data.receivedAllTime,before.data.receivedAllTime);
  for(const width of [320,390,768,1440]){
   await page.setViewportSize({width,height:900});
-  if(!await sections.isVisible()) await page.locator('.jc-register-sources > summary').click();
-  for(const label of ['Reprise des données','Ancien registre','Anciens abonnements Store','Registre actuel']){
-   await sections.getByRole('button',{name:label,exact:true}).click();
-   if(label!=='Registre actuel') assert.equal(await sections.getByRole('button',{name:label,exact:true}).getAttribute('aria-pressed'),'true');
-   assert.equal(await page.getByRole('region',{name:'Registre canonique V2'}).count(),label==='Registre actuel'?1:0);
-   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'Section overflow '+label+' at '+width);
-  }
+  assert.equal(await panel.isVisible(),true);
+  assert.equal(await page.getByText('Autres registres et reprise des données').count(),0);
+  assert.equal(await page.getByRole('navigation',{name:'Sections des abonnements'}).count(),0);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Registre à '+width);
  }
  await page.setViewportSize({width:390,height:844});
  await panel.getByLabel('Rechercher un abonnement').fill(name);
@@ -190,7 +185,11 @@ try{
  console.log('Archive: cancellation, logical removal, archive filter, customer restoration verified.');
  await page.setViewportSize({width:390,height:844});
  await navigateModule(page,'Catalogue');
- await page.getByRole('button',{name:'Ajouter une offre',exact:true}).click();
+ const totals=page.getByRole('group',{name:'Totaux du catalogue'}).locator('strong');
+ await totals.first().waitFor();
+ const beforeOffer=(await totals.allTextContents()).map(Number);
+ assert.ok(beforeOffer.length===4 && beforeOffer.every(Number.isSafeInteger));
+ await page.getByRole('button',{name:/^Ajouter une offre/}).click();
  const additions=page.getByRole('region',{name:'Ajout au catalogue de gestion'});
  const newOffer='Offre CI '+randomUUID().slice(0,8);
  await additions.getByLabel('Nom de l’offre').fill(newOffer);
@@ -205,6 +204,18 @@ try{
  await pub.getByRole('button',{name:'Publier sur JC Store'}).click();
  await confirmDialog(page,'Publier sur JC Store');
  await additions.getByText(newOffer,{exact:true}).waitFor();
+ assert.deepEqual((await totals.allTextContents()).map(Number),
+   [beforeOffer[0]+1,beforeOffer[1]+2,beforeOffer[2]+1,beforeOffer[3]]);
+ await page.getByRole('button',{name:'Toutes les offres',exact:true}).click();
+ await page.getByLabel('Filtrer les références').selectOption('added');
+ await page.getByLabel('Rechercher une référence').fill(newOffer);
+ const created=page.locator('.manager-catalogue-detail').filter({hasText:newOffer});
+ await created.locator('summary').click();
+ assert.equal(await created.locator('tbody tr').count(),2);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await page.getByRole('button',{name:'Brouillons et archives',exact:true}).click();
+ assert.equal(await page.locator('.jc-catalogue-advanced details[open]').count(),0);
+
  const storePage=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
  await storePage.route('**/*',async route=>{const u=new URL(route.request().url());if(u.origin===uiOrigin||u.protocol==='data:')return route.continue();if(u.origin!==projectOrigin)return route.abort();return route.fulfill({response:await route.fetch({url:settings.API_URL+u.pathname+u.search,maxRedirects:0})})});
  await storePage.goto(uiOrigin+'/');

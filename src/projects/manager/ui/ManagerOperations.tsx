@@ -60,12 +60,35 @@ const blank: Data = {
   subscriptions: [],
 };
 
+// PostgREST can return fewer rows than requested. Keep the server totals and
+// follow the stable order so added offers remain searchable beyond page one.
+async function cataloguePages<T>(read: (start: number, end: number) => PromiseLike<{
+  data: T[] | null;
+  count: number | null;
+  error: unknown;
+}>) {
+  const data: T[] = [];
+  let total: number | null = null;
+  do {
+    const page = await read(data.length, data.length + 199);
+    if (page.error || !page.data || page.count === null ||
+        (total !== null && total !== page.count)) {
+      throw Error('Catalogue unavailable or changed while loading');
+    }
+    total = page.count;
+    if (!page.data.length && data.length < total) throw Error('Incomplete catalogue');
+    data.push(...page.data);
+  } while (data.length < total);
+  return { data, count: total, error: null };
+}
+
 export type ManagerModule = 'clients' | 'abonnements' | 'catalogue' | 'promotions';
 
 export function ManagerOperations({
   client,
   role,
   tab,
+  catalogueRevision = 0,
   initialFilter,
   onDueChange,
   onChanged,
@@ -75,6 +98,7 @@ export function ManagerOperations({
   client: SupabaseClient;
   role: StaffRole;
   tab: ManagerModule;
+  catalogueRevision?: number;
   initialFilter?: string;
   onDueChange?: (selected: boolean) => void;
   onChanged: () => void;
@@ -118,7 +142,10 @@ export function ManagerOperations({
     };
   }, []);
 
+  const lastCatalogueRevision = useRef(catalogueRevision);
+  const catalogueRequest = useRef(0);
   const load = async () => {
+    const request = ++catalogueRequest.current;
     const access = await client.rpc('jc_my_role');
     if (access.error || access.data !== role) {
       onDenied();
@@ -184,28 +211,28 @@ export function ManagerOperations({
     const results = await Promise.all([
       tab === 'clients' ? customersQuery : empty,
       tab === 'catalogue' || tab === 'promotions'
-        ? client
+        ? cataloguePages<Product>((start, end) => client
             .from('jc_products')
             .select('id,name,category,active,availability,base_price,base_duration', {
               count: 'exact',
             })
             .order('name')
             .order('id')
-            .limit(200)
+            .range(start, end))
         : empty,
       tab === 'catalogue' || tab === 'promotions'
-        ? client
+        ? cataloguePages<Price>((start, end) => client
             .from('jc_prices')
             .select('product_id,duration,unit_price,months,active', { count: 'exact' })
             .order('product_id')
             .order('duration')
-            .limit(500)
+            .range(start, end))
         : empty,
       tab === 'abonnements' ? subscriptionQuery : empty,
     ]);
 
     if (results.some((r) => r.error)) {
-      if (mounted.current) setData(blank);
+      if (mounted.current && tab !== 'catalogue') setData(blank);
       throw Error('Data unavailable');
     }
     const recheck = await client.rpc('jc_my_role');
@@ -213,7 +240,7 @@ export function ManagerOperations({
       onDenied();
       throw Error('Access denied');
     }
-    if (mounted.current) {
+    if (mounted.current && (tab !== 'catalogue' || request === catalogueRequest.current)) {
       setCount(
         tab === 'clients' ? results[0].count : tab === 'abonnements' ? results[3].count : null
       );
@@ -239,6 +266,17 @@ export function ManagerOperations({
         if (mounted.current) setBusy(false);
       });
   }, [page, filter, query, searchField, archivedClients]);
+
+  // Refresh totals without clearing a draft or leaving the selected catalogue tab.
+  useEffect(() => {
+    if (tab !== 'catalogue' || lastCatalogueRevision.current === catalogueRevision) return;
+    lastCatalogueRevision.current = catalogueRevision;
+    void load().then(() => {
+      if (mounted.current) setFailed(false);
+    }).catch(() => {
+      if (mounted.current) setMessage('Catalogue indisponible. Les totaux peuvent avoir changé.');
+    });
+  }, [catalogueRevision, tab]);
 
   const run = async (action: () => Promise<void>) => {
     if (busy || writing.current) return;

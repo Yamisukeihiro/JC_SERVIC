@@ -196,7 +196,7 @@ export function ManagerHistoricalOfferEditor({
     >
       <div className="jc-sub-panel-head">
         <div>
-          <h3>Modifier les 26 offres historiques</h3>
+          <h3>Modifier les offres initiales</h3>
           <p className="manager-footnote">
             Les prix de base, les descriptions et les logos sont éditables. Les
             identifiants, catégories, durées et remises historiques restent stables.
@@ -209,12 +209,12 @@ export function ManagerHistoricalOfferEditor({
       </div>
 
       {loading && rows.length === 0 ? (
-        <LoadingState label="Chargement des 26 offres historiques…" rows={3} />
+        <LoadingState label="Chargement des offres initiales…" rows={3} />
       ) : (
         <form className="manager-form jc-form-structured" onSubmit={handleSubmit}>
           <div className="jc-form-grid">
             <label>
-              Filtrer parmi les 26 offres
+              Rechercher une offre initiale
               <input
                 type="search"
                 value={search}

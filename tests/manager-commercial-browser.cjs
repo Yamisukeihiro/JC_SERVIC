@@ -42,11 +42,11 @@ const responses = {
     await page.getByRole('button',{name:'Se connecter'}).click();
     const nav = page.getByRole('navigation',{name:'Modules administratifs'});
     await page.getByRole('heading',{level:1,name:'Échéances'}).waitFor();
-    assert.equal(await nav.locator('.manager-extra').evaluate(el=>el.open),false);
-    assert.deepEqual(await nav.getByRole('button').allTextContents(),['Abonnements','Clients','Échéances']);
-    await nav.locator('summary').click();
+    assert.equal(await nav.locator('.manager-extra').evaluate(el=>el.open),true);
+    assert.deepEqual(await nav.getByRole('button').allTextContents(),['Abonnements','Clients','Échéances','Catalogue','Promotions','Paramètres']);
     assert.deepEqual(await nav.locator('.manager-extra').getByRole('button').allTextContents(),['Catalogue','Promotions','Paramètres']);
     await nav.locator('summary').click();
+    assert.deepEqual(await nav.getByRole('button').allTextContents(),['Abonnements','Clients','Échéances']);
     const noPayments = async () => {
       assert.doesNotMatch(await page.locator('main').innerText(), /paiement|vente|facture|justificatif|règlement|encaissement|solde|finance/i);
       assert.equal(await page.locator('.jc-v2-finance-block,.jc-conversions,.jc-commercial').count(),0);
@@ -75,6 +75,7 @@ const responses = {
     }
     const register = page.locator('.jc-v2-register');
     if (await register.count()) {
+      assert.equal(await page.locator('.jc-register-sources').count(),0);
       await register.getByText('Aucun abonnement dans cette sélection.').waitFor();
       assert.equal(await register.getByRole('button',{name:'Nouvel abonnement',exact:true}).count(),1);
       assert.equal(await register.locator('.jc-pagination-bar').count(),0);

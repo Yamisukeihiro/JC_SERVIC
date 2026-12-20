@@ -4804,7 +4804,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 }
 
 .manager-extra > summary,
-.jc-register-sources > summary {
+.jc-import-backup > summary {
   cursor: pointer;
   font-weight: 650;
   padding: 10px 12px;
@@ -4814,7 +4814,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   color: #eef6ef;
 }
 .manager-extra[open] > summary,
-.jc-register-sources[open] > summary {
+.jc-import-backup[open] > summary {
   margin-bottom: 8px;
 }
 .manager-extra > .manager-nav-group {
@@ -4825,12 +4825,35 @@ button.manager-priority-tile:hover:not(:disabled) {
   overflow-wrap: anywhere;
 }
 
-.manager-app details.jc-register-sources {
-  display: block;
-  padding: 0;
-  background: transparent;
-  border: 0;
-  box-shadow: none;
+.manager-app details.jc-import-backup {
+  grid-column: 1 / -1;
+  min-width: 0;
 }
-.jc-register-sources summary { font-size: .95rem; }
-.jc-register-sources .jc-v2-section-tabs { margin: 0 12px 12px; }
+.manager-app .jc-import-backup > summary { padding: 0; }
+.manager-app .jc-import-backup .jc-v2-migration { padding: 0; border: 0; box-shadow: none; }
+.manager-app .jc-catalogue-workspace > .manager-catalogue-summary { margin-block: 14px; }
+.manager-app .manager-catalogue > .jc-advanced-disclosure { margin-block: 12px; }
+.manager-app .manager-catalogue > .jc-advanced-disclosure[open] { padding-bottom: 12px; }
+@media (max-width: 480px) {
+  .manager-app .jc-catalogue-workspace > .manager-catalogue-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .manager-app .manager-catalogue-summary article { padding: 10px; }
+}
+@media (max-width: 768px) {
+  .manager-app .jc-catalogue-workspace > .manager-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 0;
+  }
+  .manager-app .jc-catalogue-workspace > .manager-tabs button {
+    min-width: 0;
+    min-height: 44px;
+    white-space: normal;
+    padding: 8px;
+  }
+  .manager-app .jc-catalogue-workspace > .manager-tabs button:last-child {
+    grid-column: 1 / -1;
+  }
+}

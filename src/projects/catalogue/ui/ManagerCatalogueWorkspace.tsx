@@ -6,6 +6,7 @@ import type {
   CataloguePrice,
   CatalogueCounts,
 } from '../domain/catalogueReconciliation';
+import { catalogueInventory } from '../domain/historicalCatalogue';
 import { ManagerCatalogue } from './ManagerCatalogue';
 import { ManagerPriceDrafts } from './ManagerPriceDrafts';
 import { ManagerGroupedPriceDrafts } from './ManagerGroupedPriceDrafts';
@@ -36,33 +37,15 @@ export function ManagerCatalogueWorkspace({
   const [view, setView] = useState<CatalogueView>('active');
   const owner = role === 'owner';
 
-  const storeProducts = products.filter((p) => !p.id.startsWith('manager-'));
-  const storePrices = prices.filter((p) => !p.product_id.startsWith('manager-'));
-  const storeCounts = {
-    products:
-      counts.products === null
-        ? null
-        : counts.products - (products.length - storeProducts.length),
-    prices:
-      counts.prices === null
-        ? null
-        : counts.prices - (prices.length - storePrices.length),
-  };
-
-  const managerAddedCount = products.length - storeProducts.length;
+  const inventory = catalogueInventory(products, prices, counts);
+  const { initialProducts: storeProducts, initialPrices: storePrices } = inventory;
 
   const tabs: { id: CatalogueView; label: string }[] = [
-    { id: 'active', label: 'Catalogue actif' },
-    {
-      id: 'add',
-      label:
-        managerAddedCount > 0
-          ? `Ajouter une offre (${managerAddedCount})`
-          : 'Ajouter une offre',
-    },
-    { id: 'historical', label: 'Offres historiques (26)' },
+    { id: 'active', label: 'Toutes les offres' },
+    { id: 'add', label: 'Ajouter une offre' },
+    { id: 'historical', label: 'Modifier les offres initiales' },
     { id: 'promotions', label: 'Campagnes promo' },
-    { id: 'advanced', label: 'Outils avancés & Archives' },
+    { id: 'advanced', label: 'Brouillons et archives' },
   ];
 
   return (
@@ -88,11 +71,22 @@ export function ManagerCatalogueWorkspace({
           ))}
       </nav>
 
+      {view !== 'advanced' && (
+        <div className="manager-catalogue-summary" role="group" aria-label="Totaux du catalogue" aria-live="polite">
+          <article><span>Offres au total</span><strong>{counts.products ?? '—'}</strong></article>
+          <article><span>Tarifs au total</span><strong>{counts.prices ?? '—'}</strong></article>
+          <article><span>Ajouts publiés</span><strong>{inventory.published ?? '—'}</strong></article>
+          <article><span>Ajouts non publiés</span><strong>{inventory.unpublished ?? '—'}</strong></article>
+        </div>
+      )}
+
       {view === 'active' && (
         <ManagerCatalogue
           products={storeProducts}
           prices={storePrices}
-          counts={storeCounts}
+          counts={inventory.initialCounts}
+          added={inventory.added}
+          addedPrices={inventory.addedPrices}
         />
       )}
 
@@ -117,16 +111,16 @@ export function ManagerCatalogueWorkspace({
         <section className="manager-panel jc-catalogue-advanced" aria-label="Outils avancés et archives tarifaires">
           <div className="jc-sub-panel-head">
             <div>
-              <h3>Outils avancés &amp; Archives du catalogue</h3>
+              <h3>Brouillons et archives des offres initiales</h3>
               <p className="manager-footnote">
-                Workflows tarifaires historiques (brouillons privés et versions candidates immuables).
-                Pour modifier directement les 26 offres ou ajouter un service, utilisez les onglets dédiés.
+                Ces outils permettent de comparer des prix sans les publier. Pour modifier le prix
+                en boutique, utilisez « Modifier les offres initiales ».
               </p>
             </div>
           </div>
 
-          <details className="jc-advanced-disclosure" open>
-            <summary>Ancien workflow tarifaire (brouillons groupés et individuels)</summary>
+          <details className="jc-advanced-disclosure">
+            <summary>Préparer des tarifs en privé</summary>
             <div className="jc-advanced-disclosure-body">
               <ManagerGroupedPriceDrafts client={client} products={storeProducts} />
               <details className="jc-advanced-disclosure is-nested">
@@ -143,7 +137,7 @@ export function ManagerCatalogueWorkspace({
           </details>
 
           <details className="jc-advanced-disclosure">
-            <summary>Anciennes versions privées (instantanés candidats et export JSON)</summary>
+            <summary>Comparer, archiver ou exporter une version privée</summary>
             <div className="jc-advanced-disclosure-body">
               <ManagerCatalogueCandidates client={client} />
             </div>

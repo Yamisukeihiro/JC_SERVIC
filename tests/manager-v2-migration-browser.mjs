@@ -54,10 +54,8 @@ try {
   await page.goto(origin+'/manager/');
   await page.getByLabel('Adresse e-mail').fill(email);await page.getByLabel('Mot de passe').fill(password);await page.getByRole('button',{name:'Se connecter',exact:true}).click();
   await page.getByRole('heading',{name:width<=768?"Abonnements":"Échéances",exact:true,level:1}).waitFor();
-  await navigateModule(page,'Abonnements');
-  await page.locator('.jc-register-sources > summary').click();
-  const sections=page.getByRole('navigation',{name:'Sections des abonnements'});
-  await sections.getByRole('button',{name:'Reprise des données',exact:true}).click();
+  await navigateModule(page,'Paramètres');
+  await page.locator('.jc-import-backup > summary').click();
   const migration=page.getByRole('region',{name:'Rapprochement des anciens abonnements'});
   await migration.getByLabel('Choisir une sauvegarde locale JSON').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
   await migration.getByText('2 période(s) · 2 à vérifier',{exact:true}).waitFor();
@@ -78,7 +76,7 @@ try {
   const sid=result.data.rows[0].id;
   const detail=await owner.rpc('jc_subscription_detail_v2',{p_subscription:sid,p_offset:0});assert.ifError(detail.error);assert.equal(detail.data.count,2);
   assert.equal(detail.data.periods[0].previous_period_id,detail.data.periods[1].id);
-  await sections.getByRole('button',{name:'Registre actuel',exact:true}).click();
+  await navigateModule(page,'Abonnements');
   const register=page.getByRole('region',{name:'Registre canonique V2'});
   await register.getByRole('button',{name:'Actualiser',exact:true}).click();
   await register.getByLabel('Rechercher un abonnement').fill(name);

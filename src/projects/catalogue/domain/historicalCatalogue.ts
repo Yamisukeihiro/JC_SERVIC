@@ -1,3 +1,4 @@
+import type { CatalogueCounts, CataloguePrice, CatalogueProduct } from './catalogueReconciliation.ts';
 import type {Service} from '../../../types/index.ts';
 import {durationOptions,whatsappOnly,unitPriceFor} from '../../../domain/catalogue.ts';
 export type HistoricalState={id:string;name:string;category:string;baseDuration:string;basePrice:number;availability:'unknown'|'available'|'unavailable';active:boolean;description:string|null;logo:string|null;mime:'image/png'|'image/jpeg'|null;formulas:{label:string;months:number|null;price:number;active:boolean}[]};
@@ -32,4 +33,31 @@ export function applyHistoricalCatalogue(states:HistoricalState[],baseline:Servi
  if(!formulas.length)return [];
  return [{...s,basePrice:row.basePrice,description:whatsappOnly(s)?s.description:row.description??s.description,logoUrl:row.logo?'data:'+row.mime+';base64,'+row.logo:undefined,customFormulas:formulas,availability:row.availability}];
  });
+}
+
+// Manager additions share the live inventory, but have no bundled reference price.
+
+export function catalogueInventory(
+  products: CatalogueProduct[],
+  prices: CataloguePrice[],
+  counts: CatalogueCounts
+) {
+  const initialProducts = products.filter(p => !p.id.startsWith('manager-'));
+  const initialPrices = prices.filter(p => !p.product_id.startsWith('manager-'));
+  const added = products.filter(p => p.id.startsWith('manager-'));
+  const addedPrices = prices.filter(p => p.product_id.startsWith('manager-'));
+  const complete = counts.products === products.length && counts.prices === prices.length;
+  const priced = new Set(addedPrices.filter(p => p.active).map(p => p.product_id));
+  const published = added.filter(p =>
+    p.active && p.availability === 'available' && priced.has(p.id)
+  ).length;
+  return {
+    initialProducts, initialPrices, added, addedPrices, complete,
+    published: complete ? published : null,
+    unpublished: complete ? added.length - published : null,
+    initialCounts: {
+      products: complete ? initialProducts.length : null,
+      prices: complete ? initialPrices.length : null,
+    },
+  };
 }
