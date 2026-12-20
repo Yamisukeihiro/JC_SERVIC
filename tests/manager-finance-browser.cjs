@@ -20,6 +20,24 @@ module.exports=async function checkFinanceBrowser({email,password,localOrigin,re
   await page.getByLabel('Mot de passe').fill(password);
   await page.getByRole('button',{name:'Se connecter',exact:true}).click();
   await page.getByRole('heading',{name:"Vue d'ensemble",exact:true}).waitFor();
+  await navigateModule(page,'Catalogue');
+  const catalogue=page.getByRole('region',{name:'Catalogue complet'});
+  const offer=catalogue.locator('article').filter({has:page.getByText('Netflix Premium UHD 4K',{exact:true})});
+  await offer.waitFor();
+  for(const width of [320,390,768,1440]){
+    await page.setViewportSize({width,height:844});
+    await offer.getByRole('button',{name:'Modifier la fiche',exact:true}).click();
+    const editor=page.getByRole('dialog',{name:'Modifier Netflix Premium UHD 4K',exact:true});
+    await editor.waitFor();
+    await editor.getByLabel('Tarif de base (FCFA)').waitFor();
+    const bounds=await editor.boundingBox();
+    assert.ok(bounds && Math.abs(bounds.x+bounds.width-width)<=2,'Editor aligned right');
+    assert.ok(Math.abs(bounds.width-(width<768?width:560))<=2,'Responsive editor width');
+    assert.ok(await editor.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'Editor horizontal overflow');
+    await editor.getByRole('button',{name:'Fermer la fiche',exact:true}).click();
+    await editor.waitFor({state:'detached'});
+  }
+  await page.setViewportSize({width:390,height:844});
   await navigateModule(page,'Promotions');
   await page.getByRole('region',{name:'Gestion des promotions'}).waitFor();
   await navigateModule(page,"Vue d'ensemble");
