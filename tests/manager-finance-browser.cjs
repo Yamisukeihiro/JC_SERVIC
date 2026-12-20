@@ -22,7 +22,7 @@ module.exports=async function checkFinanceBrowser({email,password,localOrigin,re
   await navigateModule(page,'Promotions');
   await page.getByRole('region',{name:'Gestion des promotions'}).waitFor();
   await navigateModule(page,"Échéances");
-  const reminder=page.getByRole('region',{name:'Rappels du registre'});await reminder.getByRole('button',{name:/Échéances atteintes/}).click();await page.getByLabel('Statut du registre').waitFor();assert.equal(await page.getByLabel('Statut du registre').inputValue(),'expired');await navigateModule(page,"Échéances");await reminder.getByRole('button',{name:/Sous 7 jours/}).click();assert.equal(await page.getByLabel('Statut du registre').inputValue(),'due');await navigateModule(page,"Échéances");
+  const reminder=page.getByRole('region',{name:'Rappels du registre'});await reminder.getByRole('button',{name:/Échéances atteintes/}).click();await page.getByLabel('Statut du registre').waitFor();assert.equal(await page.getByLabel('Statut du registre').inputValue(),'expired');await navigateModule(page,"Échéances");await reminder.getByRole('button',{name:/Échéances sous 7 jours/}).click();assert.equal(await page.getByLabel('Statut du registre').inputValue(),'due');await navigateModule(page,"Échéances");
   await navigateModule(page,'Abonnements');
   const sub=page.locator('.jc-subscription-card').filter({hasText:'2027-03-07'}).first();
   await sub.waitFor();assert.match(await sub.textContent(),/2026-12-07/);assert.match(await sub.textContent(),/Téléphone : \+226/);
