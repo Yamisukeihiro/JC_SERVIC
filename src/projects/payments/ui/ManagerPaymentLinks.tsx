@@ -267,7 +267,7 @@ export function ManagerPaymentLinks({
               {visibleRows.length === 0 ? (
                 <EmptyState
                   title="Aucun justificatif dans cette vue."
-                  description="Les nouvelles preuves transmises depuis JC Store apparaîtront ici en priorité."
+                  description="Aucun justificatif archivé ne correspond à ce filtre."
                 />
               ) : (
                 <div className="manager-list jc-proofs-list">

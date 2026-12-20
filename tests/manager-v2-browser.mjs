@@ -223,7 +223,7 @@ try{
  // Promotions E2E: use the published synthetic product, never production or a real payment.
  await page.getByRole('button',{name:'Ouvrir tous les modules',exact:true}).click();
  const mobileModules=page.getByRole('dialog',{name:'Tous les modules JC Manager',exact:true});
- assert.deepEqual(await mobileModules.getByRole('group').evaluateAll(groups=>groups.map(g=>g.getAttribute('aria-label'))),['Gestion commerciale','Paiements','Administration']);
+ assert.deepEqual(await mobileModules.getByRole('group').evaluateAll(groups=>groups.map(g=>g.getAttribute('aria-label'))),['Gestion commerciale','Règlements et archives','Administration']);
  for(const label of ['Vue d’ensemble','Priorités','Commandes','Règlements','Finance']) assert.equal(await mobileModules.getByRole('button',{name:label,exact:true}).count(),0);
  await mobileModules.getByRole('group',{name:'Gestion commerciale',exact:true}).getByRole('button',{name:'Promotions',exact:true}).click();
  assert.equal(new URL(page.url()).hash,'#promotions');
@@ -245,10 +245,12 @@ try{
  await promoPanel.getByLabel('Rechercher une offre').fill(newOffer);
  await promoPanel.getByRole('checkbox',{name:new RegExp(newOffer+' · 3 mois')}).check();
  await promoPanel.getByRole('checkbox',{name:'Activer ou programmer la campagne'}).check();
- await promoPanel.getByRole('checkbox',{name:'Je confirme les prix, dates et la vérification de la rentabilité.'}).check();
+ assert.equal(await promoPanel.getByRole('checkbox',{name:/Je confirme les prix/}).count(),0);
+ assert.equal(await promoPanel.getByRole('button',{name:'Enregistrer la campagne'}).isEnabled(),true);
  await promoPanel.getByRole('button',{name:'Enregistrer la campagne'}).click();
  const promoCard=promoPanel.locator('.manager-list article').filter({hasText:promoName});
  await promoCard.waitFor();
+ await promoCard.locator('summary').filter({hasText:'Options avancées'}).click();
  await promoCard.getByRole('button',{name:'Statistiques',exact:true}).click();
  await promoPanel.getByRole('region',{name:'Statistiques de campagne'}).waitFor();
  await promoPanel.getByRole('button',{name:'Fermer les statistiques'}).click();

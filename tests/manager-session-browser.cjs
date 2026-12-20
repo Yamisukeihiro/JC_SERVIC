@@ -28,6 +28,7 @@ module.exports = async function checkBrowser({email,password,localOrigin,inviteE
     await page.getByRole('button',{name:'Se connecter'}).click();
     await page.getByRole('heading',{name:'Abonnements',exact:true,level:1}).waitFor();
     const modules=await openModules(page);
+    assert.equal(await modules.getByRole('button',{name:'Paiements publics archivés',exact:true}).count(),0);
     assert.equal(await modules.count(),1);
     assert.equal(await modules.getByRole('group',{name:'Gestion commerciale',exact:true}).getByRole('button',{name:'Promotions',exact:true}).count(),0);
     assert.equal(await modules.getByRole('group',{name:'Gestion commerciale',exact:true}).count(),1);
