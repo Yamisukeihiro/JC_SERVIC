@@ -66,15 +66,20 @@ const empty = () => ({
 export function ManagerSubscriptionRegister({
   client,
   initialFilter = 'all',
+  onDueChange,
 }: {
   client: SupabaseClient;
   initialFilter?: 'all' | 'expired' | 'due';
+  onDueChange?: (selected: boolean) => void;
 }) {
   const [draft, setDraft] = useState(empty);
   const [editing, setEditing] = useState<RecordRow | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState(initialFilter as string);
+  useEffect(() => {
+    onDueChange?.(filter === 'due');
+  }, [filter, onDueChange]);
   const [page, setPage] = useState(0);
   const [revision, refresh] = useState(0);
   const [result, setResult] = useState<Result | null>(null);

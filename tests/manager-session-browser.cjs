@@ -40,6 +40,11 @@ module.exports = async function checkBrowser({email,password,localOrigin,inviteE
     assert.deepEqual(await mobileNav.getByRole('button').allTextContents(), ['Abonnements','Clients','Échéances','Plus']);
     await mobileNav.getByRole('button',{name:'Échéances',exact:true}).click();
     assert.equal(await page.getByLabel('Filtrer la liste').inputValue(),'due');
+    const dueButton = mobileNav.getByRole('button',{name:'Échéances',exact:true});
+    await page.getByLabel('Filtrer la liste').selectOption('');
+    await mobileNav.locator('button[aria-pressed="true"]').filter({hasText:'Abonnements'}).waitFor();
+    await dueButton.click();
+    assert.equal(await page.getByLabel('Filtrer la liste').inputValue(),'due');
     await page.setViewportSize({width:1440,height:900});
     await navigateModule(page,'Priorités');
     await page.getByRole('heading',{name:'Priorités opérationnelles'}).waitFor();
@@ -88,8 +93,10 @@ module.exports = async function checkBrowser({email,password,localOrigin,inviteE
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({width,height:900});
+      if(width<=768) await page.getByRole('heading',{name:'Abonnements',exact:true,level:1}).waitFor();
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     }
+    await navigateModule(page,"Vue d'ensemble");
     await page.getByRole('button',{name:/Échéances sous 7 jours/}).click();
     assert.equal(await page.getByLabel('Filtrer la liste').inputValue(),'due');
     await page.goBack();

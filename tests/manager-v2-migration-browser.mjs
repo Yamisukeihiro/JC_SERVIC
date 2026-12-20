@@ -135,6 +135,13 @@ try {
   if(width<=768){
    await page.getByRole('navigation',{name:'Navigation rapide mobile'}).getByRole('button',{name:'Échéances',exact:true}).click();
    assert.equal(await register.getByRole('combobox',{name:'Statut V2',exact:true}).inputValue(),'due_soon');
+   await page.getByText('Changez d’espace après avoir enregistré vos modifications.',{exact:true}).waitFor();
+   const nav=page.getByRole('navigation',{name:'Navigation rapide mobile'});
+   const status=register.getByRole('combobox',{name:'Statut V2',exact:true});
+   await status.selectOption('all');
+   await nav.locator('button[aria-pressed="true"]').filter({hasText:'Abonnements'}).waitFor();
+   await nav.getByRole('button',{name:'Échéances',exact:true}).click();
+   assert.equal(await status.inputValue(),'due_soon');
    await page.setViewportSize({width:1440,height:900});
   }
   await navigateModule(page,"Vue d'ensemble");
@@ -178,6 +185,10 @@ try {
   const reconciliation=page.getByRole('region',{name:'Rapprochement financier V2'});
   await reconciliation.getByRole('heading',{name:'Suivi financier — sources distinctes'}).waitFor();
   assert.match(await reconciliation.textContent(),/absence d’affectation ne prouve pas un impayé/);
+  await page.setViewportSize({width:768,height:900});
+  await page.getByRole('heading',{name:'Abonnements',exact:true,level:1}).waitFor();
+  assert.equal(await reconciliation.isVisible(),false);
+  assert.equal(new URL(page.url()).hash,'#abonnements');
   console.log('P1 dashboard, reminder filters and financial reconciliation validated at '+width+'px');
   assert.deepEqual(errors,[]);
   console.log('P0-D local import and renewal validated at '+width+'px');

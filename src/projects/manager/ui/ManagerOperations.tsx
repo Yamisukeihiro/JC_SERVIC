@@ -156,6 +156,7 @@ export function ManagerOperations({
   role,
   tab,
   initialFilter,
+  onDueChange,
   onChanged,
   onDenied,
   prefillOrder,
@@ -168,6 +169,7 @@ export function ManagerOperations({
   role: StaffRole;
   tab: ManagerModule;
   initialFilter?: string;
+  onDueChange?: (selected: boolean) => void;
   onChanged: () => void;
   onDenied: () => void;
   prefillOrder?: string;
@@ -189,6 +191,9 @@ export function ManagerOperations({
   const [query, setQuery] = useState('');
   const [searchField, setSearchField] = useState('name');
   const [filter, setFilter] = useState(initialFilter ?? '');
+  useEffect(() => {
+    onDueChange?.(filter === 'due');
+  }, [filter, onDueChange]);
   const [count, setCount] = useState<number | null>(null);
   const [detail, setDetail] = useState<{ kind: 'client' | 'order'; id: string } | null>(null);
 

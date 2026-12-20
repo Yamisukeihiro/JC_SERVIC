@@ -4795,8 +4795,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   .manager-app .jc-v2-register-head > div > h2 { font-size: 18px; }
   .manager-app .jc-v2-register .jc-cell-actions { gap: 6px; }
   .manager-app .jc-v2-register .jc-cell-actions :is(button, a) { min-height: 44px; }
-  .manager-app .jc-v2-section-navigation > div > p,
-  .manager-app .jc-v2-section-navigation > .jc-v2-muted { display: none; }
+  .manager-app .jc-v2-section-navigation > div > p { display: none; }
 }
 
 @media (max-width: 768px) {

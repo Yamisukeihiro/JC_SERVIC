@@ -129,12 +129,17 @@ const DURATION_PRESETS = [1, 3, 6, 12] as const;
 export function ManagerSubscriptionsV2({
   client,
   initialStatus = 'all',
+  onDueChange,
 }: {
   client: SupabaseClient;
   initialStatus?: string;
+  onDueChange?: (selected: boolean) => void;
 }) {
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState(Object.hasOwn(labels, initialStatus) ? initialStatus : 'all');
+  useEffect(() => {
+    onDueChange?.(status === 'due_soon');
+  }, [status, onDueChange]);
   const [page, setPage] = useState(0);
   const [rev, reload] = useState(0);
   const [result, setResult] = useState<Result | null>(null);

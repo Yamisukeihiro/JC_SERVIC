@@ -46,6 +46,9 @@ type View =
   | 'direct-payments'
   | 'automation';
 
+const desktopOnly: View[] = ['overview', 'finance', 'automation'];
+const mobileQuery = '(max-width: 768px)';
+
 type NavGroupId = 'pilotage' | 'clientele' | 'commercial' | 'finance' | 'admin';
 
 interface ModuleDef {
@@ -197,12 +200,14 @@ export function ManagerWorkspace({
   const visible = MODULES.filter((m) => !m.ownerOnly || role === 'owner');
   const readView = (): View => {
     const requested = visible.find((m) => m.id === window.location.hash.slice(1))?.id;
-    const mobile = window.matchMedia('(max-width: 768px)').matches;
-    return mobile && (!requested || ['overview', 'finance', 'automation'].includes(requested)) ? 'abonnements' : requested ?? 'overview';
+    const mobile = window.matchMedia(mobileQuery).matches;
+    return mobile && (!requested || desktopOnly.includes(requested)) ? 'abonnements' : requested ?? 'overview';
   };
 
   const [view, setView] = useState<View>(readView);
   const [initialFilter, setInitialFilter] = useState('');
+  const [dueSelected, setDueSelected] = useState(false);
+  const [filterRevision, resetFilter] = useState(0);
   const [subscriptionView, setSubscriptionView] = useState<SubscriptionView>('canonical');
   const [revision, refreshOverview] = useState(0);
   const [showLegacyOverview, setShowLegacyOverview] = useState(false);
@@ -319,15 +324,36 @@ export function ManagerWorkspace({
     };
   }, [role, view, client, unified, v2Dashboard, showLegacyOverview]);
 
+  useEffect(() => {
+    if (!desktopOnly.includes(view)) return;
+    const mobile = window.matchMedia(mobileQuery);
+    const switchToSubscriptions = () => {
+      if (!mobile.matches) return;
+      history.replaceState(history.state, '', '#abonnements');
+      setInitialFilter('');
+      setSubscriptionView('canonical');
+      setMobileMenuOpen(false);
+      setView('abonnements');
+    };
+    mobile.addEventListener('change', switchToSubscriptions);
+    switchToSubscriptions();
+    return () => mobile.removeEventListener('change', switchToSubscriptions);
+  }, [view]);
+
   const current = visible.find((m) => m.id === view) ?? visible[0];
   const currentGroupLabel =
     NAV_GROUPS.find((g) => g.id === current.group)?.label ?? 'Espace de gestion';
 
+  const mobileDueFilter = unified ? 'v2-due_soon' : role === 'owner' ? 'register-due' : 'due';
   const navigate = (v: View, filter = '') => {
     if (!visible.some((module) => module.id === v)) return;
     if (location.hash !== '#' + v) history.pushState(null, '', '#' + v);
     setInitialFilter(filter);
     if (v === 'abonnements') {
+      // Reapply the shortcut even if a manual selection changed the original filter.
+      if (filter === initialFilter && dueSelected !== (filter === mobileDueFilter)) {
+        resetFilter(n => n + 1);
+      }
       setSubscriptionView(
         filter.startsWith('register-')
           ? 'legacy'
@@ -365,8 +391,7 @@ export function ManagerWorkspace({
     .map((id) => visible.find((m) => m.id === id))
     .filter((m): m is ModuleDef => Boolean(m));
   const isOverflowViewActive = !mobilePrimaryIds.includes(view);
-  const mobileDueFilter = unified ? 'v2-due_soon' : role === 'owner' ? 'register-due' : 'due';
-  const mobileDueActive = view === 'abonnements' && initialFilter === mobileDueFilter;
+  const mobileDueActive = view === 'abonnements' && dueSelected && (!unified || subscriptionView === 'canonical');
 
   const groupedVisible = NAV_GROUPS.map((group) => ({
     ...group,
@@ -727,7 +752,8 @@ export function ManagerWorkspace({
 
         {view === 'abonnements' && unified && subscriptionView === 'canonical' && (
           <ManagerSubscriptionsV2
-            key={'canonical-v2:' + initialFilter}
+            key={'canonical-v2:' + initialFilter + ':' + filterRevision}
+            onDueChange={setDueSelected}
             client={client}
             initialStatus={initialFilter.startsWith('v2-') ? initialFilter.slice(3) : 'all'}
           />
@@ -741,7 +767,8 @@ export function ManagerWorkspace({
           role === 'owner' &&
           (!unified || subscriptionView === 'legacy') && (
             <ManagerSubscriptionRegister
-              key={'legacy-register:' + initialFilter}
+              key={'legacy-register:' + initialFilter + ':' + filterRevision}
+              onDueChange={unified ? undefined : setDueSelected}
               client={client}
               initialFilter={
                 initialFilter === 'register-expired'
@@ -873,7 +900,8 @@ export function ManagerWorkspace({
                 <h2 className="jc-register-linked">Abonnements liés aux commandes du Store</h2>
               )}
               <ManagerOperations
-                key={'operations:' + view + ':' + initialFilter}
+                key={'operations:' + view + ':' + initialFilter + ':' + filterRevision}
+                onDueChange={view === 'abonnements' && role !== 'owner' ? setDueSelected : undefined}
                 initialFilter={
                   initialFilter.startsWith('register-') || initialFilter.startsWith('v2-')
                     ? ''
