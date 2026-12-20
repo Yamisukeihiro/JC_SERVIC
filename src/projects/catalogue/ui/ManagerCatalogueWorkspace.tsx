@@ -94,10 +94,11 @@ export function ManagerCatalogueWorkspace({
 
       {view === 'active' && (
         <>
-          <section className="manager-panel">
+          <section className="manager-panel" aria-label="Catalogue complet">
             <h3>Catalogue complet</h3>
             <p className="manager-footnote">{products.length} références chargées · {products.filter(p => p.active && p.availability === 'available').length} actives et disponibles en base</p>
             <label>Rechercher une offre<input value={query} onChange={e => setQuery(e.target.value)} /></label>
+            {visibleProducts.length === 0 && <p role="status">Aucune offre trouvée.</p>}
             <div className="manager-list">
               {visibleProducts.map(p => (
                 <article key={p.id} className="jc-offer-added-card">
@@ -109,10 +110,7 @@ export function ManagerCatalogueWorkspace({
               ))}
             </div>
           </section>
-          <details>
-            <summary>Contrôle des références historiques</summary>
-            <ManagerCatalogue products={storeProducts} prices={storePrices} counts={storeCounts} />
-          </details>
+
         </>
       )}
 
@@ -140,10 +138,15 @@ export function ManagerCatalogueWorkspace({
               <h3>Outils avancés &amp; Archives du catalogue</h3>
               <p className="manager-footnote">
                 Workflows tarifaires historiques (brouillons privés et versions candidates immuables).
-                Pour modifier directement les 26 offres ou ajouter un service, utilisez les onglets dédiés.
+                Pour modifier une offre ou ajouter un service, utilisez le catalogue principal.
               </p>
             </div>
           </div>
+
+          <details>
+            <summary>Contrôle des références historiques</summary>
+            <ManagerCatalogue products={storeProducts} prices={storePrices} counts={storeCounts} />
+          </details>
 
           <details className="jc-advanced-disclosure" open>
             <summary>Ancien workflow tarifaire (brouillons groupés et individuels)</summary>
