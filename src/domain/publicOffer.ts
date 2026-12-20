@@ -16,7 +16,7 @@ export function publicOffer(service: Service) {
   description: service.description,
   details: service.features,
   type: offerType(service),
-  delivery: 'À convenir avant règlement',
+  delivery: 'À confirmer sur WhatsApp',
   guarantee: 'Conditions à confirmer par écrit',
  };
 }

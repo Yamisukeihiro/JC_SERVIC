@@ -61,6 +61,7 @@ try {
   const migration=page.getByRole('region',{name:'Rapprochement des anciens abonnements'});
   await migration.getByLabel('Choisir une sauvegarde locale JSON').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
   await migration.getByText('2 période(s) · 2 à vérifier',{exact:true}).waitFor();
+  assert.doesNotMatch(await migration.innerText(), /règlement|paiement|justificatif/i);
   for(const [i,legacyId] of [first,second].entries()){
    const row=migration.locator('article').filter({hasText:legacyId.slice(0,8)}).filter({hasText:i?'Renouvellement de':'Première période connue'}); 
    await row.getByRole('button',{name:'Vérifier cette période locale'}).click();
