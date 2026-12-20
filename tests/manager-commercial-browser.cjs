@@ -8,8 +8,7 @@ const responses = {
   token: { access_token: 'test-only', refresh_token: 'test', expires_in: 3600, token_type: 'bearer',
     user: { id: 'test', email: 'test@example.invalid' } },
   jc_my_role: 'owner',
-  jc_dashboard: { role: 'owner', today, receivedThisMonth: 0, receivedAllTime: 0, pendingCount: 4,
-    outstandingConfirmed: 2000, customerCount: 4, activeSubscriptions: 0, dueWithin7Days: 0, expiredCount: 0 },
+  // Any call to the old sales dashboard must fail this browser test.
   jc_dashboard_v2: { today, counts: { total: 2, customers: 2, active: 2, due_soon: 1, expired: 0,
     pending_activation: 0, planned: 0, other: 0 }, upcoming: { within_one_day: 0, within_three_days: 0, within_seven_days: 1 },
     finance: { store_verified: 0, manual_verified: 0, store_allocated: 0, manual_allocated: 0,

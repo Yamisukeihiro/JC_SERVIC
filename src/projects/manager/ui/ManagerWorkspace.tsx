@@ -17,7 +17,6 @@ import {
   Download,
   Tag,
 } from 'lucide-react';
-import type { DashboardState } from './ManagerDashboard';
 import { ManagerOperations, type ManagerModule } from './ManagerOperations';
 import type { StaffRole } from '../domain/dashboard';
 import { ManagerV2Dashboard } from '../../subscriptions/ui/ManagerV2Dashboard';
@@ -123,7 +122,6 @@ function readInitialDark(): boolean {
 export function ManagerWorkspace({
   client,
   role,
-  dashboard,
   busy,
   onRefresh,
   onSignOut,
@@ -131,7 +129,6 @@ export function ManagerWorkspace({
 }: {
   client: SupabaseClient;
   role: StaffRole;
-  dashboard: DashboardState;
   busy: boolean;
   onRefresh: () => void;
   onSignOut: () => void;
@@ -226,14 +223,34 @@ export function ManagerWorkspace({
   }, [mobileMenuOpen]);
 
   useEffect(() => {
-    if (role !== 'owner' || view !== 'overview' || unified) {
+    if (view !== 'overview' || unified) {
       return;
     }
     let live = true;
     const update = async () => {
       try {
         const a = await client.rpc('jc_my_role');
-        if (a.error || a.data !== 'owner') throw Error();
+        if (a.error || a.data !== role) throw Error();
+        if (role === 'operator') {
+          // Match the date filters of the read-only Store register. Fetch counts only.
+          const now = new Date();
+          const today = now.toISOString().slice(0, 10);
+          now.setUTCDate(now.getUTCDate() + 7);
+          const week = now.toISOString().slice(0, 10);
+          const count = () =>
+            client.from('jc_subscriptions').select('id', { count: 'exact', head: true });
+          const [due, expired] = await Promise.all([
+            count().lte('starts_on', today).gt('expires_on', today).lte('expires_on', week),
+            count().lte('expires_on', today),
+          ]);
+          if (due.error || expired.error || due.count === null || expired.count === null) {
+            throw Error();
+          }
+          const check = await client.rpc('jc_my_role');
+          if (check.error || check.data !== role) throw Error();
+          if (live) setRegisterAlerts({ expired: expired.count, due: due.count });
+          return;
+        }
         const q = await client.rpc('jc_subscription_register', {
           p_query: '',
           p_filter: 'all',
@@ -298,15 +315,14 @@ export function ManagerWorkspace({
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
-  const metrics = dashboard.kind === 'ready' ? dashboard.aggregate : null;
-  const dueOrExpiredCount = metrics ? metrics.dueWithin7Days + metrics.expiredCount : 0;
+  const dueOrExpiredCount = registerAlerts ? registerAlerts.due + registerAlerts.expired : 0;
 
   const badgeFor = (id: View): { count: number; tone: 'warn' | 'danger' } | null => {
-    if (!metrics) return null;
+    if (!registerAlerts) return null;
     if (id === 'abonnements' && !unified && dueOrExpiredCount > 0) {
       return {
         count: dueOrExpiredCount,
-        tone: metrics.expiredCount > 0 ? 'danger' : 'warn',
+        tone: registerAlerts.expired > 0 ? 'danger' : 'warn',
       };
     }
     return null;
@@ -551,22 +567,14 @@ export function ManagerWorkspace({
                   <CalendarClock size={18} aria-hidden="true" />
                   <span>Échéances atteintes</span>
                   <strong>
-                    {unified
-                      ? ''
-                      : role === 'owner'
-                        ? (registerAlerts?.expired ?? '—')
-                        : (metrics?.expiredCount ?? '—')}
+                    {unified ? '' : (registerAlerts?.expired ?? '—')}
                   </strong>
                 </button>
                 <button type="button" onClick={() => navigate('abonnements', mobileDueFilter)}>
                   <BellRing size={18} aria-hidden="true" />
                   <span>Échéances sous 7 jours</span>
                   <strong>
-                    {unified
-                      ? ''
-                      : role === 'owner'
-                        ? (registerAlerts?.due ?? '—')
-                        : (metrics?.dueWithin7Days ?? '—')}
+                    {unified ? '' : (registerAlerts?.due ?? '—')}
                   </strong>
                 </button>
               </section>

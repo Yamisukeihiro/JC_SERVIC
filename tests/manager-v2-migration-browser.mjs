@@ -155,6 +155,9 @@ try {
   console.log('Dashboard and reminder filters validated at '+width+'px');
   assert.deepEqual(errors,[]);
   console.log('P0-D local import and renewal validated at '+width+'px');
+  // Let the final resize finish loading the mobile register before closing its page.
+  await register.getByText('Chargement du registre…').waitFor({state:'hidden'});
+  await page.unrouteAll({behavior:'wait'});
   await page.close();
  }
 }finally{await browser.close()}

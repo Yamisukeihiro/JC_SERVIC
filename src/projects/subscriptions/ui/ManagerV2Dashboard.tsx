@@ -184,7 +184,10 @@ export function ManagerV2Dashboard({
         if (r.error || !valid(r.data)) throw Error();
         const check = await client.rpc('jc_my_role');
         if (check.error || check.data !== 'owner') throw Error();
-        if (live) setData(r.data);
+        if (live) {
+          const { today, counts, upcoming } = r.data;
+          setData({ today, counts, upcoming });
+        }
       } catch {
         if (live) setError(true);
       }
