@@ -4799,11 +4799,12 @@ button.manager-priority-tile:hover:not(:disabled) {
 }
 
 @media (max-width: 768px) {
-  .manager-app .manager-desktop-finance { display: none; }
+  .manager-app .jc-v2-register .jc-quick-filters { display: none; }
+  .manager-app .jc-v2-register .jc-v2-register-head { margin-bottom: 12px; }
 }
 
 .manager-extra > summary,
-.manager-sales-details > summary {
+.jc-register-sources > summary {
   cursor: pointer;
   font-weight: 650;
   padding: 10px 12px;
@@ -4813,7 +4814,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   color: #eef6ef;
 }
 .manager-extra[open] > summary,
-.manager-sales-details[open] > summary {
+.jc-register-sources[open] > summary {
   margin-bottom: 8px;
 }
 .manager-extra > .manager-nav-group {
@@ -4823,3 +4824,13 @@ button.manager-priority-tile:hover:not(:disabled) {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+.manager-app details.jc-register-sources {
+  display: block;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.jc-register-sources summary { font-size: .95rem; }
+.jc-register-sources .jc-v2-section-tabs { margin: 0 12px 12px; }

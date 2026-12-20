@@ -1,14 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import {
-  RefreshCw,
-  Bell,
-  BellOff,
-  ArrowUpRight,
-  AlertTriangle,
-  CalendarClock,
-  Wallet,
-} from 'lucide-react';
+import { RefreshCw, Bell, BellOff, ArrowUpRight, CalendarClock } from 'lucide-react';
 
 type Counts = {
   total: number;
@@ -27,27 +19,13 @@ type Upcoming = {
   within_seven_days: number;
 };
 
-type Finance = {
-  store_verified: number;
-  manual_verified: number;
-  store_allocated: number;
-  manual_allocated: number;
-  unknown_price_periods: number;
-  unallocated_periods: number;
-  manual_refunded: number;
-  store_refunded: number;
-  reference_conflicts: number;
-};
-
 type Snapshot = {
   today: string;
   counts: Counts;
   upcoming: Upcoming;
-  finance: Finance;
 };
 
 const format = (n: number) => n.toLocaleString('fr-FR');
-const money = (n: number) => format(n) + ' FCFA';
 
 const formatFrenchDate = (iso: string) => {
   try {
@@ -84,30 +62,17 @@ const valid = (x: unknown): x is Snapshot => {
       'planned',
       'other',
     ]) &&
-    check(r.upcoming, ['within_one_day', 'within_three_days', 'within_seven_days']) &&
-    check(r.finance, [
-      'store_verified',
-      'manual_verified',
-      'store_allocated',
-      'manual_allocated',
-      'unknown_price_periods',
-      'unallocated_periods',
-      'manual_refunded',
-      'store_refunded',
-      'reference_conflicts',
-    ])
+    check(r.upcoming, ['within_one_day', 'within_three_days', 'within_seven_days'])
   );
 };
 
 export function ManagerV2Dashboard({
   client,
   onFilter,
-  financeOnly = false,
   revision = 0,
 }: {
   client: SupabaseClient;
   onFilter: (status: string) => void;
-  financeOnly?: boolean;
   revision?: number;
 }) {
   const [data, setData] = useState<Snapshot | null>(null);
@@ -152,14 +117,11 @@ export function ManagerV2Dashboard({
       setNotifications(true);
       setNotificationMessage('Alertes activées lorsque le tableau de bord est ouvert.');
     } catch {
-      setNotificationMessage(
-        'Notifications indisponibles. Utilisez les rappels calendrier.'
-      );
+      setNotificationMessage('Notifications indisponibles. Utilisez les rappels calendrier.');
     }
   };
 
   useEffect(() => {
-    if (financeOnly) return;
     const tick = () => {
       if (document.visibilityState === 'visible') refresh((v) => v + 1);
     };
@@ -169,11 +131,10 @@ export function ManagerV2Dashboard({
       window.clearInterval(interval);
       window.removeEventListener('focus', tick);
     };
-  }, [financeOnly]);
+  }, []);
 
   useEffect(() => {
     if (
-      financeOnly ||
       !notifications ||
       !data ||
       !('Notification' in window) ||
@@ -211,7 +172,7 @@ export function ManagerV2Dashboard({
         );
       }
     })();
-  }, [financeOnly, notifications, data]);
+  }, [notifications, data]);
 
   useEffect(() => {
     let live = true;
@@ -236,21 +197,14 @@ export function ManagerV2Dashboard({
   return (
     <section
       className="manager-panel jc-v2-panel jc-v2-dashboard"
-      aria-label={
-        financeOnly ? 'Rapprochement financier V2' : 'Tableau de bord des abonnements V2'
-      }
+      aria-label="Tableau de bord des abonnements V2"
     >
       <div className="jc-v2-dash-header">
         <div>
-          {financeOnly && <span className="manager-eyebrow">Finance</span>}
-          <h2>
-            {financeOnly
-              ? 'Rapprochement financier des abonnements'
-              : 'Suivi des accès'}
-          </h2>
+          <h2>Suivi des accès</h2>
           <p className="jc-v2-dash-subtitle">
             {data
-              ? `Situation au ${formatFrenchDate(data.today)} · Accès en attente de vérification inclus.`
+              ? `Situation au ${formatFrenchDate(data.today)} · Registre des abonnements.`
               : 'Seules les fiches du registre actuel sont incluses.'}
           </p>
         </div>
@@ -273,187 +227,110 @@ export function ManagerV2Dashboard({
 
       {data && (
         <>
-          {!financeOnly && (
-            <>
-              <div className="jc-v2-kpi-grid">
-                {[
-                  {
-                    label: 'À renouveler sous 7 jours',
-                    value: data.counts.due_soon,
-                    status: 'due_soon',
-                    tone: data.counts.due_soon > 0 ? 'warn' : 'neutral',
-                  },
-                  {
-                    label: 'Expirés',
-                    value: data.counts.expired,
-                    status: 'expired',
-                    tone: data.counts.expired > 0 ? 'danger' : 'neutral',
-                  },
-                  {
-                    label: 'Activation en attente',
-                    value: data.counts.pending_activation,
-                    status: 'pending_activation',
-                    tone: data.counts.pending_activation > 0 ? 'info' : 'neutral',
-                  },
-                ].map((m) => (
-                  <article
-                    key={m.status}
-                    className={`manager-card jc-v2-kpi-card is-${m.tone}`}
-                  >
-                    <button
-                      type="button"
-                      className="jc-v2-kpi-action"
-                      onClick={() => onFilter(m.status)}
-                    >
-                      <span className="jc-v2-kpi-label">{m.label}</span>
-                      <strong>{format(m.value)}</strong>
-                      <ArrowUpRight size={16} aria-hidden="true" />
-                    </button>
-                  </article>
-                ))}
-              </div>
+          <div className="jc-v2-kpi-grid">
+            {[
+              {
+                label: 'À renouveler sous 7 jours',
+                value: data.counts.due_soon,
+                status: 'due_soon',
+                tone: data.counts.due_soon > 0 ? 'warn' : 'neutral',
+              },
+              {
+                label: 'Expirés',
+                value: data.counts.expired,
+                status: 'expired',
+                tone: data.counts.expired > 0 ? 'danger' : 'neutral',
+              },
+              {
+                label: 'Activation en attente',
+                value: data.counts.pending_activation,
+                status: 'pending_activation',
+                tone: data.counts.pending_activation > 0 ? 'info' : 'neutral',
+              },
+            ].map((m) => (
+              <article key={m.status} className={`manager-card jc-v2-kpi-card is-${m.tone}`}>
+                <button
+                  type="button"
+                  className="jc-v2-kpi-action"
+                  onClick={() => onFilter(m.status)}
+                >
+                  <span className="jc-v2-kpi-label">{m.label}</span>
+                  <strong>{format(m.value)}</strong>
+                  <ArrowUpRight size={16} aria-hidden="true" />
+                </button>
+              </article>
+            ))}
+          </div>
 
-              <div className="jc-v2-reminders-box">
-                <div className="jc-v2-reminders-head">
-                  <div>
-                    <h3>
-                      <CalendarClock size={17} aria-hidden="true" />
-                      <span>Rappels à traiter</span>
-                    </h3>
-                    <p>
-                      Les relances restent manuelles.
-                    </p>
-                  </div>
-                  <div className="jc-v2-reminders-actions">
-                    <button
-                      type="button"
-                      className="jc-v2-primary"
-                      onClick={() => onFilter('due_soon')}
-                    >
-                      <span>Traiter les échéances</span>
-                      <ArrowUpRight size={15} aria-hidden="true" />
-                    </button>
-                    <button type="button" onClick={() => void toggleNotifications()}>
-                      {notifications ? (
-                        <BellOff size={15} aria-hidden="true" />
-                      ) : (
-                        <Bell size={15} aria-hidden="true" />
-                      )}
-                      <span>
-                        {notifications
-                          ? 'Désactiver les alertes de cet appareil'
-                          : 'Activer les alertes de cet appareil'}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-
-                {notificationMessage && (
-                  <p role="status" className="manager-message">
-                    {notificationMessage}
-                  </p>
-                )}
-
-                <details className="jc-v2-urgency-details">
-                  <summary>Détail des échéances (1, 3 et 7 jours)</summary>
-                  <p>Les seuils sont cumulatifs : ne pas additionner les trois compteurs.</p>
-                <div className="jc-v2-urgency-row">
-                  {[
-                    {
-                      label: 'Sous 1 jour',
-                      value: data.upcoming.within_one_day,
-                      tone: data.upcoming.within_one_day > 0 ? 'danger' : 'neutral',
-                    },
-                    {
-                      label: 'Sous 3 jours',
-                      value: data.upcoming.within_three_days,
-                      tone: data.upcoming.within_three_days > 0 ? 'warn' : 'neutral',
-                    },
-                    {
-                      label: 'Sous 7 jours',
-                      value: data.upcoming.within_seven_days,
-                      tone: data.upcoming.within_seven_days > 0 ? 'info' : 'neutral',
-                    },
-                  ].map((u) => (
-                    <article key={u.label} className={`jc-v2-urgency-card is-${u.tone}`}>
-                      <span>{u.label}</span>
-                      <strong>{format(u.value)}</strong>
-                      <small>abonnement(s)</small>
-                    </article>
-                  ))}
-                </div>
-                </details>
-              </div>
-            </>
-          )}
-
-          {financeOnly && <div className="jc-v2-finance-block">
+          <div className="jc-v2-reminders-box">
             <div className="jc-v2-reminders-head">
               <div>
                 <h3>
-                  <Wallet size={17} aria-hidden="true" />
-                  <span>Suivi financier — sources distinctes</span>
+                  <CalendarClock size={17} aria-hidden="true" />
+                  <span>Rappels à traiter</span>
                 </h3>
-                <p>
-                  {format(data.finance.unknown_price_periods)} période(s) sans prix convenu ·{' '}
-                  {format(data.finance.unallocated_periods)} période(s) sans affectation.
-                </p>
+                <p>Les relances restent manuelles.</p>
+              </div>
+              <div className="jc-v2-reminders-actions">
+                <button
+                  type="button"
+                  className="jc-v2-primary"
+                  onClick={() => onFilter('due_soon')}
+                >
+                  <span>Traiter les échéances</span>
+                  <ArrowUpRight size={15} aria-hidden="true" />
+                </button>
+                <button type="button" onClick={() => void toggleNotifications()}>
+                  {notifications ? (
+                    <BellOff size={15} aria-hidden="true" />
+                  ) : (
+                    <Bell size={15} aria-hidden="true" />
+                  )}
+                  <span>
+                    {notifications
+                      ? 'Désactiver les alertes de cet appareil'
+                      : 'Activer les alertes de cet appareil'}
+                  </span>
+                </button>
               </div>
             </div>
 
-            {data.finance.reference_conflicts > 0 && (
-              <p role="alert" className="manager-message">
-                <AlertTriangle size={16} aria-hidden="true" />{' '}
-                {data.finance.reference_conflicts} référence(s) commune(s) Store/manuel à
-                rapprocher. Aucun total combiné.
+            {notificationMessage && (
+              <p role="status" className="manager-message">
+                {notificationMessage}
               </p>
             )}
 
-            <div className="jc-v2-finance-columns">
-              <div className="jc-v2-finance-col">
-                <h4>Source Boutique (Store)</h4>
-                <dl>
-                  <div>
-                    <dt>Règlements Store vérifiés</dt>
-                    <dd>{money(data.finance.store_verified)}</dd>
-                  </div>
-                  <div>
-                    <dt>Store affecté aux périodes V2</dt>
-                    <dd>{money(data.finance.store_allocated)}</dd>
-                  </div>
-                  <div>
-                    <dt>Remboursements Store constatés V2</dt>
-                    <dd>{money(data.finance.store_refunded)}</dd>
-                  </div>
-                </dl>
+            <details className="jc-v2-urgency-details">
+              <summary>Détail des échéances (1, 3 et 7 jours)</summary>
+              <p>Les seuils sont cumulatifs : ne pas additionner les trois compteurs.</p>
+              <div className="jc-v2-urgency-row">
+                {[
+                  {
+                    label: 'Sous 1 jour',
+                    value: data.upcoming.within_one_day,
+                    tone: data.upcoming.within_one_day > 0 ? 'danger' : 'neutral',
+                  },
+                  {
+                    label: 'Sous 3 jours',
+                    value: data.upcoming.within_three_days,
+                    tone: data.upcoming.within_three_days > 0 ? 'warn' : 'neutral',
+                  },
+                  {
+                    label: 'Sous 7 jours',
+                    value: data.upcoming.within_seven_days,
+                    tone: data.upcoming.within_seven_days > 0 ? 'info' : 'neutral',
+                  },
+                ].map((u) => (
+                  <article key={u.label} className={`jc-v2-urgency-card is-${u.tone}`}>
+                    <span>{u.label}</span>
+                    <strong>{format(u.value)}</strong>
+                    <small>abonnement(s)</small>
+                  </article>
+                ))}
               </div>
-
-              <div className="jc-v2-finance-col">
-                <h4>Source Manuelle (V2)</h4>
-                <dl>
-                  <div>
-                    <dt>Règlements manuels V2 enregistrés</dt>
-                    <dd>{money(data.finance.manual_verified)}</dd>
-                  </div>
-                  <div>
-                    <dt>Manuel affecté aux périodes V2</dt>
-                    <dd>{money(data.finance.manual_allocated)}</dd>
-                  </div>
-                  <div>
-                    <dt>Remboursements manuels constatés V2</dt>
-                    <dd>{money(data.finance.manual_refunded)}</dd>
-                  </div>
-                </dl>
-              </div>
-            </div>
-
-            <p className="jc-v2-summary-meta">
-              Les tarifs de référence ne sont pas des encaissements. Une absence d’affectation ne
-              prouve pas un impayé. Les deux sources ne sont pas additionnées tant que leur
-              rapprochement n’est pas validé. Les remboursements V2 sont présentés séparément et ne
-              modifient pas la trésorerie historique Store.
-            </p>
-          </div>}
+            </details>
+          </div>
         </>
       )}
     </section>

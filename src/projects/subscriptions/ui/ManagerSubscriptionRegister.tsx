@@ -353,8 +353,7 @@ export function ManagerSubscriptionRegister({
         <div>
           <h2>Registre des abonnements clients</h2>
           <p>
-            Saisie directe et modification pour un abonnement déjà confié au client, sans créer de
-            règlement fictif.
+            Enregistrez les services déjà activés et leurs dates de validité.
           </p>
         </div>
         <button

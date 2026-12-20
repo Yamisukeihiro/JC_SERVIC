@@ -47,14 +47,9 @@ module.exports = async function checkBrowser({email,password,localOrigin,inviteE
     await dueButton.click();
     assert.equal(await page.getByLabel('Filtrer la liste').inputValue(),'due');
     await page.setViewportSize({width:1440,height:900});
-    await navigateModule(page,'Priorités');
-    await page.getByRole('heading',{name:'Priorités opérationnelles'}).waitFor();
-    await page.getByRole('navigation',{name:'Files de priorités'}).getByRole('button',{name:'Soldes à recouvrer',exact:true}).click();
-    await page.getByText('Aucune priorité dans cette page.',{exact:true}).waitFor();
-    await navigateModule(page,"Vue d'ensemble");
+    await navigateModule(page,'Échéances');
+    assert.equal(await page.getByRole('button',{name:/Règlements|Commandes|Finance|Paiements publics/}).count(),0);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-    await navigateModule(page,'Règlements');
-    await page.getByText('Seul le propriétaire peut enregistrer les règlements.').waitFor();
     await page.setViewportSize({width:390,height:844});
     await navigateModule(page,'Clients');
     await page.getByRole('heading',{name:'Clients',exact:true}).waitFor();
@@ -89,24 +84,21 @@ module.exports = async function checkBrowser({email,password,localOrigin,inviteE
     await page.getByRole('cell',{name:'3 mois (-5%)',exact:true}).waitFor();
     const dimensions=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1&&!e.closest('.manager-catalogue-table')).slice(0,8).map(e=>({tag:e.tagName,cls:String(e.className).slice(0,80)}))}));assert.ok(dimensions.scroll<=dimensions.width+1,JSON.stringify(dimensions));
     await page.setViewportSize({width:1440,height:900});
-    await page.getByRole('button',{name:"Vue d'ensemble",exact:true}).click();
-    await page.getByRole('heading',{name:"Vue d'ensemble",exact:true}).waitFor();
+    await page.getByRole('button',{name:"Échéances",exact:true}).click();
+    await page.getByRole('heading',{name:"Échéances",exact:true}).waitFor();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({width,height:900});
       if(width<=768) await page.getByRole('heading',{name:'Abonnements',exact:true,level:1}).waitFor();
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     }
-    await navigateModule(page,"Vue d'ensemble");
+    await navigateModule(page,"Échéances");
     await page.getByRole('button',{name:/Échéances sous 7 jours/}).click();
     assert.equal(await page.getByLabel('Filtrer la liste').inputValue(),'due');
     await page.goBack();
-    await page.getByRole('heading',{name:"Vue d'ensemble",exact:true}).waitFor();
-    await page.getByRole('button',{name:/Commandes à traiter/}).click();
-    assert.equal(await page.getByLabel('Filtrer la liste').inputValue(),'open');
-    await page.goBack();
-    await page.getByRole('button',{name:/Solde à recouvrer/}).click();
-    assert.equal(await page.getByLabel('Filtrer la liste').inputValue(),'confirmed');
+    await page.getByRole('heading',{name:"Échéances",exact:true}).waitFor();
+    await page.getByRole('button',{name:/Échéances atteintes/}).click();
+    assert.equal(await page.getByLabel('Filtrer la liste').inputValue(),'expired');
     const loggedOut=page.waitForResponse(res=>res.url().startsWith(projectOrigin+'/auth/v1/logout') && res.request().method()==='POST');
     await page.getByRole('button',{name:'Se déconnecter'}).click();
     assert.ok((await loggedOut).ok());

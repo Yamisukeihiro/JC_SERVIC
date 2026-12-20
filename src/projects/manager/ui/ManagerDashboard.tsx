@@ -1,14 +1,11 @@
 import React from 'react';
 import {
-  Wallet,
-  ShoppingBag,
   Users,
   CalendarClock,
   ShieldCheck,
   RefreshCw,
   AlertCircle,
 } from 'lucide-react';
-import { formatFCFA } from '../../../data/services';
 import { canAccessDashboard } from '../domain/dashboard';
 import { parseAggregate, type ManagerAggregate } from '../domain/aggregate';
 import '../../../manager/manager.css';
@@ -102,18 +99,6 @@ export function ManagerDashboard({
 
   const cards = [
     {
-      name: 'Encaissements du mois',
-      value: formatFCFA(metrics.receivedThisMonth),
-      note: 'Règlements vérifiés ce mois-ci',
-      icon: Wallet,
-    },
-    {
-      name: 'Commandes à traiter',
-      value: String(metrics.pendingCount),
-      note: 'En attente ou confirmées',
-      icon: ShoppingBag,
-    },
-    {
       name: 'Clients',
       value: String(metrics.customerCount),
       note: 'Fiches enregistrées',
@@ -151,7 +136,7 @@ export function ManagerDashboard({
         )}
       </div>
 
-      <section aria-label="Indicateurs commerciaux" className="manager-grid">
+      <section aria-label="Clients et abonnements" className="manager-grid">
         {cards.map(({ name, value, note, icon: Icon }) => (
           <article key={name} className="manager-card">
             <Icon size={20} aria-hidden="true" />
@@ -163,20 +148,6 @@ export function ManagerDashboard({
       </section>
 
       <div className="manager-bilan">
-        <section className="manager-panel">
-          <h2>Suivi des règlements</h2>
-          <dl>
-            <div>
-              <dt>Encaissements cumulés</dt>
-              <dd>{formatFCFA(metrics.receivedAllTime)}</dd>
-            </div>
-            <div>
-              <dt>Solde restant des commandes confirmées</dt>
-              <dd>{formatFCFA(metrics.outstandingConfirmed)}</dd>
-            </div>
-          </dl>
-        </section>
-
         <section className="manager-panel">
           <h2>Échéances des abonnements</h2>
           <dl>

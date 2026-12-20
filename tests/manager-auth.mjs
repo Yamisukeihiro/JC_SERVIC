@@ -212,7 +212,7 @@ if (process.env.JC_MANAGER_TEST_BROWSER === '1') {
   await checkFinanceBrowser({email:actors.owner.email,password:actors.owner.password,localOrigin:settings.API_URL,reference:'CI-BROWSER-'+randomUUID(),itemId:item.id,orderId:order});
   const {default:checkDirectBrowser}=await import('./direct-payment-browser.cjs');
   sql("update public.jc_products set availability='available' where id='netflix'");
-  await checkDirectBrowser({email:actors.owner.email,password:actors.owner.password,localOrigin:settings.API_URL,reference:'CI-DIRECT-BROWSER-'+randomUUID()});
+  await checkDirectBrowser({localOrigin:settings.API_URL});
   sql("update public.jc_products set availability='unknown' where id='netflix'");
   const recovered=client(settings.ANON_KEY);success(await recovered.auth.signInWithPassword({email:recoveryEmail,password:recoveryPassword}));assert.equal(success(await recovered.rpc('jc_my_role')),null);
   const invited=client(settings.ANON_KEY);

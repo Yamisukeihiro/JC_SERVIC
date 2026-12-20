@@ -58,10 +58,9 @@ export default function ManagerApp({initialInvite=null}:{initialInvite?:Invite|n
       <aside className="manager-access-intro">
         <img src="/brands/jc-services.svg" alt="JC Services" width={60} height={60} />
         <span className="manager-access-kicker">ESPACE DE GESTION</span>
-        <h2>Pilotez votre activité.</h2>
+        <h2>Suivez vos abonnements.</h2>
         <p>
-          Le même cockpit sur téléphone et ordinateur : abonnements, clients, commandes,
-          justificatifs Mobile Money et finance. Installez-le depuis le menu du navigateur.
+          Gérez les fiches clients, les activations et les renouvellements. Retrouvez les échéances et préparez vos rappels WhatsApp.
         </p>
         <div className="manager-access-security">
           <span>Accès personnel sécurisé</span>

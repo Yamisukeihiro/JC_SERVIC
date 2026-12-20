@@ -146,7 +146,7 @@ export function ManagerHistoricalOfferEditor({
           r.error.code === '40001'
             ? 'L’offre a changé. Rechargez le catalogue.'
             : r.error.message === 'Pending direct payment'
-              ? 'Une demande de paiement non résolue concerne cette offre : le changement de prix est bloqué.'
+              ? 'Une ancienne demande reste ouverte. Le changement de prix est bloqué.'
               : 'Publication non confirmée. Actualisez avant de réessayer.'
         );
         return;

@@ -8,11 +8,11 @@ import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url);
 const {chromium}=require('playwright');
 
-// The initial line price is visible before the catalogue and method checks finish.
-// Wait for both responses before changing the campaign or removing the local routes.
+// The initial line price is visible before the catalogue check finishes.
+// Wait for the WhatsApp link that reflects the verified price.
 async function checkQuotedTotal(store, expected) {
   const basket = store.locator('dialog[aria-labelledby="cart-title"]');
-  await basket.getByText(/Paiement direct (?:disponible|indisponible)/).waitFor();
+  assert.equal(await basket.getByRole('radio').count(),0);
   const link = basket.getByRole('link', { name: 'Continuer sur WhatsApp', exact: true });
   await link.waitFor();
   const url = new URL(await link.getAttribute('href'));
@@ -61,11 +61,12 @@ try{
  await page.getByRole('heading',{name:'Abonnements',exact:true,level:1}).waitFor();
  await navigateModule(page,'Abonnements');
  const panel=page.getByRole('region',{name:'Registre canonique V2'});
- await panel.getByRole('heading',{name:'Gestion des abonnements V2'}).waitFor();
- await panel.getByText('Chargement du registre V2…').waitFor({state:'hidden'});
+ await panel.getByRole('heading',{name:'Registre des abonnements'}).waitFor();
+ await panel.getByText('Chargement du registre…').waitFor({state:'hidden'});
  const openEditor=panel.getByRole('button',{name:'Nouvel abonnement',exact:true}).and(panel.locator('[aria-controls="jc-v2-editor"]'));
+ await page.locator('.jc-register-sources > summary').click();
  const sections=page.getByRole('navigation',{name:'Sections des abonnements'});
- assert.equal(await sections.getByRole('button',{name:'Registre V2',exact:true}).getAttribute('aria-pressed'),'true');
+ assert.equal(await sections.getByRole('button',{name:'Registre actuel',exact:true}).getAttribute('aria-pressed'),'true');
  assert.equal(await page.getByRole('region',{name:'Rapprochement des anciens abonnements'}).count(),0);
  assert.equal(await panel.getByRole('checkbox',{name:'Nouveau client'}).isVisible(),false);
  const baselineReads=editorReads.length;
@@ -86,16 +87,16 @@ try{
  const start=new Date().toISOString().slice(0,10);
  await panel.getByLabel('Date de début',{exact:true}).fill(start);
  await panel.getByLabel('Durée (mois)',{exact:true}).fill('2');
- await panel.getByRole('button',{name:'Enregistrer sans paiement',exact:true}).click();
+ await panel.getByRole('button',{name:'Enregistrer l’abonnement',exact:true}).click();
  const card=panel.locator('article.jc-subscription-card').filter({hasText:name});
  await card.waitFor();assert.match(await card.textContent(),/Activation en attente/);
- await panel.getByLabel('Rechercher dans V2').fill(name);
- await panel.getByLabel('Statut V2').selectOption('pending_activation');
+ await panel.getByLabel('Rechercher un abonnement').fill(name);
+ await panel.getByLabel('Statut de l’abonnement').selectOption('pending_activation');
  await card.waitFor();
  await card.getByRole('button',{name:'Activer',exact:true}).click();
  await confirmDialog(page,'Confirmer l’activation');
- await panel.getByText('Aucun abonnement V2 dans cette sélection.').waitFor();
- await panel.getByLabel('Statut V2').selectOption('active');
+ await panel.getByText('Aucun abonnement dans cette sélection.').waitFor();
+ await panel.getByLabel('Statut de l’abonnement').selectOption('active');
  await card.waitFor();assert.match(await card.textContent(),/Actif/);
  await card.getByRole('button',{name:'Renouveler',exact:true}).click();
  await panel.getByRole('button',{name:'Créer la nouvelle période',exact:true}).click();
@@ -108,14 +109,14 @@ try{
  await detail.getByText('Renouvellement',{exact:true}).waitFor();
  for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:900});const overflow=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll('.manager-content *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.right>innerWidth+1}).slice(0,12).map(e=>({tag:e.tagName,cls:typeof e.className==='string'?e.className:'',right:Math.round(e.getBoundingClientRect().right)}))}));assert.ok(overflow.scroll<=width+1,'Horizontal overflow '+JSON.stringify(overflow))}
  await page.reload();
- await panel.getByLabel('Rechercher dans V2').fill(name);await card.waitFor();
+ await panel.getByLabel('Rechercher un abonnement').fill(name);await card.waitFor();
  await card.getByRole('button',{name:'Consulter la fiche',exact:true}).click();
  await detail.getByRole('heading',{name:'Historique des périodes (2)',exact:true}).waitFor();
 
  await detail.getByRole('button',{name:'Fermer la fiche'}).click();
  await page.waitForFunction(()=>document.activeElement?.textContent==='Consulter la fiche');
  await panel.getByRole('button',{name:'Effacer la recherche'}).click();
- assert.equal(await panel.getByLabel('Rechercher dans V2').inputValue(),'');
+ assert.equal(await panel.getByLabel('Rechercher un abonnement').inputValue(),'');
  assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('placeholder')),'Client, service, téléphone');
  const lookup=await owner.rpc('jc_find_customers_v2',{p_query:name});
  assert.ifError(lookup.error);
@@ -138,23 +139,23 @@ try{
  await offers.locator('option[value="netflix"]').waitFor({state:'attached'});
  await offers.selectOption('netflix');
  await panel.getByLabel('Formule',{exact:true}).selectOption('1 mois');
- await panel.getByRole('button',{name:'Enregistrer sans paiement',exact:true}).click();
+ await panel.getByRole('button',{name:'Enregistrer l’abonnement',exact:true}).click();
  const catalogCard=panel.locator('article.jc-subscription-card').filter({hasText:name}).filter({hasText:'Netflix'});
  await catalogCard.waitFor();
- assert.match(await catalogCard.textContent(),/Tarif de référence/);
- assert.match(await catalogCard.textContent(),/Règlement : non déterminé/);
+ assert.doesNotMatch(await catalogCard.textContent(),/FCFA|Règlement|Tarif de référence/i);
  const after=await owner.rpc('jc_dashboard');assert.ifError(after.error);assert.equal(after.data.receivedAllTime,before.data.receivedAllTime);
  for(const width of [320,390,768,1440]){
   await page.setViewportSize({width,height:900});
-  for(const label of ['Reprise des données','Ancien registre','Commandes Store','Registre V2']){
+  if(!await sections.isVisible()) await page.locator('.jc-register-sources > summary').click();
+  for(const label of ['Reprise des données','Ancien registre','Anciens abonnements Store','Registre actuel']){
    await sections.getByRole('button',{name:label,exact:true}).click();
-   assert.equal(await sections.getByRole('button',{name:label,exact:true}).getAttribute('aria-pressed'),'true');
-   assert.equal(await page.getByRole('region',{name:'Registre canonique V2'}).count(),label==='Registre V2'?1:0);
+   if(label!=='Registre actuel') assert.equal(await sections.getByRole('button',{name:label,exact:true}).getAttribute('aria-pressed'),'true');
+   assert.equal(await page.getByRole('region',{name:'Registre canonique V2'}).count(),label==='Registre actuel'?1:0);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'Section overflow '+label+' at '+width);
   }
  }
  await page.setViewportSize({width:390,height:844});
- await panel.getByLabel('Rechercher dans V2').fill(name);
+ await panel.getByLabel('Rechercher un abonnement').fill(name);
  await catalogCard.waitFor();
  await catalogCard.getByRole('button',{name:'Supprimer l’abonnement',exact:true}).click();
  await confirmDialog(page,'Annuler');
@@ -162,11 +163,11 @@ try{
  await catalogCard.getByRole('button',{name:'Supprimer l’abonnement',exact:true}).click();
  await confirmDialog(page,'Archiver l’abonnement');
  await catalogCard.waitFor({state:'hidden'});
- await panel.getByLabel('Statut V2').selectOption('archived');
+ await panel.getByLabel('Statut de l’abonnement').selectOption('archived');
  await catalogCard.waitFor();
  assert.match(await catalogCard.textContent(),/Archivés/);
  assert.equal(await catalogCard.getByRole('button',{name:'Supprimer l’abonnement',exact:true}).count(),0);
- await panel.getByLabel('Statut V2').selectOption('all');
+ await panel.getByLabel('Statut de l’abonnement').selectOption('all');
  const manualCard=card.filter({hasText:'Service P0C CI'});
  await manualCard.waitFor();
  await manualCard.getByRole('button',{name:'Supprimer l’abonnement',exact:true}).click();
@@ -223,7 +224,7 @@ try{
  // Promotions E2E: use the published synthetic product, never production or a real payment.
  await page.getByRole('button',{name:'Ouvrir tous les modules',exact:true}).click();
  const mobileModules=page.getByRole('dialog',{name:'Tous les modules JC Manager',exact:true});
- assert.deepEqual(await mobileModules.getByRole('group').evaluateAll(groups=>groups.map(g=>g.getAttribute('aria-label'))),['Gestion commerciale','Règlements et archives','Administration']);
+ assert.deepEqual(await mobileModules.getByRole('group').evaluateAll(groups=>groups.map(g=>g.getAttribute('aria-label'))),['Gestion commerciale','Administration']);
  for(const label of ['Vue d’ensemble','Priorités','Commandes','Règlements','Finance']) assert.equal(await mobileModules.getByRole('button',{name:label,exact:true}).count(),0);
  await mobileModules.getByRole('group',{name:'Gestion commerciale',exact:true}).getByRole('button',{name:'Promotions',exact:true}).click();
  assert.equal(new URL(page.url()).hash,'#promotions');
@@ -251,9 +252,8 @@ try{
  const promoCard=promoPanel.locator('.manager-list article').filter({hasText:promoName});
  await promoCard.waitFor();
  await promoCard.locator('summary').filter({hasText:'Options avancées'}).click();
- await promoCard.getByRole('button',{name:'Statistiques',exact:true}).click();
- await promoPanel.getByRole('region',{name:'Statistiques de campagne'}).waitFor();
- await promoPanel.getByRole('button',{name:'Fermer les statistiques'}).click();
+ assert.equal(await promoCard.getByRole('button',{name:'Statistiques',exact:true}).count(),0);
+ await promoCard.getByRole('button',{name:'Historique',exact:true}).waitFor();
  const promoStore=await browser.newPage({viewport:{width:1440,height:900},serviceWorkers:'block'});
  await promoStore.route('**/*',async route=>{const u=new URL(route.request().url());if(u.origin===uiOrigin||u.protocol==='data:')return route.continue();if(u.origin!==projectOrigin)return route.abort();return route.fulfill({response:await route.fetch({url:settings.API_URL+u.pathname+u.search,maxRedirects:0})})});
  await promoStore.goto(uiOrigin+'/');
@@ -274,7 +274,7 @@ try{
  await promoStore.evaluate(()=>window.dispatchEvent(new Event('focus')));
  await promoCart.getByRole('button',{name:'Confirmer les nouveaux tarifs'}).waitFor();
  await promoCart.getByText(/4[\s\u00a0\u202f]000/).first().waitFor();
- await promoCart.getByText(/Paiement direct (?:disponible|indisponible)/).waitFor();
+ assert.equal(await promoCart.getByRole('radio').count(),0);
  assert.equal(await promoCart.getByRole('link', {name:'Continuer sur WhatsApp'}).count(), 0);
  await promoStore.unrouteAll({behavior:'wait'});await promoStore.close();
  console.log('Promotions : création mobile, filtre Store desktop, panier réduit, désactivation et confirmation du nouveau prix validés.');

@@ -90,7 +90,7 @@ const universeShortcuts: { id: ServiceCategory; label: string }[] = [
 ];
 
 function DesktopHome() {
-  const { setSelectedServiceModal, catalogue, catalogueCanOrder, operatorNames } = useApp();
+  const { setSelectedServiceModal, catalogue, catalogueCanOrder } = useApp();
   const activePromos = useMemo(() => activePromotionsSummary(catalogue), [catalogue]);
 
   function searchOffer() {
@@ -125,8 +125,7 @@ function DesktopHome() {
               <em>votre univers.</em>
             </h1>
             <p className="edition-intro">
-              Streaming, IA et logiciels en FCFA. Confirmez votre formule et votre règlement sur
-              WhatsApp.
+              Streaming, IA et logiciels en FCFA. Choisissez une offre et finalisez votre commande sur WhatsApp.
             </p>
             <div className="edition-actions">
               <a
@@ -151,9 +150,8 @@ function DesktopHome() {
               <li>
                 <ShieldCheck size={18} aria-hidden /> Sans prélèvement automatique
               </li>
-              {operatorNames && <li>Paiement direct · {operatorNames}</li>}
               <li>
-                <BadgeCheck size={18} aria-hidden /> Accès après vérification du paiement
+                <BadgeCheck size={18} aria-hidden /> Assistance sur WhatsApp
               </li>
             </ul>
           </div>

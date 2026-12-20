@@ -15,11 +15,6 @@ async function openModules(page) {
 }
 
 async function navigateModule(page,name) {
-  if (name==='Finance') {
-    await navigateModule(page,'Paramètres');
-    await page.getByRole('button',{name:'Finance',exact:true}).click();
-    return;
-  }
   if (page.viewportSize().width<=768) {
     const primary=page.getByRole('navigation',{name:'Navigation rapide mobile'}).getByRole('button',{name,exact:true});
     if(await primary.count()) { await primary.click(); return; }

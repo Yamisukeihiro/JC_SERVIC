@@ -19,12 +19,9 @@ module.exports = async function checkStoreCommerce(browser, base, project) {
     promotionId: '00000000-0000-4000-8000-000000000044',
     promotionName: 'Promotion de test', endsAt: new Date(Date.now() + 600000).toISOString(),
   };
-  let offline = false, discounted = true, paymentError = 'Method unavailable';
-  let operators = ['orange', 'wave', 'moov', 'mtn'];
+  let offline = false, discounted = true;
   const secondPromo = {...promo, productId:'spotify', regularPrice:2000, price:1500};
   let multiple = false;
-  let release;
-  const waitForMethods = new Promise(resolve => { release = resolve; });
   await page.route('**/*', async route => {
     const req = route.request(), url = new URL(req.url());
     if (url.origin === base) return route.continue();
@@ -35,16 +32,11 @@ module.exports = async function checkStoreCommerce(browser, base, project) {
     };
     if (req.method() === 'OPTIONS') return route.fulfill({status: 204, headers});
     const rpc = url.pathname.split('/').pop();
-    if (rpc === 'jc_start_direct_payment') {
-      attempts.push(req.postDataJSON());
-      return route.fulfill({status: 400, headers, json: {message: paymentError}});
-    }
-    if (rpc === 'jc_direct_methods') await waitForMethods;
+    if (/direct|payment|proof/.test(rpc)) attempts.push(rpc);
     const responses = {
       jc_historical_catalogue_v3: offline ? [] : rows,
       jc_public_manager_offers_v2: [],
       jc_public_promotions_v33: discounted ? (multiple ? [promo, secondPromo] : [promo]) : [],
-      jc_direct_methods: operators,
     };
     if (!(rpc in responses)) return route.abort();
     return route.fulfill({headers, json: responses[rpc]});
@@ -96,49 +88,20 @@ module.exports = async function checkStoreCommerce(browser, base, project) {
     await chat.locator('.jc-offer-action').click();
     assert.equal(await chat.locator('.store-quick-add').count(),1);
     await chat.locator('.store-quick-add').click();
-    await basket.getByText(/Vérification du paiement direct/).waitFor();
-    assert.equal(await amount(), '3000', 'WhatsApp reste accessible pendant la vérification opérateur');
+    assert.equal(await amount(), '3000');
     assert.equal(await pay.count(), 0);
-    release();
-    await basket.getByText(/Paiement direct disponible/).waitFor();
-    for (const name of [/Wave Mobile Money/, /Orange Money/, /Moov Money/, /MTN Mobile Money/]) {
-      await basket.getByRole('radio', {name}).check();
-      assert.ok(await pay.isDisabled());
-      await basket.locator('summary').click();
-      await basket.getByText(/les frais dans l’application/).waitFor();
-      assert.equal(await wa.count(), 0);
-    }
-    await basket.getByRole('radio', {name: /Orange Money/}).check();
-    await basket.getByLabel('Nom', {exact:true}).fill('Client simulation');
-    const phone = basket.getByLabel('Contact WhatsApp', {exact:true});
-    await phone.fill('12');
-    assert.ok(await pay.isDisabled());
-    await phone.fill('70 00 00 00');
-    assert.ok(await pay.isEnabled());
-    await pay.click();
-    await basket.getByText(/Ce moyen de paiement est indisponible/).waitFor();
-    await pay.waitFor();
-    paymentError = 'Price changed';
-    await pay.click();
-    await basket.getByText(/Le tarif a changé/).waitFor();
-    assert.equal(attempts.length, 2);
-    assert.equal(attempts[0].p_expected_amount, 3000);
-    assert.equal(attempts[0].p_token, attempts[1].p_token, 'Une relance conserve sa référence');
-    assert.equal(attempts[0].p_method, 'orange');
-    assert.equal(attempts[0].p_phone, '+22670000000');
-    assert.equal(new URL(page.url()).hash, '');
-    operators = ['wave'];
+    assert.equal(await basket.getByRole('radio').count(),0);
+    assert.equal(await basket.locator('input[type=tel],input[type=file]').count(),0);
+    assert.doesNotMatch(await basket.innerText(), /Mobile Money|payer directement|justificatif/i);
+    const message = new URL(await wa.getAttribute('href')).searchParams.get('text');
+    assert.doesNotMatch(message, /paiement|règlement|transfert|téléphone/i);
     await close.click();
     await chat.locator('.jc-offer-action').click();
     await chat.locator('.store-quick-add').filter({hasText:/Voir au panier/}).click();
-    const consent = basket.getByRole('button', {name:'Confirmer ce mode via WhatsApp'});
-    await consent.waitFor();
-    await noOrder();
-    await consent.click();
     assert.equal(await amount(),'3000');
-    await basket.getByRole('radio', {name: /À convenir sur WhatsApp/}).check();
     await basket.getByRole('button', {name:'Vérifier ma demande'}).click();
     await basket.locator('textarea').waitFor();
+    assert.equal(await basket.locator('textarea').inputValue(),message);
     promo.endsAt = new Date(Date.now() - 1000).toISOString();
     await refresh();
     const confirm = basket.getByRole('button', {name:'Confirmer les nouveaux tarifs'});
@@ -174,8 +137,7 @@ module.exports = async function checkStoreCommerce(browser, base, project) {
     await open.click();
     await wa.waitFor();
     assert.equal(await amount(), '4000');
-    assert.equal(await basket.getByLabel('Nom',{exact:true}).inputValue(), '');
-    assert.equal(await basket.getByLabel('Contact WhatsApp',{exact:true}).inputValue(), '');
+    assert.equal(await basket.locator('input[type=tel]').count(),0);
     await close.click();
     const renew = page.locator('.v5-renew');
     await page.getByRole('button',{name:'Renouveler',exact:true}).click();
@@ -192,10 +154,10 @@ module.exports = async function checkStoreCommerce(browser, base, project) {
     await refresh();
     await renew.getByLabel('Durée souhaitée').waitFor({state:'detached'});
     assert.equal(await renew.getByRole('link').count(),0);
+    assert.deepEqual(attempts, []);
     assert.deepEqual(errors, []);
-    console.log('Store configuré • opérateurs, relance, promo, stock, panne, reprise et confidentialité OK');
+    console.log('Store configuré • WhatsApp, devis, promo, stock, panne, reprise et confidentialité OK');
   } finally {
-    release();
     await page.close();
   }
 };
