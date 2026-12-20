@@ -35,13 +35,67 @@ export function nextMonth(due:string,months:number):string{
 
 export function currentSubscriptions(d:LocalData){const renewed=new Set(d.sales.map(s=>s.renewalOf).filter(Boolean));return d.sales.filter(s=>s.due&&!renewed.has(s.id)).sort((a,b)=>a.due.localeCompare(b.due));}
 
-/** Local reminders never contain client names, phone numbers or credentials. */
-export function subscriptionCalendar(s:LocalSale,stamp=new Date()):string{
- if(!id(s.id)||!s.due||!date(s.due)||!Number.isFinite(stamp.getTime()))throw Error('Échéance invalide');
- const next=new Date(s.due+'T00:00:00Z');next.setUTCDate(next.getUTCDate()+1);
- const end=next.toISOString().slice(0,10).replaceAll('-','');
- const start=s.due.replaceAll('-','');
- return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//JC Services//JC Manager//FR','CALSCALE:GREGORIAN','BEGIN:VEVENT','UID:jc-'+s.id+'@jc-manager.local','DTSTAMP:'+stamp.toISOString().replace(/[-:]|\.\d{3}/g,''),'DTSTART;VALUE=DATE:'+start,'DTEND;VALUE=DATE:'+end,'SUMMARY:JC Manager - Renouvellement '+s.id.slice(0,8),'DESCRIPTION:Consultez JC Manager sur votre appareil.','BEGIN:VALARM','TRIGGER:-P3D','ACTION:DISPLAY','DESCRIPTION:Échéance dans trois jours','END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n');
+type CalendarPeriod = Pick<LocalSale, 'id' | 'due' | 'offer'> & {
+  clientName: string;
+  formula?: string | null;
+};
+
+function calendarText(value: string) {
+  return value.replace(/[\s\u0000-\u001f\u007f]+/gu, ' ').trim().replace(/[\\,;]/g, '\\$&');
+}
+
+// iCalendar folds content lines at 75 octets, including the continuation space.
+function foldCalendarLine(line: string) {
+  const encoder = new TextEncoder();
+  let result = '';
+  let bytes = 0;
+  for (const char of line) {
+    const size = encoder.encode(char).length;
+    if (bytes + size > 75) {
+      result += '\r\n ';
+      bytes = 1;
+    }
+    result += char;
+    bytes += size;
+  }
+  return result;
+}
+
+export function subscriptionCalendar(s: CalendarPeriod, stamp = new Date()): string {
+  if (!id(s.id) || !s.due || !date(s.due) || !Number.isFinite(stamp.getTime())) {
+    throw Error('Échéance invalide');
+  }
+  const next = new Date(s.due + 'T00:00:00Z');
+  next.setUTCDate(next.getUTCDate() + 1);
+  const client = calendarText(s.clientName) || 'Client non renseigné';
+  const offer = calendarText(s.offer);
+  const formula = calendarText(s.formula ?? '');
+  const label = offer && formula && formula !== offer
+    ? offer + ' (' + formula + ')'
+    : offer || formula || 'Offre non renseignée';
+  const title = client + ' — ' + label;
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//JC Services//JC Manager//FR',
+    'CALSCALE:GREGORIAN',
+    'BEGIN:VEVENT',
+    'UID:jc-' + s.id + '@jc-manager.local',
+    'DTSTAMP:' + stamp.toISOString().replace(/[-:]|\.\d{3}/g, ''),
+    'DTSTART;VALUE=DATE:' + s.due.replaceAll('-', ''),
+    'DTEND;VALUE=DATE:' + next.toISOString().slice(0, 10).replaceAll('-', ''),
+    'CLASS:PRIVATE',
+    'SUMMARY:' + title,
+    'DESCRIPTION:Renouvellement dans JC Manager\\nClient : ' + client + '\\nOffre : ' + label,
+    'BEGIN:VALARM',
+    'TRIGGER:-P3D',
+    'ACTION:DISPLAY',
+    'DESCRIPTION:' + title + ' — Échéance dans trois jours',
+    'END:VALARM',
+    'END:VEVENT',
+    'END:VCALENDAR',
+    '',
+  ].map(foldCalendarLine).join('\r\n');
 }
 export function localRenewalMessage(s:LocalSale,c:LocalClient):string|null{
  if(s.clientId!==c.id||!s.due||!date(s.due)||!/^\+[1-9][0-9]{7,14}$/.test(c.phone))return null;

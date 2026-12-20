@@ -95,7 +95,13 @@ try {
   const download=await downloadPromise;assert.match(download.suggestedFilename(),/^jc-echeance-.*\.ics$/);
   const ics=await download.path();
   const calendar=(await import('node:fs/promises')).readFile;
-  const text=await calendar(ics,'utf8');assert.match(text,/TRIGGER:-P3D/);assert.ok(!text.includes(name));
+  const text=(await calendar(ics,'utf8')).replace(/\r\n[ \t]/g,'');
+  const title=name+' — Service migration CI';
+  assert.ok(text.includes('SUMMARY:'+title));
+  assert.ok(text.split('BEGIN:VALARM')[1].includes('DESCRIPTION:'+title));
+  assert.ok(text.includes('DTSTART;VALUE=DATE:'+date(2).replaceAll('-','')));
+  assert.match(text,/TRIGGER:-P3D/);
+  assert.ok(!download.suggestedFilename().includes(name));
   assert.doesNotMatch(await detailRegion.innerText(), /règlement|paiement|remboursement|prix convenu|FCFA/i);
   assert.equal(await detailRegion.locator('input[type=number]').count(),0);
   console.log('Renouvellement sans règlement et rappel calendrier validés à '+width+'px');
