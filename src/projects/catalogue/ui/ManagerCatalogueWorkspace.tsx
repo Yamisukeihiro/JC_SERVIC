@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { StaffRole } from '../../../manager/dashboard';
 import type {
@@ -37,6 +37,12 @@ export function ManagerCatalogueWorkspace({
   const [view, setView] = useState<CatalogueView>('active');
   const owner = role === 'owner';
   const [editingId, setEditingId] = useState<string | null>(null);
+  const editorRef = useRef<HTMLDialogElement>(null);
+  const editingProduct = products.find(p => p.id === editingId);
+  useEffect(() => {
+    const dialog = editorRef.current;
+    if (editingProduct && dialog && !dialog.open) dialog.showModal();
+  }, [editingProduct]);
   const [query, setQuery] = useState('');
   const visibleProducts = products.filter(p => `${p.name} ${p.category}`.toLocaleLowerCase('fr').includes(query.trim().toLocaleLowerCase('fr')));
 
@@ -104,14 +110,32 @@ export function ManagerCatalogueWorkspace({
                 <article key={p.id} className="jc-offer-added-card">
                   <strong>{p.name}</strong>
                   <p className="manager-footnote">{p.category} · {prices.filter(q => q.product_id === p.id).length} formule(s)</p>
-                  {owner && <button type="button" onClick={() => p.id.startsWith('manager-') ? setEditingId(editingId === p.id ? null : p.id) : setView('historical')}>{editingId === p.id ? 'Fermer la fiche' : 'Modifier la fiche'}</button>}
-                  {owner && editingId === p.id && p.id.startsWith('manager-') && <ManagerOfferPublication key={p.id} client={client} product={p} onChanged={onCreated} />}
+                  {owner && <button type="button" onClick={() => setEditingId(p.id)}>{editingId === p.id ? 'Fermer la fiche' : 'Modifier la fiche'}</button>}
                 </article>
               ))}
             </div>
           </section>
 
         </>
+      )}
+
+      {owner && editingProduct && (
+        <dialog ref={editorRef} aria-label={'Modifier ' + editingProduct.name}
+          onClose={() => setEditingId(null)}
+          className="jc-responsive-offer-editor">
+          <style>{`
+            .jc-responsive-offer-editor { position: fixed; inset: 0 0 0 auto; margin: 0; width: min(560px, 100vw); max-width: 100vw; height: 100dvh; max-height: 100dvh; box-sizing: border-box; overflow: auto; padding: 20px; border: 0; background: Canvas; color: CanvasText; }
+            .jc-responsive-offer-editor::backdrop { background: rgba(0,0,0,.35); }
+            @media (max-width: 767px) { .jc-responsive-offer-editor { width: 100vw; padding: 16px; } }
+          `}</style>
+          <div className="jc-sub-panel-head">
+            <h3>Modifier {editingProduct.name}</h3>
+            <button type="button" onClick={() => editorRef.current?.close()}>Fermer la fiche</button>
+          </div>
+          {editingProduct.id.startsWith('manager-') ?
+            <ManagerOfferPublication key={editingProduct.id} client={client} product={editingProduct} onChanged={onCreated} /> :
+            <ManagerHistoricalOfferEditor key={editingProduct.id} client={client} onChanged={onCreated} initialId={editingProduct.id} />}
+        </dialog>
       )}
 
       {owner && view === 'add' && (
