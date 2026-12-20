@@ -10,6 +10,7 @@ import { ManagerCatalogue } from './ManagerCatalogue';
 import { ManagerPriceDrafts } from './ManagerPriceDrafts';
 import { ManagerGroupedPriceDrafts } from './ManagerGroupedPriceDrafts';
 import { ManagerHistoricalOfferEditor } from './ManagerHistoricalOfferEditor';
+import { ManagerOfferPublication } from './ManagerOfferPublication';
 import { ManagerCatalogueAdditions } from './ManagerCatalogueAdditions';
 import { ManagerPromotions } from './ManagerPromotions';
 import { ManagerCatalogueCandidates } from './ManagerCatalogueCandidates';
@@ -35,6 +36,9 @@ export function ManagerCatalogueWorkspace({
 }) {
   const [view, setView] = useState<CatalogueView>('active');
   const owner = role === 'owner';
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const visibleProducts = products.filter(p => `${p.name} ${p.category}`.toLocaleLowerCase('fr').includes(query.trim().toLocaleLowerCase('fr')));
 
   const storeProducts = products.filter((p) => !p.id.startsWith('manager-'));
   const storePrices = prices.filter((p) => !p.product_id.startsWith('manager-'));
@@ -93,12 +97,14 @@ export function ManagerCatalogueWorkspace({
           <section className="manager-panel">
             <h3>Catalogue complet</h3>
             <p className="manager-footnote">{products.length} références chargées · {products.filter(p => p.active && p.availability === 'available').length} actives et disponibles en base</p>
+            <label>Rechercher une offre<input value={query} onChange={e => setQuery(e.target.value)} /></label>
             <div className="manager-list">
-              {products.map(p => (
+              {visibleProducts.map(p => (
                 <article key={p.id} className="jc-offer-added-card">
                   <strong>{p.name}</strong>
                   <p className="manager-footnote">{p.category} · {prices.filter(q => q.product_id === p.id).length} formule(s)</p>
-                  {owner && <button type="button" onClick={() => setView(p.id.startsWith('manager-') ? 'add' : 'historical')}>Gérer la fiche</button>}
+                  {owner && <button type="button" onClick={() => p.id.startsWith('manager-') ? setEditingId(editingId === p.id ? null : p.id) : setView('historical')}>{editingId === p.id ? 'Fermer la fiche' : 'Modifier la fiche'}</button>}
+                  {owner && editingId === p.id && p.id.startsWith('manager-') && <ManagerOfferPublication key={p.id} client={client} product={p} onChanged={onCreated} />}
                 </article>
               ))}
             </div>
