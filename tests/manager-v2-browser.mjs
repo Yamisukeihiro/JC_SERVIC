@@ -205,7 +205,7 @@ try{
  await confirmDialog(page,'Publier sur JC Store');
  // The form preview already contains this name. Only the reloaded card proves persistence.
  const saved=additions.locator('article.jc-offer-added-card').filter({hasText:newOffer});
- await saved.getByText('Publiée sur JC Store',{exact:true}).waitFor();
+ await saved.locator('.jc-offer-added-head').getByText('Publiée sur JC Store',{exact:true}).waitFor();
  assert.equal(await saved.locator('.jc-price-chip').count(),2);
  assert.deepEqual((await totals.allTextContents()).map(Number),
    [beforeOffer[0]+1,beforeOffer[1]+2,beforeOffer[2]+1,beforeOffer[3]]);
@@ -299,5 +299,11 @@ try{
  console.log('P3: section separation and focused editor at 320/390/768/1440px');
  assert.deepEqual(errors,[]);
  console.log('P0-C : création, activation, renouvellement, recherche, historique, persistance et responsive 320/390/768/1440 validés.');
-}catch(e){console.error('P0-C UI diagnostic:',await pageDiagnostic(browser));throw e}finally{await browser.close()}
+}catch(e){console.error('P0-C UI diagnostic:',await pageDiagnostic(browser));throw e}finally{
+ // Await any pending RPC responses before disposing their local browser contexts.
+ for (const context of browser.contexts()) {
+  for (const tab of context.pages()) await tab.unrouteAll({behavior:'wait'});
+ }
+ await browser.close();
+}
 async function pageDiagnostic(browser){const p=browser.contexts()[0]?.pages()[0];if(!p)return {};return p.evaluate(()=>({selects:[...document.querySelectorAll('[aria-label="Registre canonique V2"] select')].map(s=>({id:s.id,name:s.getAttribute('aria-label'),disabled:s.disabled,count:s.options.length})),alerts:[...document.querySelectorAll('[aria-label="Registre canonique V2"] [role="alert"]')].map(x=>x.textContent)})).catch(()=>({unavailable:true}))}
