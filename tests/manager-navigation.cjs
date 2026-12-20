@@ -1,7 +1,11 @@
 // Utiliser la navigation effectivement présentée au format testé.
 async function openModules(page) {
   if(page.viewportSize().width>768) {
-    return page.getByRole('navigation',{name:'Modules administratifs'});
+    const nav=page.getByRole('navigation',{name:'Modules administratifs'});
+    const more=nav.locator('details.manager-extra');
+    await more.waitFor();
+    if (!(await more.evaluate(el=>el.open))) await more.locator('summary').click();
+    return nav;
   }
   const bar=page.getByRole('navigation',{name:'Navigation rapide mobile'});
   await bar.getByRole('button',{name:'Plus',exact:true}).click();

@@ -25,6 +25,7 @@ const responses = {
       unknown_price_periods: 0, unallocated_periods: 0, manual_refunded: 0, store_refunded: 0, reference_conflicts: 0 } },
   jc_store_conversions: { from_day: '2026-12-07', to_day: today, requests: 6, proofs: 3, paid: 2, subscriptions: 4, activated: 3 },
   jc_subscription_register: { due: 0, expired: 0 }, jc_orders: orders, jc_order_settlements: settlements,
+  jc_order_items: [], jc_direct_safety_status: { publicEnabled:false }, jc_list_direct_requests: { rows:[], count:0 },
   jc_prices: [], jc_products: [], jc_customers: [], jc_subscriptions: [],
 };
 (async () => {
@@ -52,6 +53,11 @@ const responses = {
     await page.getByLabel('Adresse e-mail').fill('test@example.invalid');
     await page.getByLabel('Mot de passe').fill('test-only-invalid');
     await page.getByRole('button',{name:'Se connecter'}).click();
+    const sales = page.locator('.manager-sales-details');
+    await sales.waitFor();
+    assert.equal(await sales.evaluate(el=>el.open),false);
+    assert.equal(await page.locator('.manager-extra').evaluate(el=>el.open),false);
+    await sales.locator(':scope > summary').click();
     const summary = page.getByRole('region',{name:'Bilan commercial'});
     await summary.getByText('Abonnements actifs', {exact:true}).waitFor();
     const checkWidths = async name => {
@@ -101,6 +107,10 @@ const responses = {
     assert.equal(await rows.nth(3).getByRole('button').count(),1);
     await checkWidths('orders');
     await page.setViewportSize({width:390,height:844});
+    await navigateModule(page,'Paiements publics archivés');
+    await page.getByText('Paiement public suspendu',{exact:true}).waitFor();
+    assert.equal(await page.getByText(/Configuration des paiements|Réactiver le paiement public/).count(),0);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     await navigateModule(page,'Paramètres');
     assert.equal(await page.getByRole('heading',{name:'Outils avancés'}).isVisible(),false);
     assert.equal(await page.getByRole('button',{name:'Historique des opérations',exact:true}).count(),0);

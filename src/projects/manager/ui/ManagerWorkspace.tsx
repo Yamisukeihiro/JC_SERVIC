@@ -65,7 +65,7 @@ const NAV_GROUPS: readonly { id: NavGroupId; label: string }[] = [
   { id: 'pilotage', label: 'Pilotage' },
   { id: 'clientele', label: 'Gestion clientèle' },
   { id: 'commercial', label: 'Gestion commerciale' },
-  { id: 'finance', label: 'Paiements' },
+  { id: 'finance', label: 'Règlements et archives' },
   { id: 'admin', label: 'Administration' },
 ];
 
@@ -137,9 +137,9 @@ const MODULES: readonly ModuleDef[] = [
   },
   {
     id: 'direct-payments',
-    label: 'Justificatifs',
-    shortLabel: 'Preuves',
-    subtitle: 'Vérifiez les reçus Mobile Money soumis depuis la boutique avant validation.',
+    label: 'Paiements publics archivés',
+    shortLabel: 'Archives',
+    subtitle: 'Retrouvez les justificatifs déjà transmis.',
     group: 'finance',
     ownerOnly: true,
     icon: Receipt,
@@ -398,6 +398,11 @@ export function ManagerWorkspace({
     items: visible.filter((m) => m.group === group.id && m.id !== 'finance'),
   })).filter((g) => g.items.length > 0);
 
+  const extraGroups = groupedVisible.map(group => ({
+    ...group,
+    items: group.items.filter(m => !['overview', 'automation', ...mobilePrimaryIds].includes(m.id)),
+  })).filter(group => group.items.length > 0);
+
   const mobileGroups = groupedVisible.map((group) => ({
     ...group,
     items: group.items.filter((m) => !['overview', 'commandes', 'paiements', 'finance', 'automation'].includes(m.id) && !mobilePrimaryIds.includes(m.id)),
@@ -444,7 +449,20 @@ export function ManagerWorkspace({
         </div>
 
         <nav aria-label="Modules administratifs" className="manager-navigation">
-          {groupedVisible.map((group) => (
+          <div className="manager-nav-items">
+            {visible.filter(m => ['overview', 'abonnements', 'clients', 'automation'].includes(m.id)).map(({id, label, icon: Icon}) => (
+              <button key={id} type="button" aria-pressed={view === id} onClick={() => navigate(id)}>
+                <Icon size={18} aria-hidden="true" />
+                <span className="manager-nav-text">{label}</span>
+                {id === 'abonnements' && badgeFor(id) && (
+                  <span className="manager-nav-badge is-warn" aria-hidden="true">{dueOrExpiredCount}</span>
+                )}
+              </button>
+            ))}
+          </div>
+          <details className="manager-extra">
+            <summary>Plus</summary>
+          {extraGroups.map((group) => (
             <div key={group.id} className="manager-nav-group" role="group" aria-label={group.label}>
               <span className="manager-nav-label">{group.label}</span>
               <div className="manager-nav-items">
@@ -473,6 +491,7 @@ export function ManagerWorkspace({
               </div>
             </div>
           ))}
+          </details>
         </nav>
 
         <div className="manager-sidebar-footer">
@@ -564,7 +583,7 @@ export function ManagerWorkspace({
           </div>
         </header>
 
-        {['commandes', 'paiements', 'direct-payments'].includes(view) && (
+        {['commandes', 'paiements'].includes(view) && (
         <div className="manager-notice">
           <ShieldCheck size={17} aria-hidden="true" />
           <span>
@@ -581,7 +600,6 @@ export function ManagerWorkspace({
 
         {view === 'overview' && (
           <>
-            {role === 'owner' && <CommercialOverview client={client} revision={revision} />}
             {metrics && role !== 'owner' && (
               <section className="manager-priorities" aria-label="Actions prioritaires du jour">
                 <div className="manager-priorities-head">
@@ -656,15 +674,6 @@ export function ManagerWorkspace({
                 {[
                   ...(role === 'owner' ? [] : [{ id: 'commandes' as View, label: 'Commandes', Icon: ShoppingBag }]),
                   { id: 'abonnements' as View, label: 'Gérer les abonnements', Icon: CalendarClock },
-                  ...(role === 'owner'
-                    ? [
-                        {
-                          id: 'direct-payments' as View,
-                          label: 'Vérifier les justificatifs',
-                          Icon: Receipt,
-                        },
-                      ]
-                    : []),
                 ].map(({ id, label, Icon }) => (
                   <button key={id} type="button" onClick={() => navigate(id)}>
                     <Icon size={17} aria-hidden="true" />
@@ -675,7 +684,13 @@ export function ManagerWorkspace({
               </div>
             </section>
 
-            {role === 'owner' && <StoreConversions client={client} revision={revision} />}
+            {role === 'owner' && (
+              <details className="manager-panel manager-sales-details">
+                <summary>Bilan commercial et statistiques</summary>
+                <CommercialOverview client={client} revision={revision} />
+                <StoreConversions client={client} revision={revision} />
+              </details>
+            )}
 
             {unified && v2Dashboard && (
               <button

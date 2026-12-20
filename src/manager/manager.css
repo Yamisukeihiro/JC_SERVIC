@@ -4801,3 +4801,21 @@ button.manager-priority-tile:hover:not(:disabled) {
 @media (max-width: 768px) {
   .manager-app .manager-desktop-finance { display: none; }
 }
+
+.manager-extra > summary,
+.manager-sales-details > summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding: 10px 12px;
+}
+.manager-extra {
+  border-top: 1px solid #ffffff29;
+  color: #eef6ef;
+}
+.manager-extra[open] > summary,
+.manager-sales-details[open] > summary {
+  margin-bottom: 8px;
+}
+.manager-extra > .manager-nav-group {
+  margin-bottom: 10px;
+}

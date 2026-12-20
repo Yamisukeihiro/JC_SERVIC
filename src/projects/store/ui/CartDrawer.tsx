@@ -226,7 +226,7 @@ export const CartDrawer: React.FC = () => {
             >
               Découvrir le catalogue
             </a>
-            {direct.resume && (
+            {directAvailable && direct.resume && (
               <a
                 className="jc-secondary inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-xs font-bold"
                 href={'/?paiement=1#' + direct.resume}
@@ -359,6 +359,8 @@ export const CartDrawer: React.FC = () => {
                     )}
                   </div>
 
+                  {direct.status === 'checking' && <p role="status">Vérification du paiement direct…</p>}
+                  {directAvailable && (
                   <fieldset ref={paymentSectionRef} className="scroll-mt-4" disabled={direct.busy}>
                     <legend className="font-bold text-base mb-2">Mode souhaité</legend>
                     <p className="mb-3 text-sm text-[var(--text-muted)]">Sur WhatsApp, JC Services confirme le destinataire et le montant avant tout transfert.</p>
@@ -424,18 +426,10 @@ export const CartDrawer: React.FC = () => {
                       })}
                     </div>
                     <p role="status" className="mt-2 text-sm text-[var(--text-muted)]">
-                      {direct.status === 'checking'
-                        ? 'Vérification du paiement direct…'
-                        : directAvailable
-                          ? 'Paiement direct disponible avec les opérateurs indiqués.'
-                          : 'Paiement direct indisponible. Vous pouvez commander sur WhatsApp.'}
-                      {direct.status === 'unavailable' && (
-                        <button type="button" className="ml-1 underline cursor-pointer" onClick={direct.retry}>
-                          Réessayer
-                        </button>
-                      )}
+                      Paiement direct disponible avec les opérateurs indiqués.
                     </p>
                   </fieldset>
+                  )}
 
                   {activeGuide && (
                     <details key={selectedPayment} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-2.5 text-sm space-y-1">
@@ -633,7 +627,7 @@ export const CartDrawer: React.FC = () => {
                     Catalogue actualisé non confirmé. Les nouvelles commandes restent désactivées
                     jusqu’à actualisation.
                   </p>
-                  {direct.resume && (
+                  {directAvailable && direct.resume && (
                     <a
                       className="jc-secondary flex items-center justify-center gap-2 rounded-lg p-3 text-center font-bold text-xs"
                       href={'/?paiement=1#' + direct.resume}
@@ -720,7 +714,7 @@ export const CartDrawer: React.FC = () => {
                     </p>
                   )}
 
-                  {direct.resume && (
+                  {directAvailable && direct.resume && (
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                       <a
                         className="inline-flex items-center gap-1.5 text-sm font-semibold underline underline-offset-4 text-[var(--jc-forest)] dark:text-[var(--jc-sage-accent)]"

@@ -63,7 +63,9 @@ module.exports=async function checkDirectBrowser({email,password,localOrigin,ref
   await page.reload();await page.getByText(/Justificatif reçu. En attente/).waitFor();
   await page.goto(uiOrigin+'/manager/');
   await page.getByLabel('Adresse e-mail').fill(email);await page.getByLabel('Mot de passe').fill(password);await page.getByRole('button',{name:'Se connecter',exact:true}).click();
-  await navigateModule(page,'Justificatifs');
+  await navigateModule(page,'Paiements publics archivés');
+  await page.getByRole('heading',{name:'Historique des justificatifs'}).waitFor();
+  assert.equal(await page.getByText(/Configuration des paiements|Réactiver le paiement public/).count(),0);
   const row=page.locator('.manager-list article').filter({hasText:reference});
   await row.waitFor();
   assert.match(await row.textContent(),/Déclaré, à vérifier/);
