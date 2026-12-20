@@ -4,7 +4,43 @@ test('local empty and validated totals',()=>{assert.deepEqual(parseLocal(emptyLo
 
 test('échéances et renouvellements sans double comptage',()=>{const old={id:'00000000-0000-4000-8000-000000000002',clientId:id,offer:'Test',amount:3000,paid:3000,due:'2026-01-31'};const renewed={...old,id:'00000000-0000-4000-8000-000000000003',renewalOf:old.id,paid:0,due:nextMonth(old.due,1)};assert.equal(renewed.due,'2026-02-28');const d=parseLocal({version:1,clients:[{id,name:'CI',phone:'',note:''}],sales:[old,renewed]});assert.deepEqual(currentSubscriptions(d),[renewed]);assert.equal(localTotals(d,'2026-02-01').due,0);assert.equal(localTotals(d,'2026-02-01').received,3000);assert.equal(dueStatus('2026-02-08','2026-02-01'),'due');assert.equal(dueStatus('2026-02-09','2026-02-01'),'active');assert.equal(dueStatus('2026-01-31','2026-02-01'),'expired');assert.throws(()=>parseLocal({...d,sales:[old,renewed,{...renewed,id:'00000000-0000-4000-8000-000000000004'}]}));});
 
-test('rappels calendrier privés et WhatsApp explicite',()=>{const sale={id:'00000000-0000-4000-8000-000000000002',clientId:id,offer:'Test\r\nBEGIN:VEVENT',amount:3000,paid:0,due:'2026-12-31'};const c={id,name:'Client privé',phone:'+22670000000',note:'secret'};const ics=subscriptionCalendar(sale,new Date('2026-12-08T10:00:00Z'));assert.ok(ics.includes('DTSTART;VALUE=DATE:20261231\r\nDTEND;VALUE=DATE:20270101'));assert.ok(ics.includes('TRIGGER:-P3D'));assert.ok(!ics.includes('Client privé'));assert.ok(!ics.includes(c.phone));assert.equal(ics.split('BEGIN:VEVENT').length,2);const url=new URL(localRenewalMessage(sale,c));assert.equal(url.origin,'https://wa.me');assert.equal(url.pathname,'/22670000000');assert.match(url.searchParams.get('text'),/2026-12-31/);assert.equal(localRenewalMessage(sale,{...c,phone:'70000000'}),null);});
+test('calendrier : le titre et l’alerte identifient le client et sa formule',()=>{
+  const period={id,clientName:'Awa Zongo',offer:'Netflix Premium',formula:'1 mois',due:'2026-12-31'};
+  const ics=subscriptionCalendar({...period,phone:'+22670000000',note:'secret',assigned_email:'abc@example.invalid'},new Date('2026-12-08T10:00:00Z'));
+  const text=ics.replace(/\r\n /g,'');
+  assert.ok(text.includes('DTSTART;VALUE=DATE:20261231\r\nDTEND;VALUE=DATE:20270101'));
+  assert.ok(text.includes('UID:jc-'+id+'@jc-manager.local'));
+  assert.ok(text.includes('CLASS:PRIVATE'));
+  assert.ok(text.includes('SUMMARY:Awa Zongo — Netflix Premium (1 mois)\r\n'));
+  const alarm=text.split('BEGIN:VALARM')[1];
+  assert.ok(alarm.includes('TRIGGER:-P3D'));
+  assert.ok(alarm.includes('DESCRIPTION:Awa Zongo — Netflix Premium (1 mois) — Échéance dans trois jours'));
+  assert.doesNotMatch(text,/22670000000|secret|abc@example/);
+  for(const formula of [null,undefined,'',period.offer]){
+    assert.ok(subscriptionCalendar({...period,formula}).includes('SUMMARY:Awa Zongo — Netflix Premium\r\n'));
+  }
+});
+
+test('calendrier : libellés longs, accents et caractères réservés restent du texte',()=>{
+  const name='Élodie, Kaboré; '+ 'É🌍'.repeat(20);
+  const ics=subscriptionCalendar({id,clientName:name,offer:'Pack\\Pro\r\nBEGIN:VEVENT',formula:'A;B',due:'2028-02-29'});
+  const lines=ics.split('\r\n');
+  assert.ok(lines.every(line=>Buffer.byteLength(line)<=75 && !line.includes('\uFFFD')));
+  const unfolded=ics.replace(/\r\n /g,'').split('\r\n');
+  assert.equal(unfolded.filter(line=>line==='BEGIN:VEVENT').length,1);
+  assert.ok(unfolded.includes('SUMMARY:Élodie\\, Kaboré\\; '+'É🌍'.repeat(20)+' — Pack\\\\Pro BEGIN:VEVENT (A\\;B)'));
+  assert.ok(unfolded.includes('DTEND;VALUE=DATE:20280301'));
+});
+
+test('rappel WhatsApp explicite',()=>{
+  const sale={id:'00000000-0000-4000-8000-000000000002',clientId:id,offer:'Test',amount:3000,paid:0,due:'2026-12-31'};
+  const c={id,name:'Client privé',phone:'+22670000000',note:'secret'};
+  const url=new URL(localRenewalMessage(sale,c));
+  assert.equal(url.origin,'https://wa.me');
+  assert.equal(url.pathname,'/22670000000');
+  assert.match(url.searchParams.get('text'),/2026-12-31/);
+  assert.equal(localRenewalMessage(sale,{...c,phone:'70000000'}),null);
+});
 
 test('fiches enrichies compatibles avec les anciennes sauvegardes',()=>{const c={id,name:'Zéba',firstName:'Claude',email:'ci@example.invalid',phone:'+22670000000',note:''};const sale={id:'00000000-0000-4000-8000-000000000002',clientId:id,offer:'Netflix',amount:3000,paid:1000,startsOn:'2026-12-01',due:'2027-01-01',months:1};const d={version:1,clients:[c],sales:[sale]};assert.deepEqual(parseLocal(d),d);assert.equal(clientDisplayName(c),'Zéba Claude');assert.ok(searchLocalSubscription(sale,c,'zeba'));assert.ok(searchLocalSubscription(sale,c,'70000000'));assert.equal(localSubscriptionStatus(sale,'2026-11-30'),'planned');assert.throws(()=>parseLocal({...d,sales:[{...sale,startsOn:'2027-01-02'}]}));assert.throws(()=>parseLocal({...d,sales:[{...sale,months:25}]}));});
 

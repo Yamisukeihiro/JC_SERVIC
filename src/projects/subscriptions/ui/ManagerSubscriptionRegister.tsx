@@ -329,10 +329,8 @@ export function ManagerSubscriptionRegister({
     try {
       const content = subscriptionCalendar({
         id: r.id,
-        clientId: r.id,
+        clientName: [r.first_name, r.last_name].filter(Boolean).join(' '),
         offer: r.service,
-        amount: 1,
-        paid: 0,
         due: r.expires_on,
       });
       const url = URL.createObjectURL(new Blob([content], { type: 'text/calendar;charset=utf-8' }));

@@ -1332,10 +1332,9 @@ export function ManagerSubscriptionsV2({
                               onClick={() => {
                                 const ics = subscriptionCalendar({
                                   id: p.id,
-                                  clientId: detail.customer.id,
-                                  offer: '',
-                                  amount: 0,
-                                  paid: 0,
+                                  clientName: detail.customer.name,
+                                  offer: detail.label,
+                                  formula: p.formula_label,
                                   due: p.ends_on,
                                 });
                                 const url = URL.createObjectURL(
