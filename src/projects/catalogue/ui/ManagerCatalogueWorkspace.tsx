@@ -8,14 +8,11 @@ import type {
 } from '../domain/catalogueReconciliation';
 import { catalogueInventory } from '../domain/historicalCatalogue';
 import { ManagerCatalogue } from './ManagerCatalogue';
-import { ManagerPriceDrafts } from './ManagerPriceDrafts';
-import { ManagerGroupedPriceDrafts } from './ManagerGroupedPriceDrafts';
 import { ManagerHistoricalOfferEditor } from './ManagerHistoricalOfferEditor';
 import { ManagerCatalogueAdditions } from './ManagerCatalogueAdditions';
 import { ManagerPromotions } from './ManagerPromotions';
-import { ManagerCatalogueCandidates } from './ManagerCatalogueCandidates';
 
-type CatalogueView = 'active' | 'add' | 'historical' | 'promotions' | 'advanced';
+type CatalogueView = 'active' | 'add' | 'historical' | 'promotions';
 
 export function ManagerCatalogueWorkspace({
   client,
@@ -45,7 +42,6 @@ export function ManagerCatalogueWorkspace({
     { id: 'add', label: 'Ajouter une offre' },
     { id: 'historical', label: 'Modifier les offres initiales' },
     { id: 'promotions', label: 'Campagnes promo' },
-    { id: 'advanced', label: 'Brouillons et archives' },
   ];
 
   return (
@@ -71,14 +67,29 @@ export function ManagerCatalogueWorkspace({
           ))}
       </nav>
 
-      {view !== 'advanced' && (
-        <div className="manager-catalogue-summary" role="group" aria-label="Totaux du catalogue" aria-live="polite">
-          <article><span>Offres au total</span><strong>{counts.products ?? '—'}</strong></article>
-          <article><span>Tarifs au total</span><strong>{counts.prices ?? '—'}</strong></article>
-          <article><span>Ajouts publiés</span><strong>{inventory.published ?? '—'}</strong></article>
-          <article><span>Ajouts non publiés</span><strong>{inventory.unpublished ?? '—'}</strong></article>
-        </div>
-      )}
+      <div
+        className="manager-catalogue-summary"
+        role="group"
+        aria-label="Totaux du catalogue"
+        aria-live="polite"
+      >
+        <article>
+          <span>Offres au total</span>
+          <strong>{counts.products ?? '—'}</strong>
+        </article>
+        <article>
+          <span>Tarifs au total</span>
+          <strong>{counts.prices ?? '—'}</strong>
+        </article>
+        <article>
+          <span>Ajouts publiés</span>
+          <strong>{inventory.published ?? '—'}</strong>
+        </article>
+        <article>
+          <span>Ajouts non publiés</span>
+          <strong>{inventory.unpublished ?? '—'}</strong>
+        </article>
+      </div>
 
       {view === 'active' && (
         <ManagerCatalogue
@@ -105,44 +116,6 @@ export function ManagerCatalogueWorkspace({
 
       {owner && view === 'promotions' && (
         <ManagerPromotions client={client} products={products} prices={prices} />
-      )}
-
-      {owner && view === 'advanced' && (
-        <section className="manager-panel jc-catalogue-advanced" aria-label="Outils avancés et archives tarifaires">
-          <div className="jc-sub-panel-head">
-            <div>
-              <h3>Brouillons et archives des offres initiales</h3>
-              <p className="manager-footnote">
-                Ces outils permettent de comparer des prix sans les publier. Pour modifier le prix
-                en boutique, utilisez « Modifier les offres initiales ».
-              </p>
-            </div>
-          </div>
-
-          <details className="jc-advanced-disclosure">
-            <summary>Préparer des tarifs en privé</summary>
-            <div className="jc-advanced-disclosure-body">
-              <ManagerGroupedPriceDrafts client={client} products={storeProducts} />
-              <details className="jc-advanced-disclosure is-nested">
-                <summary>Historique et édition individuelle par formule</summary>
-                <div className="jc-advanced-disclosure-body">
-                  <ManagerPriceDrafts
-                    client={client}
-                    products={storeProducts}
-                    prices={storePrices}
-                  />
-                </div>
-              </details>
-            </div>
-          </details>
-
-          <details className="jc-advanced-disclosure">
-            <summary>Comparer, archiver ou exporter une version privée</summary>
-            <div className="jc-advanced-disclosure-body">
-              <ManagerCatalogueCandidates client={client} />
-            </div>
-          </details>
-        </section>
       )}
     </section>
   );

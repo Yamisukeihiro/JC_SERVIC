@@ -3802,20 +3802,12 @@ button.manager-priority-tile:hover:not(:disabled) {
   margin-top: 12px;
 }
 
-.jc-advanced-disclosure.is-nested {
-  background: var(--bg-card);
-}
-
 .jc-advanced-disclosure > summary {
   cursor: pointer;
   font-weight: 700;
   font-size: 14px;
   color: var(--text-main);
   padding: 4px 0;
-}
-
-.jc-advanced-disclosure-body {
-  margin-top: 12px;
 }
 
 .jc-candidate-preview {
@@ -4853,7 +4845,7 @@ button.manager-priority-tile:hover:not(:disabled) {
     white-space: normal;
     padding: 8px;
   }
-  .manager-app .jc-catalogue-workspace > .manager-tabs button:last-child {
+  .manager-app .jc-catalogue-workspace > .manager-tabs button:last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }
 }

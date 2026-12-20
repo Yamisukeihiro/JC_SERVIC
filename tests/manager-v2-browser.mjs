@@ -216,8 +216,26 @@ try{
  await created.locator('summary').click();
  assert.equal(await created.locator('tbody tr').count(),2);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
- await page.getByRole('button',{name:'Brouillons et archives',exact:true}).click();
- assert.equal(await page.locator('.jc-catalogue-advanced details[open]').count(),0);
+ const catalogueNav=page.getByRole('navigation',{name:'Vues du catalogue'});
+ assert.deepEqual(await catalogueNav.getByRole('button').allTextContents(),
+   ['Toutes les offres','Ajouter une offre','Modifier les offres initiales','Campagnes promo']);
+ assert.equal(await page.locator('.jc-catalogue-advanced, .manager-price-drafts').count(),0);
+
+ // The live editor still previews a price change without committing it.
+ await catalogueNav.getByRole('button',{name:'Modifier les offres initiales'}).click();
+ const editor=page.getByRole('region',{name:'Édition des offres historiques'});
+ const chooseOffer=editor.getByRole('combobox');
+ await chooseOffer.locator('option[value="netflix"]').waitFor({state:'attached'});
+ await chooseOffer.selectOption('netflix');
+ const basePrice=editor.getByLabel('Tarif de base (FCFA)',{exact:true});
+ const prior=await basePrice.inputValue();
+ assert.ok(Number(prior)>0);
+ await basePrice.fill(String(Number(prior)+100));
+ await editor.getByText('Modifié',{exact:true}).first().waitFor();
+ assert.ok(await editor.getByRole('button',{name:'Publier les modifications'}).isDisabled());
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await catalogueNav.getByRole('button',{name:'Toutes les offres'}).click();
+ console.log('Catalogue : tarification directe accessible et publication soumise à confirmation.');
 
  const storePage=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
  await storePage.route('**/*',async route=>{const u=new URL(route.request().url());if(u.origin===uiOrigin||u.protocol==='data:')return route.continue();if(u.origin!==projectOrigin)return route.abort();return route.fulfill({response:await route.fetch({url:settings.API_URL+u.pathname+u.search,maxRedirects:0})})});
