@@ -97,7 +97,6 @@ export function ManagerPromotions({
   const [message, setMessage] = useState('');
   const [messageTone, setMessageTone] = useState<'success' | 'error' | 'info' | 'warning'>('info');
   const [search, setSearch] = useState('');
-  const [confirmed, setConfirmed] = useState(false);
   const [now, setNow] = useState(Date.now);
   const [stats, setStats] = useState<PromotionStats | null>(null);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
@@ -141,12 +140,10 @@ export function ManagerPromotions({
 
   const change = (patch: Partial<SavedPromotion>) => {
     setDraft((d) => (d ? { ...d, ...patch } : d));
-    setConfirmed(false);
   };
 
   const edit = (p: SavedPromotion) => {
     setDraft({ ...p });
-    setConfirmed(false);
     setSearch('');
     setMessage('');
     setHistory(null);
@@ -161,7 +158,7 @@ export function ManagerPromotions({
 
   const save = async (p: SavedPromotion) => {
     if (lock.current || !loaded || validatePromotion(p).length) return;
-    if (p.enabled && (!checkCampaignPrices(p, formulas).valid || !confirmed)) return;
+    if (p.enabled && !checkCampaignPrices(p, formulas).valid) return;
     const sig = JSON.stringify(p);
     const req = pending.current?.signature === sig ? pending.current.id : crypto.randomUUID();
     pending.current = { signature: sig, id: req };
@@ -194,7 +191,6 @@ export function ManagerPromotions({
       if (saved.id !== p.id || saved.version !== p.version + 1) throw Error();
       setRows((old) => [saved, ...old.filter((x) => x.id !== saved.id)]);
       setDraft(null);
-      setConfirmed(false);
       setHistory(null);
       pending.current = null;
       setNow(Date.now());
@@ -493,13 +489,6 @@ export function ManagerPromotions({
             />
           ) : null}
 
-          {assessment?.unknownCostTargets.length ? (
-            <FeedbackBanner
-              tone="warning"
-              message="Coût fournisseur par formule non renseigné : rentabilité non vérifiable. Contrôlez vos coûts avant activation."
-            />
-          ) : null}
-
           <label className="manager-checkbox">
             <input
               type="checkbox"
@@ -510,23 +499,11 @@ export function ManagerPromotions({
             <span>Activer ou programmer la campagne</span>
           </label>
 
-          {draft.enabled && (
-            <label className="manager-checkbox">
-              <input
-                type="checkbox"
-                checked={confirmed}
-                disabled={busy}
-                onChange={(e) => setConfirmed(e.target.checked)}
-              />
-              <span>Je confirme les prix, dates et la vérification de la rentabilité.</span>
-            </label>
-          )}
-
           <div className="manager-line">
             <button
               type="submit"
               className="jc-v2-primary"
-              disabled={busy || !loaded || !valid || (draft.enabled && !confirmed)}
+              disabled={busy || !loaded || !valid}
             >
               Enregistrer la campagne
             </button>
@@ -535,7 +512,6 @@ export function ManagerPromotions({
               disabled={busy}
               onClick={() => {
                 setDraft(null);
-                setConfirmed(false);
               }}
             >
               Annuler
@@ -598,6 +574,9 @@ export function ManagerPromotions({
                           <span>Désactiver</span>
                         </button>
                       )}
+                      <details>
+                        <summary>Options avancées</summary>
+                        <div className="manager-line">
                       <button
                         type="button"
                         disabled={busy}
@@ -614,6 +593,8 @@ export function ManagerPromotions({
                         <BarChart3 size={14} aria-hidden="true" />
                         <span>Statistiques</span>
                       </button>
+                        </div>
+                      </details>
                     </div>
                   </article>
                 );
