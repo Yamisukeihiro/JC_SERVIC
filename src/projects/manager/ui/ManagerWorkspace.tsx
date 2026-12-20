@@ -111,7 +111,7 @@ const MODULES: readonly ModuleDef[] = [
     id: 'catalogue',
     label: 'Catalogue',
     shortLabel: 'Catalogue',
-    subtitle: 'Administrez les 26 offres historiques, les offres dynamiques et les tarifs.',
+    subtitle: 'Gérez toutes vos offres et leurs tarifs depuis un catalogue unique.',
     group: 'commercial',
     icon: Library,
   },
