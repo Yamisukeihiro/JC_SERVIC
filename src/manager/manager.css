@@ -4819,3 +4819,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 .manager-extra > .manager-nav-group {
   margin-bottom: 10px;
 }
+.manager-extra .manager-nav-text {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
