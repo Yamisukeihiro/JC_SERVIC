@@ -178,7 +178,7 @@ function RenewalDialog({ dismiss }: { dismiss: () => void }) {
               {message}
             </p>
           )}
-          <p>JC Services confirme le renouvellement sur WhatsApp. Aucun paiement automatique.</p>
+          <p>JC Services vous confirme les nouvelles dates sur WhatsApp.</p>
           {message && (
             <a
               href={whatsappUrl(message)}

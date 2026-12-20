@@ -18,6 +18,7 @@ import {
 
 type Filter =
   | 'all'
+  | 'added'
   | 'differences'
   | 'pending'
   | 'available'
@@ -34,10 +35,14 @@ export function ManagerCatalogue({
   products,
   prices,
   counts,
+  added,
+  addedPrices,
 }: {
   products: CatalogueProduct[];
   prices: CataloguePrice[];
   counts: CatalogueCounts;
+  added: CatalogueProduct[];
+  addedPrices: CataloguePrice[];
 }) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
@@ -79,18 +84,33 @@ export function ManagerCatalogue({
     [products, prices, counts]
   );
 
-  const rows = report.rows.filter(
+  const additions = added.map((product) => ({
+    id: product.id,
+    name: product.name,
+    category: product.category,
+    product,
+    basePrice: product.base_price,
+    formulas: addedPrices.filter((p) => p.product_id === product.id).map((actual) => ({
+      duration: actual.duration,
+      actual,
+      expectedPrice: null,
+      matches: false,
+    })),
+    reviewLabel: 'Ajoutée dans Manager',
+    reviewApproved: null,
+    differences: [] as string[],
+  }));
+  const rows = [...additions, ...report.rows].filter(
     (r) =>
       [r.name, r.id, r.category]
         .join(' ')
         .toLocaleLowerCase('fr')
         .includes(query.trim().toLocaleLowerCase('fr')) &&
       (filter === 'all' ||
-        (filter === 'differences'
-          ? r.differences.length > 0
-          : filter === 'pending'
-            ? !r.reviewApproved
-            : r.product?.availability === filter))
+        (filter === 'added' && r.reviewApproved === null) ||
+        (filter === 'differences' && r.differences.length > 0) ||
+        (filter === 'pending' && r.reviewApproved === false) ||
+        r.product?.availability === filter)
   );
 
   return (
@@ -98,50 +118,17 @@ export function ManagerCatalogue({
       className="manager-catalogue"
       aria-labelledby="manager-catalogue-title"
     >
-      <div className="jc-sub-panel-head">
-        <div>
-          <h3 id="manager-catalogue-title">Contrôle du catalogue actif</h3>
-          <p className="manager-footnote">
-            Lecture seule. Les 26 offres historiques et leurs 66 tarifs affichés en
-            boutique sont comparés en continu aux données Supabase.
-          </p>
-        </div>
-        <StatusBadge tone={report.parity ? 'ok' : 'warn'}>
-          {report.parity
-            ? 'Concordant'
-            : !report.complete
-              ? 'Contrôle incomplet'
-              : 'Écarts détectés'}
-        </StatusBadge>
-      </div>
-
-      <div className="manager-catalogue-summary">
-        <article>
-          <span>Références en base</span>
-          <strong>
-            {report.observedProducts ?? '—'} / {report.expectedProducts}
-          </strong>
-        </article>
-        <article>
-          <span>Tarifs en base</span>
-          <strong>
-            {report.observedPrices ?? '—'} / {report.expectedPrices}
-          </strong>
-        </article>
-        <article>
-          <span>Tarifs concordants</span>
-          <strong>
-            {report.matchedPrices} / {report.expectedPrices}
-          </strong>
-        </article>
-        <article>
-          <span>Revues commerciales validées</span>
-          <strong>
-            {report.approvedCount} / {report.expectedProducts}
-          </strong>
-        </article>
-      </div>
-
+      <h3 id="manager-catalogue-title">Offres et tarifs</h3>
+      <p className="manager-footnote">
+        Les totaux incluent les brouillons d’offres. Seules les offres publiées sont visibles sur JC Store.
+      </p>
+      <details className="jc-advanced-disclosure">
+        <summary>Contrôle des offres initiales</summary>
+        <p className="manager-footnote">
+          Comparaison des {report.expectedProducts} offres initiales, hors ajouts de Manager.
+          {' '}{report.matchedPrices} tarifs concordants sur {report.expectedPrices}.
+          {' '}{report.approvedCount} offres validées sur {report.expectedProducts}.
+        </p>
       <p
         role="status"
         className={
@@ -185,7 +172,7 @@ export function ManagerCatalogue({
             </p>
             <p className="manager-footnote">
               {version.state === 'verified' && report.parity
-                ? 'Les tarifs de cette compilation, du Store et de la base concordent.'
+                ? 'Les tarifs de référence correspondent à la base.'
                 : 'Concordance complète non attestée.'}{' '}
               Contrôle en lecture seule, sans autorisation de publication.
             </p>
@@ -200,6 +187,8 @@ export function ManagerCatalogue({
           </button>
         </div>
       </div>
+
+      </details>
 
       <div className="manager-catalogue-filters manager-form">
         <label>
@@ -217,7 +206,8 @@ export function ManagerCatalogue({
             onChange={(e) => setFilter(e.target.value as Filter)}
           >
             <option value="all">Toutes</option>
-            <option value="differences">Écarts de catalogue</option>
+            <option value="added">Ajoutées dans Manager</option>
+            <option value="differences">Écarts avec le catalogue initial</option>
             <option value="pending">Revue commerciale en attente</option>
             <option value="available">Disponibles</option>
             <option value="unavailable">Indisponibles</option>
@@ -226,12 +216,12 @@ export function ManagerCatalogue({
         </label>
       </div>
 
-      <p className="manager-footnote">{rows.length} référence(s) affichée(s).</p>
+      <p className="manager-footnote">{rows.length} {rows.length > 1 ? 'offres affichées' : 'offre affichée'}</p>
 
       {rows.length === 0 ? (
         <EmptyState
           title="Aucune référence ne correspond aux filtres"
-          description="Modifiez votre recherche ou réinitialisez le filtre pour afficher les 26 offres."
+          description="Modifiez votre recherche ou choisissez « Toutes »."
         />
       ) : (
         <div className="manager-list">
@@ -241,14 +231,16 @@ export function ManagerCatalogue({
                 <span>
                   <strong>{r.name}</strong>
                   <small>
-                    {r.id} · {r.reviewLabel}
+                    {r.reviewApproved === null ? r.reviewLabel : `${r.id} · ${r.reviewLabel}`}
                   </small>
                 </span>
                 <span className="jc-catalogue-summary-right">
-                  <strong>{formatFCFA(r.basePrice)}</strong>
+                  <strong>{formatFCFA(r.product?.base_price ?? r.basePrice)}</strong>
                   <small>
                     {r.product
-                      ? labels[r.product.availability] ?? 'État inconnu'
+                      ? r.reviewApproved === null && r.product.availability !== 'available'
+                        ? 'Non publiée'
+                        : labels[r.product.availability] ?? 'État inconnu'
                       : 'Absente de la base'}{' '}
                     · {r.product?.active === false ? 'Désactivée' : 'Lecture seule'}
                   </small>
@@ -266,8 +258,8 @@ export function ManagerCatalogue({
                   <thead>
                     <tr>
                       <th>Formule</th>
-                      <th className="jc-num">Boutique</th>
-                      <th className="jc-num">Base</th>
+                      {r.reviewApproved !== null && <th className="jc-num">Prix initial</th>}
+                      <th className="jc-num">Tarif en base</th>
                       <th>Contrôle</th>
                     </tr>
                   </thead>
@@ -275,15 +267,21 @@ export function ManagerCatalogue({
                     {r.formulas.map((o) => (
                       <tr key={o.duration}>
                         <td>{o.duration}</td>
-                        <td className="jc-num">{formatFCFA(o.expectedPrice)}</td>
+                        {o.expectedPrice !== null && <td className="jc-num">{formatFCFA(o.expectedPrice)}</td>}
                         <td className="jc-num">
                           {o.actual ? formatFCFA(o.actual.unit_price) : 'Absente'}
                         </td>
                         <td>
+                          {o.expectedPrice === null ? (
+                            <StatusBadge tone={o.actual?.active ? 'ok' : 'neutral'}>
+                              {o.actual?.active ? 'Tarif actif' : 'Inactif'}
+                            </StatusBadge>
+                          ) : (
                           <StatusBadge tone={o.matches ? 'ok' : 'warn'}>
                             {o.matches ? 'Concordant' : 'Écart'}
                             {o.actual?.active === false ? ' · Inactif' : ''}
                           </StatusBadge>
+                          )}
                         </td>
                       </tr>
                     ))}

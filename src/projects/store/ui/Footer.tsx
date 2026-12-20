@@ -1,14 +1,10 @@
 import { trackStoreEvent } from '../domain/analytics';
-import { useApp } from '../context/AppContext';
 import React from 'react';
 import { MessageCircle } from 'lucide-react';
-import { PAYMENT_METHODS } from '../../../data/services';
 import { SiteLogo } from '../../../components/SiteLogo';
-import { BrandIconBadge } from '../../../components/ServiceIcons';
 import { BUSINESS, whatsappUrl } from '../../../config/business';
 
 export const Footer: React.FC = () => {
-  const { operatorNames } = useApp();
   return (
   <footer className="store-footer bg-[var(--jc-forest-deep)] text-[#f3f2ec] pt-12 pb-24 md:pb-10 border-t border-white/10">
     <div className="store-shell">
@@ -47,7 +43,7 @@ export const Footer: React.FC = () => {
 
         <div className="space-y-4">
           <h2 className="text-sm font-bold uppercase tracking-widest text-[#e3b15c]">
-            Contact et règlement
+            Contact WhatsApp
           </h2>
           <a
             className="inline-flex items-center gap-2 text-sm font-semibold text-white hover:underline underline-offset-4"
@@ -59,14 +55,8 @@ export const Footer: React.FC = () => {
             <MessageCircle size={16} aria-hidden="true" />
             <span>{BUSINESS.whatsappDisplay}</span>
           </a>
-          <div className="flex gap-2 flex-wrap">
-            {PAYMENT_METHODS.map((m) => (
-              <BrandIconBadge key={m.id} iconKey={m.iconKey} size="sm" />
-            ))}
-          </div>
           <p className="text-sm text-[#b7c8be] leading-relaxed">
-            {operatorNames ? 'Paiement direct avec ' + operatorNames + '. ' : 'Règlement à convenir sur WhatsApp. '}
-            Ce numéro sert uniquement à nous contacter. Vérifiez le destinataire avant tout transfert.
+            Notre équipe vous répond sur WhatsApp pour vos commandes et renouvellements.
           </p>
         </div>
       </div>

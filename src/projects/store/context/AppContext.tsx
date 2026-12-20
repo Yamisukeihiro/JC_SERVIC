@@ -1,6 +1,6 @@
 import { catalogueId } from '../../../domain/publicOffer';
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
-import type { Service, CartItem, PaymentMethodId } from '../../../types';
+import type { Service, CartItem } from '../../../types';
 import {createManagerClient} from '../../manager/domain/client';
 import {parseHistoricalCatalogue,applyHistoricalCatalogue} from '../../catalogue/domain/historicalCatalogue';
 import {parsePublicPromotions,applyPublicPromotions,nextPromotionExpiry} from '../domain/publicPromotions';
@@ -11,15 +11,9 @@ import { resolveDuration } from '../../../domain/catalogue';
 import { readStorage, writeStorage } from '../../../domain/storage';
 import { trackStoreEvent } from '../domain/analytics';
 
-import { useDirectMethods } from '../../payments/domain/useDirectCheckout';
-import { directLabels } from '../../payments/domain/paymentLink';
-
 interface AppContextType {
   verifyBasket: () => void;
   checkingBasket: boolean;
-  directMethods: ReturnType<typeof useDirectMethods>;
-  operatorNames: string;
-
   catalogue: Service[];
   catalogueStatus: 'loading'|'ready'|'unavailable';
   catalogueCanOrder:boolean;
@@ -34,8 +28,6 @@ interface AppContextType {
   cartTotal: number;
   isCartOpen: boolean;
   setIsCartOpen: (open: boolean) => void;
-  selectedPayment: PaymentMethodId | null;
-  setSelectedPayment: (method: PaymentMethodId | null) => void;
   selectedServiceModal: Service | null;
   setSelectedServiceModal: (service: Service | null, duration?: string) => void;
   initialProductDuration: string | undefined;
@@ -83,12 +75,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {if(catalogueCanOrder&&(catalogueStatus==='ready'||cartTouched.current))writeStorage('jc_cart',serializeCart(cart));}, [cart,catalogueStatus,catalogueCanOrder]);
 
   const [isCartOpen, setIsCartOpen] = useState(false);
-  const directMethods = useDirectMethods(isCartOpen);
-  const operatorNames = directMethods.methods.map(m => directLabels[m]).join(', ');
-  const [selectedPayment, setSelectedPayment] = useState<PaymentMethodId | null>(null);
-  useEffect(() => {
-    if (!cart.length) setSelectedPayment(null);
-  }, [cart.length]);
   const [checkingBasket, setCheckingBasket] = useState(false);
   const verifyBasket = React.useCallback(() => {
     if (!configured) return;
@@ -190,7 +176,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   return (
     <AppContext.Provider
       value={{
-        catalogue,catalogueStatus,catalogueCanOrder,directMethods,operatorNames,verifyBasket,checkingBasket,
+        catalogue,catalogueStatus,catalogueCanOrder,verifyBasket,checkingBasket,
         isDarkMode,
         toggleDarkMode,
         cart,
@@ -202,8 +188,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         cartTotal,
         isCartOpen,
         setIsCartOpen,
-        selectedPayment,
-        setSelectedPayment,
         selectedServiceModal,
         initialProductDuration,
         setSelectedServiceModal,

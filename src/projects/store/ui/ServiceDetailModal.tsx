@@ -336,8 +336,7 @@ export const ServiceDetailModal: React.FC = () => {
                   <span>Activation &amp; renouvellement</span>
                 </p>
                 <p>
-                  Activation après vérification réelle du règlement Mobile Money. Renouvellement
-                  manuel sur demande, sans prélèvement automatique.
+                  JC Services vous confirme le délai sur WhatsApp. Pour renouveler, écrivez-nous dans la même discussion.
                 </p>
               </div>
             </div>

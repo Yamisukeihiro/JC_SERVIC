@@ -1,5 +1,4 @@
 import { trackStoreEvent } from '../domain/analytics';
-import { useApp } from '../context/AppContext';
 import React from 'react';
 import {
   ShoppingBag,
@@ -17,18 +16,17 @@ const steps = [
   },
   {
     icon: ListChecks,
-    title: 'Confirmez le montant',
-    copy: 'Attendez la confirmation du montant et du destinataire par JC Services sur WhatsApp avant de régler.',
+    title: 'Envoyez votre demande',
+    copy: 'Ouvrez WhatsApp depuis le panier, vérifiez le message et envoyez-le à JC Services.',
   },
   {
     icon: MessageCircle,
-    title: 'Recevez votre accès',
-    copy: 'Envoyez votre justificatif. Nous vous guidons pour activer votre accès après vérification du paiement.',
+    title: 'Finalisez sur WhatsApp',
+    copy: 'Nous vous confirmons le tarif et le délai dans la discussion, puis nous vous guidons pour l’activation ou la livraison.',
   },
 ] as const;
 
 export const OrderSteps: React.FC = () => {
-  const { operatorNames } = useApp();
   return (
   <section id="commande" className="store-section store-order">
     <div className="store-shell">
@@ -36,7 +34,7 @@ export const OrderSteps: React.FC = () => {
         <div>
           <p className="store-overline">Comment commander</p>
           <h2>Votre commande en trois étapes.</h2>
-          <p>Sans compte JC Store ni débit automatique.</p>
+          <p>Aucun compte JC Store nécessaire.</p>
         </div>
       </div>
 
@@ -48,9 +46,7 @@ export const OrderSteps: React.FC = () => {
               <span>0{i + 1}</span>
             </div>
             <h3>{title}</h3>
-            <p>{i === 1 && operatorNames
-              ? 'Sur WhatsApp, confirmez le destinataire et le total. Pour payer directement, suivez les instructions du panier avec ' + operatorNames + '.'
-              : copy}</p>
+            <p>{copy}</p>
           </article>
         ))}
       </div>

@@ -1,4 +1,7 @@
-import type {Service,ServiceCategory} from '../../../types/index.ts';
+import { BUSINESS } from '../../../config/business.ts';
+import { formatFCFA } from '../../../data/services.ts';
+import { cartTotals } from './cart.ts';
+import type {CartItem,Service,ServiceCategory} from '../../../types/index.ts';
 import {durationOptions,unitPriceFor,promotionFor,whatsappOnly,type DurationOption} from '../../../domain/catalogue.ts';
 import {filterCatalogue,type SortOrder} from '../../../domain/catalogueSearch.ts';
 export type DurationFilter='all'|'1m'|'3m'|'6m'|'1y'|'2y'|'unit'|'pack';
@@ -176,43 +179,23 @@ export function cartSavingsTotal(
   return savings;
 }
 
-export const OPERATOR_CHECKOUT_GUIDES: Record<
-  'wave' | 'orange' | 'moov' | 'mtn',
-  { title: string; steps: string[] }
-> = {
-  wave: {
-    title: 'Conseils Wave Mobile Money',
-    steps: [
-      'Ouvrez l’application Wave sur votre téléphone.',
-      'Comparez le nom et le numéro affichés aux instructions avant de confirmer.',
-      'Conservez l’ID de transaction et la capture du reçu pour le dépôt du justificatif.',
-    ],
-  },
-  orange: {
-    title: 'Conseils Orange Money',
-    steps: [
-      'Utilisez votre application Orange Money ou votre menu officiel Orange Money.',
-      'Contrôlez le titulaire et le montant à transférer en FCFA avant de valider.',
-      'Ne partagez jamais votre code secret ; gardez le SMS de confirmation pour la référence.',
-    ],
-  },
-  moov: {
-    title: 'Conseils Moov Money',
-    steps: [
-      'Passez par l’application Moov Money ou le menu officiel Moov Africa.',
-      'Vérifiez le numéro bénéficiaire et le nom affiché avant d’autoriser le transfert.',
-      'Notez la référence du reçu et faites une capture d’écran lisible.',
-    ],
-  },
-  mtn: {
-    title: 'Conseils MTN Mobile Money',
-    steps: [
-      'Utilisez votre menu ou application officielle MTN MoMo.',
-      'Assurez-vous que le destinataire et le montant correspondent exactement à votre demande.',
-      'Conservez l’identifiant de transaction pour déposer votre preuve de règlement.',
-    ],
-  },
-};
+export function whatsappOrderMessage(cart: CartItem[]): string | null {
+  if (!cart.length) return null;
+  const lines = [`Bonjour ${BUSINESS.name}, je souhaite commander les offres suivantes.`, ''];
+  for (const [i, item] of cart.entries()) {
+    lines.push(
+      `${i + 1}. ${item.service.name} (${item.selectedDuration})`,
+      `Quantité : ${item.quantity} × ${formatFCFA(item.unitPrice)} = ${formatFCFA(item.quantity * item.unitPrice)}`,
+      ''
+    );
+  }
+  lines.push(
+    `TOTAL INDICATIF : ${formatFCFA(cartTotals(cart).amount)}`,
+    '',
+    'Pouvez-vous me confirmer la disponibilité, le montant final et le délai ?'
+  );
+  return lines.join('\n');
+}
 
 // Renseigner uniquement les équivalences de droits validées par le responsable.
 // Les logos et anciens prix ne prouvent pas le contenu commercial du pack.

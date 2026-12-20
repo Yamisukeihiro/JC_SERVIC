@@ -20,10 +20,10 @@ test('chaque variante publie son propre texte et ses points à vérifier', () =>
 test('la FAQ couvre les cinq décisions du client', () => {
   assert.equal(PUBLIC_FAQ.length, 5);
   assert.equal(new Set(PUBLIC_FAQ.map(f => f.id)).size, 5);
-  for (const topic of [/commander et payer/, /délai/, /renouveler/, /accès/, /remboursement/]) {
+  for (const topic of [/commander sur WhatsApp/, /délai/, /renouveler/, /accès/, /remboursement/]) {
     assert.ok(PUBLIC_FAQ.some(f => topic.test(f.question)));
   }
-  assert.match(PUBLIC_FAQ[1].answer, /après vérification effective du paiement/);
+  assert.match(PUBLIC_FAQ[1].answer, /discussion WhatsApp/);
 });
 
 test('les anciens liens Google One renvoient à la fiche sans capacité',async()=>{
@@ -33,4 +33,14 @@ test('les anciens liens Google One renvoient à la fiche sans capacité',async()
   const rule=redirects.find(r=>r.source==='/offres/google-one-400'+suffix);
   assert.equal(rule?.destination,'/offres/google-one/');
  }
+});
+
+test('Le panier WhatsApp prépare une demande sans coordonnées, justificatif ni moyen de paiement', async()=>{
+  const {whatsappOrderMessage}=await import('../src/projects/store/domain/storeCatalogue.ts');
+  assert.equal(whatsappOrderMessage([]),null);
+  const message=whatsappOrderMessage([{service:{name:'Service test'},selectedDuration:'3 mois',quantity:2,unitPrice:7000}]);
+  assert.match(message,/Service test \(3 mois\)/);
+  assert.match(message,/TOTAL INDICATIF : 14\s?000 FCFA/);
+  assert.match(message,/confirmer la disponibilité/);
+  assert.doesNotMatch(message,/paiement|transfert|règlement|téléphone|justificatif/i);
 });

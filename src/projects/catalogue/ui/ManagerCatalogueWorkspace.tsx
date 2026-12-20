@@ -6,15 +6,13 @@ import type {
   CataloguePrice,
   CatalogueCounts,
 } from '../domain/catalogueReconciliation';
+import { catalogueInventory } from '../domain/historicalCatalogue';
 import { ManagerCatalogue } from './ManagerCatalogue';
-import { ManagerPriceDrafts } from './ManagerPriceDrafts';
-import { ManagerGroupedPriceDrafts } from './ManagerGroupedPriceDrafts';
 import { ManagerHistoricalOfferEditor } from './ManagerHistoricalOfferEditor';
 import { ManagerCatalogueAdditions } from './ManagerCatalogueAdditions';
 import { ManagerPromotions } from './ManagerPromotions';
-import { ManagerCatalogueCandidates } from './ManagerCatalogueCandidates';
 
-type CatalogueView = 'active' | 'add' | 'historical' | 'promotions' | 'advanced';
+type CatalogueView = 'active' | 'add' | 'historical' | 'promotions';
 
 export function ManagerCatalogueWorkspace({
   client,
@@ -36,33 +34,14 @@ export function ManagerCatalogueWorkspace({
   const [view, setView] = useState<CatalogueView>('active');
   const owner = role === 'owner';
 
-  const storeProducts = products.filter((p) => !p.id.startsWith('manager-'));
-  const storePrices = prices.filter((p) => !p.product_id.startsWith('manager-'));
-  const storeCounts = {
-    products:
-      counts.products === null
-        ? null
-        : counts.products - (products.length - storeProducts.length),
-    prices:
-      counts.prices === null
-        ? null
-        : counts.prices - (prices.length - storePrices.length),
-  };
-
-  const managerAddedCount = products.length - storeProducts.length;
+  const inventory = catalogueInventory(products, prices, counts);
+  const { initialProducts: storeProducts, initialPrices: storePrices } = inventory;
 
   const tabs: { id: CatalogueView; label: string }[] = [
-    { id: 'active', label: 'Catalogue actif' },
-    {
-      id: 'add',
-      label:
-        managerAddedCount > 0
-          ? `Ajouter une offre (${managerAddedCount})`
-          : 'Ajouter une offre',
-    },
-    { id: 'historical', label: 'Offres historiques (26)' },
+    { id: 'active', label: 'Toutes les offres' },
+    { id: 'add', label: 'Ajouter une offre' },
+    { id: 'historical', label: 'Modifier les offres initiales' },
     { id: 'promotions', label: 'Campagnes promo' },
-    { id: 'advanced', label: 'Outils avancés & Archives' },
   ];
 
   return (
@@ -88,11 +67,37 @@ export function ManagerCatalogueWorkspace({
           ))}
       </nav>
 
+      <div
+        className="manager-catalogue-summary"
+        role="group"
+        aria-label="Totaux du catalogue"
+        aria-live="polite"
+      >
+        <article>
+          <span>Offres au total</span>
+          <strong>{counts.products ?? '—'}</strong>
+        </article>
+        <article>
+          <span>Tarifs au total</span>
+          <strong>{counts.prices ?? '—'}</strong>
+        </article>
+        <article>
+          <span>Ajouts publiés</span>
+          <strong>{inventory.published ?? '—'}</strong>
+        </article>
+        <article>
+          <span>Ajouts non publiés</span>
+          <strong>{inventory.unpublished ?? '—'}</strong>
+        </article>
+      </div>
+
       {view === 'active' && (
         <ManagerCatalogue
           products={storeProducts}
           prices={storePrices}
-          counts={storeCounts}
+          counts={inventory.initialCounts}
+          added={inventory.added}
+          addedPrices={inventory.addedPrices}
         />
       )}
 
@@ -111,44 +116,6 @@ export function ManagerCatalogueWorkspace({
 
       {owner && view === 'promotions' && (
         <ManagerPromotions client={client} products={products} prices={prices} />
-      )}
-
-      {owner && view === 'advanced' && (
-        <section className="manager-panel jc-catalogue-advanced" aria-label="Outils avancés et archives tarifaires">
-          <div className="jc-sub-panel-head">
-            <div>
-              <h3>Outils avancés &amp; Archives du catalogue</h3>
-              <p className="manager-footnote">
-                Workflows tarifaires historiques (brouillons privés et versions candidates immuables).
-                Pour modifier directement les 26 offres ou ajouter un service, utilisez les onglets dédiés.
-              </p>
-            </div>
-          </div>
-
-          <details className="jc-advanced-disclosure" open>
-            <summary>Ancien workflow tarifaire (brouillons groupés et individuels)</summary>
-            <div className="jc-advanced-disclosure-body">
-              <ManagerGroupedPriceDrafts client={client} products={storeProducts} />
-              <details className="jc-advanced-disclosure is-nested">
-                <summary>Historique et édition individuelle par formule</summary>
-                <div className="jc-advanced-disclosure-body">
-                  <ManagerPriceDrafts
-                    client={client}
-                    products={storeProducts}
-                    prices={storePrices}
-                  />
-                </div>
-              </details>
-            </div>
-          </details>
-
-          <details className="jc-advanced-disclosure">
-            <summary>Anciennes versions privées (instantanés candidats et export JSON)</summary>
-            <div className="jc-advanced-disclosure-body">
-              <ManagerCatalogueCandidates client={client} />
-            </div>
-          </details>
-        </section>
       )}
     </section>
   );

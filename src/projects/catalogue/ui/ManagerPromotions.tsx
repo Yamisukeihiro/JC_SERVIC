@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
-  BarChart3,
   CheckSquare,
   History,
   Pencil,
@@ -30,7 +29,6 @@ import {
   promotionTargetKey,
   type SavedPromotion,
 } from '../domain/promotionManager';
-import { parsePromotionStats, type PromotionStats } from '../domain/promotionStats';
 import {
   ConfirmDialog,
   EmptyState,
@@ -98,7 +96,6 @@ export function ManagerPromotions({
   const [messageTone, setMessageTone] = useState<'success' | 'error' | 'info' | 'warning'>('info');
   const [search, setSearch] = useState('');
   const [now, setNow] = useState(Date.now);
-  const [stats, setStats] = useState<PromotionStats | null>(null);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
 
   const lock = useRef(false);
@@ -203,25 +200,6 @@ export function ManagerPromotions({
     } catch {
       setMessageTone('error');
       setMessage('Enregistrement non confirmé. Rechargez pour vérifier le résultat.');
-    } finally {
-      lock.current = false;
-      setBusy(false);
-    }
-  };
-
-  const showStats = async (id: string) => {
-    if (lock.current) return;
-    lock.current = true;
-    setBusy(true);
-    setStats(null);
-    setMessage('');
-    try {
-      const r = await client.rpc('jc_promotion_stats_v33', { p_id: id });
-      if (r.error) throw Error();
-      setStats(parsePromotionStats(r.data, id));
-    } catch {
-      setMessageTone('error');
-      setMessage('Statistiques indisponibles.');
     } finally {
       lock.current = false;
       setBusy(false);
@@ -585,14 +563,6 @@ export function ManagerPromotions({
                         <History size={14} aria-hidden="true" />
                         <span>Historique</span>
                       </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void showStats(p.id)}
-                      >
-                        <BarChart3 size={14} aria-hidden="true" />
-                        <span>Statistiques</span>
-                      </button>
                         </div>
                       </details>
                     </div>
@@ -602,61 +572,6 @@ export function ManagerPromotions({
             </div>
           )}
         </div>
-      )}
-
-      {stats && (
-        <section className="manager-panel jc-promo-stats" aria-label="Statistiques de campagne">
-          <div className="jc-sub-panel-head">
-            <div>
-              <h3>
-                Résultats — {rows.find((p) => p.id === stats.promotionId)?.name ?? 'Campagne'}
-              </h3>
-              <p className="manager-footnote">
-                Ventes vérifiées, montant brut avant remboursements. Seules les lignes
-                promotionnelles sont comptées.
-              </p>
-            </div>
-            <div className="manager-line">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void showStats(stats.promotionId)}
-              >
-                <RefreshCw size={14} aria-hidden="true" />
-                <span>Actualiser les statistiques</span>
-              </button>
-              <button type="button" onClick={() => setStats(null)}>
-                Fermer les statistiques
-              </button>
-            </div>
-          </div>
-
-          <div className="manager-grid">
-            {[
-              ['Demandes', String(stats.requests)],
-              ['Commandes confirmées', String(stats.orders)],
-              ['Unités vendues', String(stats.units)],
-              ['Ventes brutes', formatFCFA(stats.revenue)],
-              ['Remises accordées', formatFCFA(stats.savings)],
-              [
-                'Marge brute',
-                stats.grossMargin === null ? 'Non déterminée' : formatFCFA(stats.grossMargin),
-              ],
-            ].map(([label, value]) => (
-              <div className="manager-card" key={label}>
-                <p>{label}</p>
-                <strong>{value}</strong>
-              </div>
-            ))}
-          </div>
-
-          <p className="manager-footnote">
-            Coûts attestés : {stats.coveredLines}/{stats.lines} ligne(s).{' '}
-            {stats.coveredMargin === null
-              ? 'Aucune marge attestée.'
-              : `Marge sur les lignes couvertes : ${formatFCFA(stats.coveredMargin)}.`}
-          </p>
-        </section>
       )}
 
       {history && (

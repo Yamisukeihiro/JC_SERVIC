@@ -6,7 +6,6 @@ import {
   CalendarClock,
   MessageCircle,
   Download,
-  Wallet,
   CheckCircle2,
   Trash2,
   Eye,
@@ -14,7 +13,6 @@ import {
   Search,
 } from 'lucide-react';
 import { nextMonth, subscriptionCalendar } from '../domain/localManager';
-import { ManagerPeriodFinance } from './ManagerPeriodFinance';
 import {
   ConfirmDialog,
   DangerZone,
@@ -129,12 +127,17 @@ const DURATION_PRESETS = [1, 3, 6, 12] as const;
 export function ManagerSubscriptionsV2({
   client,
   initialStatus = 'all',
+  onDueChange,
 }: {
   client: SupabaseClient;
   initialStatus?: string;
+  onDueChange?: (selected: boolean) => void;
 }) {
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState(Object.hasOwn(labels, initialStatus) ? initialStatus : 'all');
+  useEffect(() => {
+    onDueChange?.(status === 'due_soon');
+  }, [status, onDueChange]);
   const [page, setPage] = useState(0);
   const [rev, reload] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
@@ -158,7 +161,6 @@ export function ManagerSubscriptionsV2({
     restoreFocus();
   };
   const closeDetail = () => {
-    setFinancePeriod(null);
     setDetailId(null);
     requestAnimationFrame(() => {
       if (detailTrigger.current?.isConnected) detailTrigger.current.focus();
@@ -170,7 +172,6 @@ export function ManagerSubscriptionsV2({
     if (editorOpen) editorHeading.current?.focus();
   }, [editorOpen]);
 
-  const [financePeriod, setFinancePeriod] = useState<string | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [detailPage, setDetailPage] = useState(0);
   const [detail, setDetail] = useState<Detail | null>(null);
@@ -234,7 +235,7 @@ export function ManagerSubscriptionsV2({
         } catch {
           if (live) {
             setError(
-              'Registre V2 indisponible. Les anciens registres restent accessibles dans le module Abonnements.'
+              'Registre indisponible. Les anciens registres restent accessibles dans le module Abonnements.'
             );
           }
         }
@@ -508,7 +509,7 @@ export function ManagerSubscriptionsV2({
   const requestArchive = (id: string, titleLabel: string) => {
     setConfirmRequest({
       title: 'Archiver cet abonnement',
-      message: `Supprimer « ${titleLabel} » du registre courant ? Les périodes et règlements restent conservés dans les archives. Cette action ne résilie pas le service chez le fournisseur.`,
+      message: `Supprimer « ${titleLabel} » du registre courant ? Les périodes restent dans les archives. Cette action ne résilie pas le service chez le fournisseur.`,
       confirmLabel: 'Archiver l’abonnement',
       tone: 'danger',
       onConfirm: () =>
@@ -525,7 +526,7 @@ export function ManagerSubscriptionsV2({
   const requestActivatePeriod = (periodId: string, labelText: string) => {
     setConfirmRequest({
       title: 'Confirmer l’activation du service',
-      message: `Confirmez-vous que le service « ${labelText} » est réellement disponible et actif pour ce client ?`,
+      message: `Le client a-t-il bien reçu son accès à « ${labelText} » ? Cette confirmation met uniquement à jour le suivi dans Manager.`,
       confirmLabel: 'Confirmer l’activation',
       tone: 'primary',
       onConfirm: () =>
@@ -587,10 +588,9 @@ export function ManagerSubscriptionsV2({
     >
       <div className="jc-v2-register-head">
         <div>
-          <h2>Gestion des abonnements V2</h2>
+          <h2>Registre des abonnements</h2>
           <p>
-            Pilotez les clients, les dates de validité et les renouvellements au quotidien. Les
-            règlements restent vérifiés séparément.
+            Après votre échange sur WhatsApp, enregistrez la formule et les dates convenues.
           </p>
         </div>
         <button
@@ -658,7 +658,7 @@ export function ManagerSubscriptionsV2({
                       .filter((p) => p.product_id === renew.product_id && p.months !== null)
                       .map((p) => (
                         <option key={p.duration} value={p.duration}>
-                          {p.duration} — {p.unit_price.toLocaleString('fr-FR')} FCFA
+                          {p.duration}
                         </option>
                       ))}
                   </select>
@@ -795,7 +795,7 @@ export function ManagerSubscriptionsV2({
                       .filter((p) => p.product_id === product && p.months !== null)
                       .map((p) => (
                         <option key={p.duration} value={p.duration}>
-                          {p.duration} — {p.unit_price.toLocaleString('fr-FR')} FCFA
+                          {p.duration}
                         </option>
                       ))}
                   </select>
@@ -826,10 +826,6 @@ export function ManagerSubscriptionsV2({
                       onChange={(e) => setLabel(e.target.value)}
                     />
                   </label>
-                  <p className="manager-footnote jc-form-span-full">
-                    Formule et tarif de référence conservés dans une version historique. Aucun
-                    règlement ni prix convenu n’est déduit.
-                  </p>
                 </>
               )}
               {catalogError && (
@@ -900,17 +896,8 @@ export function ManagerSubscriptionsV2({
               { label: 'Début', value: start || '—' },
               { label: 'Durée', value: summaryDuration },
               { label: 'Fin de validité (non incluse)', value: end || '—', strong: true },
-              ...(selectedPrice
-                ? [
-                    {
-                      label: 'Tarif de référence catalogue',
-                      value: selectedPrice.unit_price.toLocaleString('fr-FR') + ' FCFA',
-                      strong: true,
-                    },
-                  ]
-                : []),
             ]}
-            note="La date d’expiration est calculée selon les règles métier en vigueur. Aucun règlement n’est créé automatiquement."
+            note="Après avoir remis l’accès au client, cliquez sur « Activer » pour le confirmer dans Manager."
           />
 
           <div className="manager-line">
@@ -925,7 +912,7 @@ export function ManagerSubscriptionsV2({
                 (!renew && (!(newCustomer ? newName.trim() : customer) || !label.trim()))
               }
             >
-              {renew ? 'Créer la nouvelle période' : 'Enregistrer sans paiement'}
+              {renew ? 'Créer la nouvelle période' : 'Enregistrer l’abonnement'}
             </button>
             <button type="button" disabled={busy} onClick={closeEditor}>
               Annuler
@@ -960,7 +947,7 @@ export function ManagerSubscriptionsV2({
         </div>
       )}
 
-      {/* Quick status tabs + Search & exact Statut V2 select */}
+      {/* Quick status tabs + Search & exact Statut de l’abonnement select */}
       <div className="jc-quick-filters" role="group" aria-label="Filtres rapides des abonnements">
         {quickStatusTabs.map((t) => (
           <button
@@ -982,7 +969,7 @@ export function ManagerSubscriptionsV2({
         <label>
           <span className="jc-inline-label">
             <Search size={14} aria-hidden="true" />
-            Rechercher dans V2
+            Rechercher un abonnement
           </span>
           <input
             ref={searchField}
@@ -1008,9 +995,9 @@ export function ManagerSubscriptionsV2({
           </button>
         )}
         <label>
-          Statut V2
+          Statut de l’abonnement
           <select
-            aria-label="Statut V2"
+            aria-label="Statut de l’abonnement"
             value={status}
             onChange={(e) => {
               setStatus(e.target.value);
@@ -1030,17 +1017,27 @@ export function ManagerSubscriptionsV2({
         </button>
       </div>
 
-      {!result && !error && <LoadingState label="Chargement du registre V2…" rows={4} />}
+      {status === 'pending_activation' && (
+        <p className="manager-footnote">
+          Une fois l’accès remis au client, choisissez « Activer » pour démarrer le suivi des échéances.
+          Les dates convenues restent inchangées.
+        </p>
+      )}
+
+      {!result && !error && <LoadingState label="Chargement du registre…" rows={4} />}
 
       {result && (
         <>
           <div className="jc-results-meta">
             <p role="status" aria-live="polite">
-              <strong>{result.count}</strong> abonnement(s) · Au {result.today}
+              <strong>{result.count}</strong> {result.count > 1 ? 'abonnements' : 'abonnement'} ·{' '}
+              {new Date(result.today + 'T00:00:00Z').toLocaleDateString('fr-FR', {
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric',
+                timeZone: 'UTC',
+              })}
             </p>
-            <span className="jc-results-hint">
-              Tableau sur ordinateur · cartes compactes sur smartphone
-            </span>
           </div>
 
           {result.rows.length > 0 ? (
@@ -1049,7 +1046,7 @@ export function ManagerSubscriptionsV2({
                 <span>Client &amp; offre</span>
                 <span>Statut</span>
                 <span>Validité</span>
-                <span>Tarif &amp; source</span>
+                <span>Formule et source</span>
                 <span>Actions</span>
               </div>
               <div className="manager-list jc-table-body">
@@ -1125,19 +1122,8 @@ export function ManagerSubscriptionsV2({
 
                       <div className="jc-cell-meta">
                         <span>Source : {sourceLabel(r.source)}</span>
-                        {r.catalogue_price !== null && r.catalogue_price !== undefined && (
-                          <span className="jc-cell-price">
-                            Tarif de référence : {r.catalogue_price.toLocaleString('fr-FR')} FCFA ·{' '}
-                            {r.displayed_formula_label}
-                          </span>
-                        )}
-                        {r.latest_period_id !== r.period_id && r.latest_catalogue_price != null && (
-                          <span>
-                            Dernière période prévue : {r.formula_label} ·{' '}
-                            {r.latest_catalogue_price.toLocaleString('fr-FR')} FCFA
-                          </span>
-                        )}
-                        <span className="jc-cell-muted">Règlement : non déterminé dans V2</span>
+                        {r.displayed_formula_label && <span>{r.displayed_formula_label}</span>}
+                        {r.latest_period_id !== r.period_id && r.formula_label && <span>À venir · {r.formula_label}</span>}
                       </div>
 
                       <div className="manager-line jc-cell-actions">
@@ -1145,7 +1131,6 @@ export function ManagerSubscriptionsV2({
                           type="button"
                           onClick={(e) => {
                             detailTrigger.current = e.currentTarget;
-                            setFinancePeriod(null);
                             setDetailId(r.id);
                             setDetailPage(0);
                           }}
@@ -1216,41 +1201,34 @@ export function ManagerSubscriptionsV2({
             </div>
           ) : (
             <EmptyState
-              title="Aucun abonnement V2 dans cette sélection."
-              description="Ajustez les filtres ou créez un nouvel abonnement pour commencer le suivi."
-              action={
-                <button
-                  type="button"
-                  className="jc-v2-primary"
-                  onClick={() => {
-                    reset();
-                    setEditorOpen(true);
-                  }}
-                >
-                  <Plus size={15} aria-hidden="true" />
-                  <span>Nouvel abonnement</span>
-                </button>
+              title="Aucun abonnement dans cette sélection."
+              description={
+                query || status !== 'all'
+                  ? 'Modifiez la recherche ou le statut pour afficher d’autres abonnements.'
+                  : 'Après votre échange sur WhatsApp, choisissez « Nouvel abonnement ».'
               }
             />
           )}
 
-          <div className="manager-line jc-pagination-bar">
-            <button
-              type="button"
-              disabled={page === 0 || busy}
-              onClick={() => setPage((v) => v - 1)}
-            >
-              Précédente
-            </button>
-            <span>Page {page + 1}</span>
-            <button
-              type="button"
-              disabled={(page + 1) * 30 >= result.count || busy}
-              onClick={() => setPage((v) => v + 1)}
-            >
-              Suivante
-            </button>
-          </div>
+          {(page > 0 || result.count > 30) && (
+            <div className="manager-line jc-pagination-bar">
+              <button
+                type="button"
+                disabled={page === 0 || busy}
+                onClick={() => setPage((v) => v - 1)}
+              >
+                Précédente
+              </button>
+              <span>Page {page + 1}</span>
+              <button
+                type="button"
+                disabled={(page + 1) * 30 >= result.count || busy}
+                onClick={() => setPage((v) => v + 1)}
+              >
+                Suivante
+              </button>
+            </div>
+          )}
         </>
       )}
 
@@ -1262,7 +1240,7 @@ export function ManagerSubscriptionsV2({
           subtitle={detail ? `${detail.customer.name} — ${detail.label}` : undefined}
           closeLabel="Fermer la fiche"
           headingRef={detailHeading}
-          canCloseOnEscape={!financePeriod && !confirmRequest}
+          canCloseOnEscape={!confirmRequest}
           onClose={closeDetail}
         >
           {detailError && <FeedbackBanner tone="error" message="Fiche indisponible." />}
@@ -1280,7 +1258,7 @@ export function ManagerSubscriptionsV2({
                   </div>
                   <div>
                     <dt>Abonnements du client</dt>
-                    <dd>{detail.customer_subscription_count} abonnement(s) V2 pour ce client.</dd>
+                    <dd>{detail.customer_subscription_count} abonnement(s) pour ce client.</dd>
                   </div>
                   <div>
                     <dt>Compte attribué</dt>
@@ -1343,25 +1321,8 @@ export function ManagerSubscriptionsV2({
                               : 'Annulée'}
                         </StatusBadge>
                       </div>
-                      {p.catalogue_price != null && (
-                        <span>
-                          Formule : {p.formula_label} · version {p.formula_version} · tarif de
-                          référence {p.catalogue_price.toLocaleString('fr-FR')} FCFA
-                        </span>
-                      )}
-                      <span>
-                        Prix convenu :{' '}
-                        {p.agreed_price_xof === null
-                          ? 'Non renseigné'
-                          : p.agreed_price_xof.toLocaleString('fr-FR') + ' FCFA'}
-                      </span>
+                      {p.formula_label && <span>{p.formula_label}</span>}
                       <div className="manager-line">
-                        {(import.meta.env.VITE_MANAGER_V2_FINANCE === 'true') && (
-                          <button type="button" onClick={() => setFinancePeriod(p.id)}>
-                            <Wallet size={14} aria-hidden="true" />
-                            <span>Gérer les règlements de cette période</span>
-                          </button>
-                        )}
                         {(import.meta.env.VITE_MANAGER_V2_DASHBOARD === 'true') &&
                           detail.state === 'open' &&
                           p.activation_state === 'activated' &&
@@ -1431,9 +1392,6 @@ export function ManagerSubscriptionsV2({
                 </div>
               </div>
 
-              {financePeriod && (import.meta.env.VITE_MANAGER_V2_FINANCE === 'true') && (
-                <ManagerPeriodFinance key={financePeriod} client={client} period={financePeriod} />
-              )}
 
               <div>
                 <h4>20 dernières opérations</h4>
@@ -1452,7 +1410,7 @@ export function ManagerSubscriptionsV2({
               {detail.state !== 'archived' && (
                 <DangerZone
                   title="Archivage de l’abonnement"
-                  description="Retire cet abonnement du registre courant tout en préservant l’historique des périodes et des règlements. Aucune résiliation fournisseur n’est déclenchée."
+                  description="Retire cet abonnement du registre courant tout en préservant l’historique des périodes. Aucune résiliation fournisseur n’est déclenchée."
                 >
                   <button
                     type="button"

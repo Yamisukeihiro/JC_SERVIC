@@ -53,13 +53,13 @@ try {
   await page.route('**/*',async route=>{const u=new URL(route.request().url());if(u.origin===origin||u.protocol==='data:')return route.continue();if(u.origin!==apiOrigin)return route.abort();return route.fulfill({response:await route.fetch({url:settings.API_URL+u.pathname+u.search,maxRedirects:0})})});
   await page.goto(origin+'/manager/');
   await page.getByLabel('Adresse e-mail').fill(email);await page.getByLabel('Mot de passe').fill(password);await page.getByRole('button',{name:'Se connecter',exact:true}).click();
-  await page.getByRole('heading',{name:"Vue d'ensemble",exact:true}).waitFor();
-  await navigateModule(page,'Abonnements');
-  const sections=page.getByRole('navigation',{name:'Sections des abonnements'});
-  await sections.getByRole('button',{name:'Reprise des données',exact:true}).click();
+  await page.getByRole('heading',{name:width<=768?"Abonnements":"Échéances",exact:true,level:1}).waitFor();
+  await navigateModule(page,'Paramètres');
+  await page.locator('.jc-import-backup > summary').click();
   const migration=page.getByRole('region',{name:'Rapprochement des anciens abonnements'});
   await migration.getByLabel('Choisir une sauvegarde locale JSON').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
   await migration.getByText('2 période(s) · 2 à vérifier',{exact:true}).waitFor();
+  assert.doesNotMatch(await migration.innerText(), /règlement|paiement|justificatif/i);
   for(const [i,legacyId] of [first,second].entries()){
    const row=migration.locator('article').filter({hasText:legacyId.slice(0,8)}).filter({hasText:i?'Renouvellement de':'Première période connue'}); 
    await row.getByRole('button',{name:'Vérifier cette période locale'}).click();
@@ -68,7 +68,7 @@ try {
    await select.locator('option[value="'+customer+'"]').waitFor({state:'attached'});
    await select.selectOption(customer);
    await form.getByRole('checkbox',{name:'Je confirme que cette période a réellement été activée.'}).check();
-   await form.getByRole('checkbox',{name:'J’ai vérifié le contact et les dates. Aucun règlement ne sera repris.'}).check();
+   await form.getByRole('checkbox',{name:'J’ai vérifié le contact et les dates.'}).check();
    await form.getByRole('button',{name:'Confirmer la période locale'}).click();
    await row.getByText('Reprise confirmée',{exact:true}).waitFor();
   }
@@ -76,10 +76,10 @@ try {
   const sid=result.data.rows[0].id;
   const detail=await owner.rpc('jc_subscription_detail_v2',{p_subscription:sid,p_offset:0});assert.ifError(detail.error);assert.equal(detail.data.count,2);
   assert.equal(detail.data.periods[0].previous_period_id,detail.data.periods[1].id);
-  await sections.getByRole('button',{name:'Registre V2',exact:true}).click();
+  await navigateModule(page,'Abonnements');
   const register=page.getByRole('region',{name:'Registre canonique V2'});
   await register.getByRole('button',{name:'Actualiser',exact:true}).click();
-  await register.getByLabel('Rechercher dans V2').fill(name);
+  await register.getByLabel('Rechercher un abonnement').fill(name);
   const card=register.locator('article.jc-subscription-card').filter({hasText:name});
   await card.getByRole('button',{name:'Renouveler',exact:true}).click();
   await register.getByRole('button',{name:'Créer la nouvelle période'}).click();
@@ -96,48 +96,25 @@ try {
   const ics=await download.path();
   const calendar=(await import('node:fs/promises')).readFile;
   const text=await calendar(ics,'utf8');assert.match(text,/TRIGGER:-P3D/);assert.ok(!text.includes(name));
-  await activePeriod.getByRole('button',{name:'Gérer les règlements de cette période'}).click();
-  const finance=detailRegion.getByRole('region',{name:'Règlements de la période'});
-  await finance.getByLabel('Montant reçu V2 (FCFA)').fill('3000');
-  await finance.getByLabel('Référence du règlement V2').fill('CI-'+randomUUID());
-  await finance.getByLabel('Montant à affecter (FCFA)').fill('3000');
-  await finance.getByRole('checkbox',{name:'Je confirme le règlement réellement reçu et son affectation.'}).check();
-  await finance.getByRole('button',{name:'Enregistrer l’affectation V2'}).click();
-  await finance.getByRole('button',{name:'Corriger ce règlement'}).waitFor();
-  await finance.getByRole('button',{name:'Corriger ce règlement'}).click();
-  await finance.getByLabel('Motif de correction V2').fill('Erreur de saisie CI');
-  await finance.getByRole('button',{name:'Confirmer la correction V2'}).click();
-  await finance.getByText('Neutralisée : Erreur de saisie CI',{exact:true}).waitFor();
-  assert.match(await finance.textContent(),/Montant vérifié affecté :\s*0 FCFA/);
-
-  await finance.getByLabel('Montant reçu V2 (FCFA)').fill('3000');
-  await finance.getByLabel('Référence du règlement V2').fill('CI-REF-'+randomUUID());
-  await finance.getByLabel('Montant à affecter (FCFA)').fill('3000');
-  await finance.getByRole('checkbox',{name:'Je confirme le règlement réellement reçu et son affectation.'}).check();
-  await finance.getByRole('button',{name:'Enregistrer l’affectation V2'}).click();
-  const activeReceipt=finance.locator('article').filter({hasText:'CI-REF-'});
-  await activeReceipt.getByRole('button',{name:'Annuler cette affectation'}).click();
-  await finance.getByLabel('Motif d’annulation de l’affectation').fill('Affectation incorrecte CI');
-  await finance.getByRole('button',{name:'Confirmer l’annulation'}).click();
-  await activeReceipt.getByText('Affectation annulée : Affectation incorrecte CI',{exact:true}).waitFor();
-  await activeReceipt.getByRole('button',{name:'Constater un remboursement'}).click();
-  await finance.getByLabel('Montant remboursé (FCFA)').fill('1000');
-  await finance.getByLabel('Référence du remboursement').fill('CI-OUT-'+randomUUID());
-  await finance.getByLabel('Motif du remboursement').fill('Remboursement constaté CI');
-  await finance.getByRole('checkbox',{name:'Je confirme que le remboursement a déjà été effectué.'}).check();
-  await finance.getByRole('button',{name:'Enregistrer le remboursement'}).click();
-  await activeReceipt.getByText(/Remboursé sur le reçu/).waitFor();
-  assert.match(await activeReceipt.textContent(),/1\s?000 FCFA/);
-  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Financial UI overflow at '+width);
-  console.log('P1 receipt, correction and calendar reminder verified at '+width+'px');
+  assert.doesNotMatch(await detailRegion.innerText(), /règlement|paiement|remboursement|prix convenu|FCFA/i);
+  assert.equal(await detailRegion.locator('input[type=number]').count(),0);
+  console.log('Renouvellement sans règlement et rappel calendrier validés à '+width+'px');
   await detailRegion.getByRole('button',{name:'Fermer la fiche',exact:true}).click();
   await detailRegion.waitFor({state:'hidden'});
-  await navigateModule(page,"Vue d'ensemble");
+  if(width<=768){
+   await page.getByRole('navigation',{name:'Navigation rapide mobile'}).getByRole('button',{name:'Échéances',exact:true}).click();
+   assert.equal(await register.getByRole('combobox',{name:'Statut de l’abonnement',exact:true}).inputValue(),'due_soon');
+   const nav=page.getByRole('navigation',{name:'Navigation rapide mobile'});
+   const status=register.getByRole('combobox',{name:'Statut de l’abonnement',exact:true});
+   await status.selectOption('all');
+   await nav.locator('button[aria-pressed="true"]').filter({hasText:'Abonnements'}).waitFor();
+   await nav.getByRole('button',{name:'Échéances',exact:true}).click();
+   assert.equal(await status.inputValue(),'due_soon');
+   await page.setViewportSize({width:1440,height:900});
+  }
+  await navigateModule(page,"Échéances");
   const dashboard=page.getByRole('region',{name:'Tableau de bord des abonnements V2'});
-  assert.equal(await page.locator('#jc-legacy-overview').isVisible(),false);
-  await page.getByRole('button',{name:'Afficher les indicateurs historiques Store et Manager'}).click();
-  assert.equal(await page.locator('#jc-legacy-overview').isVisible(),true);
-  await page.getByRole('button',{name:'Masquer les indicateurs historiques'}).click();
+  assert.equal(await page.locator('#jc-legacy-overview').count(),0);
   await dashboard.getByRole('heading',{name:'Suivi des accès'}).waitFor();
   const stats=await owner.rpc('jc_dashboard_v2');assert.ifError(stats.error);assert.ok(stats.data.counts.due_soon>=1);
   await dashboard.getByRole('heading',{name:'Rappels à traiter'}).waitFor();
@@ -163,19 +140,22 @@ try {
   assert.equal(await page.evaluate(()=>localStorage.getItem('jc-v2-device-reminders')),null);
   console.log('P2 simulated permission, privacy, daily deduplication and opt-out verified at '+width+'px');
   await dashboard.getByRole('button',{name:'Traiter les échéances'}).click();
-  await register.getByRole('combobox',{name:'Statut V2',exact:true}).waitFor();
+  await register.getByRole('combobox',{name:'Statut de l’abonnement',exact:true}).waitFor();
   assert.equal(await page.getByRole('region',{name:'Registre canonique V2',exact:true}).count(),1,'Canonical register must not be duplicated after navigation');
-  assert.equal(await register.getByRole('combobox',{name:'Statut V2',exact:true}).count(),1,'Status filter must be unique');
-  assert.equal(await register.getByRole('combobox',{name:'Statut V2',exact:true}).inputValue(),'due_soon');
+  assert.equal(await register.getByRole('combobox',{name:'Statut de l’abonnement',exact:true}).count(),1,'Status filter must be unique');
+  assert.equal(await register.getByRole('combobox',{name:'Statut de l’abonnement',exact:true}).inputValue(),'due_soon');
   await register.locator('article.jc-subscription-card').filter({hasText:name}).waitFor();
-  await navigateModule(page,"Vue d'ensemble");
-  await navigateModule(page,'Finance');
-  const reconciliation=page.getByRole('region',{name:'Rapprochement financier V2'});
-  await reconciliation.getByRole('heading',{name:'Suivi financier — sources distinctes'}).waitFor();
-  assert.match(await reconciliation.textContent(),/absence d’affectation ne prouve pas un impayé/);
-  console.log('P1 dashboard, reminder filters and financial reconciliation validated at '+width+'px');
+  await navigateModule(page,"Échéances");
+  assert.equal(await page.getByRole('button',{name:'Finance'}).count(),0);
+  await page.setViewportSize({width:768,height:900});
+  await page.getByRole('heading',{name:'Abonnements',exact:true,level:1}).waitFor();
+  assert.equal(new URL(page.url()).hash,'#abonnements');
+  console.log('Dashboard and reminder filters validated at '+width+'px');
   assert.deepEqual(errors,[]);
   console.log('P0-D local import and renewal validated at '+width+'px');
+  // Let the final resize finish loading the mobile register before closing its page.
+  await register.getByText('Chargement du registre…').waitFor({state:'hidden'});
+  await page.unrouteAll({behavior:'wait'});
   await page.close();
  }
 }finally{await browser.close()}

@@ -370,13 +370,13 @@ export function ManagerCatalogueAdditions({
         {rows.length === 0 ? (
           <EmptyState
             title="Aucune offre personnalisée ajoutée"
-            description="Les 26 offres historiques sont gérées dans l’onglet dédié. Ajoutez ici vos nouveaux services."
+            description="Ajoutez ici un nouveau service et ses tarifs."
           />
         ) : (
           <div className="manager-list">
             {rows.map((p) => {
               const offerPrices = prices.filter((q) => q.product_id === p.id);
-              const isPublished = p.availability === 'available';
+              const isPublished = p.active && p.availability === 'available' && offerPrices.some(q => q.active);
               return (
                 <article key={p.id} className="jc-offer-added-card">
                   <div className="jc-offer-added-head">

@@ -41,10 +41,10 @@ const SLIDES: CarouselSlide[] = [
   {
     id: 'mobile-activation',
     image: mobileImage,
-    badge: 'Paiement Mobile Money',
+    badge: 'Commande sur WhatsApp',
     badgeIcon: <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />,
     title: 'Découvrez nos packs',
-    subtitle: 'Choisissez un pack et confirmez les modalités de règlement avec JC Services.',
+    subtitle: 'Choisissez un pack et contactez JC Services sur WhatsApp.',
     serviceId: 'pack-cinema',
   },
 ];

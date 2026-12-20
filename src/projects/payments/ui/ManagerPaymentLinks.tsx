@@ -5,35 +5,24 @@ import {
   Download,
   CheckCircle2,
   RefreshCw,
-  Settings,
   ShieldCheck,
   MessageCircle,
-  FileCheck2,
-  PauseCircle,
-  PlayCircle,
 } from 'lucide-react';
 import {
-  DIRECT_METHODS,
   directLabels,
-  isDirectMethod,
-  isPhone,
   uuid,
   type DirectMethod,
 } from '../../../domain/paymentLink';
 import { formatFCFA } from '../../../data/services';
 import {
-  ConfirmDialog,
-  DangerZone,
   EmptyState,
   FeedbackBanner,
   LoadingState,
   ManagerDrawer,
   StatusBadge,
-  type ConfirmRequest,
 } from '../../../shared/ui/ManagerPrimitives';
 import { clientWhatsAppLink } from '../../manager/domain/phase4Helpers';
 
-type Account = { method: DirectMethod; recipient: string; holder: string; enabled: boolean };
 type Request = {
   id: string;
   requestId: string;
@@ -61,15 +50,7 @@ export function ManagerPaymentLinks({
   client: SupabaseClient;
   onChanged: () => void;
 }) {
-  const [section, setSection] = useState<'proofs' | 'config'>('proofs');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'verified'>('all');
-
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [method, setMethod] = useState<DirectMethod>('orange');
-  const [recipient, setRecipient] = useState('');
-  const [holder, setHolder] = useState('');
-  const [enabled, setEnabled] = useState(false);
-  const [checked, setChecked] = useState(false);
 
   const [rows, setRows] = useState<Request[]>([]);
   const [count, setCount] = useState(0);
@@ -84,8 +65,6 @@ export function ManagerPaymentLinks({
   const [ready, setReady] = useState(false);
 
   const [publicEnabled, setPublicEnabled] = useState<boolean | null>(null);
-  const [confirmResume, setConfirmResume] = useState(false);
-  const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
   const [preview, setPreview] = useState<ProofPreview | null>(null);
 
   const lock = useRef(false);
@@ -109,20 +88,16 @@ export function ManagerPaymentLinks({
     let active = true;
     setReady(false);
     setPublicEnabled(null);
-    setConfirmResume(false);
     setRows([]);
     void (async () => {
       try {
         await authorize();
-        const [a, q, s] = await Promise.all([
-          client.rpc('jc_direct_accounts'),
+        const [q, s] = await Promise.all([
           client.rpc('jc_list_direct_requests', { p_offset: page * 30 }),
           client.rpc('jc_direct_safety_status'),
         ]);
         if (
-          a.error ||
           q.error ||
-          !Array.isArray(a.data) ||
           !Array.isArray(q.data?.rows) ||
           q.data.rows.length !== Math.min(30, Math.max(0, q.data.count - page * 30))
         ) {
@@ -133,7 +108,6 @@ export function ManagerPaymentLinks({
           setPublicEnabled(
             !s.error && typeof s.data?.publicEnabled === 'boolean' ? s.data.publicEnabled : null
           );
-          setAccounts(a.data);
           setRows(q.data.rows);
           setCount(q.data.count);
           setReady(true);
@@ -146,14 +120,6 @@ export function ManagerPaymentLinks({
       active = false;
     };
   }, [client, page, revision]);
-
-  useEffect(() => {
-    const a = accounts.find((x) => x.method === method);
-    setRecipient(a?.recipient ?? '');
-    setHolder(a?.holder ?? '');
-    setEnabled(a?.enabled ?? false);
-    setChecked(false);
-  }, [accounts, method]);
 
   const run = async (task: () => Promise<void>) => {
     if (lock.current) return;
@@ -230,70 +196,23 @@ export function ManagerPaymentLinks({
     });
   };
 
-  const requestTogglePublic = () => {
-    if (publicEnabled === null || (!publicEnabled && !confirmResume) || !ready) return;
-    const isSuspending = publicEnabled;
-    setConfirmRequest({
-      title: isSuspending ? 'Suspendre le paiement public' : 'Réactiver le paiement public',
-      message: isSuspending
-        ? 'Suspendre les nouveaux paiements publics ? Les justificatifs déjà reçus restent consultables.'
-        : 'Réactiver les instructions de transfert public ? Les règlements restent soumis à vérification manuelle.',
-      confirmLabel: isSuspending ? 'Suspendre le paiement public' : 'Réactiver le paiement public',
-      tone: isSuspending ? 'danger' : 'primary',
-      onConfirm: () =>
-        void run(async () => {
-          const r = isSuspending
-            ? await client.rpc('jc_pause_direct_checkout')
-            : await client.rpc('jc_resume_direct_checkout', { p_confirmed: true });
-          if (r.error) throw Error();
-          if (alive.current) {
-            setRevision((n) => n + 1);
-            setMessage(isSuspending ? 'Paiement public suspendu.' : 'Paiement public réactivé.');
-          }
-        }),
-    });
-  };
-
-  const saveAccount = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!ready || !checked || !isPhone(recipient) || holder.trim().length < 2) return;
-    void run(async () => {
-      const q = await client.rpc('jc_set_direct_account', {
-        p_method: method,
-        p_recipient: recipient,
-        p_holder: holder.trim(),
-        p_enabled: enabled,
-      });
-      if (q.error) throw Error();
-      if (alive.current) {
-        setRevision((n) => n + 1);
-        setMessage('Coordonnées enregistrées.');
-      }
-    });
-  };
-
   const pendingCount = rows.filter((r) => !r.orderId).length;
   const visibleRows = rows.filter((r) =>
     statusFilter === 'all' ? true : statusFilter === 'pending' ? !r.orderId : Boolean(r.orderId)
   );
-  const activeAccountsCount = accounts.filter((a) => a.enabled).length;
-
   return (
     <section className="manager-panel jc-payments-workspace">
       <header className="jc-v2-register-head">
         <div>
-          <h2>Règlements directs et justificatifs</h2>
-          <p>
-            Contrôlez les preuves de transfert en priorité dans un panneau sécurisé, avant de
-            valider et créer la commande.
-          </p>
+          <h2>Historique des justificatifs</h2>
+          <p>Les justificatifs reçus avant la suspension restent accessibles pour vérification.</p>
         </div>
         <div className="manager-line">
-          <StatusBadge tone={publicEnabled ? 'ok' : publicEnabled === false ? 'warn' : 'neutral'}>
+          <StatusBadge tone={publicEnabled ? 'warn' : 'neutral'}>
             {publicEnabled === null
               ? 'Paiement public : état indisponible'
               : publicEnabled
-                ? `Paiement public actif · ${activeAccountsCount} compte(s)`
+                ? 'Paiement public actif sur le serveur'
                 : 'Paiement public suspendu'}
           </StatusBadge>
           <button type="button" disabled={busy} onClick={() => setRevision((n) => n + 1)}>
@@ -302,31 +221,6 @@ export function ManagerPaymentLinks({
           </button>
         </div>
       </header>
-
-      {/* Priority sub-navigation: Proofs FIRST, Configuration SECOND */}
-      <nav className="manager-tabs" aria-label="Sections des paiements directs">
-        <button
-          type="button"
-          aria-pressed={section === 'proofs'}
-          onClick={() => setSection('proofs')}
-        >
-          <FileCheck2 size={15} aria-hidden="true" />
-          <span>Justificatifs reçus</span>
-          {pendingCount > 0 && (
-            <span className="jc-tab-count" aria-hidden="true">
-              {pendingCount}
-            </span>
-          )}
-        </button>
-        <button
-          type="button"
-          aria-pressed={section === 'config'}
-          onClick={() => setSection('config')}
-        >
-          <Settings size={15} aria-hidden="true" />
-          <span>Configuration des paiements</span>
-        </button>
-      </nav>
 
       {message && (
         <FeedbackBanner
@@ -340,8 +234,6 @@ export function ManagerPaymentLinks({
         />
       )}
 
-      {/* ===================== TAB 1: PRIORITY PROOFS ===================== */}
-      {section === 'proofs' && (
         <div className="jc-proofs-section">
           <div className="jc-quick-filters" role="group" aria-label="Filtrer les justificatifs">
             {[
@@ -375,7 +267,7 @@ export function ManagerPaymentLinks({
               {visibleRows.length === 0 ? (
                 <EmptyState
                   title="Aucun justificatif dans cette vue."
-                  description="Les nouvelles preuves transmises depuis JC Store apparaîtront ici en priorité."
+                  description="Aucun justificatif archivé ne correspond à ce filtre."
                 />
               ) : (
                 <div className="manager-list jc-proofs-list">
@@ -551,163 +443,6 @@ export function ManagerPaymentLinks({
             </>
           )}
         </div>
-      )}
-
-      {/* ===================== TAB 2: DEDICATED PAYMENT CONFIGURATION ===================== */}
-      {section === 'config' && (
-        <div className="jc-payment-config-grid">
-          <div className="manager-form jc-form-structured">
-            <h3>Comptes de réception</h3>
-            <p className="manager-footnote">
-              Aucune coordonnée par défaut. Activez uniquement un compte de réception contrôlé par
-              JC Services et après validation commerciale des offres. Les offres doivent également
-              être disponibles en base.
-            </p>
-
-            <div className="jc-account-overview-grid">
-              {DIRECT_METHODS.map((m) => {
-                const acc = accounts.find((x) => x.method === m);
-                return (
-                  <button
-                    key={m}
-                    type="button"
-                    className={`jc-account-tile${method === m ? ' is-selected' : ''}`}
-                    onClick={() => setMethod(m)}
-                  >
-                    <strong>{directLabels[m]}</strong>
-                    <span>{acc?.recipient || 'Non configuré'}</span>
-                    <StatusBadge tone={acc?.enabled ? 'ok' : 'neutral'}>
-                      {acc?.enabled ? 'Actif' : 'Inactif'}
-                    </StatusBadge>
-                  </button>
-                );
-              })}
-            </div>
-
-            <form className="jc-form-grid" onSubmit={saveAccount}>
-              <label>
-                Moyen de règlement
-                <select
-                  disabled={busy || !ready}
-                  value={method}
-                  onChange={(e) => {
-                    if (isDirectMethod(e.target.value)) setMethod(e.target.value);
-                  }}
-                >
-                  {DIRECT_METHODS.map((m) => (
-                    <option key={m} value={m}>
-                      {directLabels[m]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Numéro international
-                <input
-                  disabled={busy || !ready}
-                  value={recipient}
-                  onChange={(e) => {
-                    setRecipient(e.target.value);
-                    setChecked(false);
-                  }}
-                  placeholder="+226…"
-                  maxLength={16}
-                />
-              </label>
-              <label className="jc-form-span-full">
-                Titulaire du compte
-                <input
-                  disabled={busy || !ready}
-                  value={holder}
-                  onChange={(e) => {
-                    setHolder(e.target.value);
-                    setChecked(false);
-                  }}
-                  maxLength={100}
-                />
-              </label>
-              <label className="manager-checkbox jc-form-span-full">
-                <input
-                  type="checkbox"
-                  checked={enabled}
-                  disabled={busy || !ready}
-                  onChange={(e) => {
-                    setEnabled(e.target.checked);
-                    setChecked(false);
-                  }}
-                />
-                Activer les instructions pour ce moyen
-              </label>
-              <label className="manager-checkbox jc-form-span-full">
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  disabled={busy || !ready}
-                  onChange={(e) => setChecked(e.target.checked)}
-                />
-                J’ai vérifié le numéro, le titulaire et l’autorisation de réception.
-              </label>
-              <div className="jc-form-span-full">
-                <button
-                  type="submit"
-                  className="jc-v2-primary"
-                  disabled={busy || !ready || !checked || !isPhone(recipient) || holder.trim().length < 2}
-                >
-                  Enregistrer le compte
-                </button>
-              </div>
-            </form>
-          </div>
-
-          <DangerZone
-            title="Contrôle du paiement public"
-            description="Surveillez les demandes abusives et la capacité de stockage. La suspension empêche de nouvelles demandes, sans effacer les justificatifs existants."
-          >
-            <section className="jc-public-control-box" aria-label="Contrôle du paiement public">
-              <p role="status">
-                État actuel :{' '}
-                <strong>
-                  {publicEnabled === null
-                    ? 'État indisponible'
-                    : publicEnabled
-                      ? 'Actif'
-                      : 'Suspendu'}
-                </strong>
-              </p>
-              {publicEnabled === false && (
-                <label className="manager-checkbox">
-                  <input
-                    type="checkbox"
-                    checked={confirmResume}
-                    disabled={busy || !ready}
-                    onChange={(e) => setConfirmResume(e.target.checked)}
-                  />
-                  J’ai vérifié les comptes, la disponibilité des offres et les capacités de
-                  réception. Les justificatifs ne prouvent pas à eux seuls un règlement.
-                </label>
-              )}
-              <button
-                type="button"
-                className={publicEnabled ? 'jc-v2-danger' : 'jc-v2-primary'}
-                disabled={
-                  busy || !ready || publicEnabled === null || (!publicEnabled && !confirmResume)
-                }
-                onClick={requestTogglePublic}
-              >
-                {publicEnabled ? (
-                  <PauseCircle size={15} aria-hidden="true" />
-                ) : (
-                  <PlayCircle size={15} aria-hidden="true" />
-                )}
-                <span>
-                  {publicEnabled ? 'Suspendre le paiement public' : 'Réactiver le paiement public'}
-                </span>
-              </button>
-            </section>
-          </DangerZone>
-        </div>
-      )}
-
       {/* Aperçu en mémoire, retiré à la fermeture */}
       {preview && (
         <ManagerDrawer
@@ -798,11 +533,6 @@ export function ManagerPaymentLinks({
         </ManagerDrawer>
       )}
 
-      <ConfirmDialog
-        request={confirmRequest}
-        busy={busy}
-        onClose={() => setConfirmRequest(null)}
-      />
     </section>
   );
 }

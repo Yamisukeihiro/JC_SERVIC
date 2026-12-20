@@ -9,7 +9,6 @@ export type StoreAnalyticsEvent =
   | 'view_offer'
   | 'select_plan'
   | 'add_to_cart'
-  | 'start_direct_payment'
   | 'open_whatsapp_order'
   | 'open_whatsapp_contact';
 

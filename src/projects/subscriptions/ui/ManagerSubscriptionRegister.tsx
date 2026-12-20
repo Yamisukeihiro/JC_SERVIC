@@ -66,15 +66,20 @@ const empty = () => ({
 export function ManagerSubscriptionRegister({
   client,
   initialFilter = 'all',
+  onDueChange,
 }: {
   client: SupabaseClient;
   initialFilter?: 'all' | 'expired' | 'due';
+  onDueChange?: (selected: boolean) => void;
 }) {
   const [draft, setDraft] = useState(empty);
   const [editing, setEditing] = useState<RecordRow | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState(initialFilter as string);
+  useEffect(() => {
+    onDueChange?.(filter === 'due');
+  }, [filter, onDueChange]);
   const [page, setPage] = useState(0);
   const [revision, refresh] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
@@ -348,8 +353,7 @@ export function ManagerSubscriptionRegister({
         <div>
           <h2>Registre des abonnements clients</h2>
           <p>
-            Saisie directe et modification pour un abonnement déjà confié au client, sans créer de
-            règlement fictif.
+            Enregistrez les services déjà activés et leurs dates de validité.
           </p>
         </div>
         <button

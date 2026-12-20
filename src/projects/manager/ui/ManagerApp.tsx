@@ -1,8 +1,8 @@
 import { Eye, EyeOff, ArrowLeft, ShieldCheck } from 'lucide-react';
 import React,{useEffect,useRef,useState} from 'react';
 import type {SupabaseClient} from '@supabase/supabase-js';
-import {createManagerClient,getAggregate} from '../domain/client';
-import {ManagerDashboard,type DashboardState} from './ManagerDashboard';
+import {createManagerClient} from '../domain/client';
+import {ManagerDashboard} from './ManagerDashboard';
 import {ManagerWorkspace} from './ManagerWorkspace';
 import {canAccessDashboard} from '../domain/dashboard';
 import '../../../manager/manager.css';
@@ -14,7 +14,6 @@ export default function ManagerApp({initialInvite=null}:{initialInvite?:Invite|n
  const [client]=useState(()=>createManagerClient(!initialInvite));
  const [invite,setInvite]=useState(initialInvite);
  const [screen,setScreen]=useState<Screen>(initialInvite?'login':'loading');
- const [dashboard,setDashboard]=useState<DashboardState>({kind:'loading'});
  const [error,setError]=useState('');
  const [recoveryMessage,setRecoveryMessage]=useState('');
  const [busy,setBusy]=useState(false);
@@ -25,7 +24,7 @@ export default function ManagerApp({initialInvite=null}:{initialInvite?:Invite|n
  const epoch=useRef(0);
  const busyRef=useRef(false);
  const logoutRef=useRef(false);
- const clear=()=>{epoch.current++;setRole(null);setDashboard({kind:'loading'});setPassword('');setShowPassword(false);setScreen('login');if(!logoutRef.current){busyRef.current=false;setBusy(false)}};
+ const clear=()=>{epoch.current++;setRole(null);setPassword('');setShowPassword(false);setScreen('login');if(!logoutRef.current){busyRef.current=false;setBusy(false)}};
  useEffect(()=>{
   if(!client)return;
   const {data:{subscription}}=client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')clear()});
@@ -35,33 +34,29 @@ export default function ManagerApp({initialInvite=null}:{initialInvite?:Invite|n
  const authorize=async(c:SupabaseClient,token=epoch.current)=>{
   const {data,error:e}=await c.rpc('jc_my_role');
   if(token!==epoch.current)return;
-  if(e||!canAccessDashboard(data)){setRole(null);setDashboard({kind:'denied'});setScreen('denied');return}
-  const metrics=await getAggregate(c);
-  if(token!==epoch.current)return;
-  if(metrics.role!==data)throw Error('Role changed');
-  setRole(data);setDashboard({kind:'ready',aggregate:metrics});setScreen('ready');
+  if(e||!canAccessDashboard(data)){setRole(null);setScreen('denied');return}
+  setRole(data);setScreen('ready');
  };
  const run=async(action:(token:number)=>Promise<void>)=>{if(busyRef.current||logoutRef.current)return;const token=epoch.current;busyRef.current=true;setBusy(true);setError('');try{await action(token)}catch{if(token===epoch.current)setError('Opération impossible. Vérifiez vos informations et réessayez.')}finally{if(token===epoch.current&&!logoutRef.current){busyRef.current=false;setBusy(false)}}};
- // Resume only a real session; server authorization and aggregates are always rechecked.
- useEffect(()=>{if(!client||initialInvite)return;let active=true;const token=epoch.current;busyRef.current=true;setBusy(true);void(async()=>{try{const session=await client.auth.getSession();if(!active||token!==epoch.current)return;if(session.error||!session.data.session){setScreen('login');return}const identity=await client.auth.getUser();if(!active||token!==epoch.current)return;if(identity.error||!identity.data.user){setScreen('denied');return}await authorize(client,token)}catch{if(active&&token===epoch.current){setRole(null);setDashboard({kind:'error'});setScreen('denied');setError('Session indisponible. Reconnectez-vous.')}}finally{if(active&&token===epoch.current){busyRef.current=false;setBusy(false)}}})();return()=>{active=false}},[client,initialInvite]);
+ // Resume only a real session; server authorization is rechecked without loading sales totals.
+ useEffect(()=>{if(!client||initialInvite)return;let active=true;const token=epoch.current;busyRef.current=true;setBusy(true);void(async()=>{try{const session=await client.auth.getSession();if(!active||token!==epoch.current)return;if(session.error||!session.data.session){setScreen('login');return}const identity=await client.auth.getUser();if(!active||token!==epoch.current)return;if(identity.error||!identity.data.user){setScreen('denied');return}await authorize(client,token)}catch{if(active&&token===epoch.current){setRole(null);setScreen('denied');setError('Session indisponible. Reconnectez-vous.')}}finally{if(active&&token===epoch.current){busyRef.current=false;setBusy(false)}}})();return()=>{active=false}},[client,initialInvite]);
  const login=(e:React.FormEvent)=>{e.preventDefault();if(!client)return;void run(async token=>{const r=await client.auth.signInWithPassword({email:email.trim(),password});if(token!==epoch.current)return;setPassword('');if(r.error)throw Error('Login failed');await authorize(client,token)})};
  const requestRecovery=(e:React.FormEvent)=>{e.preventDefault();if(!client)return;void run(async token=>{try{await client.auth.resetPasswordForEmail(email.trim(),{redirectTo:window.location.origin+'/manager/'})}catch{}if(token===epoch.current)setRecoveryMessage('Si cette adresse peut recevoir un lien de récupération, consultez sa boîte de réception. Vérifiez aussi les courriers indésirables.');})};
- const refresh=()=>{if(!client||screen!=='ready')return;void run(async token=>{try{await authorize(client,token)}catch{if(token===epoch.current){setRole(null);setDashboard({kind:'error'});setScreen('denied')}throw Error('Refresh failed')}})};
+ const refresh=()=>{if(!client||screen!=='ready')return;void run(async token=>{try{await authorize(client,token)}catch{if(token===epoch.current){setRole(null);setScreen('denied')}throw Error('Refresh failed')}})};
  useEffect(()=>{if(!client||screen!=='ready')return;const check=()=>{if(document.visibilityState==='visible'&&!busyRef.current)refresh()};const interval=window.setInterval(check,60000);document.addEventListener('visibilitychange',check);return()=>{window.clearInterval(interval);document.removeEventListener('visibilitychange',check)}},[client,screen,role]);
  if(!client)return <ManagerDashboard state={{kind:'unconfigured'}}/>;
  if(invite)return <ManagerInvitation client={client} invite={invite} onComplete={()=>{
   setInvite(null);clear();setRecoveryMessage('recovery' in invite&&invite.recovery?'Mot de passe modifié. Reconnectez-vous avec votre nouveau mot de passe.':'Mot de passe enregistré. Connectez-vous avec votre adresse e-mail et votre mot de passe. Votre compte doit être habilité par l’administrateur.');
  }}/>;
- if(screen==='ready'&&role)return <ManagerWorkspace key={role} client={client} role={role} dashboard={dashboard} busy={busy} onRefresh={refresh} onSignOut={()=>void logout()} error={error}/>;
+ if(screen==='ready'&&role)return <ManagerWorkspace key={role} client={client} role={role} busy={busy} onRefresh={refresh} onSignOut={()=>void logout()} error={error}/>;
   return (
     <main className="manager-shell manager-login manager-access">
       <aside className="manager-access-intro">
         <img src="/brands/jc-services.svg" alt="JC Services" width={60} height={60} />
         <span className="manager-access-kicker">ESPACE DE GESTION</span>
-        <h2>Pilotez votre activité.</h2>
+        <h2>Suivez vos abonnements.</h2>
         <p>
-          Le même cockpit sur téléphone et ordinateur : abonnements, clients, commandes,
-          justificatifs Mobile Money et finance. Installez-le depuis le menu du navigateur.
+          Gérez les fiches clients, les activations et les renouvellements. Retrouvez les échéances et préparez vos rappels WhatsApp.
         </p>
         <div className="manager-access-security">
           <span>Accès personnel sécurisé</span>
