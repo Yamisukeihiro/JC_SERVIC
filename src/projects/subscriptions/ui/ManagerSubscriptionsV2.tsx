@@ -25,6 +25,7 @@ import {
   type ConfirmRequest,
   type StatusTone,
 } from '../../../shared/ui/ManagerPrimitives';
+import { AccountFields, DateCorrection, emptyAccount, type Account } from './SubscriptionManagement';
 import { subscriptionFollowUp } from '../domain/subscriptionLifecycle';
 import { clientWhatsAppLink, subscriptionWhatsAppLink } from '../../manager/domain/phase4Helpers';
 
@@ -149,6 +150,16 @@ export function ManagerSubscriptionsV2({
   const [customerFilter, setCustomerFilter] = useState<Customer | null>(null);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
 
+  const [account, setAccount] = useState<Account>(emptyAccount);
+  const [editingAccount, setEditingAccount] = useState<Account | null>(null);
+  const [editingPeriod, setEditingPeriod] = useState<string | null>(null);
+  const [manageError, setManageError] = useState('');
+  const cancelEdit = () => {
+    setEditingAccount(null);
+    setEditingPeriod(null);
+    setManageError('');
+  };
+
   const detailHeading = useRef<HTMLHeadingElement>(null);
   const editorHeading = useRef<HTMLHeadingElement>(null);
   const editorToggle = useRef<HTMLButtonElement>(null);
@@ -162,6 +173,7 @@ export function ManagerSubscriptionsV2({
     restoreFocus();
   };
   const closeDetail = () => {
+    cancelEdit();
     setDetailId(null);
     requestAnimationFrame(() => {
       if (detailTrigger.current?.isConnected) detailTrigger.current.focus();
@@ -436,6 +448,7 @@ export function ManagerSubscriptionsV2({
     setNewPhone('');
     customerRequest.current = null;
     setRenew(null);
+    setAccount(emptyAccount);
     setCustomer('');
     setLookup('');
     setLabel('');
@@ -484,10 +497,23 @@ export function ManagerSubscriptionsV2({
         request.current = { signature, id: crypto.randomUUID(), period: crypto.randomUUID() };
       }
       const req = request.current;
-      const r =
-        product && selectedPrice
+      const r = !renew
+        ? await client.rpc('jc_create_subscription_v2', {
+            p_id: req.id,
+            p_period: req.period,
+            p_customer: selected,
+            p_label: label,
+            p_start: start,
+            p_end: end,
+            p_product: product || null,
+            p_duration: product ? formula : null,
+            p_expected_price: selectedPrice?.unit_price ?? null,
+            p_email: account.email.trim(),
+            p_note: account.note.trim(),
+          })
+        : product && selectedPrice
           ? await client.rpc('jc_save_catalogue_period_v2', {
-              p_id: renew?.id ?? req.id,
+              p_id: renew.id,
               p_period: req.period,
               p_customer: selected,
               p_product: product,
@@ -495,24 +521,15 @@ export function ManagerSubscriptionsV2({
               p_expected_price: selectedPrice.unit_price,
               p_start: start,
               p_end: end,
-              p_previous: renew?.latest_period_id ?? null,
+              p_previous: renew.latest_period_id,
             })
-          : renew
-            ? await client.rpc('jc_renew_manual_v2', {
-                p_subscription: renew.id,
-                p_previous: renew.latest_period_id,
-                p_period: req.period,
-                p_start: start,
-                p_end: end,
-              })
-            : await client.rpc('jc_create_manual_v2', {
-                p_id: req.id,
-                p_period: req.period,
-                p_customer: selected,
-                p_label: label,
-                p_start: start,
-                p_end: end,
-              });
+          : await client.rpc('jc_renew_manual_v2', {
+              p_subscription: renew.id,
+              p_previous: renew.latest_period_id,
+              p_period: req.period,
+              p_start: start,
+              p_end: end,
+            });
       if (r.error || r.data !== (renew ? req.period : req.id)) throw Error();
       reset();
       setEditorOpen(false);
@@ -521,6 +538,42 @@ export function ManagerSubscriptionsV2({
       setQuery('');
       setStatus('all');
       setPage(0);
+    });
+  };
+
+  const manage = (rpc: 'jc_correct_period_v2' | 'jc_edit_account_v2' | 'jc_set_suspended_v2',
+    params: Record<string, string | boolean>) => {
+    if (!detail) return;
+    setManageError('');
+    void run(async () => {
+      try {
+        const { data, error } = await client.rpc(rpc, { p_id: detail.id, ...params });
+        if (error || data !== detail.id) {
+          if (error?.code === '23P01') throw new Error('overlap');
+          if (error?.code === '40001') throw new Error('stale');
+          throw new Error();
+        }
+        cancelEdit();
+      } catch (e) {
+        setManageError(e instanceof Error && e.message === 'overlap'
+          ? 'Ces dates empiètent sur une autre période. Vérifiez les dates de début et de fin.'
+          : e instanceof Error && e.message === 'stale'
+            ? 'Cette fiche a changé. Fermez-la puis rouvrez-la avant de modifier les données.'
+            : 'Modification non confirmée. Rouvrez la fiche pour vérifier les informations.');
+        throw e;
+      }
+    });
+  };
+
+  const requestSuspension = (suspend: boolean) => {
+    setConfirmRequest({
+      title: suspend ? 'Suspendre le suivi ?' : 'Reprendre le suivi ?',
+      message: suspend
+        ? 'Cet abonnement sortira des échéances dans Manager. Les dates, les rappels déjà importés et l’accès chez le fournisseur restent inchangés.'
+        : 'Manager recalculera le statut selon les dates enregistrées. La date de fin ne sera pas décalée.',
+      confirmLabel: suspend ? 'Confirmer la suspension' : 'Confirmer la reprise',
+      tone: 'primary',
+      onConfirm: () => manage('jc_set_suspended_v2', { p_suspended: suspend }),
     });
   };
 
@@ -661,6 +714,7 @@ export function ManagerSubscriptionsV2({
                 <strong>{renew.customer_name}</strong> · Fin de période précédente :{' '}
                 <strong>{renew.latest_ends_on}</strong>
               </p>
+              <small className="jc-form-span-full">Le compte et les notes sont conservés. Vous pouvez les modifier dans la fiche.</small>
               {renew.product_id && (
                 <label className="jc-form-span-full">
                   Formule de renouvellement
@@ -846,6 +900,7 @@ export function ManagerSubscriptionsV2({
                   </label>
                 </>
               )}
+              <AccountFields value={account} onChange={setAccount} busy={busy} />
               {catalogError && (
                 <p role="status" className="jc-form-span-full">
                   Catalogue indisponible, saisie manuelle possible.
@@ -1156,6 +1211,7 @@ export function ManagerSubscriptionsV2({
                           type="button"
                           onClick={(e) => {
                             detailTrigger.current = e.currentTarget;
+                            cancelEdit();
                             setDetailId(r.id);
                             setDetailPage(0);
                           }}
@@ -1272,7 +1328,7 @@ export function ManagerSubscriptionsV2({
           closeLabel="Fermer la fiche"
           headingRef={detailHeading}
           canCloseOnEscape={!confirmRequest}
-          onClose={closeDetail}
+          onClose={() => { if (!busy) closeDetail(); }}
         >
           {detailError && <FeedbackBanner tone="error" message="Fiche indisponible." />}
           {!detail && !detailError && <LoadingState label="Chargement de la fiche…" rows={3} />}
@@ -1292,18 +1348,50 @@ export function ManagerSubscriptionsV2({
                     <dd>{detail.customer_subscription_count} abonnement(s) pour ce client.</dd>
                   </div>
                   <div>
-                    <dt>Compte attribué</dt>
+                    <dt>Compte fourni</dt>
                     <dd>{detail.assigned_email || 'Non renseigné'}</dd>
                   </div>
                   <div>
-                    <dt>Notes</dt>
-                    <dd>{detail.note || 'Aucune'}</dd>
+                    <dt>Notes internes</dt>
+                    <dd style={{ whiteSpace: 'pre-wrap' }}>{detail.note || 'Aucune'}</dd>
                   </div>
                 </dl>
+                {detail.state === 'suspended' && (
+                  <p role="status">Suivi suspendu. La date de fin reste inchangée.</p>
+                )}
+                {editingAccount && (
+                  <form className="manager-form" onSubmit={(e) => {
+                    e.preventDefault();
+                    manage('jc_edit_account_v2', {
+                      p_email: editingAccount.email.trim(), p_note: editingAccount.note.trim(),
+                      p_old_email: detail.assigned_email, p_old_note: detail.note,
+                    });
+                  }}>
+                    <AccountFields value={editingAccount} onChange={setEditingAccount} busy={busy} />
+                    <div className="manager-line">
+                      <button type="submit" className="jc-v2-primary" disabled={busy || !result}>Enregistrer les modifications</button>
+                      <button type="button" disabled={busy} onClick={cancelEdit}>Annuler</button>
+                    </div>
+                  </form>
+                )}
+                {manageError && !editingPeriod && <p role="alert">{manageError}</p>}
+                {!editingAccount && !editingPeriod && (detail.state === 'open' || detail.state === 'suspended') && (
+                  <div className="manager-line">
+                    <button type="button" disabled={busy || !result} onClick={() => {
+                      setManageError('');
+                      setEditingAccount({ email: detail.assigned_email, note: detail.note });
+                    }}>Modifier le compte et les notes</button>
+                    <button type="button" disabled={busy || !result}
+                      onClick={() => requestSuspension(detail.state === 'open')}>
+                      {detail.state === 'open' ? 'Suspendre le suivi' : 'Reprendre le suivi'}
+                    </button>
+                  </div>
+                )}
                 <div className="manager-line">
                   <button
                     type="button"
                     onClick={() => {
+                      cancelEdit();
                       setCustomerFilter(detail.customer);
                       setQuery('');
                       setStatus('all');
@@ -1352,8 +1440,25 @@ export function ManagerSubscriptionsV2({
                               : 'Annulée'}
                         </StatusBadge>
                       </div>
-                      {p.formula_label && <span>{p.formula_label}</span>}
+                      {p.formula_label && <span>Formule d’origine · {p.formula_label}</span>}
+                      {editingPeriod === p.id && (
+                        <>
+                          <DateCorrection period={p} busy={busy || !result} onCancel={cancelEdit}
+                            onSave={(start, end) => manage('jc_correct_period_v2', {
+                              p_period: p.id, p_old_start: p.starts_on, p_old_end: p.ends_on,
+                              p_start: start, p_end: end,
+                            })} />
+                          {manageError && <p role="alert">{manageError}</p>}
+                        </>
+                      )}
                       <div className="manager-line">
+                        {!editingAccount && !editingPeriod && p.activation_state !== 'cancelled' &&
+                          (detail.state === 'open' || detail.state === 'suspended') && (
+                            <button type="button" disabled={busy || !result} onClick={() => {
+                              setManageError('');
+                              setEditingPeriod(p.id);
+                            }}>Modifier les dates et la durée</button>
+                          )}
                         {(import.meta.env.VITE_MANAGER_V2_DASHBOARD === 'true') &&
                           detail.state === 'open' &&
                           p.activation_state === 'activated' &&
@@ -1382,7 +1487,7 @@ export function ManagerSubscriptionsV2({
                               <span>Ajouter un rappel au calendrier</span>
                             </button>
                           )}
-                        {detail.state === 'open' &&
+                        {!editingAccount && !editingPeriod && detail.state === 'open' &&
                           p.activation_state === 'pending' &&
                           p.ends_on > (result?.today ?? today()) && (
                             <button
@@ -1407,14 +1512,14 @@ export function ManagerSubscriptionsV2({
                 <div className="manager-line jc-pagination-bar">
                   <button
                     type="button"
-                    disabled={detailPage === 0}
+                    disabled={!!editingAccount || !!editingPeriod || busy || detailPage === 0}
                     onClick={() => setDetailPage((v) => v - 1)}
                   >
                     Périodes précédentes
                   </button>
                   <button
                     type="button"
-                    disabled={(detailPage + 1) * 20 >= detail.count}
+                    disabled={!!editingAccount || !!editingPeriod || busy || (detailPage + 1) * 20 >= detail.count}
                     onClick={() => setDetailPage((v) => v + 1)}
                   >
                     Périodes suivantes
@@ -1437,7 +1542,7 @@ export function ManagerSubscriptionsV2({
                 </div>
               </div>
 
-              {detail.state !== 'archived' && (
+              {!editingAccount && !editingPeriod && detail.state !== 'archived' && (
                 <DangerZone
                   title="Archivage de l’abonnement"
                   description="Retire cet abonnement du registre courant tout en préservant l’historique des périodes. Aucune résiliation fournisseur n’est déclenchée."
