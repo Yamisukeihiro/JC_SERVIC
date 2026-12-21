@@ -185,7 +185,7 @@ try{
  const stats=page.getByRole('region',{name:'Statistiques mensuelles des clients'});
  await stats.getByText('Clients du mois',{exact:true}).waitFor();
  const month=String(new Date().getUTCMonth()+1).padStart(2,'0');
- assert.equal(await stats.getByLabel('Mois').inputValue(),month);
+ assert.equal(await stats.getByRole('combobox',{name:'Mois',exact:true}).inputValue(),month);
  for(const width of [320,390,768,1440]) {
   await page.setViewportSize({width,height:900});
   assert.ok(await stats.isVisible());
