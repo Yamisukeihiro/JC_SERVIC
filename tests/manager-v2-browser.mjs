@@ -256,39 +256,54 @@ try{
  await pub.getByRole('checkbox').check();
  await pub.getByRole('button',{name:'Publier sur JC Store'}).click();
  await confirmDialog(page,'Publier sur JC Store');
- // The form preview already contains this name. Only the reloaded card proves persistence.
- const saved=additions.locator('article.jc-offer-added-card').filter({hasText:newOffer});
- await saved.locator('.jc-offer-added-head').getByText('Publiée sur JC Store',{exact:true}).waitFor();
- assert.equal(await saved.locator('.jc-price-chip').count(),2);
+ // L’ajout renvoie au catalogue unique après rechargement des données.
+ await page.getByText('Offre enregistrée. Retrouvez-la dans le catalogue.',{exact:true}).waitFor();
  assert.deepEqual((await totals.allTextContents()).map(Number),
    [beforeOffer[0]+1,beforeOffer[1]+2,beforeOffer[2]+1,beforeOffer[3]]);
- await page.getByRole('button',{name:'Toutes les offres',exact:true}).click();
  await page.getByLabel('Filtrer les références').selectOption('added');
  await page.getByLabel('Rechercher une référence').fill(newOffer);
  const created=page.locator('.manager-catalogue-detail').filter({hasText:newOffer});
  await created.locator('summary').click();
  assert.equal(await created.locator('tbody tr').count(),2);
+ await page.getByRole('button',{name:'Modifier '+newOffer,exact:true}).click();
+ const customEditor=page.getByRole('dialog',{name:'Modifier '+newOffer,exact:true});
+ await customEditor.getByLabel('Description publique').waitFor();
+ await customEditor.getByRole('img',{name:'Aperçu du logo'}).waitFor();
+ assert.equal(await customEditor.getByLabel('Description publique').inputValue(),'Description publique de recette CI.');
+ await customEditor.getByRole('button',{name:'Fermer la fiche',exact:true}).click();
+ await customEditor.waitFor({state:'detached'});
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  const catalogueNav=page.getByRole('navigation',{name:'Vues du catalogue'});
  assert.deepEqual(await catalogueNav.getByRole('button').allTextContents(),
-   ['Toutes les offres','Ajouter une offre','Modifier les offres initiales','Campagnes promo']);
+   ['Toutes les offres','Ajouter une offre']);
  assert.equal(await page.locator('.jc-catalogue-advanced, .manager-price-drafts').count(),0);
 
- // The live editor still previews a price change without committing it.
- await catalogueNav.getByRole('button',{name:'Modifier les offres initiales'}).click();
- const editor=page.getByRole('region',{name:'Édition des offres historiques'});
- const chooseOffer=editor.getByRole('combobox');
- await chooseOffer.locator('option[value="netflix"]').waitFor({state:'attached'});
- await chooseOffer.selectOption('netflix');
- const basePrice=editor.getByLabel('Tarif de base (FCFA)',{exact:true});
- const prior=await basePrice.inputValue();
- assert.ok(Number(prior)>0);
- await basePrice.fill(String(Number(prior)+100));
- await editor.getByText('Modifié',{exact:true}).first().waitFor();
- assert.ok(await editor.getByRole('button',{name:'Publier les modifications'}).isDisabled());
- assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
- await catalogueNav.getByRole('button',{name:'Toutes les offres'}).click();
- console.log('Catalogue : tarification directe accessible et publication soumise à confirmation.');
+ // Une fiche historique s’ouvre directement, sans sélection redondante.
+ await page.getByLabel('Filtrer les références').selectOption('all');
+ await page.getByLabel('Rechercher une référence').fill('Netflix');
+ const editNetflix=page.getByRole('button',{name:'Modifier Netflix Premium UHD 4K',exact:true});
+ for (const width of [320,390,768,1440]) {
+  await page.setViewportSize({width,height:844});
+  await editNetflix.click();
+  const editor=page.getByRole('dialog',{name:'Modifier Netflix Premium UHD 4K',exact:true});
+  const basePrice=editor.getByLabel('Tarif de base (FCFA)',{exact:true});
+  await basePrice.waitFor();
+  assert.equal(await editor.getByRole('combobox').count(),0);
+  const prior=await basePrice.inputValue();
+  assert.ok(Number(prior)>0);
+  await basePrice.fill(String(Number(prior)+100));
+  await editor.getByText('Modifié',{exact:true}).first().waitFor();
+  assert.ok(await editor.getByRole('button',{name:'Publier les modifications'}).isDisabled());
+  const bounds=await editor.boundingBox();
+  assert.ok(bounds && Math.abs(bounds.x+bounds.width-width)<=2);
+  assert.ok(Math.abs(bounds.width-(width<768?width:600))<=2);
+  assert.ok(await editor.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  if(width===390) await page.keyboard.press('Escape');
+  else await editor.getByRole('button',{name:'Fermer la fiche',exact:true}).click();
+  await editor.waitFor({state:'detached'});
+ }
+ await page.setViewportSize({width:390,height:844});
+ console.log('Catalogue : édition directe, filtre, tarifs, contrôle de confirmation et adaptation aux écrans.');
 
  const storePage=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
  await storePage.route('**/*',async route=>{const u=new URL(route.request().url());if(u.origin===uiOrigin||u.protocol==='data:')return route.continue();if(u.origin!==projectOrigin)return route.abort();return route.fulfill({response:await route.fetch({url:settings.API_URL+u.pathname+u.search,maxRedirects:0})})});

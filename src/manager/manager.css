@@ -4890,3 +4890,45 @@ button.manager-priority-tile:hover:not(:disabled) {
   max-width: 100%;
   min-height: 44px;
 }
+
+/* Un seul catalogue, avec un accès direct aux fiches du propriétaire. */
+.manager-list article.jc-catalogue-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  min-width: 0;
+}
+.jc-catalogue-entry .manager-catalogue-detail { min-width: 0; padding: 0; border: 0; background: transparent; }
+.jc-catalogue-edit-action { min-height: 44px; white-space: normal; }
+.jc-catalogue-editor {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(600px, 100vw);
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  box-sizing: border-box;
+  padding: 20px;
+  border: 0;
+  background: var(--bg-card);
+  color: var(--text-main);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.jc-catalogue-editor::backdrop { background: rgba(9, 14, 22, .55); }
+.jc-catalogue-editor-head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.jc-catalogue-editor-head h2 { min-width: 0; overflow-wrap: anywhere; }
+.jc-catalogue-editor > section { min-width: 0; }
+@media (max-width: 767px) {
+  .jc-catalogue-editor { width: 100vw; padding: 12px; }
+  .manager-list article.jc-catalogue-entry { grid-template-columns: minmax(0, 1fr); }
+  .jc-catalogue-edit-action { justify-self: end; }
+}

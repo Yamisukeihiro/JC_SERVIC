@@ -1,21 +1,14 @@
 import React, { useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Plus, Upload, Package } from 'lucide-react';
-import type {
-  CatalogueProduct,
-  CataloguePrice,
-} from '../domain/catalogueReconciliation';
 import { formatFCFA } from '../../../data/services';
 import {
-  ManagerOfferPublication,
   prepareLogo,
   type Logo,
 } from './ManagerOfferPublication';
 import {
   ConfirmDialog,
-  EmptyState,
   FeedbackBanner,
-  StatusBadge,
   SummaryBox,
   type ConfirmRequest,
 } from '../../../shared/ui/ManagerPrimitives';
@@ -34,13 +27,9 @@ const categories = [
 
 export function ManagerCatalogueAdditions({
   client,
-  products,
-  prices,
   onCreated,
 }: {
   client: SupabaseClient;
-  products: CatalogueProduct[];
-  prices: CataloguePrice[];
   onCreated: () => Promise<void>;
 }) {
   const [name, setName] = useState('');
@@ -52,7 +41,6 @@ export function ManagerCatalogueAdditions({
   const [description, setDescription] = useState('');
   const [logo, setLogo] = useState<Logo | null>(null);
   const [confirmed, setConfirmed] = useState(false);
-  const [editing, setEditing] = useState<string | null>(null);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
 
   const lock = useRef(false);
@@ -135,7 +123,6 @@ export function ManagerCatalogueAdditions({
       }
       if (r.data !== 'manager-' + id) throw Error();
       pending.current = null;
-      setEditing(r.data);
       setName('');
       setAmounts({});
       setDescription('');
@@ -177,7 +164,6 @@ export function ManagerCatalogueAdditions({
     void executeSave(false);
   };
 
-  const rows = products.filter((p) => p.id.startsWith('manager-'));
   const categoryLabel =
     categories.find(([id]) => id === category)?.[1] ?? 'Autre';
 
@@ -364,62 +350,6 @@ export function ManagerCatalogueAdditions({
           onDismiss={() => setMessage('')}
         />
       )}
-
-      <div className="jc-catalogue-added-section">
-        <h3>Offres ajoutées dans Manager ({rows.length})</h3>
-        {rows.length === 0 ? (
-          <EmptyState
-            title="Aucune offre personnalisée ajoutée"
-            description="Ajoutez ici un nouveau service et ses tarifs."
-          />
-        ) : (
-          <div className="manager-list">
-            {rows.map((p) => {
-              const offerPrices = prices.filter((q) => q.product_id === p.id);
-              const isPublished = p.active && p.availability === 'available' && offerPrices.some(q => q.active);
-              return (
-                <article key={p.id} className="jc-offer-added-card">
-                  <div className="jc-offer-added-head">
-                    <div>
-                      <strong>{p.name}</strong>
-                      <div className="jc-offer-added-prices">
-                        {offerPrices.map((q) => (
-                          <span key={q.duration} className="jc-price-chip">
-                            {q.duration} · {formatFCFA(q.unit_price)}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                    <StatusBadge tone={isPublished ? 'ok' : 'neutral'}>
-                      {isPublished
-                        ? 'Publiée sur JC Store'
-                        : 'Catalogue interne · non publiée'}
-                    </StatusBadge>
-                  </div>
-                  <div className="manager-line">
-                    <button
-                      type="button"
-                      onClick={() => setEditing(editing === p.id ? null : p.id)}
-                    >
-                      {editing === p.id
-                        ? 'Fermer la fiche'
-                        : 'Description, logo et publication'}
-                    </button>
-                  </div>
-                  {editing === p.id && (
-                    <ManagerOfferPublication
-                      key={p.id}
-                      client={client}
-                      product={p}
-                      onChanged={onCreated}
-                    />
-                  )}
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </div>
 
       <ConfirmDialog
         request={confirmRequest}

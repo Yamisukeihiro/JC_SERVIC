@@ -25,7 +25,7 @@ test('Google One reste visible sans prix et sort des paniers existants',()=>{
  assert.deepEqual(restoreCart(JSON.stringify(old),SERVICES_DATA).map(i=>i.service.id),['netflix']);
 });
 
-import {packSavings, comparablePrices} from '../src/projects/store/domain/storeCatalogue.ts';
+import {packSavings, comparablePrices, catalogueFamilyCount} from '../src/projects/store/domain/storeCatalogue.ts';
 import {durationOptions} from '../src/domain/catalogue.ts';
 
 test('Économies des packs uniquement à droits, montants et périodes vérifiés', () => {
@@ -48,4 +48,14 @@ test('Économies des packs uniquement à droits, montants et périodes vérifié
   for (const id of ['snapchat','chatgpt']) {
     assert.equal(comparablePrices(browseStore(SERVICES_DATA,defaultFilters).find(g=>g.id===id)), false);
   }
+});
+
+
+test('compteurs Store identiques sur mobile et bureau, réactifs aux nouvelles familles',()=>{
+ const newOffer={...SERVICES_DATA[0],id:'manager-test',iconKey:'custom',category:'ai'};
+ assert.equal(catalogueFamilyCount(SERVICES_DATA),20);
+ const initialAI=catalogueFamilyCount(SERVICES_DATA,'ai');
+ assert.equal(catalogueFamilyCount([...SERVICES_DATA,newOffer]),21);
+ assert.equal(catalogueFamilyCount([...SERVICES_DATA,newOffer],'ai'),initialAI+1);
+ assert.equal(catalogueFamilyCount([...SERVICES_DATA,newOffer],'streaming'),catalogueFamilyCount(SERVICES_DATA,'streaming'));
 });

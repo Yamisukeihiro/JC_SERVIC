@@ -20,9 +20,11 @@ import {
 export function ManagerHistoricalOfferEditor({
   client,
   onChanged,
+  initialId,
 }: {
   client: SupabaseClient;
   onChanged: () => Promise<void>;
+  initialId?: string;
 }) {
   const [rows, setRows] = useState<HistoricalState[]>([]);
   const [search, setSearch] = useState('');
@@ -49,8 +51,16 @@ export function ManagerHistoricalOfferEditor({
     try {
       const r = await client.rpc('jc_historical_catalogue_v3');
       if (r.error) throw Error();
-      setRows(parseHistoricalCatalogue(r.data, SERVICES_DATA));
-      setSelected('');
+      const next = parseHistoricalCatalogue(r.data, SERVICES_DATA);
+      const initial = next.find(row => row.id === initialId);
+      const service = SERVICES_DATA.find(row => row.id === initialId);
+      if (initialId && !initial) throw Error('Offer unavailable');
+      setRows(next);
+      setSelected(initial?.id ?? '');
+      setBase(initial ? String(initial.basePrice) : '');
+      setDescription(initial?.description ?? service?.description ?? '');
+      setLogo(initial?.logo && initial.mime ? { logo: initial.logo, mime: initial.mime } : null);
+      request.current = null;
       setConfirmed(false);
     } catch {
       setRows([]);
@@ -66,7 +76,7 @@ export function ManagerHistoricalOfferEditor({
 
   useEffect(() => {
     void load();
-  }, [client]);
+  }, [client, initialId]);
 
   const filteredRows = useMemo(() => {
     const q = search.trim().toLocaleLowerCase('fr');
@@ -196,7 +206,7 @@ export function ManagerHistoricalOfferEditor({
     >
       <div className="jc-sub-panel-head">
         <div>
-          <h3>Modifier les offres initiales</h3>
+          <h3>{initialId ? 'Tarifs et présentation' : 'Modifier les offres initiales'}</h3>
           <p className="manager-footnote">
             Les prix de base, les descriptions et les logos sont éditables. Les
             identifiants, catégories, durées et remises historiques restent stables.
@@ -212,7 +222,7 @@ export function ManagerHistoricalOfferEditor({
         <LoadingState label="Chargement des offres initiales…" rows={3} />
       ) : (
         <form className="manager-form jc-form-structured" onSubmit={handleSubmit}>
-          <div className="jc-form-grid">
+          {!initialId && <div className="jc-form-grid">
             <label>
               Rechercher une offre initiale
               <input
@@ -238,7 +248,7 @@ export function ManagerHistoricalOfferEditor({
                 ))}
               </select>
             </label>
-          </div>
+          </div>}
 
           {current && service && (
             <>

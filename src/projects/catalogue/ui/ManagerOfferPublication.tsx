@@ -203,6 +203,7 @@ export function ManagerOfferPublication({
         </StatusBadge>
       </div>
 
+      <p className="manager-footnote">Modifiez ici la description, le logo et la publication. Le nom, la catégorie et les tarifs de cette offre ne sont pas encore éditables.</p>
       <label>
         Description publique
         <textarea
