@@ -145,6 +145,7 @@ export function ManagerWorkspace({
   const [view, setView] = useState<View>(readView);
   const [initialFilter, setInitialFilter] = useState('');
   const [dueSelected, setDueSelected] = useState(false);
+  const [v2Status, setV2Status] = useState('all');
   const [filterRevision, resetFilter] = useState(0);
   const [importOpen, setImportOpen] = useState(false);
   const [revision, refreshOverview] = useState(0);
@@ -304,7 +305,10 @@ export function ManagerWorkspace({
     setInitialFilter(filter);
     if (v === 'abonnements') {
       // Reapply the shortcut even if a manual selection changed the original filter.
-      if (filter === initialFilter && dueSelected !== (filter === mobileDueFilter)) {
+      const needsReset = unified
+        ? v2Status !== (filter.startsWith('v2-') ? filter.slice(3) : 'all')
+        : dueSelected !== (filter === mobileDueFilter);
+      if (filter === initialFilter && needsReset) {
         resetFilter((n) => n + 1);
       }
     }
@@ -333,7 +337,7 @@ export function ManagerWorkspace({
     .filter((m): m is ModuleDef => Boolean(m));
   const isOverflowViewActive = !mobilePrimaryIds.includes(view);
   const mobileDueActive =
-    view === 'abonnements' && dueSelected;
+    view === 'abonnements' && (unified ? ['due_soon', 'expired'].includes(v2Status) : dueSelected);
 
   const extraGroups = NAV_GROUPS.map((group) => ({
     ...group,
@@ -583,7 +587,7 @@ export function ManagerWorkspace({
         {view === 'abonnements' && unified && (
           <ManagerSubscriptionsV2
             key={'canonical-v2:' + initialFilter + ':' + filterRevision}
-            onDueChange={setDueSelected}
+            onStatusChange={setV2Status}
             client={client}
             initialStatus={initialFilter.startsWith('v2-') ? initialFilter.slice(3) : 'all'}
           />

@@ -4792,6 +4792,16 @@ button.manager-priority-tile:hover:not(:disabled) {
 
 @media (max-width: 768px) {
   .manager-app .jc-v2-register .jc-quick-filters { display: none; }
+  .manager-app .jc-v2-register .jc-quick-filters.is-deadlines {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .manager-app .jc-v2-register .is-deadlines button[data-deadline="false"] { display: none; }
+  .manager-app .jc-v2-register .is-deadlines button {
+    min-height: 44px;
+    padding-inline: 4px;
+    white-space: normal;
+  }
   .manager-app .jc-v2-register .jc-v2-register-head { margin-bottom: 12px; }
 }
 

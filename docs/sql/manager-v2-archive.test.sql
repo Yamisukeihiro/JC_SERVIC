@@ -39,3 +39,5 @@ begin
  if not exists(select 1 from public.jc_find_customers_v2('Archive CI') f where f.id=c) then raise exception 'Restored client not found';end if;
 end$$;
 rollback;
+
+\ir manager-v2-management.test.sql

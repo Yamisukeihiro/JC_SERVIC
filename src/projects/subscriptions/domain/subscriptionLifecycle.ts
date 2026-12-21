@@ -28,3 +28,43 @@ export function paymentStatus(expected:number|null,verified:number|null,flag?:'r
  if(flag)return flag;
  return verified===expected?'paid':verified===0?'unpaid':'partial';
 }
+
+/** The server date and the exclusive period end are both UTC calendar dates. */
+export function expiryCaption(end: string | null, today: string): string {
+  if (!end || !validDate(end) || !validDate(today)) return '';
+  const days = (Date.parse(end) - Date.parse(today)) / 86_400_000;
+  if (days === 0) return 'Expiré aujourd’hui';
+  if (days === -1) return 'Expiré hier';
+  if (days < 0) return `Expiré il y a ${-days} jours`;
+  if (days === 1) return 'Expire demain';
+  return `Expire dans ${days} jours`;
+}
+
+type FollowUpRow = {
+  state: string;
+  status: string;
+  period_id: string | null;
+  ends_on: string | null;
+  latest_period_id: string | null;
+  latest_ends_on: string | null;
+  latest_activation_state: string | null;
+};
+
+export function subscriptionFollowUp(row: FollowUpRow, today: string) {
+  const caption = row.state === 'open' && ['due_soon', 'expired', 'active'].includes(row.status)
+    ? expiryCaption(row.ends_on, today)
+    : '';
+  // A later period may have a gap or still need activation. Do not infer uninterrupted access.
+  const laterPeriod = Boolean(
+    row.state === 'open' && row.period_id && row.latest_period_id &&
+    row.period_id !== row.latest_period_id && row.ends_on && row.latest_ends_on &&
+    row.latest_ends_on > row.ends_on &&
+    (row.latest_activation_state === 'pending' || row.latest_activation_state === 'activated')
+  );
+  return {
+    caption,
+    laterPeriod,
+    canRemind: Boolean(caption && row.period_id && row.period_id === row.latest_period_id &&
+      row.latest_activation_state === 'activated' && row.ends_on === row.latest_ends_on),
+  };
+}
