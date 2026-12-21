@@ -283,7 +283,16 @@ try{
  const editRequest=page.waitForRequest(r=>r.method()==='POST' && r.url().endsWith('/rpc/jc_update_manager_offer_v4'));
  await updateOffer.click();
  await confirmDialog(page,'Publier');
- const editArgs=(await editRequest).postDataJSON();
+ const editCall=await editRequest;
+ const editArgs=editCall.postDataJSON();
+ const editResponse=await editCall.response();
+ assert.ok(editResponse);
+ if(!editResponse.ok()){
+   const {code,message}=await editResponse.json();
+   assert.fail('Mise à jour de l’offre CI refusée '+code+' '+message);
+ }
+ assert.equal(await editResponse.json(),editArgs.p_id);
+ assert.ok(await customEditor.isVisible(),'La confirmation doit laisser la fiche ouverte');
  await customEditor.getByText('Offre publiée sur JC Store.',{exact:true}).waitFor();
  await customEditor.getByRole('heading',{name:newOffer,exact:true}).waitFor();
  assert.equal((await owner.rpc('jc_update_manager_offer_v4',editArgs)).error?.code,'40001');

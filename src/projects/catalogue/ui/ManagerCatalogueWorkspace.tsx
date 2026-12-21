@@ -119,7 +119,10 @@ export function ManagerCatalogueWorkspace({
 
       {editingProduct && (
         <dialog ref={editorRef} className="jc-catalogue-editor" aria-label={'Modifier ' + editingProduct.name}
-          onClose={() => setEditingId(null)}>
+          onClose={event => {
+            // La confirmation imbriquée se ferme aussi lors d’une annulation.
+            if (event.target === event.currentTarget) setEditingId(null);
+          }}>
           <div className="jc-catalogue-editor-head">
             <h2>{editingProduct.name}</h2>
             <button type="button" onClick={() => editorRef.current?.close()}>Fermer la fiche</button>
