@@ -51,14 +51,17 @@ export function subscriptionWhatsAppLink(
   phone: string | null | undefined,
   customerName: string,
   serviceLabel: string,
-  endsOn: string | null | undefined
+  endsOn: string | null | undefined,
+  today?: string
 ): string | null {
   const valid = sanitizeInternationalPhone(phone);
   if (!valid) return null;
   const name = customerName.trim().slice(0, 80) || 'client';
   const service = serviceLabel.trim().slice(0, 100) || 'abonnement';
   const datePart = endsOn && /^\d{4}-\d{2}-\d{2}$/.test(endsOn)
-    ? ` arrive à échéance le ${endsOn}`
+    ? today && endsOn <= today
+      ? ` a expiré le ${endsOn}`
+      : ` arrive à échéance le ${endsOn}`
     : '';
   const text = `Bonjour ${name}, votre abonnement ${service}${datePart}. Souhaitez-vous le renouveler ? JC Services.`;
   return 'https://wa.me/' + valid.slice(1) + '?text=' + encodeURIComponent(text);

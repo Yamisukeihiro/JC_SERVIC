@@ -55,3 +55,12 @@ test('summarizeExpenseShare returns bounded percentage or null on zero total', (
   assert.equal(summarizeExpenseShare(5000, 0), null);
   assert.equal(summarizeExpenseShare(-100, 1000), null);
 });
+
+test('WhatsApp distingue une fin de validité passée ou à venir', () => {
+  const text = (end) => new URL(subscriptionWhatsAppLink(
+    '+22670000016', 'Aminata', 'Netflix', end, '2026-12-21'
+  )).searchParams.get('text');
+  assert.match(text('2026-12-20'), /a expiré le 2026-12-20/);
+  assert.match(text('2026-12-21'), /a expiré le 2026-12-21/);
+  assert.match(text('2026-12-22'), /arrive à échéance le 2026-12-22/);
+});

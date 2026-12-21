@@ -233,7 +233,7 @@ export function ManagerV2Dashboard({
           <div className="jc-v2-kpi-grid">
             {[
               {
-                label: 'À renouveler sous 7 jours',
+                label: 'Échéances sous 7 jours',
                 value: data.counts.due_soon,
                 status: 'due_soon',
                 tone: data.counts.due_soon > 0 ? 'warn' : 'neutral',
@@ -272,7 +272,7 @@ export function ManagerV2Dashboard({
                   <CalendarClock size={17} aria-hidden="true" />
                   <span>Rappels à traiter</span>
                 </h3>
-                <p>Les relances restent manuelles.</p>
+                <p>Vérifiez les périodes déjà prévues avant de relancer un client.</p>
               </div>
               <div className="jc-v2-reminders-actions">
                 <button

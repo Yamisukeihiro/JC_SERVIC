@@ -81,8 +81,11 @@ try {
   await register.getByRole('button',{name:'Actualiser',exact:true}).click();
   await register.getByLabel('Rechercher un abonnement').fill(name);
   const card=register.locator('article.jc-subscription-card').filter({hasText:name});
+  await card.getByText('Expire dans 2 jours',{exact:true}).waitFor();
   await card.getByRole('button',{name:'Renouveler',exact:true}).click();
   await register.getByRole('button',{name:'Créer la nouvelle période'}).click();
+  await card.getByText('Période prévue',{exact:true}).waitFor();
+  assert.equal(await card.getByRole('button',{name:'Renouveler',exact:true}).count(),0);
   await card.getByRole('button',{name:'Consulter la fiche'}).click();
   await register.getByRole('heading',{name:'Historique des périodes (3)',exact:true}).waitFor();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal overflow at '+width);
@@ -112,6 +115,15 @@ try {
    assert.equal(await register.getByRole('combobox',{name:'Statut de l’abonnement',exact:true}).inputValue(),'due_soon');
    const nav=page.getByRole('navigation',{name:'Navigation rapide mobile'});
    const status=register.getByRole('combobox',{name:'Statut de l’abonnement',exact:true});
+   const shortcuts=register.getByRole('group',{name:'Filtres rapides des abonnements'});
+   assert.deepEqual(await shortcuts.getByRole('button').allTextContents(),['Sous 7 jours','Expirés']);
+   await shortcuts.getByRole('button',{name:'Expirés',exact:true}).click();
+   assert.equal(await status.inputValue(),'expired');
+   await nav.locator('button[aria-pressed="true"]').filter({hasText:'Échéances'}).waitFor();
+   await shortcuts.getByRole('button',{name:'Sous 7 jours',exact:true}).click();
+   await card.getByText('Période prévue',{exact:true}).waitFor();
+   assert.equal(await status.inputValue(),'due_soon');
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    await status.selectOption('all');
    await nav.locator('button[aria-pressed="true"]').filter({hasText:'Abonnements'}).waitFor();
    await nav.getByRole('button',{name:'Échéances',exact:true}).click();
@@ -124,7 +136,7 @@ try {
   await dashboard.getByRole('heading',{name:'Suivi des accès'}).waitFor();
   const stats=await owner.rpc('jc_dashboard_v2');assert.ifError(stats.error);assert.ok(stats.data.counts.due_soon>=1);
   await dashboard.getByRole('heading',{name:'Rappels à traiter'}).waitFor();
-  const activeCard=dashboard.locator('article.manager-card').filter({hasText:'À renouveler sous 7 jours'});
+  const activeCard=dashboard.locator('article.manager-card').filter({hasText:'Échéances sous 7 jours'});
   assert.equal(await activeCard.locator('strong').textContent(),stats.data.counts.due_soon.toLocaleString('fr-FR'));
 
   assert.equal(await page.evaluate(()=>window.__jcNotice.calls.length),0);

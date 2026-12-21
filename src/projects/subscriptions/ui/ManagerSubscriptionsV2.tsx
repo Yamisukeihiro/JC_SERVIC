@@ -25,7 +25,8 @@ import {
   type ConfirmRequest,
   type StatusTone,
 } from '../../../shared/ui/ManagerPrimitives';
-import { subscriptionWhatsAppLink } from '../../manager/domain/phase4Helpers';
+import { subscriptionFollowUp } from '../domain/subscriptionLifecycle';
+import { clientWhatsAppLink, subscriptionWhatsAppLink } from '../../manager/domain/phase4Helpers';
 
 const labels: Record<string, string> = {
   all: 'Tous sauf archivés',
@@ -33,7 +34,7 @@ const labels: Record<string, string> = {
   planned: 'Planifié',
   pending_activation: 'Activation en attente',
   active: 'Actif',
-  due_soon: 'À renouveler',
+  due_soon: 'Échéance sous 7 jours',
   expired: 'Expiré',
   suspended: 'Suspendu',
   cancelled: 'Annulé',
@@ -127,17 +128,17 @@ const DURATION_PRESETS = [1, 3, 6, 12] as const;
 export function ManagerSubscriptionsV2({
   client,
   initialStatus = 'all',
-  onDueChange,
+  onStatusChange,
 }: {
   client: SupabaseClient;
   initialStatus?: string;
-  onDueChange?: (selected: boolean) => void;
+  onStatusChange?: (status: string) => void;
 }) {
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState(Object.hasOwn(labels, initialStatus) ? initialStatus : 'all');
   useEffect(() => {
-    onDueChange?.(status === 'due_soon');
-  }, [status, onDueChange]);
+    onStatusChange?.(status);
+  }, [status, onStatusChange]);
   const [page, setPage] = useState(0);
   const [rev, reload] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
@@ -201,6 +202,23 @@ export function ManagerSubscriptionsV2({
 
   const lock = useRef(false);
   const request = useRef<{ signature: string; id: string; period: string } | null>(null);
+
+  // Re-read server dates after midnight, including when the app resumes from sleep.
+  useEffect(() => {
+    let day = today();
+    const checkDay = () => {
+      const next = today();
+      if (document.visibilityState !== 'visible' || day === next) return;
+      day = next;
+      reload((v) => v + 1);
+    };
+    const timer = window.setInterval(checkDay, 60000);
+    document.addEventListener('visibilitychange', checkDay);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', checkDay);
+    };
+  }, []);
 
   const owner = async () => {
     const r = await client.rpc('jc_my_role');
@@ -561,25 +579,25 @@ export function ManagerSubscriptionsV2({
     : label.trim() || 'À renseigner';
   const summaryDuration = days !== null ? `${days} jours` : `${months} mois`;
 
+  const deadlines = status === 'due_soon' || status === 'expired';
   const quickStatusTabs: { id: string; label: string }[] = [
-    { id: 'all', label: 'Actifs & suivis' },
-    { id: 'due_soon', label: 'À renouveler' },
+    { id: 'all', label: 'Tous sauf archivés' },
+    { id: 'due_soon', label: 'Sous 7 jours' },
     { id: 'expired', label: 'Expirés' },
     { id: 'pending_activation', label: 'À activer' },
     { id: 'archived', label: 'Archivés' },
   ];
 
-  const detailWa =
-    detail && detail.periods[0]
-      ? subscriptionWhatsAppLink(
-          detail.customer.phone,
-          detail.customer.name,
-          detail.label,
-          detail.periods[0].ends_on
-        )
-      : detail
-        ? subscriptionWhatsAppLink(detail.customer.phone, detail.customer.name, detail.label, null)
-        : null;
+  // Keep the reminder tied to the displayed period, never to a page of history.
+  const detailRow = result?.rows.find((row) => row.id === detail?.id);
+  const detailReminder = detail && detailRow && result && detail.state === 'open' &&
+    detailPage === 0 && detail.periods[0]?.id === detailRow.period_id &&
+    detail.periods[0]?.activation_state === 'activated' &&
+    subscriptionFollowUp(detailRow, result.today).canRemind;
+  const detailWa = detail && detailReminder && detailRow && result
+    ? subscriptionWhatsAppLink(detail.customer.phone, detail.customer.name, detail.label,
+        detailRow.ends_on, result.today)
+    : clientWhatsAppLink(detail?.customer.phone);
 
   return (
     <section
@@ -948,12 +966,14 @@ export function ManagerSubscriptionsV2({
       )}
 
       {/* Quick status tabs + Search & exact Statut de l’abonnement select */}
-      <div className="jc-quick-filters" role="group" aria-label="Filtres rapides des abonnements">
+      <div className={deadlines ? 'jc-quick-filters is-deadlines' : 'jc-quick-filters'}
+        role="group" aria-label="Filtres rapides des abonnements">
         {quickStatusTabs.map((t) => (
           <button
             key={t.id}
             type="button"
             className="jc-quick-filter-btn"
+            data-deadline={t.id === 'due_soon' || t.id === 'expired'}
             aria-pressed={status === t.id}
             onClick={() => {
               setStatus(t.id);
@@ -1051,12 +1071,11 @@ export function ManagerSubscriptionsV2({
               </div>
               <div className="manager-list jc-table-body">
                 {result.rows.map((r) => {
-                  const waLink = subscriptionWhatsAppLink(
-                    r.phone,
-                    r.customer_name,
-                    r.historical_label,
-                    r.ends_on
-                  );
+                  const followUp = subscriptionFollowUp(r, result.today);
+                  const waLink = followUp.canRemind
+                    ? subscriptionWhatsAppLink(r.phone, r.customer_name, r.historical_label,
+                        r.ends_on, result.today)
+                    : clientWhatsAppLink(r.phone);
                   const canActivate =
                     r.state === 'open' &&
                     r.period_id &&
@@ -1076,7 +1095,7 @@ export function ManagerSubscriptionsV2({
                   return (
                     <article
                       className={`jc-subscription-card jc-table-row jc-subs-cols${
-                        r.status === 'expired' || r.status === 'due_soon' ? ' is-attention' : ''
+                        r.status === 'expired' || (r.status === 'due_soon' && !followUp.laterPeriod) ? ' is-attention' : ''
                       }`}
                       key={r.id}
                     >
@@ -1091,10 +1110,10 @@ export function ManagerSubscriptionsV2({
 
                       <div className="jc-cell-status">
                         <StatusBadge
-                          tone={statusTone(r.status)}
+                          tone={followUp.laterPeriod ? 'info' : statusTone(r.status)}
                           className={
                             'jc-status ' +
-                            (r.status === 'active'
+                            (followUp.laterPeriod ? '' : r.status === 'active'
                               ? 'jc-status-active'
                               : r.status === 'due_soon'
                                 ? 'jc-status-due'
@@ -1103,8 +1122,9 @@ export function ManagerSubscriptionsV2({
                                   : '')
                           }
                         >
-                          {labels[r.status] ?? r.status}
+                          {followUp.laterPeriod ? 'Période prévue' : labels[r.status] ?? r.status}
                         </StatusBadge>
+                        {followUp.caption && <small>{followUp.caption}</small>}
                       </div>
 
                       <div className="jc-cell-dates">
@@ -1123,7 +1143,12 @@ export function ManagerSubscriptionsV2({
                       <div className="jc-cell-meta">
                         <span>Source : {sourceLabel(r.source)}</span>
                         {r.displayed_formula_label && <span>{r.displayed_formula_label}</span>}
-                        {r.latest_period_id !== r.period_id && r.formula_label && <span>À venir · {r.formula_label}</span>}
+                        {followUp.laterPeriod && (
+                          <strong>
+                            Période suivante {r.latest_activation_state === 'pending' ? 'à activer' : 'activée'}
+                            {r.formula_label && ' · ' + r.formula_label}
+                          </strong>
+                        )}
                       </div>
 
                       <div className="manager-line jc-cell-actions">
@@ -1163,7 +1188,7 @@ export function ManagerSubscriptionsV2({
                             onClick={() => prepare(r)}
                           >
                             <CalendarClock size={14} aria-hidden="true" />
-                            <span>Renouveler</span>
+                            <span>{followUp.laterPeriod ? 'Prolonger encore' : 'Renouveler'}</span>
                           </button>
                         )}
 
@@ -1201,9 +1226,15 @@ export function ManagerSubscriptionsV2({
             </div>
           ) : (
             <EmptyState
-              title="Aucun abonnement dans cette sélection."
+              title={
+                deadlines && !query && !customerFilter
+                  ? status === 'expired'
+                    ? 'Aucun abonnement expiré.'
+                    : 'Aucune expiration prévue dans les 7 prochains jours.'
+                  : 'Aucun abonnement dans cette sélection.'
+              }
               description={
-                query || status !== 'all'
+                query || customerFilter || status !== 'all'
                   ? 'Modifiez la recherche ou le statut pour afficher d’autres abonnements.'
                   : 'Après votre échange sur WhatsApp, choisissez « Nouvel abonnement ».'
               }
@@ -1290,7 +1321,7 @@ export function ManagerSubscriptionsV2({
                       rel="noopener noreferrer"
                     >
                       <MessageCircle size={15} aria-hidden="true" />
-                      <span>Rappel WhatsApp</span>
+                      <span>{detailReminder ? 'Rappel WhatsApp' : 'Contacter sur WhatsApp'}</span>
                     </a>
                   )}
                 </div>
