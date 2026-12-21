@@ -170,7 +170,7 @@ export function ManagerOfferPublication({
       });
       if (r.error) {
         setMessageTone('error');
-        if (r.error.code === '40001') {
+        if (r.error.code === 'PT409' || r.status === 409) {
           setMessage('Cette offre a changé. Actualisez le catalogue avant de la modifier.');
           return;
         }

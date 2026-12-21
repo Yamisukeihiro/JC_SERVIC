@@ -22,7 +22,7 @@ begin
  if p_expected is distinct from jsonb_build_object(
    'name',prior.name,'category',prior.category,'formulas',current_prices,
    'content',jc_private.manager_offer_content_v2(p_id)) then
-   raise exception 'Offer changed' using errcode='40001';
+   raise exception 'Offer changed' using errcode='PT409';
  end if;
  if exists(select 1 from public.jc_products where id<>p_id and lower(trim(name))=lower(trim(p_name))) then
    raise exception 'Offer name already exists';

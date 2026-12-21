@@ -295,7 +295,10 @@ try{
  assert.ok(await customEditor.isVisible(),'La confirmation doit laisser la fiche ouverte');
  await customEditor.getByText('Offre publiée sur JC Store.',{exact:true}).waitFor();
  await customEditor.getByRole('heading',{name:newOffer,exact:true}).waitFor();
- assert.equal((await owner.rpc('jc_update_manager_offer_v4',editArgs)).error?.code,'40001');
+ assert.notEqual(editArgs.p_expected.name,newOffer);
+ const staleEdit=await owner.rpc('jc_update_manager_offer_v4',editArgs);
+ assert.equal(staleEdit.status,409,JSON.stringify(staleEdit.error));
+ assert.equal(staleEdit.error?.message,'Offer changed');
  const currentOffer={name:newOffer,category:'music',formulas:[{months:1,price:1700},{months:3,price:4000}],content:editArgs.p_expected.content};
  assert.equal((await owner.rpc('jc_update_manager_offer_v4',{...editArgs,p_expected:currentOffer,p_formulas:[]})).error?.message,'Invalid offer');
  const guest=createClient(settings.API_URL,settings.ANON_KEY,opts);
