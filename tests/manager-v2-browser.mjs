@@ -309,7 +309,8 @@ try{
  // Promotions E2E: use the published synthetic product, never production or a real payment.
  await page.getByRole('button',{name:'Ouvrir tous les modules',exact:true}).click();
  const mobileModules=page.getByRole('dialog',{name:'Tous les modules JC Manager',exact:true});
- assert.deepEqual(await mobileModules.getByRole('group').evaluateAll(groups=>groups.map(g=>g.getAttribute('aria-label'))),['Gestion commerciale','Administration']);
+ assert.deepEqual(await mobileModules.getByRole('group').evaluateAll(groups=>groups.map(g=>g.getAttribute('aria-label'))),['Pilotage','Gestion commerciale','Administration']);
+ assert.deepEqual(await mobileModules.getByRole('group',{name:'Pilotage',exact:true}).getByRole('button').allTextContents(),['Statistiques']);
  for(const label of ['Vue d’ensemble','Priorités','Commandes','Règlements','Finance']) assert.equal(await mobileModules.getByRole('button',{name:label,exact:true}).count(),0);
  await mobileModules.getByRole('group',{name:'Gestion commerciale',exact:true}).getByRole('button',{name:'Promotions',exact:true}).click();
  assert.equal(new URL(page.url()).hash,'#promotions');
