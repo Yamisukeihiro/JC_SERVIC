@@ -33,6 +33,11 @@ const settings=JSON.parse(execFileSync('supabase',['status','--output','json'],{
 assert.equal(settings.API_URL,'http://127.0.0.1:54321');
 const db=new URL(settings.DB_URL);
 assert.equal(db.hostname,'127.0.0.1');assert.equal(db.port,'54322');
+// Generate the migration scaffold on the disposable Supabase runner only.
+for (const args of [['--help'],['migration','--help'],['migration','new','--help']]) {
+ execFileSync('supabase',args,{stdio:'pipe'});
+}
+execFileSync('supabase',['migration','new','manager_v2_offer_edit'],{stdio:'inherit'});
 const sql=q=>execFileSync('psql',[settings.DB_URL,'-v','ON_ERROR_STOP=1','-c',q],{stdio:'pipe'});
 sql("notify pgrst, 'reload schema'");
 const opts={auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}};
