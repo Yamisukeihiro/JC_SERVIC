@@ -95,13 +95,17 @@ try {
   const activePeriod=detailRegion.locator('article').filter({hasText:date(-30)+' — '+date(2)});
   const downloadPromise=page.waitForEvent('download');
   await activePeriod.getByRole('button',{name:'Ajouter un rappel au calendrier'}).click();
-  const download=await downloadPromise;assert.match(download.suggestedFilename(),/^jc-echeance-.*\.ics$/);
+  const download=await downloadPromise;assert.ok(download.suggestedFilename().startsWith('jc-echeance-'+date(2)+'-'));
+  assert.match(download.suggestedFilename(),/-\d{6}\.ics$/);
   const ics=await download.path();
   const calendar=(await import('node:fs/promises')).readFile;
   const text=(await calendar(ics,'utf8')).replace(/\r\n[ \t]/g,'');
   const title=name+' — Service migration CI';
   assert.equal(await activePeriod.locator('.jc-calendar-reminder strong').innerText(),title);
   assert.ok(text.includes('SUMMARY:'+title));
+  assert.ok(text.includes('UID:jc-named-'));
+  await activePeriod.locator('.jc-calendar-reminder summary').click();
+  await activePeriod.getByRole('button',{name:'Copier le titre'}).waitFor();
   assert.ok(text.split('BEGIN:VALARM')[1].includes('DESCRIPTION:'+title));
   assert.ok(text.includes('DTSTART;VALUE=DATE:'+date(2).replaceAll('-','')));
   assert.match(text,/TRIGGER:-P3D/);

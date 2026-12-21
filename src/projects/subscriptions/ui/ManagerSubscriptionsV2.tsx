@@ -13,7 +13,7 @@ import {
   Search,
 } from 'lucide-react';
 import { DeviceReminders } from './DeviceReminders';
-import { nextMonth, reminderTitle, reminderDay, subscriptionCalendar } from '../domain/localManager';
+import { nextMonth, calendarFilename, reminderTitle, reminderDay, subscriptionCalendar } from '../domain/localManager';
 import {
   ConfirmDialog,
   DangerZone,
@@ -29,6 +29,29 @@ import {
 import { AccountFields, DateCorrection, emptyAccount, type Account } from './SubscriptionManagement';
 import { subscriptionFollowUp } from '../domain/subscriptionLifecycle';
 import { clientWhatsAppLink, subscriptionWhatsAppLink } from '../../manager/domain/phase4Helpers';
+
+function CalendarTitleHelp({ title }: { title: string }) {
+  const [message, setMessage] = useState('');
+  async function copyTitle() {
+    try {
+      await navigator.clipboard.writeText(title);
+      setMessage('Titre copié. Collez-le dans le titre du rappel existant.');
+    } catch {
+      setMessage('Sélectionnez le titre au-dessus du bouton pour le copier manuellement.');
+    }
+  }
+
+  return (
+    <details>
+      <summary>Le calendrier affiche encore un code ?</summary>
+      <small>Si le rappel est déjà enregistré, remplacez son titre dans le calendrier pour éviter un doublon.</small>
+      <button type="button" className="manager-secondary-action" onClick={copyTitle}>
+        Copier le titre
+      </button>
+      <small role="status">{message}</small>
+    </details>
+  );
+}
 
 const labels: Record<string, string> = {
   all: 'Tous sauf archivés',
@@ -1486,7 +1509,7 @@ export function ManagerSubscriptionsV2({
                                   );
                                   const a = document.createElement('a');
                                   a.href = url;
-                                  a.download = 'jc-echeance-' + p.id.slice(0, 8) + '.ics';
+                                  a.download = calendarFilename(p.ends_on);
                                   a.click();
                                   setTimeout(() => URL.revokeObjectURL(url), 1000);
                                 }}
@@ -1494,7 +1517,8 @@ export function ManagerSubscriptionsV2({
                                 <Download size={14} aria-hidden="true" />
                                 <span>Ajouter un rappel au calendrier</span>
                               </button>
-                              <small>Ouvrez le fichier puis enregistrez l’événement dans votre agenda privé. Si le rappel existe déjà, modifiez-le dans l’agenda.</small>
+                              <small>Ouvrez le nouveau fichier daté dans votre agenda privé. Enregistrez-le uniquement si ce rappel est absent.</small>
+                              <CalendarTitleHelp title={reminderTitle(detail.customer.name, detail.label, p.formula_label)} />
                             </div>
                           )}
                         {!editingAccount && !editingPeriod && detail.state === 'open' &&

@@ -13,6 +13,7 @@ import {
 import {
   nextMonth,
   subscriptionCalendar,
+  calendarFilename,
   LOCAL_KEY,
   parseLocal,
   localTransferCandidates,
@@ -336,10 +337,10 @@ export function ManagerSubscriptionRegister({
       const url = URL.createObjectURL(new Blob([content], { type: 'text/calendar;charset=utf-8' }));
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'jc-echeance-' + r.id.slice(0, 8) + '.ics';
+      a.download = calendarFilename(r.expires_on);
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setMessage('Importez le rappel dans votre calendrier.');
+      setMessage('Ouvrez le fichier daté. Si le rappel existe déjà, modifiez son titre pour éviter un doublon.');
     } catch {
       setMessage('Export impossible.');
     }

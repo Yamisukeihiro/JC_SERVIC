@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {emptyLocal,parseLocal,localTotals,dueStatus,nextMonth,currentSubscriptions,subscriptionCalendar,reminderDay,reminderTitle,localRenewalMessage,clientDisplayName,localSubscriptionStatus,searchLocalSubscription,localTransferCandidates} from '../src/manager/localManager.ts';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {emptyLocal,parseLocal,localTotals,dueStatus,nextMonth,currentSubscriptions,calendarFilename,subscriptionCalendar,reminderDay,reminderTitle,localRenewalMessage,clientDisplayName,localSubscriptionStatus,searchLocalSubscription,localTransferCandidates} from '../src/manager/localManager.ts';
 const id='00000000-0000-4000-8000-000000000001';
 test('local empty and validated totals',()=>{assert.deepEqual(parseLocal(emptyLocal()),emptyLocal());const d={version:1,clients:[{id,name:'CI',phone:'',note:''}],sales:[{id:'00000000-0000-4000-8000-000000000002',clientId:id,offer:'Test',amount:3000,paid:1000,due:'2026-12-08'}]};assert.deepEqual(localTotals(parseLocal(d),'2026-12-08'),{clients:1,sales:1,received:1000,remaining:2000,due:1});assert.throws(()=>parseLocal({...d,clients:[]}));assert.throws(()=>parseLocal({...d,sales:[{...d.sales[0],paid:4000}]}));assert.throws(()=>parseLocal({...d,sales:[{...d.sales[0],due:'2026-02-30'}]}));});
 
@@ -9,7 +9,13 @@ test('calendrier : le titre et l’alerte identifient le client et sa formule',(
   const ics=subscriptionCalendar({...period,phone:'+22670000000',note:'secret',assigned_email:'abc@example.invalid'},new Date('2026-12-08T10:00:00Z'));
   const text=ics.replace(/\r\n /g,'');
   assert.ok(text.includes('DTSTART;VALUE=DATE:20261231\r\nDTEND;VALUE=DATE:20270101'));
-  assert.ok(text.includes('UID:jc-'+id+'@jc-manager.local'));
+  const uid='UID:jc-named-'+id+'@jc-manager.local';
+  assert.ok(text.includes(uid));
+  assert.ok(subscriptionCalendar(period).includes(uid));
+  assert.ok(!text.includes('UID:jc-'+id+'@jc-manager.local'));
+  assert.equal(calendarFilename(period.due,new Date('2026-12-08T10:00:00Z')),'jc-echeance-2026-12-31-100000.ics');
+  assert.throws(()=>calendarFilename('../invalid'));
+  assert.doesNotMatch(text,/JC Manager[ –—-]+Renouvellement|Consultez JC Manager sur votre appareil/i);
   assert.ok(text.includes('CLASS:PRIVATE'));
   assert.ok(text.includes('SUMMARY:Awa Zongo — Netflix Premium (1 mois)\r\n'));
   const alarm=text.split('BEGIN:VALARM')[1];

@@ -91,6 +91,13 @@ function foldCalendarLine(line: string) {
   return result;
 }
 
+// Keep personal details out of Downloads. Use the due date and export time
+// so old files named after a subscription code are easy to distinguish.
+export function calendarFilename(due: string, stamp = new Date()) {
+  if (!due || !date(due)) throw Error('Échéance invalide');
+  return 'jc-echeance-' + due + '-' + stamp.toISOString().slice(11, 19).replaceAll(':', '') + '.ics';
+}
+
 export function subscriptionCalendar(s: CalendarPeriod, stamp = new Date()): string {
   if (!id(s.id) || !s.due || !date(s.due) || !Number.isFinite(stamp.getTime())) {
     throw Error('Échéance invalide');
@@ -104,7 +111,9 @@ export function subscriptionCalendar(s: CalendarPeriod, stamp = new Date()): str
     'PRODID:-//JC Services//JC Manager//FR',
     'CALSCALE:GREGORIAN',
     'BEGIN:VEVENT',
-    'UID:jc-' + s.id + '@jc-manager.local',
+    // A separate, stable UID keeps named events distinct from legacy
+    // imports whose saved title may still contain the subscription code.
+    'UID:jc-named-' + s.id + '@jc-manager.local',
     'DTSTAMP:' + stamp.toISOString().replace(/[-:]|\.\d{3}/g, ''),
     'DTSTART;VALUE=DATE:' + s.due.replaceAll('-', ''),
     'DTEND;VALUE=DATE:' + next.toISOString().slice(0, 10).replaceAll('-', ''),
