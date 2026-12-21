@@ -12,7 +12,8 @@ import {
   X,
   Search,
 } from 'lucide-react';
-import { nextMonth, subscriptionCalendar } from '../domain/localManager';
+import { DeviceReminders } from './DeviceReminders';
+import { nextMonth, reminderTitle, reminderDay, subscriptionCalendar } from '../domain/localManager';
 import {
   ConfirmDialog,
   DangerZone,
@@ -1020,6 +1021,10 @@ export function ManagerSubscriptionsV2({
         </div>
       )}
 
+      {import.meta.env.VITE_MANAGER_V2_DASHBOARD === 'true' && (
+        <DeviceReminders client={client} today={result?.today} compact visible={deadlines} />
+      )}
+
       {/* Quick status tabs + Search & exact Statut de l’abonnement select */}
       <div className={deadlines ? 'jc-quick-filters is-deadlines' : 'jc-quick-filters'}
         role="group" aria-label="Filtres rapides des abonnements">
@@ -1463,29 +1468,34 @@ export function ManagerSubscriptionsV2({
                           detail.state === 'open' &&
                           p.activation_state === 'activated' &&
                           p.ends_on > (result?.today ?? today()) && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const ics = subscriptionCalendar({
-                                  id: p.id,
-                                  clientName: detail.customer.name,
-                                  offer: detail.label,
-                                  formula: p.formula_label,
-                                  due: p.ends_on,
-                                });
-                                const url = URL.createObjectURL(
-                                  new Blob([ics], { type: 'text/calendar;charset=utf-8' })
-                                );
-                                const a = document.createElement('a');
-                                a.href = url;
-                                a.download = 'jc-echeance-' + p.id.slice(0, 8) + '.ics';
-                                a.click();
-                                setTimeout(() => URL.revokeObjectURL(url), 1000);
-                              }}
-                            >
-                              <Download size={14} aria-hidden="true" />
-                              <span>Ajouter un rappel au calendrier</span>
-                            </button>
+                            <div className="jc-calendar-reminder">
+                              <strong>{reminderTitle(detail.customer.name, detail.label, p.formula_label)}</strong>
+                              <small>{reminderDay(p.ends_on, result?.today ?? today())}</small>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const ics = subscriptionCalendar({
+                                    id: p.id,
+                                    clientName: detail.customer.name,
+                                    offer: detail.label,
+                                    formula: p.formula_label,
+                                    due: p.ends_on,
+                                  });
+                                  const url = URL.createObjectURL(
+                                    new Blob([ics], { type: 'text/calendar;charset=utf-8' })
+                                  );
+                                  const a = document.createElement('a');
+                                  a.href = url;
+                                  a.download = 'jc-echeance-' + p.id.slice(0, 8) + '.ics';
+                                  a.click();
+                                  setTimeout(() => URL.revokeObjectURL(url), 1000);
+                                }}
+                              >
+                                <Download size={14} aria-hidden="true" />
+                                <span>Ajouter un rappel au calendrier</span>
+                              </button>
+                              <small>Ouvrez le fichier puis enregistrez l’événement dans votre agenda privé. Si le rappel existe déjà, modifiez-le dans l’agenda.</small>
+                            </div>
                           )}
                         {!editingAccount && !editingPeriod && detail.state === 'open' &&
                           p.activation_state === 'pending' &&
