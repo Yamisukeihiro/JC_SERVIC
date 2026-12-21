@@ -4,27 +4,28 @@ import { nextMonth } from '../domain/localManager';
 export type Account = { email: string; note: string };
 export const emptyAccount = { email: '', note: '' };
 
-export function AccountFields({ value, onChange, busy }: {
+export function AccountFields({ value, onChange, busy, part = 'all' }: {
   value: Account;
   onChange: (value: Account) => void;
   busy: boolean;
+  part?: 'all' | 'account' | 'notes';
 }) {
   return (
     <>
-      <label className="jc-form-span-full">
-        Compte fourni (facultatif)
+      {part !== 'notes' && <label className="jc-form-span-full">
+        Compte confié (facultatif)
         <input type="email" placeholder="Adresse e-mail fournie au client"
           pattern="[^@\s]+@[^@\s]+\.[^@\s]+" autoComplete="off" autoCapitalize="none"
           spellCheck={false} maxLength={254} disabled={busy} value={value.email}
           onChange={(e) => onChange({ ...value, email: e.target.value })} />
-      </label>
-      <label className="jc-form-span-full">
+      </label>}
+      {part !== 'account' && <><label className="jc-form-span-full">
         Notes internes (facultatif)
         <textarea rows={2} placeholder="Ex. Profil 2" autoComplete="off" maxLength={4000}
           disabled={busy} value={value.note}
           onChange={(e) => onChange({ ...value, note: e.target.value })} />
       </label>
-      <small className="jc-form-span-full">Ne saisissez aucun mot de passe ni code de connexion.</small>
+      <small className="jc-form-span-full">Ne saisissez aucun mot de passe ni code de connexion.</small></>}
     </>
   );
 }

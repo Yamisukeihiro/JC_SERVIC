@@ -829,6 +829,8 @@ export function ManagerSubscriptionsV2({
                 </>
               )}
 
+              <AccountFields value={account} onChange={setAccount} busy={busy} part="account" />
+
               <label>
                 Offre du catalogue (facultatif)
                 <select
@@ -901,7 +903,7 @@ export function ManagerSubscriptionsV2({
                   </label>
                 </>
               )}
-              <AccountFields value={account} onChange={setAccount} busy={busy} />
+              <AccountFields value={account} onChange={setAccount} busy={busy} part="notes" />
               {catalogError && (
                 <p role="status" className="jc-form-span-full">
                   Catalogue indisponible, saisie manuelle possible.
@@ -1353,7 +1355,7 @@ export function ManagerSubscriptionsV2({
                     <dd>{detail.customer_subscription_count} abonnement(s) pour ce client.</dd>
                   </div>
                   <div>
-                    <dt>Compte fourni</dt>
+                    <dt>Compte confié</dt>
                     <dd>{detail.assigned_email || 'Non renseigné'}</dd>
                   </div>
                   <div>

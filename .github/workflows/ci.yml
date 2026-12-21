@@ -138,6 +138,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0d-import.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p0d-local.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p1-dashboard.test.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-customer-statistics.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p1-finance.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p1-adjustments.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-archive.test.sql
