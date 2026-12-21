@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { Plus, Upload, Package } from 'lucide-react';
 import { formatFCFA } from '../../../data/services';
 import {
-  prepareLogo,
+  prepareLogo, categories, durations,
   type Logo,
 } from './ManagerOfferPublication';
 import {
@@ -12,18 +12,6 @@ import {
   SummaryBox,
   type ConfirmRequest,
 } from '../../../shared/ui/ManagerPrimitives';
-
-const durations = [1, 3, 6, 12, 24] as const;
-const categories = [
-  ['ai', 'Intelligence artificielle'],
-  ['design', 'Design et création'],
-  ['streaming', 'Streaming'],
-  ['music', 'Musique'],
-  ['office', 'Productivité'],
-  ['storage', 'Stockage'],
-  ['training', 'Formation'],
-  ['other', 'Autre'],
-] as const;
 
 export function ManagerCatalogueAdditions({
   client,

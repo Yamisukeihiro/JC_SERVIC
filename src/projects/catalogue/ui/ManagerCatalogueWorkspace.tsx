@@ -85,7 +85,7 @@ export function ManagerCatalogueWorkspace({
         </article>
         <article>
           <span>Tarifs au total</span>
-          <strong>{counts.prices ?? '—'}</strong>
+          <strong>{inventory.visiblePrices ?? '—'}</strong>
         </article>
         <article>
           <span>Ajouts publiés</span>
@@ -126,7 +126,7 @@ export function ManagerCatalogueWorkspace({
           </div>
           {editingProduct.id.startsWith('manager-') ? (
             <ManagerOfferPublication key={editingProduct.id} client={client}
-              product={editingProduct} onChanged={onCreated} />
+              product={editingProduct} prices={inventory.addedPrices.filter(p => p.product_id === editingProduct.id)} onChanged={onCreated} />
           ) : (
             <ManagerHistoricalOfferEditor key={editingProduct.id} client={client}
               initialId={editingProduct.id} onChanged={onCreated} />

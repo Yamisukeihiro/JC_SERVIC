@@ -33,11 +33,6 @@ const settings=JSON.parse(execFileSync('supabase',['status','--output','json'],{
 assert.equal(settings.API_URL,'http://127.0.0.1:54321');
 const db=new URL(settings.DB_URL);
 assert.equal(db.hostname,'127.0.0.1');assert.equal(db.port,'54322');
-// Generate the migration scaffold on the disposable Supabase runner only.
-for (const args of [['--help'],['migration','--help'],['migration','new','--help']]) {
- execFileSync('supabase',args,{stdio:'pipe'});
-}
-execFileSync('supabase',['migration','new','manager_v2_offer_edit'],{stdio:'inherit'});
 const sql=q=>execFileSync('psql',[settings.DB_URL,'-v','ON_ERROR_STOP=1','-c',q],{stdio:'pipe'});
 sql("notify pgrst, 'reload schema'");
 const opts={auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}};
@@ -249,7 +244,7 @@ try{
  assert.ok(beforeOffer.length===4 && beforeOffer.every(Number.isSafeInteger));
  await page.getByRole('button',{name:/^Ajouter une offre/}).click();
  const additions=page.getByRole('region',{name:'Ajout au catalogue de gestion'});
- const newOffer='Offre CI '+randomUUID().slice(0,8);
+ let newOffer='Offre CI '+randomUUID().slice(0,8);
  await additions.getByLabel('Nom de l’offre').fill(newOffer);
  await additions.getByLabel('Tarif 1 mois',{exact:true}).fill('1500');
  await additions.getByLabel('Tarif 3 mois',{exact:true}).fill('4000');
@@ -271,10 +266,47 @@ try{
  await created.locator('summary').click();
  assert.equal(await created.locator('tbody tr').count(),2);
  await page.getByRole('button',{name:'Modifier '+newOffer,exact:true}).click();
- const customEditor=page.getByRole('dialog',{name:'Modifier '+newOffer,exact:true});
+ const customEditor=page.locator('dialog.jc-catalogue-editor');
  await customEditor.getByLabel('Description publique').waitFor();
  await customEditor.getByRole('img',{name:'Aperçu du logo'}).waitFor();
  assert.equal(await customEditor.getByLabel('Description publique').inputValue(),'Description publique de recette CI.');
+ const oneMonth=customEditor.getByLabel('Tarif 1 mois',{exact:true});
+ assert.equal(await oneMonth.inputValue(),'1500');
+ newOffer+=' Plus';
+ await customEditor.getByLabel('Nom de l’offre').fill(newOffer);
+ await customEditor.getByLabel('Catégorie').selectOption('music');
+ await customEditor.getByRole('checkbox').check();
+ await oneMonth.fill('1700');
+ const updateOffer=customEditor.getByRole('button',{name:'Mettre à jour la publication'});
+ assert.ok(await updateOffer.isDisabled());
+ await customEditor.getByRole('checkbox').check();
+ const editRequest=page.waitForRequest(r=>r.method()==='POST' && r.url().endsWith('/rpc/jc_update_manager_offer_v4'));
+ await updateOffer.click();
+ await confirmDialog(page,'Publier');
+ const editArgs=(await editRequest).postDataJSON();
+ await customEditor.getByText('Offre publiée sur JC Store.',{exact:true}).waitFor();
+ await customEditor.getByRole('heading',{name:newOffer,exact:true}).waitFor();
+ assert.equal((await owner.rpc('jc_update_manager_offer_v4',editArgs)).error?.code,'40001');
+ const currentOffer={name:newOffer,category:'music',formulas:[{months:1,price:1700},{months:3,price:4000}],content:editArgs.p_expected.content};
+ assert.equal((await owner.rpc('jc_update_manager_offer_v4',{...editArgs,p_expected:currentOffer,p_formulas:[]})).error?.message,'Invalid offer');
+ const guest=createClient(settings.API_URL,settings.ANON_KEY,opts);
+ const editCurrent={...editArgs,p_expected:currentOffer};
+ assert.equal((await guest.rpc('jc_update_manager_offer_v4',editCurrent)).error?.code,'42501');
+ const publicOffer=async()=>{
+   const result=await guest.rpc('jc_public_manager_offers_v2');
+   assert.ifError(result.error);
+   return result.data.find(o=>o.id===editArgs.p_id);
+ };
+ const updated=await publicOffer();
+ assert.equal(updated.name,newOffer);
+ assert.equal(updated.category,'music');
+ assert.deepEqual(updated.formulas.map(f=>f.price),[1700,4000]);
+ const single=[{months:3,price:4000}];
+ assert.ifError((await owner.rpc('jc_update_manager_offer_v4',{...editCurrent,p_formulas:single})).error);
+ assert.deepEqual((await publicOffer()).formulas.map(f=>f.months),[3]);
+ assert.ifError((await owner.rpc('jc_update_manager_offer_v4',{...editArgs,p_expected:{...currentOffer,formulas:single}})).error);
+ assert.deepEqual((await totals.allTextContents()).map(Number),
+   [beforeOffer[0]+1,beforeOffer[1]+2,beforeOffer[2]+1,beforeOffer[3]]);
  await customEditor.getByRole('button',{name:'Fermer la fiche',exact:true}).click();
  await customEditor.waitFor({state:'detached'});
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
@@ -357,6 +389,9 @@ try{
  await promoPanel.getByRole('button',{name:'Enregistrer la campagne'}).click();
  const promoCard=promoPanel.locator('.manager-list article').filter({hasText:promoName});
  await promoCard.waitFor();
+ assert.equal((await owner.rpc('jc_update_manager_offer_v4',{
+   ...editArgs,p_expected:currentOffer,p_formulas:[{months:1,price:1700}]
+ })).error?.message,'Promotion in progress');
  await promoCard.locator('summary').filter({hasText:'Options avancées'}).click();
  assert.equal(await promoCard.getByRole('button',{name:'Statistiques',exact:true}).count(),0);
  await promoCard.getByRole('button',{name:'Historique',exact:true}).waitFor();
