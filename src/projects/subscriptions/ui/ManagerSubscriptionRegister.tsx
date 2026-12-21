@@ -512,7 +512,7 @@ export function ManagerSubscriptionRegister({
               />
             </label>
             <label>
-              Adresse e-mail confiée au client (facultative)
+              Compte confié (facultatif)
               <input
                 type="email"
                 maxLength={254}

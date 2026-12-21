@@ -82,8 +82,13 @@ try{
  await panel.getByRole('checkbox',{name:'Nouveau client'}).check();
  await panel.getByLabel('Nom du client',{exact:true}).fill(name);
  await panel.getByLabel('Service ou formule',{exact:true}).fill('Service P0C CI');
- const account=panel.locator('#jc-v2-form').getByLabel('Compte fourni (facultatif)',{exact:true});
+ const account=panel.locator('#jc-v2-form').getByLabel('Compte confié (facultatif)',{exact:true});
  const memo=panel.locator('#jc-v2-form').getByLabel('Notes internes (facultatif)',{exact:true});
+ for(const width of [320,390,768,1440]) {
+  await page.setViewportSize({width,height:900});
+  assert.ok(await account.isVisible(),'Compte confié visible à '+width);
+ }
+ await page.setViewportSize({width:390,height:844});
  assert.equal(await account.evaluate(el=>el.required),false);
  await account.fill('compte-ci@example.invalid');
  await memo.fill('Profil 2');
@@ -106,7 +111,7 @@ try{
  await file.getByText('compte-ci@example.invalid',{exact:true}).waitFor();
  await file.getByText('Profil 2',{exact:true}).waitFor();
  await file.getByRole('button',{name:'Modifier le compte et les notes'}).click();
- await file.getByLabel('Compte fourni (facultatif)').fill('corrige@example.invalid');
+ await file.getByLabel('Compte confié (facultatif)').fill('corrige@example.invalid');
  await file.getByLabel('Notes internes (facultatif)').fill('Profil 3');
  await file.getByRole('button',{name:'Enregistrer les modifications'}).click();
  await file.getByText('corrige@example.invalid',{exact:true}).waitFor();
@@ -169,12 +174,26 @@ try{
  await offers.locator('option[value="netflix"]').waitFor({state:'attached'});
  await offers.selectOption('netflix');
  await panel.getByLabel('Formule',{exact:true}).selectOption('1 mois');
+ assert.ok(await account.isVisible(),'Compte confié visible avec une offre du catalogue');
  assert.equal(await account.inputValue(),'');
  assert.equal(await memo.inputValue(),'');
  await panel.getByRole('button',{name:'Enregistrer l’abonnement',exact:true}).click();
  const catalogCard=panel.locator('article.jc-subscription-card').filter({hasText:name}).filter({hasText:'Netflix'});
  await catalogCard.waitFor();
  assert.doesNotMatch(await catalogCard.textContent(),/FCFA|Règlement|Tarif de référence/i);
+ await navigateModule(page,'Statistiques');
+ const stats=page.getByRole('region',{name:'Statistiques mensuelles des clients'});
+ await stats.getByText('Clients du mois',{exact:true}).waitFor();
+ const month=String(new Date().getUTCMonth()+1).padStart(2,'0');
+ assert.equal(await stats.getByRole('combobox',{name:'Mois',exact:true}).inputValue(),month);
+ for(const width of [320,390,768,1440]) {
+  await page.setViewportSize({width,height:900});
+  assert.ok(await stats.isVisible());
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Statistiques à '+width);
+ }
+ await page.setViewportSize({width:390,height:844});
+ await navigateModule(page,'Abonnements');
+ await panel.getByText('Chargement du registre…').waitFor({state:'hidden'});
  const after=await owner.rpc('jc_dashboard');assert.ifError(after.error);assert.equal(after.data.receivedAllTime,before.data.receivedAllTime);
  for(const width of [320,390,768,1440]){
   await page.setViewportSize({width,height:900});
@@ -290,7 +309,8 @@ try{
  // Promotions E2E: use the published synthetic product, never production or a real payment.
  await page.getByRole('button',{name:'Ouvrir tous les modules',exact:true}).click();
  const mobileModules=page.getByRole('dialog',{name:'Tous les modules JC Manager',exact:true});
- assert.deepEqual(await mobileModules.getByRole('group').evaluateAll(groups=>groups.map(g=>g.getAttribute('aria-label'))),['Gestion commerciale','Administration']);
+ assert.deepEqual(await mobileModules.getByRole('group').evaluateAll(groups=>groups.map(g=>g.getAttribute('aria-label'))),['Pilotage','Gestion commerciale','Administration']);
+ assert.deepEqual(await mobileModules.getByRole('group',{name:'Pilotage',exact:true}).getByRole('button').allTextContents(),['Statistiques']);
  for(const label of ['Vue d’ensemble','Priorités','Commandes','Règlements','Finance']) assert.equal(await mobileModules.getByRole('button',{name:label,exact:true}).count(),0);
  await mobileModules.getByRole('group',{name:'Gestion commerciale',exact:true}).getByRole('button',{name:'Promotions',exact:true}).click();
  assert.equal(new URL(page.url()).hash,'#promotions');

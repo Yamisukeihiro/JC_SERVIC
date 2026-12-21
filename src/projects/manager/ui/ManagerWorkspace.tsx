@@ -16,6 +16,7 @@ import {
   X,
   Download,
   Tag,
+  BarChart3,
 } from 'lucide-react';
 import { ManagerOperations, type ManagerModule } from './ManagerOperations';
 import type { StaffRole } from '../domain/dashboard';
@@ -23,9 +24,10 @@ import { ManagerV2Dashboard } from '../../subscriptions/ui/ManagerV2Dashboard';
 import { ManagerMigrationV2 } from '../../subscriptions/ui/ManagerMigrationV2';
 import { ManagerSubscriptionsV2 } from '../../subscriptions/ui/ManagerSubscriptionsV2';
 import { ManagerSubscriptionRegister } from '../../subscriptions/ui/ManagerSubscriptionRegister';
+import { CustomerStatistics } from './CustomerStatistics';
 import { readStorage, writeStorage } from '../../../domain/storage';
 
-type View = 'overview' | ManagerModule | 'settings';
+type View = 'overview' | ManagerModule | 'settings' | 'statistics';
 
 const desktopOnly: View[] = ['overview'];
 const mobileQuery = '(max-width: 768px)';
@@ -73,6 +75,15 @@ const MODULES: readonly ModuleDef[] = [
     subtitle: 'Suivez vos clients, leurs périodes actives, expirations et renouvellements.',
     group: 'clientele',
     icon: CalendarClock,
+  },
+  {
+    id: 'statistics',
+    label: 'Statistiques',
+    shortLabel: 'Statistiques',
+    subtitle: 'Suivez l’évolution mensuelle des clients du registre.',
+    group: 'pilotage',
+    ownerOnly: true,
+    icon: BarChart3,
   },
   {
     id: 'catalogue',
@@ -133,7 +144,8 @@ export function ManagerWorkspace({
   onSignOut: () => void;
   error: string;
 }) {
-  const visible = MODULES.filter((m) => !m.ownerOnly || role === 'owner');
+  const visible = MODULES.filter((m) => (!m.ownerOnly || role === 'owner') &&
+    (m.id !== 'statistics' || import.meta.env.VITE_MANAGER_V2 === 'true'));
   const readView = (): View => {
     const requested = visible.find((m) => m.id === window.location.hash.slice(1))?.id;
     const mobile = window.matchMedia(mobileQuery).matches;
@@ -484,7 +496,7 @@ export function ManagerWorkspace({
             {!(
               unified &&
               ((view === 'overview' && v2Dashboard) ||
-                view === 'abonnements')
+                view === 'abonnements' || view === 'statistics')
             ) && (
               <button
                 type="button"
@@ -581,8 +593,11 @@ export function ManagerWorkspace({
                 onFilter={(s) => navigate('abonnements', 'v2-' + s)}
               />
             )}
+            {unified && <CustomerStatistics client={client} compact onOpen={() => navigate('statistics')} />}
           </>
         )}
+
+        {view === 'statistics' && unified && <CustomerStatistics client={client} />}
 
         {view === 'abonnements' && unified && (
           <ManagerSubscriptionsV2
@@ -710,6 +725,7 @@ export function ManagerWorkspace({
 
         {view !== 'overview' &&
           view !== 'settings' &&
+          view !== 'statistics' &&
           (view !== 'abonnements' || !unified) && (
             <div className="manager-module-body">
               {view === 'abonnements' && role === 'owner' && (
