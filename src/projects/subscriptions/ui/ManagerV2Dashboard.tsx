@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { RefreshCw, Bell, BellOff, ArrowUpRight, CalendarClock } from 'lucide-react';
+import { RefreshCw, ArrowUpRight, CalendarClock } from 'lucide-react';
+
+import { DeviceReminders } from './DeviceReminders';
 
 type Counts = {
   total: number;
@@ -78,49 +80,6 @@ export function ManagerV2Dashboard({
   const [data, setData] = useState<Snapshot | null>(null);
   const [error, setError] = useState(false);
   const [rev, refresh] = useState(0);
-  const [notifications, setNotifications] = useState(() => {
-    try {
-      return localStorage.getItem('jc-v2-device-reminders') === 'enabled';
-    } catch {
-      return false;
-    }
-  });
-  const [notificationMessage, setNotificationMessage] = useState('');
-  const notified = useRef('');
-
-  const toggleNotifications = async () => {
-    if (notifications) {
-      setNotifications(false);
-      try {
-        localStorage.removeItem('jc-v2-device-reminders');
-      } catch {}
-      setNotificationMessage('Alertes de cet appareil désactivées.');
-      return;
-    }
-    if (!('Notification' in window)) {
-      setNotificationMessage(
-        'Notifications indisponibles sur ce navigateur. Utilisez les rappels calendrier.'
-      );
-      return;
-    }
-    try {
-      const permission = await Notification.requestPermission();
-      if (permission !== 'granted') {
-        setNotificationMessage(
-          'Autorisation non accordée. Les rappels calendrier restent disponibles.'
-        );
-        return;
-      }
-      try {
-        localStorage.setItem('jc-v2-device-reminders', 'enabled');
-      } catch {}
-      setNotifications(true);
-      setNotificationMessage('Alertes activées lorsque le tableau de bord est ouvert.');
-    } catch {
-      setNotificationMessage('Notifications indisponibles. Utilisez les rappels calendrier.');
-    }
-  };
-
   useEffect(() => {
     const tick = () => {
       if (document.visibilityState === 'visible') refresh((v) => v + 1);
@@ -132,47 +91,6 @@ export function ManagerV2Dashboard({
       window.removeEventListener('focus', tick);
     };
   }, []);
-
-  useEffect(() => {
-    if (
-      !notifications ||
-      !data ||
-      !('Notification' in window) ||
-      Notification.permission !== 'granted' ||
-      !(data.counts.due_soon + data.counts.expired)
-    ) {
-      return;
-    }
-    const stamp = data.today;
-    let last = '';
-    try {
-      last = localStorage.getItem('jc-v2-reminder-last') || '';
-    } catch {}
-    if (notified.current === stamp || last === stamp) return;
-    notified.current = stamp;
-    void (async () => {
-      try {
-        const title = 'JC Manager — échéances à traiter';
-        const options = {
-          body: 'Consultez votre tableau de bord sécurisé.',
-          tag: 'jc-v2-reminders',
-        };
-        const reg =
-          'serviceWorker' in navigator
-            ? await navigator.serviceWorker.getRegistration()
-            : undefined;
-        if (reg?.active) await reg.showNotification(title, options);
-        else new Notification(title, options);
-        try {
-          localStorage.setItem('jc-v2-reminder-last', stamp);
-        } catch {}
-      } catch {
-        setNotificationMessage(
-          'Alerte système indisponible. Les échéances restent visibles dans Manager.'
-        );
-      }
-    })();
-  }, [notifications, data]);
 
   useEffect(() => {
     let live = true;
@@ -283,26 +201,11 @@ export function ManagerV2Dashboard({
                   <span>Traiter les échéances</span>
                   <ArrowUpRight size={15} aria-hidden="true" />
                 </button>
-                <button type="button" onClick={() => void toggleNotifications()}>
-                  {notifications ? (
-                    <BellOff size={15} aria-hidden="true" />
-                  ) : (
-                    <Bell size={15} aria-hidden="true" />
-                  )}
-                  <span>
-                    {notifications
-                      ? 'Désactiver les alertes de cet appareil'
-                      : 'Activer les alertes de cet appareil'}
-                  </span>
-                </button>
               </div>
             </div>
 
-            {notificationMessage && (
-              <p role="status" className="manager-message">
-                {notificationMessage}
-              </p>
-            )}
+            <DeviceReminders client={client} today={data.today}
+              hasDue={data.counts.due_soon + data.counts.expired > 0} />
 
             <details className="jc-v2-urgency-details">
               <summary>Détail des échéances (1, 3 et 7 jours)</summary>

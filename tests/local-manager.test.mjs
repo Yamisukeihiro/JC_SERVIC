@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {emptyLocal,parseLocal,localTotals,dueStatus,nextMonth,currentSubscriptions,subscriptionCalendar,localRenewalMessage,clientDisplayName,localSubscriptionStatus,searchLocalSubscription,localTransferCandidates} from '../src/manager/localManager.ts';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {emptyLocal,parseLocal,localTotals,dueStatus,nextMonth,currentSubscriptions,subscriptionCalendar,reminderDay,reminderTitle,localRenewalMessage,clientDisplayName,localSubscriptionStatus,searchLocalSubscription,localTransferCandidates} from '../src/manager/localManager.ts';
 const id='00000000-0000-4000-8000-000000000001';
 test('local empty and validated totals',()=>{assert.deepEqual(parseLocal(emptyLocal()),emptyLocal());const d={version:1,clients:[{id,name:'CI',phone:'',note:''}],sales:[{id:'00000000-0000-4000-8000-000000000002',clientId:id,offer:'Test',amount:3000,paid:1000,due:'2026-12-08'}]};assert.deepEqual(localTotals(parseLocal(d),'2026-12-08'),{clients:1,sales:1,received:1000,remaining:2000,due:1});assert.throws(()=>parseLocal({...d,clients:[]}));assert.throws(()=>parseLocal({...d,sales:[{...d.sales[0],paid:4000}]}));assert.throws(()=>parseLocal({...d,sales:[{...d.sales[0],due:'2026-02-30'}]}));});
 
@@ -55,4 +55,16 @@ test('V2 local reconciliation preserves historical renewal links and missing fac
  const d={version:1,clients:[{id,name:'CI',phone:'',note:''}],sales:[old,renewed]};
  const before=JSON.stringify(d),rows=localMigrationPreview(d);
  assert.equal(rows.length,2);assert.equal(rows[0].startsOn,null);assert.ok(rows[0].problems.includes('missing_dates'));assert.ok(rows[0].problems.includes('phone_review'));assert.equal(rows[1].previousLegacyId,old.id);assert.ok(rows[1].problems.includes('overlap'));assert.ok(rows.every(r=>r.paymentStatus==='unknown'));assert.equal(JSON.stringify(d),before);
+});
+
+test('rappels : une seule durée, titre commun et changement de formule',()=>{
+  const offer='Vidéo HD — 1 mois';
+  const title=reminderTitle('Client CI',offer,'1 mois');
+  assert.equal(title,'Client CI — Vidéo HD (1 mois)');
+  assert.equal(reminderTitle('Client CI',offer,'3 mois'),'Client CI — Vidéo HD (3 mois)');
+  const ics=subscriptionCalendar({id,clientName:'Client CI',offer,formula:'1 mois',due:'2027-01-19'}).replace(/\r\n /g,'');
+  assert.ok(ics.includes('SUMMARY:'+title+'\r\n'));
+  assert.equal(ics.split('DESCRIPTION:'+title).length,3);
+  assert.match(reminderDay('2027-01-19','2026-12-21'),/16 janvier 2027/);
+  assert.match(reminderDay('2027-01-19','2027-01-18'),/délai de 3 jours est atteint/);
 });

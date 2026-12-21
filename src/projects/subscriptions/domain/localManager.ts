@@ -40,8 +40,38 @@ type CalendarPeriod = Pick<LocalSale, 'id' | 'due' | 'offer'> & {
   formula?: string | null;
 };
 
+function singleLine(value: string) {
+  return value.replace(/[\s\u0000-\u001f\u007f]+/gu, ' ').trim();
+}
+
 function calendarText(value: string) {
-  return value.replace(/[\s\u0000-\u001f\u007f]+/gu, ' ').trim().replace(/[\\,;]/g, '\\$&');
+  return singleLine(value).replace(/[\\,;]/g, '\\$&');
+}
+
+export function reminderLabel(offer: string, formula?: string | null) {
+  const name = singleLine(offer);
+  const plan = singleLine(formula ?? '');
+  if (!name || !plan) return name || plan || 'Offre non renseignée';
+  const lower = name.toLowerCase();
+  const suffix = plan.toLowerCase();
+  if (lower === suffix || lower.endsWith(' (' + suffix + ')')) return name;
+  // Catalogue labels can include the duration of the first period, even after a renewal.
+  const base = name.replace(/\s+—\s+\d+\s+(?:mois|ans?|jours?)(?:\s*\([^)]*\))?$/iu, '');
+  if (base === name && [' — ', ' - ', ' · ', ' '].some(sep => lower.endsWith(sep + suffix))) return name;
+  return base + ' (' + plan + ')';
+}
+
+export function reminderTitle(client: string, offer: string, formula?: string | null) {
+  return (singleLine(client) || 'Client non renseigné') + ' — ' + reminderLabel(offer, formula);
+}
+
+export function reminderDay(due: string, today: string) {
+  const day = new Date(due + 'T00:00:00Z');
+  day.setUTCDate(day.getUTCDate() - 3);
+  if (day.toISOString().slice(0, 10) <= today) {
+    return 'Le délai de 3 jours est atteint. Vérifiez l’heure de l’alerte dans votre agenda.';
+  }
+  return 'Alerte prévue le ' + day.toLocaleDateString('fr-FR', { timeZone: 'UTC', dateStyle: 'long' }) + ' · 3 jours avant';
 }
 
 // iCalendar folds content lines at 75 octets, including the continuation space.
@@ -67,13 +97,7 @@ export function subscriptionCalendar(s: CalendarPeriod, stamp = new Date()): str
   }
   const next = new Date(s.due + 'T00:00:00Z');
   next.setUTCDate(next.getUTCDate() + 1);
-  const client = calendarText(s.clientName) || 'Client non renseigné';
-  const offer = calendarText(s.offer);
-  const formula = calendarText(s.formula ?? '');
-  const label = offer && formula && formula !== offer
-    ? offer + ' (' + formula + ')'
-    : offer || formula || 'Offre non renseignée';
-  const title = client + ' — ' + label;
+  const title = calendarText(reminderTitle(s.clientName, s.offer, s.formula));
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -85,8 +109,9 @@ export function subscriptionCalendar(s: CalendarPeriod, stamp = new Date()): str
     'DTSTART;VALUE=DATE:' + s.due.replaceAll('-', ''),
     'DTEND;VALUE=DATE:' + next.toISOString().slice(0, 10).replaceAll('-', ''),
     'CLASS:PRIVATE',
+    'SEQUENCE:1',
     'SUMMARY:' + title,
-    'DESCRIPTION:Renouvellement dans JC Manager\\nClient : ' + client + '\\nOffre : ' + label,
+    'DESCRIPTION:' + title + '\\nRenouvellement dans JC Manager',
     'BEGIN:VALARM',
     'TRIGGER:-P3D',
     'ACTION:DISPLAY',
