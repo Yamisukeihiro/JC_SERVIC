@@ -7,6 +7,7 @@ import {
   MessageCircle,
   Copy,
   ExternalLink,
+  Share2,
   ShieldCheck,
   Clock,
   Tag,
@@ -33,6 +34,11 @@ import { publicOffer, offerPath } from '../../../domain/publicOffer';
 import { lockDialogScroll } from '../../../domain/dialogScroll';
 import { whatsappUrl } from '../../../config/business';
 import { trackStoreEvent } from '../domain/analytics';
+import {
+  copyTextWithFallback,
+  nativeShareLink,
+  whatsappShareUrl,
+} from '../../../shared/domain/share';
 
 function formatPromoDate(iso: string): string {
   try {
@@ -60,10 +66,12 @@ export const ServiceDetailModal: React.FC = () => {
   const dialog = useRef<HTMLDialogElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const [shareStatus, setShareStatus] = useState('');
+  const [showManualLink, setShowManualLink] = useState(false);
   const [choice, setChoice] = useState<{ id: string; label: string } | null>(null);
 
   useEffect(() => {
     setShareStatus('');
+    setShowManualLink(false);
     body.current?.scrollTo(0, 0);
     dialog.current?.scrollTo(0, 0);
   }, [service?.id]);
@@ -103,13 +111,38 @@ export const ServiceDetailModal: React.FC = () => {
   const unavailable = service?.availability === 'unavailable';
   const canOrderThis = catalogueCanOrder && !unavailable && !!service && !whatsappOnly(service);
 
+  const shareUrl = service
+    ? new URL(offerPath(service.id), window.location.origin).href
+    : '';
+  const shareText = service
+    ? whatsappOnly(service)
+      ? `${service.name} chez JC Services : ${shareUrl}`
+      : `${service.name} (${selected ? displayDurationLabel(service, selected) : service.duration} · ${formatFCFA(price)}) chez JC Services : ${shareUrl}`
+    : '';
+
   const copyOffer = async () => {
-    if (!service) return;
-    try {
-      await navigator.clipboard.writeText(new URL(offerPath(service.id), window.location.origin).href);
+    if (!service || !shareUrl) return;
+    const copied = await copyTextWithFallback(shareUrl);
+    if (copied) {
+      setShowManualLink(false);
       setShareStatus('Lien copié.');
-    } catch {
-      setShareStatus('Ouvrez la fiche pour copier son adresse.');
+    } else {
+      setShowManualLink(true);
+      setShareStatus('Sélectionnez le lien ci-dessous pour le copier.');
+    }
+  };
+
+  const shareOffer = async () => {
+    if (!service || !shareUrl) return;
+    const result = await nativeShareLink({
+      title: `${service.name} | JC Services`,
+      text: shareText,
+      url: shareUrl,
+    });
+    if (result === 'shared') {
+      setShareStatus('Fiche partagée.');
+    } else if (result === 'unsupported') {
+      await copyOffer();
     }
   };
 
@@ -173,6 +206,57 @@ export const ServiceDetailModal: React.FC = () => {
               >
                 <MessageCircle size={20} aria-hidden /> Choisir sur WhatsApp
               </a>
+              <div className="pt-2 border-t border-[var(--border-subtle)] space-y-2.5 text-xs">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    className="jc-secondary inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-semibold cursor-pointer"
+                    onClick={shareOffer}
+                  >
+                    <Share2 size={14} aria-hidden="true" />
+                    <span>Partager</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="jc-secondary inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-semibold cursor-pointer"
+                    onClick={copyOffer}
+                  >
+                    <Copy size={14} aria-hidden="true" />
+                    <span>Copier le lien</span>
+                  </button>
+                  <a
+                    href={whatsappShareUrl(shareText)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="jc-secondary inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-semibold"
+                  >
+                    <MessageCircle size={14} aria-hidden="true" />
+                    <span>Partager sur WhatsApp</span>
+                  </a>
+                  <a
+                    className="inline-flex items-center gap-1.5 font-semibold underline underline-offset-4 text-[var(--text-main)]"
+                    href={offerPath(service.id)}
+                  >
+                    <ExternalLink size={14} aria-hidden="true" />
+                    <span>Ouvrir la fiche partageable</span>
+                  </a>
+                </div>
+                {shareStatus && (
+                  <p role="status" className="text-xs font-medium text-[var(--jc-ok-fg)]">
+                    {shareStatus}
+                  </p>
+                )}
+                {showManualLink && shareUrl && (
+                  <input
+                    type="text"
+                    readOnly
+                    value={shareUrl}
+                    aria-label="Lien partageable de l’offre"
+                    onFocus={(e) => e.currentTarget.select()}
+                    className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2 font-mono text-xs text-[var(--text-main)]"
+                  />
+                )}
+              </div>
             </div>
           ) : (<>
 
@@ -347,26 +431,55 @@ export const ServiceDetailModal: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
-              <a
-                className="inline-flex items-center gap-1.5 font-semibold underline underline-offset-4 text-[var(--text-main)]"
-                href={offerPath(service.id)}
-              >
-                <ExternalLink size={14} aria-hidden="true" />
-                <span>Ouvrir la fiche partageable</span>
-              </a>
-              <button
-                type="button"
-                className="jc-secondary inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-semibold cursor-pointer"
-                onClick={copyOffer}
-              >
-                <Copy size={14} aria-hidden="true" />
-                <span>Copier le lien</span>
-              </button>
+            <div className="space-y-2.5 pt-1 text-xs">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  className="jc-secondary inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-semibold cursor-pointer"
+                  onClick={shareOffer}
+                >
+                  <Share2 size={14} aria-hidden="true" />
+                  <span>Partager</span>
+                </button>
+                <button
+                  type="button"
+                  className="jc-secondary inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-semibold cursor-pointer"
+                  onClick={copyOffer}
+                >
+                  <Copy size={14} aria-hidden="true" />
+                  <span>Copier le lien</span>
+                </button>
+                <a
+                  href={whatsappShareUrl(shareText)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="jc-secondary inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-semibold"
+                >
+                  <MessageCircle size={14} aria-hidden="true" />
+                  <span>Partager sur WhatsApp</span>
+                </a>
+                <a
+                  className="inline-flex items-center gap-1.5 font-semibold underline underline-offset-4 text-[var(--text-main)]"
+                  href={offerPath(service.id)}
+                >
+                  <ExternalLink size={14} aria-hidden="true" />
+                  <span>Ouvrir la fiche partageable</span>
+                </a>
+              </div>
               {shareStatus && (
-                <span role="status" className="text-xs font-medium text-[var(--jc-ok-fg)]">
+                <p role="status" className="text-xs font-medium text-[var(--jc-ok-fg)]">
                   {shareStatus}
-                </span>
+                </p>
+              )}
+              {showManualLink && shareUrl && (
+                <input
+                  type="text"
+                  readOnly
+                  value={shareUrl}
+                  aria-label="Lien partageable de l’offre"
+                  onFocus={(e) => e.currentTarget.select()}
+                  className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2 font-mono text-xs text-[var(--text-main)]"
+                />
               )}
             </div>
 

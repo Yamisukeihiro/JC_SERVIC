@@ -23,7 +23,8 @@
       "operation-request.test.mjs",
       "invitation.test.mjs",
       "manager-ui-helpers.test.mjs",
-      "manager-sale-classification.test.mjs"
+      "manager-sale-classification.test.mjs",
+      "customer-statistics.test.mjs"
     ]
   },
   "subscriptions": {

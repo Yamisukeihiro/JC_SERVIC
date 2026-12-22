@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap") screen and (min-width: 901px);
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
 
 @font-face {
   font-family: "DM Sans";
@@ -8,17 +8,18 @@
 }
 
 :root {
-  --sp-bg: #f7f6f1;
+  --sp-bg: #faf9f4;
   --sp-card: #ffffff;
-  --sp-subtle: #efede4;
-  --sp-ink: #17241e;
-  --sp-muted: #4c5d55;
-  --sp-border: #dedcd2;
-  --sp-border-strong: #b9b7a9;
-  --sp-brand: #1b362b;
-  --sp-brand-hover: #274b3c;
-  --sp-accent: #c68b2c;
-  --sp-accent-text: #7b500c;
+  --sp-subtle: #f0eee5;
+  --sp-ink: #0e2018;
+  --sp-muted: #495a52;
+  --sp-border: #e0ded3;
+  --sp-border-strong: #b8b6a7;
+  --sp-brand: #0e2018;
+  --sp-brand-hover: #183529;
+  --sp-accent: #dfa136;
+  --sp-accent-text: #855608;
+  --sp-ok: #1b6641;
   --sp-serif: "Fraunces", Georgia, "Times New Roman", serif;
   --sp-mono: "JetBrains Mono", ui-monospace, monospace;
   font-family: "Plus Jakarta Sans", "DM Sans", system-ui, -apple-system, sans-serif;
@@ -37,8 +38,9 @@
   --sp-border-strong: #465850;
   --sp-brand: #dce7be;
   --sp-brand-hover: #ebf2d6;
-  --sp-accent: #e3b15c;
-  --sp-accent-text: #f0c97d;
+  --sp-accent: #e8b251;
+  --sp-accent-text: #f3cc7e;
+  --sp-ok: #7ed9a6;
 }
 
 * {
@@ -232,10 +234,73 @@ h2 {
 .secondary {
   border: 1px solid var(--sp-border-strong);
   background: var(--sp-card);
+  color: var(--sp-ink);
+  font-family: inherit;
+  cursor: pointer;
 }
 
 .secondary:hover {
   border-color: var(--sp-accent);
+}
+
+.cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.cta-row .primary,
+.cta-row .secondary {
+  margin: 0;
+}
+
+.share-box {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--sp-border);
+  display: grid;
+  gap: 10px;
+}
+
+.share-label {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sp-muted);
+}
+
+.share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.share-actions .secondary {
+  margin: 0;
+  padding: 9px 16px;
+  font-size: 0.86rem;
+}
+
+.share-status {
+  margin: 0;
+  min-height: 1.2em;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--sp-ok);
+}
+
+.share-url {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--sp-border-strong);
+  border-radius: 8px;
+  background: var(--sp-subtle);
+  color: var(--sp-ink);
+  font-family: var(--sp-mono);
+  font-size: 0.82rem;
 }
 
 .guide-list {

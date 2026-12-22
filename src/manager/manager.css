@@ -4776,6 +4776,257 @@ button.manager-priority-tile:hover:not(:disabled) {
   margin-top: 16px;
 }
 
+.jc-promo-duration-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.jc-promo-presets-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.jc-promo-duration-presets button,
+.jc-promo-duration-filter button,
+.jc-promo-quick-percents button {
+  min-height: 34px;
+  padding: 6px 11px;
+  font-size: 13px;
+}
+
+.jc-promo-duration-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.jc-promo-duration-filter button[aria-pressed="true"],
+.jc-promo-mode-switch button[aria-pressed="true"],
+.jc-promo-quick-percents button[aria-pressed="true"] {
+  background: var(--jc-forest);
+  color: #ffffff;
+  border-color: var(--jc-forest);
+}
+
+[data-theme="dark"] .jc-promo-duration-filter button[aria-pressed="true"],
+[data-theme="dark"] .jc-promo-mode-switch button[aria-pressed="true"],
+[data-theme="dark"] .jc-promo-quick-percents button[aria-pressed="true"] {
+  background: var(--jc-sage-accent);
+  color: var(--jc-forest-deep);
+  border-color: var(--jc-sage-accent);
+}
+
+.jc-promo-pricing-box {
+  display: grid;
+  gap: 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--jc-radius-sm);
+  padding: 14px 16px;
+  background: var(--bg-card);
+}
+
+.jc-promo-pricing-box legend {
+  padding: 0 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.jc-promo-mode-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.jc-promo-custom-section,
+.jc-promo-global-section {
+  display: grid;
+  gap: 12px;
+}
+
+.jc-promo-bulk-bar {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.1fr) minmax(220px, 1fr);
+  gap: 12px 16px;
+  align-items: end;
+  padding: 12px 14px;
+  border-radius: var(--jc-radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+}
+
+.jc-promo-bulk-input {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.jc-promo-bulk-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.jc-promo-bulk-row input {
+  flex: 1 1 130px;
+  min-height: 40px;
+  font-family: var(--font-mono);
+  font-weight: 700;
+}
+
+.jc-promo-quick-percents {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.jc-promo-bulk-note {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--jc-ok-fg);
+}
+
+.jc-promo-custom-list {
+  display: grid;
+  gap: 8px;
+}
+
+.jc-promo-custom-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.3fr) minmax(150px, 0.8fr) minmax(150px, 0.9fr) auto;
+  gap: 10px 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: var(--jc-radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-main);
+}
+
+.jc-promo-custom-row.is-valid {
+  border-color: var(--border-strong);
+}
+
+.jc-promo-custom-row.is-error {
+  border-color: var(--jc-danger-border);
+  background: var(--jc-danger-bg);
+}
+
+.jc-promo-custom-info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.jc-promo-custom-info strong {
+  font-size: 14px;
+  color: var(--text-main);
+}
+
+.jc-promo-custom-info span {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.jc-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.jc-promo-amount-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.jc-promo-amount-field input {
+  width: 118px;
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--jc-radius-sm);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.jc-promo-currency {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.jc-promo-custom-result {
+  font-size: 13px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.jc-promo-row-ok {
+  color: var(--jc-ok-fg);
+}
+
+.jc-promo-row-error {
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  color: var(--jc-danger-fg);
+}
+
+.jc-promo-row-remove {
+  min-height: 36px;
+  padding: 6px 10px;
+}
+
+.jc-promo-split-summary {
+  padding: 12px 14px;
+  border-radius: var(--jc-radius-sm);
+  border: 1px solid var(--jc-amber-border);
+  background: var(--jc-amber-soft);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-main);
+}
+
+.jc-promo-split-summary p {
+  margin: 4px 0 8px;
+  color: var(--text-muted);
+}
+
+.jc-promo-split-summary ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+
+@media (max-width: 820px) {
+  .jc-promo-bulk-bar {
+    grid-template-columns: 1fr;
+  }
+  .jc-promo-custom-row {
+    grid-template-columns: 1fr auto;
+  }
+  .jc-promo-custom-info {
+    grid-column: 1 / -1;
+  }
+  .jc-promo-custom-result {
+    grid-column: 1 / -1;
+  }
+}
+
 /* Bilan propriétaire et accès aux outils secondaires */
 .manager-app .jc-commercial article.manager-priority-tile {
   min-height: 112px;
@@ -5239,4 +5490,5 @@ button.manager-priority-tile:hover:not(:disabled) {
     justify-content: center;
   }
 }
+
 

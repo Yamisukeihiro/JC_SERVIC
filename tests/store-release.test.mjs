@@ -1,10 +1,24 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {SERVICES_DATA} from '../src/data/services.ts';
-import {publicOffer,offerPath,offerEntry} from '../src/domain/publicOffer.ts';
+import {publicOffer,offerPath,offerEntry,offerIdFromLocation} from '../src/domain/publicOffer.ts';
 import {PUBLIC_FAQ} from '../src/domain/publicFaq.ts';
 test('toutes les références possèdent une présentation et un lien sans promesse inventée',()=>{for(const s of SERVICES_DATA){const slug=s.id==='google-one-400'?'google-one':s.id;const p=publicOffer(s);assert.ok(p.description.length>20);assert.equal(p.guarantee,'Conditions à confirmer par écrit');assert.equal(offerPath(s.id),'/offres/'+slug+'/');assert.equal(new URL(offerEntry(s.id),'https://example.test').searchParams.get('offre'),slug)}assert.match(publicOffer(SERVICES_DATA.find(s=>s.id==='google-one-400')).description,/WhatsApp/)});
 test('les paramètres de durée sont encodés sans ambiguïté',()=>{const url=new URL(offerEntry('netflix','3 mois (-5%)'),'https://example.test');assert.equal(url.searchParams.get('duree'),'3 mois (-5%)');assert.equal(url.hash,'#catalogue')});
+
+test('offerIdFromLocation résout les liens partageables et les paramètres de requête', async () => {
+  assert.equal(offerIdFromLocation('/', '?offre=netflix'), 'netflix');
+  assert.equal(offerIdFromLocation('/', '?offre=google-one'), 'google-one-400');
+  assert.equal(offerIdFromLocation('/offres/netflix/', ''), 'netflix');
+  assert.equal(offerIdFromLocation('/offres/netflix', ''), 'netflix');
+  assert.equal(offerIdFromLocation('/offres/google-one/', ''), 'google-one-400');
+  assert.equal(offerIdFromLocation('/offres/', ''), null);
+  assert.equal(offerIdFromLocation('/', ''), null);
+  const { whatsappShareUrl } = await import('../src/shared/domain/share.ts');
+  const shared = whatsappShareUrl('Netflix Premium — https://example.test/offres/netflix/');
+  assert.ok(shared.startsWith('https://wa.me/?text='));
+  assert.equal(new URL(shared).searchParams.get('text'), 'Netflix Premium — https://example.test/offres/netflix/');
+});
 
 test('chaque variante publie son propre texte et ses points à vérifier', () => {
  const descriptions = SERVICES_DATA.map(service => {
