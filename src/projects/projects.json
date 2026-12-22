@@ -18,6 +18,7 @@
     "tests": [
       "manager-aggregate.test.mjs",
       "manager-dashboard.test.mjs",
+      "manager-pwa-icons.test.mjs",
       "manager-operation-helpers.test.mjs",
       "operation-request.test.mjs",
       "invitation.test.mjs",
