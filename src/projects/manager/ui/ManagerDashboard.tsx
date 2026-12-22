@@ -45,22 +45,44 @@ export function ManagerDashboard({
   );
 
   const shell = (title: string, detail: string) => (
-    <main className="manager-shell">
-      {header}
-      <section className="manager-panel" role="status">
-        <AlertCircle size={24} aria-hidden="true" />
-        <h2>{title}</h2>
-        <p>{detail}</p>
-        {state.kind === 'unconfigured' && (
-          <a className="manager-return-store" href="/">
-            Retour à la boutique
-          </a>
-        )}
-        {onRefresh && state.kind === 'error' && (
-          <button type="button" disabled={busy} onClick={onRefresh}>
-            Réessayer
-          </button>
-        )}
+    <main className="manager-shell manager-login manager-access">
+      <aside className="manager-access-intro">
+        <img src="/brands/jc-services.svg" alt="JC Services" width={60} height={60} />
+        <span className="manager-access-kicker">ESPACE DE GESTION</span>
+        <h2>Pilotez vos abonnements.</h2>
+        <p>
+          Suivez vos fiches clients, les activations, les renouvellements à venir et vos rappels WhatsApp depuis un cockpit unifié.
+        </p>
+        <div className="manager-access-security">
+          <span>Accès privé réservé à l’équipe</span>
+          <span>Registre clients, tarifs et promotions</span>
+        </div>
+        <a href="/">← Retour à la boutique JC Services</a>
+      </aside>
+      <section className="manager-panel manager-status-card" role="status">
+        <span className="manager-brand">JC SERVICES / ESPACE PRIVÉ</span>
+        <div className="manager-status-icon">
+          <AlertCircle size={22} aria-hidden="true" />
+        </div>
+        <h1 className="manager-access-title">{title}</h1>
+        <p className="manager-access-sub">{detail}</p>
+        <div className="manager-line">
+          {state.kind === 'unconfigured' && (
+            <a className="manager-return-store" href="/">
+              Retour à la boutique
+            </a>
+          )}
+          {onRefresh && state.kind === 'error' && (
+            <button type="button" className="jc-v2-primary" disabled={busy} onClick={onRefresh}>
+              Réessayer
+            </button>
+          )}
+          {onSignOut && (
+            <button type="button" disabled={busy} onClick={onSignOut}>
+              Se déconnecter
+            </button>
+          )}
+        </div>
       </section>
     </main>
   );

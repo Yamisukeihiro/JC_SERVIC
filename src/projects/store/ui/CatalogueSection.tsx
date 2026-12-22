@@ -281,6 +281,14 @@ function OfferCard({
   const percent = promo && Math.round((100 * (promo.regularPrice - promo.price)) / promo.regularPrice);
   const [name, plan] = offerHeading(group);
   const period = option.label.replace(' (365 jours)', '');
+  const categoryLabel = groups.find((c) => c.id === service.category)?.label ?? 'Offre';
+  const distinctOptions = useMemo(() => {
+    const labelsList = offers.map(({ service: itemService, option: itemOption }) => {
+      const cleanDuration = itemOption.label.replace(/ \((?:365 jours|Remise|-\d+%)\)$/, '');
+      return group.variantCount > 1 ? variantLabel(itemService) : cleanDuration;
+    });
+    return [...new Set(labelsList)].slice(0, 3);
+  }, [offers, group.variantCount]);
   const planId = 'catalogue-plan-' + group.id;
   const priceId = 'catalogue-price-' + group.id;
   const details = () => setSelectedServiceModal(service, option.label);
@@ -291,6 +299,27 @@ function OfferCard({
       aria-label={group.title}
       data-brand={service.iconKey}
     >
+      <div className="jc-offer-kicker">
+        <span>
+          {categoryLabel}
+          {!manual && !unavailable && (
+            <>
+              {' · '}
+              {multiple ? `${offers.length} formules` : period}
+            </>
+          )}
+          {manual && ' · Sur demande'}
+        </span>
+        <button
+          type="button"
+          className="jc-offer-icon"
+          aria-pressed={favorite}
+          aria-label={(favorite ? 'Retirer des favoris ' : 'Ajouter aux favoris ') + group.title}
+          onClick={onFavorite}
+        >
+          <Heart size={18} fill={favorite ? 'currentColor' : 'none'} aria-hidden />
+        </button>
+      </div>
       <div className="jc-offer-top">
         <button
           type="button"
@@ -302,17 +331,8 @@ function OfferCard({
           <BrandIconBadge iconKey={service.iconKey} logoUrl={service.logoUrl} size="md" />
           <span>
             <strong>{name}</strong>
-            <small id={planId}>{plan || groups.find((c) => c.id === service.category)?.label}</small>
+            <small id={planId}>{plan || categoryLabel}</small>
           </span>
-        </button>
-        <button
-          type="button"
-          className="jc-offer-icon"
-          aria-pressed={favorite}
-          aria-label={(favorite ? 'Retirer des favoris ' : 'Ajouter aux favoris ') + group.title}
-          onClick={onFavorite}
-        >
-          <Heart size={18} fill={favorite ? 'currentColor' : 'none'} aria-hidden />
         </button>
       </div>
       {promo && (
@@ -334,17 +354,24 @@ function OfferCard({
       <div className="jc-offer-bottom">
         <div id={priceId} className={'jc-offer-quote ' + (mobile ? 'v5-price' : 'store-product-price')}>
           {unavailable ? (
-            <span>Indisponible</span>
+            <span className="jc-offer-status">Indisponible</span>
           ) : manual ? (
-            <span>Sur demande</span>
+            <span className="jc-offer-status">Sur demande · WhatsApp</span>
           ) : !catalogueCanOrder ? (
-            <span>Tarif à vérifier</span>
+            <span className="jc-offer-status">Tarif à vérifier</span>
           ) : (
             <>
               {promo && <s>{formatFCFA(promo.regularPrice)}</s>}
-              {comparablePrices(group) && <span>Dès</span>}
-              <strong>{formatFCFA(price).replaceAll('\u202f', '\u00a0')}</strong>
-              <small>{mobile ? period : '/ ' + period}</small>
+              <span className="jc-offer-amount-row">
+                {comparablePrices(group) && <span className="jc-offer-from">Dès</span>}
+                <strong>{formatFCFA(price).replaceAll('\u202f', '\u00a0')}</strong>
+                <small>/ {period}</small>
+              </span>
+              {multiple && distinctOptions.length > 1 && (
+                <span className="jc-offer-options-summary">
+                  {distinctOptions.join(' · ')}
+                </span>
+              )}
             </>
           )}
         </div>
@@ -361,7 +388,7 @@ function OfferCard({
               trackStoreEvent('open_whatsapp_contact', { offer_id: service.id, source: 'catalogue' })
             }
           >
-            <MessageCircle size={17} aria-hidden /> WhatsApp
+            <MessageCircle size={17} aria-hidden /> Choisir sur WhatsApp
           </a>
         ) : (
           <button
@@ -374,7 +401,7 @@ function OfferCard({
             aria-describedby={planId + ' ' + priceId}
             onClick={onOptions}
           >
-            <Plus size={15} aria-hidden /> Ajouter
+            <Plus size={15} aria-hidden /> {canConfigure ? 'Choisir la formule' : 'Ajouter'}
             {canConfigure && <ChevronDown size={16} aria-hidden />}
           </button>
         )}

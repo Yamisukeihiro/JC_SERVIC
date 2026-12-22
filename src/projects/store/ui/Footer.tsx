@@ -6,12 +6,12 @@ import { BUSINESS, whatsappUrl } from '../../../config/business';
 
 export const Footer: React.FC = () => {
   return (
-  <footer className="store-footer bg-[var(--jc-forest-deep)] text-[#f3f2ec] pt-12 pb-24 md:pb-10 border-t border-white/10">
+  <footer className="store-footer bg-[var(--jc-forest-deep)] text-[#f3f2ec] pt-14 pb-24 md:pb-12 border-t-2 border-[var(--jc-amber)]">
     <div className="store-shell">
       <div className="grid sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1.1fr] gap-8 pb-8">
         <div className="space-y-4">
           <SiteLogo store />
-          <p className="text-lg font-semibold text-[#f3f2ec]">{BUSINESS.slogan}</p>
+          <p className="font-serif text-xl font-medium tracking-tight text-[#fbfaf5]">{BUSINESS.slogan}</p>
           <p className="text-sm text-[#c4d2ca] max-w-sm leading-relaxed">
             Découvrez nos abonnements numériques, logiciels et accessoires. Les demandes et
             modalités de commande sont confirmées directement avec JC Services.

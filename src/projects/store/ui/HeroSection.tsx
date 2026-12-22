@@ -40,27 +40,37 @@ function MobileHome() {
   return (
     <section id="accueil" className="v5-home store-shell" aria-labelledby="cover-title">
       <div className="v5-hero">
-        <img src="/editorial/ecoute-720.webp" alt="" fetchPriority="high" width="720" height="477" />
-        <div>
-          <p>JC Services</p>
+        <img
+          src="/editorial/ecoute-720.webp"
+          alt="Une jeune femme écoute de la musique au casque au soleil."
+          fetchPriority="high"
+          width="720"
+          height="477"
+        />
+        <div className="v5-hero-content">
+          <p className="v5-hero-kicker">JC Services · Burkina Faso</p>
           <h1 id="cover-title">
             Vos plateformes,
             <br />
             <em>votre univers.</em>
           </h1>
+          <p className="v5-hero-lead">
+            Streaming, IA et logiciels en FCFA, confirmés sur WhatsApp.
+          </p>
           <a
             href="#catalogue"
+            className="v5-hero-cta"
             aria-label="Explorer le catalogue"
             onClick={() =>
               window.dispatchEvent(new CustomEvent('jc:catalogue', { detail: { source: 'hero' } }))
             }
           >
-            Parcourir les offres <ArrowRight size={16} aria-hidden />
+            Parcourir les offres <ArrowRight size={17} aria-hidden />
           </a>
         </div>
       </div>
       <p className="v54-mobile-note">
-        <MessageCircle size={16} aria-hidden /> Offres en FCFA · Commande sur WhatsApp
+        <MessageCircle size={16} aria-hidden /> Tarifs en FCFA · Sans prélèvement automatique
       </p>
     </section>
   );

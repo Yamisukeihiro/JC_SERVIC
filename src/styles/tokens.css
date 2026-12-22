@@ -21,37 +21,37 @@
   --font-serif: var(--font-display);
   --edition-serif: var(--font-display);
 
-  /* 60% — Warm mineral neutral surfaces (Light) */
-  --bg-main: #f7f6f1;
+  /* 60% — Luminous warm mineral neutral surfaces (Light) */
+  --bg-main: #faf9f4;
   --bg-card: #ffffff;
-  --bg-card-hover: #fcfbf7;
-  --bg-subtle: #efede4;
+  --bg-card-hover: #fdfcf8;
+  --bg-subtle: #f1efe6;
   --bg-elevated: #e7e4d8;
 
   /* Ink & Borders (Light) */
-  --text-main: #17241e;
-  --text-muted: #4c5d55;
-  --text-subtle: #6b7b73;
-  --border-subtle: #dedcd2;
-  --border-strong: #b9b7a9;
+  --text-main: #12201a;
+  --text-muted: #495a52;
+  --text-subtle: #66776f;
+  --border-subtle: #e0ddd3;
+  --border-strong: #bab6a8;
 
   /* 30% — Deep Forest Brand Identity */
-  --jc-ink: #13261e;
-  --jc-forest: #1b362b;
-  --jc-forest-deep: #13261e;
-  --jc-forest-hover: #274b3c;
-  --jc-forest-soft: #e7efe9;
-  --jc-forest-border: #c5d7cb;
+  --jc-ink: #0e2018;
+  --jc-forest: #163327;
+  --jc-forest-deep: #0e2018;
+  --jc-forest-hover: #214737;
+  --jc-forest-soft: #e6efe9;
+  --jc-forest-border: #c2d6c9;
   --jc-olive: #546839;
   --jc-terracotta: #8b5436;
 
-  /* 10% — Controlled Golden Amber & Sage Accent */
-  --jc-accent: #c68b2c;
-  --jc-amber: #c68b2c;
-  --jc-amber-hover: #af781e;
-  --jc-amber-soft: #fbf3e1;
-  --jc-amber-border: #e8cfa0;
-  --jc-amber-text: #7b500c;
+  /* 10% — Bold Golden Amber & Sage Accent */
+  --jc-accent: #dfa136;
+  --jc-amber: #dfa136;
+  --jc-amber-hover: #c98c24;
+  --jc-amber-soft: #fcf4e2;
+  --jc-amber-border: #e9ce97;
+  --jc-amber-text: #7c4d08;
   --jc-sage-accent: #dce7be;
   --jc-sage-hover: #ebf2d6;
 
@@ -76,8 +76,18 @@
   --jc-neutral-bg: #f1f2ee;
   --jc-neutral-border: #d8dbd3;
 
-  /* Focus, Radii & Elevation */
+  /* Focus, Surfaces Glass, Motion, Radii & Elevation */
   --jc-focus: #c68b2c;
+  --jc-amber-ring: rgba(198, 139, 44, 0.22);
+  --header-glass: rgba(247, 246, 241, 0.92);
+  --mobile-bar-glass: rgba(255, 255, 255, 0.95);
+  --dialog-backdrop: rgba(15, 29, 23, 0.62);
+  --scrollbar-thumb: rgba(19, 38, 30, 0.18);
+  --scrollbar-thumb-hover: rgba(198, 139, 44, 0.55);
+  --sidebar-text: #dce6df;
+  --sidebar-muted: #9ab0a3;
+  --ease-editorial: cubic-bezier(0.16, 1, 0.3, 1);
+
   --jc-radius-xs: 6px;
   --jc-radius-sm: 8px;
   --jc-radius-md: 12px;
@@ -102,31 +112,31 @@
 
 [data-theme="dark"],
 .dark {
-  /* 60% — Deep forest-charcoal surfaces (Dark) */
-  --bg-main: #111715;
-  --bg-card: #18211e;
-  --bg-card-hover: #202c28;
-  --bg-subtle: #141c19;
-  --bg-elevated: #24322d;
+  /* 60% — Deep forest-obsidian surfaces (Dark) */
+  --bg-main: #0f1613;
+  --bg-card: #16201c;
+  --bg-card-hover: #1e2c26;
+  --bg-subtle: #121a17;
+  --bg-elevated: #23322c;
 
   /* Ink & Borders (Dark) */
-  --text-main: #f3f2ec;
-  --text-muted: #b7c4bc;
-  --text-subtle: #8fa096;
-  --border-subtle: #2b3732;
-  --border-strong: #465850;
+  --text-main: #f5f4ee;
+  --text-muted: #b9c6be;
+  --text-subtle: #8fa197;
+  --border-subtle: #28352f;
+  --border-strong: #44574e;
 
   /* Brand adjustments (Dark) */
-  --jc-forest-soft: #20322b;
-  --jc-forest-border: #334f44;
+  --jc-forest-soft: #1d3028;
+  --jc-forest-border: #314d41;
   --jc-olive: #b4c88c;
   --jc-terracotta: #d99b72;
-  --jc-accent: #dfa648;
-  --jc-amber: #dfa648;
-  --jc-amber-hover: #ebb866;
-  --jc-amber-soft: #2e2516;
-  --jc-amber-border: #664e24;
-  --jc-amber-text: #f0c97d;
+  --jc-accent: #e8b251;
+  --jc-amber: #e8b251;
+  --jc-amber-hover: #f2c26c;
+  --jc-amber-soft: #2e2414;
+  --jc-amber-border: #6a5022;
+  --jc-amber-text: #f3ce84;
 
   /* Semantic status palette (WCAG AA on Dark) */
   --jc-ok-fg: #6ee7b7;
@@ -150,6 +160,12 @@
   --jc-neutral-border: #3a4a43;
 
   --jc-focus: #e3b15c;
+  --jc-amber-ring: rgba(223, 166, 72, 0.24);
+  --header-glass: rgba(17, 23, 21, 0.92);
+  --mobile-bar-glass: rgba(24, 33, 30, 0.95);
+  --dialog-backdrop: rgba(8, 15, 12, 0.74);
+  --scrollbar-thumb: rgba(183, 196, 188, 0.24);
+  --scrollbar-thumb-hover: rgba(223, 166, 72, 0.52);
 
   --jc-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.24);
   --jc-shadow-sm: 0 6px 18px rgba(0, 0, 0, 0.3);

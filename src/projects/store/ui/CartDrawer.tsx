@@ -145,11 +145,15 @@ export const CartDrawer: React.FC = () => {
             <ShoppingBag size={20} aria-hidden="true" />
           </div>
           <div className="flex-1 min-w-0">
-            <h2 id="cart-title" className="font-extrabold text-lg leading-tight">
+            <h2
+              id="cart-title"
+              className="text-xl font-medium leading-tight tracking-tight"
+            >
               Votre panier
             </h2>
             <p className="text-sm text-[var(--text-muted)] mt-0.5 tabular-nums">
               {cartCount} article{cartCount === 1 ? '' : 's'}
+              {cart.length > 0 ? ` · ${step === 'cart' ? '1. Sélection' : '2. Vérification WhatsApp'}` : ''}
             </p>
           </div>
           <button
@@ -190,11 +194,11 @@ export const CartDrawer: React.FC = () => {
             <div key={step} className="jc-cart-body min-h-0 flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
               {step === 'cart' ? (
                 <>
-                  <div className="space-y-3">
+                  <div className="divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)]">
                     {cart.map((item) => (
                       <article
                         key={item.service.id + '-' + item.selectedDuration}
-                        className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3.5 flex items-start gap-3"
+                        className="py-4 flex items-start gap-3"
                       >
                         <BrandIconBadge
                           iconKey={item.service.iconKey}

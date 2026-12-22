@@ -29,12 +29,16 @@ export const FAQSection: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => toggleFaq(id)}
-                    className="w-full text-left px-5 py-5 flex items-center justify-between gap-4 cursor-pointer text-base sm:text-lg font-semibold leading-snug text-[var(--text-main)]"
+                    className="w-full text-left px-5 py-5 flex items-center justify-between gap-4 cursor-pointer text-base sm:text-lg font-semibold leading-snug text-[var(--text-main)] hover:bg-[var(--bg-card-hover)] transition-colors"
                     aria-expanded={expanded}
                     aria-controls={id}
                   >
                     {question}
-                    <ChevronDown size={20} aria-hidden="true" className={expanded ? 'shrink-0 rotate-180' : 'shrink-0'} />
+                    <ChevronDown
+                      size={20}
+                      aria-hidden="true"
+                      className={`shrink-0 text-[var(--text-muted)] transition-transform duration-200 ${expanded ? 'rotate-180 text-[var(--jc-amber-text)]' : ''}`}
+                    />
                   </button>
                 </h3>
                 <p id={id} hidden={!expanded} className="px-5 pb-5 text-base leading-relaxed text-[var(--text-muted)] max-w-prose">

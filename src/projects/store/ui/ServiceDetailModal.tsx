@@ -142,7 +142,10 @@ export const ServiceDetailModal: React.FC = () => {
               <p className="jc-eyebrow">
                 {physical ? 'Accessoire' : service.category === 'packs' ? 'Pack' : 'Offre numérique'}
               </p>
-              <h2 id="product-title" className="font-extrabold text-xl leading-snug mt-1">
+              <h2
+                id="product-title"
+                className="text-2xl font-medium leading-snug tracking-tight mt-0.5"
+              >
                 {familyOf(service).title}
               </h2>
               {!whatsappOnly(service) && <p className="text-sm text-[var(--text-muted)] mt-1">{service.name}</p>}
