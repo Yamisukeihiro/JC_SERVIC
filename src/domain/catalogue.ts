@@ -44,3 +44,21 @@ export const regularUnitPriceFor = (service: Service, option: DurationOption): n
 export const promotionFor=(service:Service,option:DurationOption)=>service.promotions?.find(p=>p.duration===option.label&&p.regularPrice===regularUnitPriceFor(service,option)&&p.price>0&&p.price<p.regularPrice);
 export const unitPriceFor=(service:Service,option:DurationOption):number=>promotionFor(service,option)?.price??regularUnitPriceFor(service,option);
 export const baseUnitPriceFor=(service:Service):number=>{const option=durationOptions(service)[0];return option?unitPriceFor(service,option):service.basePrice};
+
+export function displayDurationLabel(service: Service, option: DurationOption): string {
+  if (service.basePrice <= 0) return option.label;
+  if (option.label === '3 mois (-5%)') {
+    const regular = regularUnitPriceFor(service, option);
+    const pct = Math.max(0, Math.min(90, Math.round((1 - regular / (service.basePrice * 3)) * 100)));
+    if (pct === 5) return option.label;
+    return pct > 0 ? `3 mois (-${pct}%)` : '3 mois';
+  }
+  if (option.label === '6 mois (-10%)') {
+    const regular = regularUnitPriceFor(service, option);
+    const pct = Math.max(0, Math.min(90, Math.round((1 - regular / (service.basePrice * 6)) * 100)));
+    if (pct === 10) return option.label;
+    return pct > 0 ? `6 mois (-${pct}%)` : '6 mois';
+  }
+  return option.label;
+}
+

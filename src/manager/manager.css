@@ -4970,3 +4970,273 @@ button.manager-priority-tile:hover:not(:disabled) {
   max-width: 100%;
   min-height: 44px;
 }
+
+/* ==========================================================================
+   JC Manager <-> JC Store Sync Bar & 3/6-Month Discount Pricing Controls
+   ========================================================================== */
+
+.jc-store-sync-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  border-radius: var(--jc-radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+}
+
+.jc-store-sync-info {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.jc-store-sync-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--text-main);
+}
+
+.jc-store-sync-title-row svg {
+  color: var(--jc-forest);
+  flex-shrink: 0;
+}
+
+[data-theme="dark"] .jc-store-sync-title-row svg {
+  color: var(--jc-sage-accent);
+}
+
+.jc-store-sync-meta {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.jc-store-sync-note {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--jc-ok-fg);
+}
+
+.jc-store-sync-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.jc-store-sync-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 13px;
+  border-radius: var(--jc-radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 14px;
+  font-weight: 600;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.jc-store-sync-link:hover {
+  border-color: var(--jc-amber);
+  background: var(--bg-elevated);
+}
+
+.jc-discount-global-box,
+.jc-discount-inline-box {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  margin: 12px 0;
+  border-radius: var(--jc-radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+}
+
+.jc-discount-global-head,
+.jc-discount-inline-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.jc-discount-global-head .manager-footnote {
+  margin: 0;
+}
+
+.jc-discount-global-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(150px, 210px)) minmax(0, 1fr);
+  gap: 12px;
+  align-items: end;
+}
+
+.jc-discount-global-controls label {
+  display: grid;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.jc-discount-global-controls input {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--text-main);
+  padding: 9px 12px;
+  border-radius: var(--jc-radius-sm);
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.jc-discount-global-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.jc-discount-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 18px;
+}
+
+.jc-discount-filters > label:first-child {
+  flex: 1 1 260px;
+}
+
+.jc-discount-table-wrap {
+  overflow-x: auto;
+}
+
+.jc-discount-table td {
+  vertical-align: middle;
+}
+
+.jc-discount-table tr.is-changed {
+  background: var(--jc-amber-soft);
+}
+
+.jc-discount-table tr.is-invalid {
+  background: var(--jc-danger-bg);
+}
+
+.jc-discount-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.jc-percent-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.jc-percent-input input {
+  width: 78px;
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--jc-radius-sm);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.jc-percent-input span {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.jc-price-preview-cell {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.jc-price-old {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.jc-price-new {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.jc-delta-down {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--jc-ok-fg);
+}
+
+.jc-delta-up {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--jc-amber-text);
+}
+
+.jc-field-error {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--jc-danger-fg);
+}
+
+@media (max-width: 900px) {
+  .jc-discount-global-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .jc-discount-global-actions {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 600px) {
+  .jc-discount-global-controls {
+    grid-template-columns: 1fr;
+  }
+  .jc-store-sync-actions {
+    width: 100%;
+  }
+  .jc-store-sync-actions > :is(button, a) {
+    flex: 1 1 160px;
+    justify-content: center;
+  }
+}
+

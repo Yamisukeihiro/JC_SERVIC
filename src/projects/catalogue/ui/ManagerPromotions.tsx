@@ -5,6 +5,7 @@ import {
   History,
   Pencil,
   Plus,
+  Power,
   PowerOff,
   RefreshCw,
   Search,
@@ -38,6 +39,8 @@ import {
   type ConfirmRequest,
   type StatusTone,
 } from '../../../shared/ui/ManagerPrimitives';
+import { publishStoreSync } from '../../../shared/domain/storeSync';
+import { StoreSyncBar } from './StoreSyncBar';
 
 const statuses: Record<PromotionStatus, string> = {
   active: 'Active',
@@ -190,12 +193,19 @@ export function ManagerPromotions({
       setDraft(null);
       setHistory(null);
       pending.current = null;
-      setNow(Date.now());
+      const savedNow = Date.now();
+      setNow(savedNow);
+      publishStoreSync('promotions', saved.name);
+      const nextStatus = promotionStatus(saved, savedNow);
       setMessageTone('success');
       setMessage(
         saved.enabled
-          ? 'Campagne enregistrée. Son statut dépend de la période et des offres disponibles.'
-          : 'Campagne enregistrée et désactivée.'
+          ? nextStatus === 'active'
+            ? `Campagne « ${saved.name} » activée et synchronisée avec JC Store.`
+            : nextStatus === 'scheduled'
+              ? `Campagne « ${saved.name} » programmée et synchronisée avec JC Store.`
+              : `Campagne « ${saved.name} » enregistrée (période expirée).`
+          : `Campagne « ${saved.name} » désactivée et synchronisée avec JC Store.`
       );
     } catch {
       setMessageTone('error');
@@ -269,6 +279,8 @@ export function ManagerPromotions({
           </button>
         </div>
       </div>
+
+      <StoreSyncBar client={client} scope="promotions" onSync={load} />
 
       {busy && !loaded && (
         <LoadingState label="Chargement des campagnes promotionnelles…" rows={3} />
@@ -485,6 +497,22 @@ export function ManagerPromotions({
             >
               Enregistrer la campagne
             </button>
+            {!draft.enabled && (
+              <button
+                type="button"
+                className="jc-v2-primary"
+                disabled={
+                  busy ||
+                  !loaded ||
+                  validatePromotion({ ...draft, name: draft.name.trim(), enabled: true }).length > 0 ||
+                  !checkCampaignPrices({ ...draft, name: draft.name.trim(), enabled: true }, formulas).valid
+                }
+                onClick={() => void save({ ...draft, name: draft.name.trim(), enabled: true })}
+              >
+                <Power size={14} aria-hidden="true" />
+                <span>Enregistrer et activer</span>
+              </button>
+            )}
             <button
               type="button"
               disabled={busy}
@@ -533,6 +561,45 @@ export function ManagerPromotions({
                         <Pencil size={14} aria-hidden="true" />
                         <span>Modifier</span>
                       </button>
+                      {!p.enabled && (
+                        <button
+                          type="button"
+                          className="jc-v2-primary"
+                          disabled={busy}
+                          onClick={() => {
+                            const expired = Date.parse(p.endsAt) <= now;
+                            if (expired) {
+                              setMessageTone('warning');
+                              setMessage(
+                                `La période de « ${p.name} » est expirée. Modifiez sa date de fin avant de l’activer.`
+                              );
+                              edit({ ...p, enabled: true });
+                              return;
+                            }
+                            const check = checkCampaignPrices({ ...p, enabled: true }, formulas);
+                            if (!check.valid) {
+                              setMessageTone('error');
+                              setMessage(
+                                `Impossible d’activer « ${p.name} » : certaines formules ciblées sont indisponibles ou la réduction est invalide.`
+                              );
+                              return;
+                            }
+                            const startsInFuture = Date.parse(p.startsAt) > now;
+                            setConfirmRequest({
+                              title: 'Activer cette promotion ?',
+                              message: startsInFuture
+                                ? `La campagne « ${p.name} » sera programmée à partir du ${dateLabel(p.startsAt)} et synchronisée avec JC Store.`
+                                : `La campagne « ${p.name} » sera activée immédiatement et les tarifs promotionnels s’appliqueront sur JC Store.`,
+                              confirmLabel: 'Activer la promotion',
+                              tone: 'primary',
+                              onConfirm: () => save({ ...p, enabled: true }),
+                            });
+                          }}
+                        >
+                          <Power size={14} aria-hidden="true" />
+                          <span>Activer</span>
+                        </button>
+                      )}
                       {p.enabled && (
                         <button
                           type="button"

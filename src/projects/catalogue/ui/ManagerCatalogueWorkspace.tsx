@@ -8,11 +8,13 @@ import type {
 } from '../domain/catalogueReconciliation';
 import { catalogueInventory } from '../domain/historicalCatalogue';
 import { ManagerCatalogue } from './ManagerCatalogue';
+import { ManagerDiscountPricing } from './ManagerDiscountPricing';
 import { ManagerHistoricalOfferEditor } from './ManagerHistoricalOfferEditor';
 import { ManagerCatalogueAdditions } from './ManagerCatalogueAdditions';
 import { ManagerPromotions } from './ManagerPromotions';
+import { StoreSyncBar } from './StoreSyncBar';
 
-type CatalogueView = 'active' | 'add' | 'historical' | 'promotions';
+type CatalogueView = 'active' | 'discounts' | 'add' | 'historical' | 'promotions';
 
 export function ManagerCatalogueWorkspace({
   client,
@@ -39,13 +41,16 @@ export function ManagerCatalogueWorkspace({
 
   const tabs: { id: CatalogueView; label: string }[] = [
     { id: 'active', label: 'Toutes les offres' },
-    { id: 'add', label: 'Ajouter une offre' },
+    { id: 'discounts', label: 'Remises 3 & 6 mois' },
     { id: 'historical', label: 'Modifier les offres initiales' },
+    { id: 'add', label: 'Ajouter une offre' },
     { id: 'promotions', label: 'Campagnes promo' },
   ];
 
   return (
     <section className="jc-catalogue-workspace">
+      <StoreSyncBar client={client} scope="catalogue" onSync={onCreated} />
+
       <nav className="manager-tabs" aria-label="Vues du catalogue">
         {tabs
           .filter((t) => owner || t.id === 'active')
@@ -99,6 +104,10 @@ export function ManagerCatalogueWorkspace({
           added={inventory.added}
           addedPrices={inventory.addedPrices}
         />
+      )}
+
+      {owner && view === 'discounts' && (
+        <ManagerDiscountPricing client={client} onChanged={onCreated} />
       )}
 
       {owner && view === 'add' && (

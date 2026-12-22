@@ -10,6 +10,7 @@ import { addCartItem, cartTotals, makeCartItem, restoreCart, serializeCart, upda
 import { resolveDuration } from '../../../domain/catalogue';
 import { readStorage, writeStorage } from '../../../domain/storage';
 import { trackStoreEvent } from '../domain/analytics';
+import { subscribeStoreSync } from '../../../shared/domain/storeSync';
 
 interface AppContextType {
   verifyBasket: () => void;
@@ -107,8 +108,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     refreshCatalogue.current=()=>void load();void load();
     const interval=window.setInterval(()=>void load(),30000);
-    const focus=()=>void load();window.addEventListener('focus',focus);
-    return()=>{live=false;controller?.abort();window.clearInterval(interval);window.removeEventListener('focus',focus);refreshCatalogue.current=()=>{}};
+    const focus=()=>void load();
+    const visibility=()=>{if(document.visibilityState==='visible')void load();};
+    const unsubscribeSync=subscribeStoreSync(()=>void load());
+    window.addEventListener('focus',focus);
+    document.addEventListener('visibilitychange',visibility);
+    return()=>{live=false;controller?.abort();window.clearInterval(interval);window.removeEventListener('focus',focus);document.removeEventListener('visibilitychange',visibility);unsubscribeSync();refreshCatalogue.current=()=>{}};
   },[]);
   useEffect(()=>{
     const deadline=nextPromotionExpiry(catalogue);if(deadline===null)return;

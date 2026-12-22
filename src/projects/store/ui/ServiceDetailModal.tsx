@@ -23,6 +23,7 @@ import {
 import { formatFCFA } from '../../../data/services';
 import {
   durationOptions,
+  displayDurationLabel,
   productKind,
   unitPriceFor,
   promotionFor,
@@ -267,7 +268,9 @@ export const ServiceDetailModal: React.FC = () => {
                           onChange={() => {setChoice({ id: service.id, label: o.label }); trackStoreEvent('select_plan',{offer_id:service.id,duration:o.label});}}
                           className="accent-[var(--jc-forest)] dark:accent-[var(--jc-amber)] w-4 h-4 shrink-0"
                         />
-                        <span className="text-sm font-bold leading-snug">{o.label}</span>
+                        <span className="text-sm font-bold leading-snug">
+                          {displayDurationLabel(service, o)}
+                        </span>
                       </span>
                       <strong className="font-mono text-sm font-bold tabular-nums text-[var(--text-main)] shrink-0">
                         {optPromo && (
@@ -405,7 +408,9 @@ export const ServiceDetailModal: React.FC = () => {
                 ) : (
                   <>
                     Total indicatif ·{' '}
-                    <span className="font-bold text-[var(--text-main)]">{selected.label}</span>
+                    <span className="font-bold text-[var(--text-main)]">
+                      {displayDurationLabel(service, selected)}
+                    </span>
                   </>
                 )}
               </span>
@@ -430,7 +435,7 @@ export const ServiceDetailModal: React.FC = () => {
             <a
               href={whatsappUrl(
                 canOrderThis
-                  ? `Bonjour JC Services, pourriez-vous me renseigner sur ${service.name} (${selected.label}) à ${formatFCFA(price)} ?`
+                  ? `Bonjour JC Services, pourriez-vous me renseigner sur ${service.name} (${displayDurationLabel(service, selected)}) à ${formatFCFA(price)} ?`
                   : `Bonjour JC Services, pourriez-vous confirmer le tarif actuel de ${service.name} ?`
               )}
               target="_blank"

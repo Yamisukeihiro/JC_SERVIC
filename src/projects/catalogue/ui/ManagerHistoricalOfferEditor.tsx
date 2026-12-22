@@ -2,11 +2,21 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { RefreshCw, RotateCcw, Upload } from 'lucide-react';
 import { SERVICES_DATA, formatFCFA } from '../../../data/services';
-import { durationOptions, unitPriceFor } from '../../../domain/catalogue';
+import { durationOptions } from '../../../domain/catalogue';
 import {
   parseHistoricalCatalogue,
   type HistoricalState,
 } from '../domain/historicalCatalogue';
+import {
+  DEFAULT_DISCOUNT_3M,
+  DEFAULT_DISCOUNT_6M,
+  buildOfferTariffPreview,
+  detectOfferDiscounts,
+  formatSignedFCFA,
+  isMonthlyMultiFormulaOffer,
+  parseDiscountPercent,
+} from '../domain/discountPricing';
+import { publishStoreSync } from '../../../shared/domain/storeSync';
 import { prepareLogo, type Logo } from './ManagerOfferPublication';
 import {
   ConfirmDialog,
@@ -28,13 +38,15 @@ export function ManagerHistoricalOfferEditor({
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState('');
   const [base, setBase] = useState('');
+  const [discount3m, setDiscount3m] = useState(String(DEFAULT_DISCOUNT_3M));
+  const [discount6m, setDiscount6m] = useState(String(DEFAULT_DISCOUNT_6M));
   const [description, setDescription] = useState('');
   const [logo, setLogo] = useState<Logo | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
-  const [messageTone, setMessageTone] = useState<'success' | 'error' | 'info'>('info');
+  const [messageTone, setMessageTone] = useState<'success' | 'error' | 'info' | 'warning'>('info');
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
 
   const lock = useRef(false);
@@ -78,6 +90,7 @@ export function ManagerHistoricalOfferEditor({
 
   const current = rows.find((x) => x.id === selected);
   const service = SERVICES_DATA.find((s) => s.id === selected);
+  const supportsMultiMonthDiscounts = current ? isMonthlyMultiFormulaOffer(current) : false;
 
   const choose = (id: string) => {
     const r = rows.find((x) => x.id === id);
@@ -87,6 +100,14 @@ export function ManagerHistoricalOfferEditor({
     setMessage('');
     request.current = null;
     setBase(r ? String(r.basePrice) : '');
+    if (r && isMonthlyMultiFormulaOffer(r)) {
+      const detected = detectOfferDiscounts(r);
+      setDiscount3m(String(detected.discount3m));
+      setDiscount6m(String(detected.discount6m));
+    } else {
+      setDiscount3m(String(DEFAULT_DISCOUNT_3M));
+      setDiscount6m(String(DEFAULT_DISCOUNT_6M));
+    }
     setDescription(r?.description ?? s?.description ?? '');
     setLogo(r?.logo && r.mime ? { mime: r.mime, logo: r.logo } : null);
   };
@@ -109,18 +130,51 @@ export function ManagerHistoricalOfferEditor({
   };
 
   const price = Number(base);
+  const parsedBase =
+    /^[1-9][0-9]{0,8}$/.test(base) && Number.isSafeInteger(price) && price <= 100000000
+      ? price
+      : null;
+  const parsed3m = supportsMultiMonthDiscounts
+    ? parseDiscountPercent(discount3m)
+    : DEFAULT_DISCOUNT_3M;
+  const parsed6m = supportsMultiMonthDiscounts
+    ? parseDiscountPercent(discount6m)
+    : DEFAULT_DISCOUNT_6M;
+
+  const previewRows = useMemo(
+    () =>
+      current
+        ? buildOfferTariffPreview(current, parsedBase, parsed3m, parsed6m)
+        : [],
+    [current, parsedBase, parsed3m, parsed6m]
+  );
+
   const valid =
     !!current &&
     !!service &&
-    /^[1-9][0-9]{0,8}$/.test(base) &&
-    Number.isSafeInteger(price) &&
-    price <= 100000000 &&
+    parsedBase !== null &&
+    parsed3m !== null &&
+    parsed6m !== null &&
+    previewRows.every((row) => row.nextPrice !== null) &&
     description.trim().length >= 10 &&
     description.trim().length <= 1000;
 
+  const usesCustomDiscounts =
+    supportsMultiMonthDiscounts &&
+    (parsed3m !== DEFAULT_DISCOUNT_3M || parsed6m !== DEFAULT_DISCOUNT_6M);
+
   const executeSave = async () => {
-    if (!current || !valid || !confirmed || lock.current) return;
-    const signature = JSON.stringify([current, price, description.trim(), logo]);
+    if (!current || !valid || !confirmed || lock.current || parsedBase === null || parsed3m === null || parsed6m === null) {
+      return;
+    }
+    const signature = JSON.stringify([
+      current,
+      parsedBase,
+      parsed3m,
+      parsed6m,
+      description.trim(),
+      logo,
+    ]);
     const id =
       request.current?.signature === signature
         ? request.current.id
@@ -130,27 +184,44 @@ export function ManagerHistoricalOfferEditor({
     setBusy(true);
     setMessage('');
     try {
-      const r = await client.rpc('jc_save_historical_offer_v3', {
+      const payload = {
         p_request: id,
         p_id: current.id,
         p_expected: current,
-        p_base: price,
+        p_base: parsedBase,
         p_description: description.trim(),
         p_mime: logo?.mime ?? null,
         p_logo: logo?.logo ?? null,
         p_confirmed: true,
-      });
+      };
+
+      const r = usesCustomDiscounts
+        ? await client.rpc('jc_save_historical_offer_v4', {
+            ...payload,
+            p_discount_3m: parsed3m,
+            p_discount_6m: parsed6m,
+          })
+        : await client.rpc('jc_save_historical_offer_v3', payload);
+
       if (r.error) {
-        setMessageTone('error');
+        const isMissingV4 =
+          usesCustomDiscounts &&
+          (r.error.code === 'PGRST202' ||
+            r.error.code === '42883' ||
+            r.error.message.toLowerCase().includes('jc_save_historical_offer_v4'));
+        setMessageTone(isMissingV4 ? 'warning' : 'error');
         setMessage(
-          r.error.code === '40001'
-            ? 'L’offre a changé. Rechargez le catalogue.'
-            : r.error.message === 'Pending direct payment'
-              ? 'Une ancienne demande reste ouverte. Le changement de prix est bloqué.'
-              : 'Publication non confirmée. Actualisez avant de réessayer.'
+          isMissingV4
+            ? 'La fonction serveur jc_save_historical_offer_v4 doit être déployée sur Supabase pour enregistrer des pourcentages personnalisés (voir docs/sql/manager-v2-discount-pricing.candidate.sql).'
+            : r.error.code === '40001'
+              ? 'L’offre a changé. Rechargez le catalogue.'
+              : r.error.message === 'Pending direct payment'
+                ? 'Une ancienne demande reste ouverte. Le changement de prix est bloqué.'
+                : 'Publication non confirmée. Actualisez avant de réessayer.'
         );
         return;
       }
+
       const next = parseHistoricalCatalogue(
         rows.map((x) => (x.id === current.id ? r.data : x)),
         SERVICES_DATA
@@ -158,9 +229,12 @@ export function ManagerHistoricalOfferEditor({
       setRows(next);
       setConfirmed(false);
       request.current = null;
+      publishStoreSync('catalogue', current.name);
       setMessageTone('success');
       setMessage(
-        'Offre historique mise à jour. Les tarifs sont recalculés selon les formules existantes.'
+        usesCustomDiscounts
+          ? `Offre ${current.name} mise à jour (−${parsed3m} % à 3 mois, −${parsed6m} % à 6 mois) et synchronisée avec JC Store.`
+          : `Offre ${current.name} mise à jour et synchronisée avec JC Store.`
       );
       await onChanged();
     } catch {
@@ -179,15 +253,17 @@ export function ManagerHistoricalOfferEditor({
     if (!current || !valid || !confirmed || lock.current) return;
     setConfirmRequest({
       title: `Publier les modifications de ${current.name} ?`,
-      message:
-        'La description, le logo et le groupe tarifaire recalculé seront publiés ensemble. Les anciennes périodes et commandes déjà enregistrées restent inchangées.',
-      confirmLabel: 'Publier les modifications',
+      message: usesCustomDiscounts
+        ? `Le tarif de base, les remises personnalisées (−${parsed3m} % à 3 mois et −${parsed6m} % à 6 mois), la description et le logo seront publiés ensemble et synchronisés avec JC Store.`
+        : 'La description, le logo et le groupe tarifaire recalculé seront publiés ensemble et synchronisés avec JC Store. Les anciennes périodes et commandes déjà enregistrées restent inchangées.',
+      confirmLabel: 'Publier et synchroniser',
       tone: 'primary',
       onConfirm: executeSave,
     });
   };
 
-  const priceChanged = current && valid && price !== current.basePrice;
+  const priceChanged = current && parsedBase !== null && parsedBase !== current.basePrice;
+  const changedFormulas = previewRows.filter((row) => row.changed).length;
 
   return (
     <section
@@ -198,8 +274,8 @@ export function ManagerHistoricalOfferEditor({
         <div>
           <h3>Modifier les offres initiales</h3>
           <p className="manager-footnote">
-            Les prix de base, les descriptions et les logos sont éditables. Les
-            identifiants, catégories, durées et remises historiques restent stables.
+            Modifiez le tarif de base, les pourcentages de remise à 3 et 6 mois, la description
+            et le logo. Les tarifs sont recalculés automatiquement avant diffusion sur JC Store.
           </p>
         </div>
         <button type="button" disabled={busy} onClick={() => void load()}>
@@ -267,43 +343,133 @@ export function ManagerHistoricalOfferEditor({
                 </div>
               </div>
 
+              {supportsMultiMonthDiscounts && (
+                <div className="jc-discount-inline-box" role="group" aria-label="Pourcentages de remise 3 et 6 mois">
+                  <div className="jc-discount-inline-head">
+                    <strong>Pourcentages de remise individuels (3 et 6 mois)</strong>
+                    <button
+                      type="button"
+                      disabled={busy || (discount3m === '5' && discount6m === '10')}
+                      onClick={() => {
+                        setDiscount3m(String(DEFAULT_DISCOUNT_3M));
+                        setDiscount6m(String(DEFAULT_DISCOUNT_6M));
+                        setConfirmed(false);
+                      }}
+                    >
+                      <RotateCcw size={13} aria-hidden="true" />
+                      <span>Standards (5 % / 10 %)</span>
+                    </button>
+                  </div>
+                  <div className="jc-form-grid">
+                    <label>
+                      Remise 3 mois (%)
+                      <input
+                        type="number"
+                        min={0}
+                        max={90}
+                        step={1}
+                        inputMode="numeric"
+                        value={discount3m}
+                        disabled={busy}
+                        onChange={(e) => {
+                          setDiscount3m(e.target.value);
+                          setConfirmed(false);
+                        }}
+                      />
+                    </label>
+                    <label>
+                      Remise 6 mois (%)
+                      <input
+                        type="number"
+                        min={0}
+                        max={90}
+                        step={1}
+                        inputMode="numeric"
+                        value={discount6m}
+                        disabled={busy}
+                        onChange={(e) => {
+                          setDiscount6m(e.target.value);
+                          setConfirmed(false);
+                        }}
+                      />
+                    </label>
+                  </div>
+                  {(parsed3m === null || parsed6m === null) && (
+                    <p className="jc-field-error" role="alert">
+                      Saisissez un pourcentage entier compris entre 0 et 90 %.
+                    </p>
+                  )}
+                </div>
+              )}
+
               <div className="manager-catalogue-table">
                 <table>
                   <thead>
                     <tr>
                       <th>Formule</th>
+                      <th className="jc-num">Remise</th>
                       <th className="jc-num">Tarif actuel</th>
                       <th className="jc-num">Nouveau tarif</th>
+                      <th className="jc-num">Écart</th>
                       <th>Statut</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {durationOptions(service).map((o) => {
-                      const prevPrice =
-                        current.formulas.find((f) => f.label === o.label)?.price ?? 0;
-                      const nextPrice = valid
-                        ? unitPriceFor({ ...service, basePrice: price }, o)
-                        : null;
-                      const changed = nextPrice !== null && nextPrice !== prevPrice;
-                      return (
-                        <tr key={o.label}>
-                          <td>
-                            <strong>{o.label}</strong>
-                          </td>
-                          <td className="jc-num">{formatFCFA(prevPrice)}</td>
-                          <td className="jc-num">
-                            <strong>
-                              {nextPrice !== null ? formatFCFA(nextPrice) : '—'}
-                            </strong>
-                          </td>
-                          <td>
-                            <StatusBadge tone={changed ? 'warn' : 'neutral'}>
-                              {changed ? 'Modifié' : 'Inchangé'}
-                            </StatusBadge>
-                          </td>
-                        </tr>
-                      );
-                    })}
+                    {previewRows.map((row) => (
+                      <tr key={row.label} className={row.changed ? 'is-changed' : undefined}>
+                        <td>
+                          <strong>{row.displayLabel}</strong>
+                          {row.savingsVsMonthly !== null && row.savingsVsMonthly > 0 && (
+                            <small className="jc-discount-sub">
+                              Économie client : {formatFCFA(row.savingsVsMonthly)}
+                            </small>
+                          )}
+                        </td>
+                        <td className="jc-num">
+                          {row.discountPercent === null
+                            ? 'Invalide'
+                            : row.discountPercent > 0
+                              ? `−${row.discountPercent} %`
+                              : '0 %'}
+                        </td>
+                        <td className="jc-num">{formatFCFA(row.previousPrice)}</td>
+                        <td className="jc-num">
+                          <strong>
+                            {row.nextPrice !== null ? formatFCFA(row.nextPrice) : '—'}
+                          </strong>
+                        </td>
+                        <td className="jc-num">
+                          <span
+                            className={
+                              row.delta === null || row.delta === 0
+                                ? undefined
+                                : row.delta < 0
+                                  ? 'jc-delta-down'
+                                  : 'jc-delta-up'
+                            }
+                          >
+                            {formatSignedFCFA(row.delta)}
+                          </span>
+                        </td>
+                        <td>
+                          <StatusBadge
+                            tone={
+                              row.nextPrice === null
+                                ? 'danger'
+                                : row.changed
+                                  ? 'warn'
+                                  : 'neutral'
+                            }
+                          >
+                            {row.nextPrice === null
+                              ? 'Invalide'
+                              : row.changed
+                                ? 'Modifié'
+                                : 'Inchangé'}
+                          </StatusBadge>
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
@@ -370,9 +536,25 @@ export function ManagerHistoricalOfferEditor({
                   { label: 'Offre', value: current.name, strong: true },
                   {
                     label: 'Tarif de base',
-                    value: priceChanged
-                      ? `${formatFCFA(current.basePrice)} → ${formatFCFA(price)}`
-                      : formatFCFA(current.basePrice),
+                    value:
+                      priceChanged && parsedBase !== null
+                        ? `${formatFCFA(current.basePrice)} → ${formatFCFA(parsedBase)}`
+                        : formatFCFA(current.basePrice),
+                  },
+                  ...(supportsMultiMonthDiscounts
+                    ? [
+                        {
+                          label: 'Remises 3 & 6 mois',
+                          value:
+                            parsed3m !== null && parsed6m !== null
+                              ? `−${parsed3m} % (3 mois) · −${parsed6m} % (6 mois)`
+                              : 'Invalides',
+                        },
+                      ]
+                    : []),
+                  {
+                    label: 'Formules modifiées',
+                    value: `${changedFormulas} / ${previewRows.length}`,
                   },
                   {
                     label: 'Logo',
@@ -388,7 +570,7 @@ export function ManagerHistoricalOfferEditor({
                   disabled={busy}
                   onChange={(e) => setConfirmed(e.target.checked)}
                 />
-                Je confirme les tarifs, le contenu et les droits de commercialisation et d’utilisation du logo.
+                Je confirme les tarifs, les pourcentages, le contenu et les droits de commercialisation et d’utilisation du logo.
               </label>
 
               <div className="manager-line">
@@ -397,7 +579,7 @@ export function ManagerHistoricalOfferEditor({
                   className="jc-v2-primary"
                   disabled={!valid || !confirmed || busy}
                 >
-                  Publier les modifications
+                  Publier et synchroniser sur JC Store
                 </button>
               </div>
             </>

@@ -8,6 +8,7 @@ import {
   StatusBadge,
   type ConfirmRequest,
 } from '../../../shared/ui/ManagerPrimitives';
+import { publishStoreSync } from '../../../shared/domain/storeSync';
 
 export type Logo = { mime: 'image/png' | 'image/jpeg'; logo: string };
 
@@ -145,11 +146,12 @@ export function ManagerOfferPublication({
       if (r.error || r.data !== product.id) throw Error();
       setPublished(publish);
       setConfirmed(false);
+      publishStoreSync('catalogue', product.name);
       setMessageTone('success');
       setMessage(
         publish
-          ? 'Offre publiée sur JC Store.'
-          : 'Brouillon enregistré. Offre non publique.'
+          ? 'Offre publiée et synchronisée sur JC Store.'
+          : 'Brouillon enregistré et retiré de JC Store.'
       );
       await onChanged();
     } catch {

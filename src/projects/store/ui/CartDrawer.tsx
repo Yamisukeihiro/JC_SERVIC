@@ -15,7 +15,12 @@ import {
 import { useApp } from '../context/AppContext';
 import { BrandIconBadge } from '../../../components/ServiceIcons';
 import { formatFCFA } from '../../../data/services';
-import { resolveDuration, promotionFor, baseUnitPriceFor } from '../../../domain/catalogue';
+import {
+  resolveDuration,
+  promotionFor,
+  baseUnitPriceFor,
+  displayDurationLabel,
+} from '../../../domain/catalogue';
 import { MAX_QUANTITY } from '../../../domain/cart';
 import { lockDialogScroll } from '../../../domain/dialogScroll';
 import { whatsappUrl } from '../../../config/business';
@@ -211,13 +216,20 @@ export const CartDrawer: React.FC = () => {
                             <p className="text-sm font-bold text-[var(--jc-danger-fg)]">Indisponible</p>
                           )}
                           <p className="text-sm text-[var(--text-muted)] mt-0.5 tabular-nums">
-                            {item.selectedDuration} ·{' '}
                             {(() => {
                               const o = resolveDuration(item.service, item.selectedDuration);
                               const p = o && promotionFor(item.service, o);
-                              return p ? (
-                                <s className="mr-1 opacity-75">{formatFCFA(p.regularPrice)}</s>
-                              ) : null;
+                              const label = o
+                                ? displayDurationLabel(item.service, o)
+                                : item.selectedDuration;
+                              return (
+                                <>
+                                  {label} ·{' '}
+                                  {p ? (
+                                    <s className="mr-1 opacity-75">{formatFCFA(p.regularPrice)}</s>
+                                  ) : null}
+                                </>
+                              );
                             })()}
                             {formatFCFA(item.unitPrice)} / unité
                           </p>

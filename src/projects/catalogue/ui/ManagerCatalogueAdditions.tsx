@@ -7,6 +7,13 @@ import type {
 } from '../domain/catalogueReconciliation';
 import { formatFCFA } from '../../../data/services';
 import {
+  DEFAULT_DISCOUNT_3M,
+  DEFAULT_DISCOUNT_6M,
+  computeDiscountedDurationPrice,
+  parseDiscountPercent,
+} from '../domain/discountPricing';
+import { publishStoreSync } from '../../../shared/domain/storeSync';
+import {
   ManagerOfferPublication,
   prepareLogo,
   type Logo,
@@ -46,6 +53,9 @@ export function ManagerCatalogueAdditions({
   const [name, setName] = useState('');
   const [category, setCategory] = useState('other');
   const [amounts, setAmounts] = useState<Record<number, string>>({});
+  const [discount3m, setDiscount3m] = useState(String(DEFAULT_DISCOUNT_3M));
+  const [discount6m, setDiscount6m] = useState(String(DEFAULT_DISCOUNT_6M));
+  const [autoRecalc, setAutoRecalc] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [messageTone, setMessageTone] = useState<'success' | 'error' | 'info'>('info');
@@ -57,6 +67,28 @@ export function ManagerCatalogueAdditions({
 
   const lock = useRef(false);
   const pending = useRef<{ signature: string; id: string } | null>(null);
+
+  const recalculateFromBase = (
+    baseStr: string,
+    d3Str: string,
+    d6Str: string,
+    currentAmounts: Record<number, string>
+  ): Record<number, string> => {
+    const next: Record<number, string> = { ...currentAmounts, 1: baseStr };
+    if (!/^[1-9][0-9]{0,8}$/.test(baseStr.trim())) return next;
+    const baseNum = Number(baseStr.trim());
+    const p3 = parseDiscountPercent(d3Str);
+    const p6 = parseDiscountPercent(d6Str);
+    if (p3 !== null) {
+      const calc3 = computeDiscountedDurationPrice(baseNum, 3, p3);
+      if (calc3 !== null) next[3] = String(calc3);
+    }
+    if (p6 !== null) {
+      const calc6 = computeDiscountedDurationPrice(baseNum, 6, p6);
+      if (calc6 !== null) next[6] = String(calc6);
+    }
+    return next;
+  };
 
   const formulas = durations
     .filter((m) => (amounts[m] ?? '').trim() !== '')
@@ -135,16 +167,22 @@ export function ManagerCatalogueAdditions({
       }
       if (r.data !== 'manager-' + id) throw Error();
       pending.current = null;
+      const publishedName = name.trim();
       setEditing(r.data);
       setName('');
       setAmounts({});
+      setDiscount3m(String(DEFAULT_DISCOUNT_3M));
+      setDiscount6m(String(DEFAULT_DISCOUNT_6M));
       setDescription('');
       setLogo(null);
       setConfirmed(false);
+      if (publish) {
+        publishStoreSync('catalogue', publishedName);
+      }
       setMessageTone('success');
       setMessage(
         publish
-          ? 'Offre publiée sur JC Store.'
+          ? 'Offre publiée et synchronisée sur JC Store.'
           : 'Brouillon enregistré dans JC Manager.'
       );
       try {
@@ -283,8 +321,63 @@ export function ManagerCatalogueAdditions({
         <fieldset className="jc-tariff-fieldset" disabled={busy}>
           <legend>Formules et tarifs (FCFA)</legend>
           <p className="manager-footnote">
-            Renseignez au moins un prix. Les champs vides sont ignorés. Durées en mois calendaires.
+            Saisissez le tarif 1 mois pour recalculer automatiquement les formules 3 et 6 mois
+            selon vos pourcentages de remise, ou ajustez chaque formule manuellement.
           </p>
+          <div className="jc-discount-inline-box">
+            <div className="jc-form-grid">
+              <label>
+                Remise auto 3 mois (%)
+                <input
+                  type="number"
+                  min={0}
+                  max={90}
+                  step={1}
+                  inputMode="numeric"
+                  value={discount3m}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    setDiscount3m(nextVal);
+                    if (autoRecalc && (amounts[1] ?? '').trim()) {
+                      setAmounts((a) => recalculateFromBase(a[1] ?? '', nextVal, discount6m, a));
+                    }
+                  }}
+                />
+              </label>
+              <label>
+                Remise auto 6 mois (%)
+                <input
+                  type="number"
+                  min={0}
+                  max={90}
+                  step={1}
+                  inputMode="numeric"
+                  value={discount6m}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    setDiscount6m(nextVal);
+                    if (autoRecalc && (amounts[1] ?? '').trim()) {
+                      setAmounts((a) => recalculateFromBase(a[1] ?? '', discount3m, nextVal, a));
+                    }
+                  }}
+                />
+              </label>
+            </div>
+            <label className="manager-checkbox">
+              <input
+                type="checkbox"
+                checked={autoRecalc}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setAutoRecalc(checked);
+                  if (checked && (amounts[1] ?? '').trim()) {
+                    setAmounts((a) => recalculateFromBase(a[1] ?? '', discount3m, discount6m, a));
+                  }
+                }}
+              />
+              <span>Recalculer automatiquement les tarifs 3 et 6 mois à partir du tarif 1 mois</span>
+            </label>
+          </div>
           <div className="jc-tariff-inputs-grid">
             {durations.map((m) => (
               <label key={m}>
@@ -297,9 +390,14 @@ export function ManagerCatalogueAdditions({
                   inputMode="numeric"
                   placeholder="FCFA"
                   value={amounts[m] ?? ''}
-                  onChange={(e) =>
-                    setAmounts((a) => ({ ...a, [m]: e.target.value }))
-                  }
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (m === 1 && autoRecalc) {
+                      setAmounts((a) => recalculateFromBase(val, discount3m, discount6m, a));
+                    } else {
+                      setAmounts((a) => ({ ...a, [m]: val }));
+                    }
+                  }}
                 />
               </label>
             ))}

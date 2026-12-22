@@ -5,6 +5,7 @@ import { CalendarClock } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { BrandIconBadge } from '../../../shared/ui/ServiceIcons';
 import { formatFCFA } from '../../../data/services';
+import { displayDurationLabel } from '../../../domain/catalogue';
 import { activePromotionsSummary, familyOf } from '../domain/storeCatalogue';
 
 function formatEndDate(iso: string): string {
@@ -77,8 +78,10 @@ export const PromotionsSection: React.FC = () => {
 
                 <p className="text-sm text-[var(--text-muted)] leading-relaxed">
                   Formule{' '}
-                  <strong className="text-[var(--text-main)]">{p.option.label}</strong> ·{' '}
-                  {p.service.name}
+                  <strong className="text-[var(--text-main)]">
+                    {displayDurationLabel(p.service, p.option)}
+                  </strong>{' '}
+                  · {p.service.name}
                 </p>
 
                 <div className="pt-3 border-t border-[var(--border-subtle)] flex items-baseline justify-between gap-2 flex-wrap">

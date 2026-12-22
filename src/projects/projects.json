@@ -69,7 +69,8 @@
       "historical-catalogue.test.mjs",
       "promotions.test.mjs",
       "promotion-manager.test.mjs",
-      "promotion-stats.test.mjs"
+      "promotion-stats.test.mjs",
+      "discount-pricing.test.mjs"
     ]
   }
 }

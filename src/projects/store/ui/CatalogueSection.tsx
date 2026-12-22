@@ -33,7 +33,12 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { whatsappUrl } from '../../../config/business';
-import { promotionFor, googleOneMessage, whatsappOnly } from '../../../domain/catalogue';
+import {
+  promotionFor,
+  googleOneMessage,
+  whatsappOnly,
+  displayDurationLabel,
+} from '../../../domain/catalogue';
 import { formatFCFA } from '../../../data/services';
 import { CATEGORIES, type SortOrder } from '../../../domain/catalogueSearch';
 import {
@@ -280,7 +285,7 @@ function OfferCard({
   const promo = !manual && catalogueCanOrder && !unavailable && promotionFor(service, option);
   const percent = promo && Math.round((100 * (promo.regularPrice - promo.price)) / promo.regularPrice);
   const [name, plan] = offerHeading(group);
-  const period = option.label.replace(' (365 jours)', '');
+  const period = displayDurationLabel(service, option).replace(' (365 jours)', '');
   const categoryLabel = groups.find((c) => c.id === service.category)?.label ?? 'Offre';
   const distinctOptions = useMemo(() => {
     const labelsList = offers.map(({ service: itemService, option: itemOption }) => {
