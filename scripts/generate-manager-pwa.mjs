@@ -1,4 +1,5 @@
-import { writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 
 const base = 'dist/manager/';
@@ -181,4 +182,19 @@ for (const size of [192, 512]) {
     ])
   );
 }
-console.log('JC Manager : icônes du manifeste unifié (logo initial adapté V4).');
+
+// Android peut conserver l'icône installée si son URL reste inchangée.
+// Seules les URL des icônes varient, jamais l'identité ni l'adresse du manifeste.
+const manifestPath = base + 'manifest.webmanifest';
+const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+for (const icon of manifest.icons) {
+  const [path] = icon.src.split('?');
+  if (!/^\/manager\/[\w.-]+\.(png|svg)$/.test(path)) {
+    throw new Error('Chemin inattendu pour une icône de JC Manager : ' + path);
+  }
+  const data = readFileSync('dist' + path);
+  const version = createHash('sha256').update(data).digest('hex').slice(0, 16);
+  icon.src = path + '?v=' + version;
+}
+writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+console.log('JC Manager : icônes versionnées dans le manifeste unifié.');
