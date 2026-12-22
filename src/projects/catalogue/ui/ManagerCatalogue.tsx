@@ -37,12 +37,14 @@ export function ManagerCatalogue({
   counts,
   added,
   addedPrices,
+  onEdit,
 }: {
   products: CatalogueProduct[];
   prices: CataloguePrice[];
   counts: CatalogueCounts;
   added: CatalogueProduct[];
   addedPrices: CataloguePrice[];
+  onEdit?: (id: string) => void;
 }) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
@@ -226,7 +228,8 @@ export function ManagerCatalogue({
       ) : (
         <div className="manager-list">
           {rows.map((r) => (
-            <details className="manager-catalogue-detail" key={r.id}>
+            <article className="jc-catalogue-entry" key={r.id}>
+            <details className="manager-catalogue-detail">
               <summary>
                 <span>
                   <strong>{r.name}</strong>
@@ -238,11 +241,11 @@ export function ManagerCatalogue({
                   <strong>{formatFCFA(r.product?.base_price ?? r.basePrice)}</strong>
                   <small>
                     {r.product
-                      ? r.reviewApproved === null && r.product.availability !== 'available'
+                      ? r.reviewApproved === null && (!r.product.active || r.product.availability !== 'available' || !r.formulas.some(f => f.actual?.active))
                         ? 'Non publiée'
                         : labels[r.product.availability] ?? 'État inconnu'
                       : 'Absente de la base'}{' '}
-                    · {r.product?.active === false ? 'Désactivée' : 'Lecture seule'}
+                    · {r.product?.active === false ? 'Désactivée' : `${r.formulas.length} formule(s)`}
                   </small>
                 </span>
               </summary>
@@ -289,6 +292,13 @@ export function ManagerCatalogue({
                 </table>
               </div>
             </details>
+            {onEdit && r.product && (
+              <button className="jc-catalogue-edit-action" type="button" onClick={() => onEdit(r.id)}
+                aria-label={'Modifier ' + r.name}>
+                Modifier la fiche
+              </button>
+            )}
+            </article>
           ))}
         </div>
       )}

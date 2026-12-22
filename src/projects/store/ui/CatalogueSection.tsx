@@ -46,6 +46,7 @@ import {
   durationFilters,
   durationKey,
   familyOf,
+  catalogueFamilyCount,
   variantLabel,
   readIdList,
   rememberId,
@@ -1019,7 +1020,7 @@ export const CatalogueSection: React.FC = () => {
                 onClick={() => chooseCategory(c.id)}
               >
                 {c.label}{' '}
-                {c.id === 'all' ? catalogue.length : catalogue.filter((s) => s.category === c.id).length}
+                {catalogueFamilyCount(catalogue, c.id)}
               </button>
             ))}
           </div>
@@ -1258,14 +1259,7 @@ export const CatalogueSection: React.FC = () => {
               .filter((c) => c.id !== 'other' || catalogue.some((s) => s.category === 'other'))
               .map((c) => {
                 const Icon = icons[c.id];
-                const count =
-                  c.id === 'all'
-                    ? allowed.length
-                    : new Set(
-                        catalogue
-                          .filter((s) => s.category === c.id)
-                          .map((s) => familyOf(s).id)
-                      ).size;
+                const count = catalogueFamilyCount(catalogue, c.id);
                 return (
                   <button
                     key={c.id}

@@ -1,13 +1,25 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Upload } from 'lucide-react';
-import type { CatalogueProduct } from '../domain/catalogueReconciliation';
+import type { CatalogueProduct, CataloguePrice } from '../domain/catalogueReconciliation';
 import {
   ConfirmDialog,
   FeedbackBanner,
   StatusBadge,
   type ConfirmRequest,
 } from '../../../shared/ui/ManagerPrimitives';
+
+export const durations = [1, 3, 6, 12, 24] as const;
+export const categories = [
+  ['ai', 'Intelligence artificielle'],
+  ['design', 'Design et création'],
+  ['streaming', 'Streaming'],
+  ['music', 'Musique'],
+  ['office', 'Productivité'],
+  ['storage', 'Stockage'],
+  ['training', 'Formation'],
+  ['other', 'Autre'],
+] as const;
 
 export type Logo = { mime: 'image/png' | 'image/jpeg'; logo: string };
 
@@ -61,13 +73,22 @@ export async function prepareLogo(file: File): Promise<Logo> {
 
 export function ManagerOfferPublication({
   client,
-  product,
+  product, prices,
   onChanged,
 }: {
   client: SupabaseClient;
   product: CatalogueProduct;
+  prices: CataloguePrice[];
   onChanged: () => Promise<void>;
 }) {
+  const [name, setName] = useState(product.name);
+  const [category, setCategory] = useState(product.category);
+  const [amounts, setAmounts] = useState<Record<number,string>>(() =>
+    Object.fromEntries(prices.filter(p => p.active && p.months).map(p => [p.months,String(p.unit_price)])));
+  const formulas = durations.filter(m => amounts[m]).map(months => ({months, price:Number(amounts[months])}));
+  const valid = name.trim().length >= 2 && formulas.length > 0 &&
+    formulas.every(f => /^[1-9][0-9]{0,8}$/.test(amounts[f.months]));
+  const expected = useRef({ name: product.name, category: product.category, formulas, content: null as unknown });
   const [description, setDescription] = useState('');
   const [logo, setLogo] = useState<Logo | null>(null);
   const [published, setPublished] = useState(false);
@@ -92,6 +113,7 @@ export function ManagerOfferPublication({
           return;
         }
         const d = r.data;
+        expected.current.content = d;
         if (d) {
           setDescription(d.description);
           setLogo({ mime: d.mime, logo: d.logo });
@@ -124,7 +146,7 @@ export function ManagerOfferPublication({
   const executeSave = async (publish: boolean) => {
     if (
       lock.current ||
-      !ready ||
+      !ready || !valid ||
       !logo ||
       description.trim().length < 10 ||
       (publish && !confirmed)
@@ -134,7 +156,11 @@ export function ManagerOfferPublication({
     setBusy(true);
     setMessage('');
     try {
-      const r = await client.rpc('jc_save_manager_offer_content_v2', {
+      const r = await client.rpc('jc_update_manager_offer_v4', {
+        p_expected: expected.current,
+        p_name: name.trim(),
+        p_category: category,
+        p_formulas: formulas,
         p_id: product.id,
         p_description: description.trim(),
         p_mime: logo.mime,
@@ -142,7 +168,23 @@ export function ManagerOfferPublication({
         p_publish: publish,
         p_confirmed: confirmed,
       });
+      if (r.error) {
+        setMessageTone('error');
+        if (r.error.code === 'PT409' || r.status === 409) {
+          setMessage('Cette offre a changé. Actualisez le catalogue avant de la modifier.');
+          return;
+        }
+        if (r.error.message === 'Promotion in progress') {
+          setMessage('Désactivez la promotion en cours ou programmée avant de modifier ses tarifs ou de retirer l’offre.');
+          return;
+        }
+        if (r.error.message === 'Offer name already exists') {
+          setMessage('Ce nom est déjà utilisé.');
+          return;
+        }
+      }
       if (r.error || r.data !== product.id) throw Error();
+      expected.current = {name:name.trim(), category, formulas, content:{...logo,description:description.trim(),published:publish}};
       setPublished(publish);
       setConfirmed(false);
       setMessageTone('success');
@@ -166,7 +208,7 @@ export function ManagerOfferPublication({
   const requestSave = (publish: boolean) => {
     if (
       lock.current ||
-      !ready ||
+      !ready || !valid ||
       !logo ||
       description.trim().length < 10 ||
       (publish && !confirmed)
@@ -174,10 +216,10 @@ export function ManagerOfferPublication({
       return;
     setConfirmRequest({
       title: publish
-        ? `Publier ${product.name} sur JC Store ?`
+        ? `Publier ${name.trim()} sur JC Store ?`
         : published
-          ? `Retirer ${product.name} du Store ?`
-          : `Enregistrer le brouillon de ${product.name} ?`,
+          ? `Retirer ${name.trim()} du Store ?`
+          : `Enregistrer le brouillon de ${name.trim()} ?`,
       message: publish
         ? 'Cette offre et ses tarifs seront visibles sur la boutique publique JC Store.'
         : 'L’offre sera enregistrée en brouillon interne et ne sera pas affichée sur la boutique publique.',
@@ -203,6 +245,29 @@ export function ManagerOfferPublication({
         </StatusBadge>
       </div>
 
+      <label>Nom de l’offre
+        <input maxLength={80} disabled={!ready || busy} value={name}
+          onChange={e => { setName(e.target.value); setConfirmed(false); }} />
+      </label>
+      <label>Catégorie
+        <select disabled={!ready || busy} value={category}
+          onChange={e => { setCategory(e.target.value); setConfirmed(false); }}>
+          {categories.map(([id,label]) => <option key={id} value={id}>{label}</option>)}
+        </select>
+      </label>
+      <fieldset className="jc-tariff-fieldset" disabled={!ready || busy}>
+        <legend>Formules et tarifs (FCFA)</legend>
+        <p className="manager-footnote">Videz un tarif pour retirer la formule. Conservez au moins un prix entier positif.</p>
+        <div className="jc-tariff-inputs-grid">
+          {durations.map(m => <label key={m}>Tarif {m} mois
+            <input type="number" min={1} max={999999999} step={1} inputMode="numeric"
+              value={amounts[m] ?? ''} onChange={e => {
+                setAmounts({...amounts,[m]:e.target.value});
+                setConfirmed(false);
+              }} />
+          </label>)}
+        </div>
+      </fieldset>
       <label>
         Description publique
         <textarea
@@ -256,7 +321,7 @@ export function ManagerOfferPublication({
         <button
           type="button"
           className={published ? 'jc-v2-danger' : undefined}
-          disabled={!ready || busy || !logo || description.trim().length < 10}
+          disabled={!ready || !valid || busy || !logo || description.trim().length < 10}
           onClick={() => requestSave(false)}
         >
           {published ? 'Retirer du Store' : 'Enregistrer le brouillon'}
@@ -265,7 +330,7 @@ export function ManagerOfferPublication({
           type="button"
           className="jc-v2-primary"
           disabled={
-            !ready ||
+            !ready || !valid ||
             busy ||
             !logo ||
             description.trim().length < 10 ||

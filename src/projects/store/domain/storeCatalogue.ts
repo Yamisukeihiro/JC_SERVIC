@@ -22,6 +22,9 @@ const families: Record<string, { id: string; title: string; description: string 
 export const familyOf = (service: Service) => families[service.iconKey] ?? {
  id: service.id, title: service.name, description: service.description,
 };
+export function catalogueFamilyCount(services:Service[],category:ServiceCategory='all'):number {
+ return new Set(services.filter(s=>category==='all'||s.category===category).map(s=>familyOf(s).id)).size;
+}
 export const variantLabel=(s:Service)=>s.id==='chatgpt'?'Compte partagé':s.id==='chatgpt-personal'?'Compte personnel':s.id==='claude'?'Compte partagé':s.id==='claude-personal'?'Compte personnel':s.id==='snapchat'?'Mensuel':s.id==='snapchat-annual'?'Annuel':s.name;
 export const variantsFor=(services:Service[],s:Service)=>services.filter(x=>familyOf(x).id===familyOf(s).id);
 export function durationKey(o:DurationOption):DurationFilter {
