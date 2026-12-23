@@ -265,6 +265,7 @@ jobs:
               src/projects/store/ui/Navbar.tsx|src/projects/store/ui/PromotionsSection.tsx|src/projects/store/ui/OrderSteps.tsx|src/projects/store/ui/FAQSection.tsx|src/projects/store/ui/ContactSection.tsx|src/projects/store/ui/Footer.tsx|src/projects/store/ui/MobileBottomBar.tsx|src/projects/store/ui/Toast.tsx|src/projects/finance/ui/ManagerFinance.tsx|src/projects/finance/ui/ManagerProfitability.tsx|src/projects/finance/ui/ManagerSupplierCosts.tsx|src/projects/payments/ui/PaymentPage.tsx|src/projects/catalogue/ui/ManagerCatalogue.tsx|src/projects/catalogue/ui/ManagerPriceDrafts.tsx|src/projects/catalogue/ui/ManagerCatalogueCandidates.tsx|src/projects/automation/ui/ManagerAutomation.tsx|src/projects/store/App.tsx|src/shared/ui/ManagerPrimitives.tsx|src/shared/ui/SiteLogo.tsx|src/styles/tokens.css|src/index.css|src/editorial.css|index.html|manager/index.html|Public/store-pages.css) ;;
               # V4 : ressources de marque et collecte publique approuvées ; contrôles SQL et sécurité inchangés.
               Public/brands/jc-services.svg|Public/favicon.svg|src/config/business.ts|src/projects/store/domain/publicFaq.ts|src/projects/store/domain/analytics.ts|src/projects/store/domain/conversionMetrics.ts|.env.example) ;;
+              .nvmrc) test "$(cat .nvmrc)" = 22 ;;
               *) echo "Modification hors périmètre V2 : $file"; exit 1 ;;
             esac
           done < "$RUNNER_TEMP/jc-release-changes.txt"
