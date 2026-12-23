@@ -25,7 +25,8 @@
       "manager-ui-helpers.test.mjs",
       "manager-sale-classification.test.mjs",
       "customer-statistics.test.mjs",
-      "manager-export-search.test.mjs"
+      "manager-export-search.test.mjs",
+      "manager-sorting-pricing.test.mjs"
     ]
   },
   "subscriptions": {
@@ -33,7 +34,9 @@
     "tests": [
       "local-manager.test.mjs",
       "renewal.test.mjs",
-      "subscription-lifecycle.test.mjs"
+      "subscription-lifecycle.test.mjs",
+      "shared-accounts-promotion-impact.test.mjs",
+      "daily-followups.test.mjs"
     ]
   },
   "finance": {

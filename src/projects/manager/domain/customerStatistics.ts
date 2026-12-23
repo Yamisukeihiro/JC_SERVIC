@@ -315,10 +315,19 @@ function escapeCsvCell(value: string | number): string {
     : neutralized;
 }
 
+export interface CsvPricingColumns {
+  startedValue: number;
+  coveredValue: number;
+  startedCount: number;
+  avgTicket: number | null;
+}
+
 export function buildStatisticsCsv(
   year: number,
-  months: readonly CustomerStatsMonth[]
+  months: readonly CustomerStatsMonth[],
+  pricingByMonth?: ReadonlyMap<string, CsvPricingColumns>
 ): string {
+  const includePricing = Boolean(pricingByMonth && pricingByMonth.size > 0);
   const header = [
     'Mois',
     'Clients du mois',
@@ -326,20 +335,56 @@ export function buildStatisticsCsv(
     'Renouvellements',
     'Taux de renouvellement (%)',
     'Clients couverts (estim.)',
+    ...(includePricing
+      ? [
+          'Valeur démarrée (FCFA)',
+          'Valeur active du mois (FCFA)',
+          'Panier moyen (FCFA)',
+          'Abonnements tarifés',
+        ]
+      : []),
   ];
 
   const lines = [header.map(escapeCsvCell).join(';')];
+  let totalStartedValue = 0;
+  let totalCoveredValue = 0;
+  let totalStartedCount = 0;
+
   for (const m of months) {
     const renewalRate =
       m.customers > 0 ? ((m.renewed / m.customers) * 100).toFixed(1).replace('.', ',') : '';
-    lines.push(
-      [m.month, m.customers, m.new_customers, m.renewed, renewalRate, m.covered]
-        .map(escapeCsvCell)
-        .join(';')
-    );
+    const p = includePricing ? pricingByMonth?.get(m.month) : undefined;
+    if (p) {
+      totalStartedValue += p.startedValue;
+      totalCoveredValue += p.coveredValue;
+      totalStartedCount += p.startedCount;
+    }
+    const row: (string | number)[] = [
+      m.month,
+      m.customers,
+      m.new_customers,
+      m.renewed,
+      renewalRate,
+      m.covered,
+      ...(includePricing
+        ? [
+            p ? Math.round(p.startedValue) : 0,
+            p ? Math.round(p.coveredValue) : 0,
+            p && p.avgTicket !== null ? Math.round(p.avgTicket) : '',
+            p ? p.startedCount : 0,
+          ]
+        : []),
+    ];
+    lines.push(row.map(escapeCsvCell).join(';'));
   }
 
   const summary = computeAnnualSummary(months);
+  const avgMonthlyCovered = months.length > 0 ? Math.round(totalCoveredValue / months.length) : 0;
+  const avgAnnualTicket =
+    includePricing && totalStartedCount > 0
+      ? Math.round(totalStartedValue / totalStartedCount)
+      : '';
+
   lines.push(
     [
       `Total / Moy. ${year}`,
@@ -350,6 +395,14 @@ export function buildStatisticsCsv(
         ? summary.avgRenewalRate.toFixed(1).replace('.', ',')
         : '',
       Math.round(summary.avgCoveredPerMonth),
+      ...(includePricing
+        ? [
+            Math.round(totalStartedValue),
+            avgMonthlyCovered,
+            avgAnnualTicket,
+            totalStartedCount,
+          ]
+        : []),
     ]
       .map(escapeCsvCell)
       .join(';')

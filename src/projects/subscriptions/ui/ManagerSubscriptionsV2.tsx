@@ -11,8 +11,14 @@ import {
   Eye,
   X,
   Search,
+  ArrowUpDown,
+  Users,
+  List,
+  Pencil,
 } from 'lucide-react';
 import { DeviceReminders } from './DeviceReminders';
+import { SharedAccountsView } from './SharedAccountsView';
+import { DailyFollowUpsView } from './DailyFollowUpsView';
 import { nextMonth, calendarFilename, reminderTitle, reminderDay, subscriptionCalendar } from '../domain/localManager';
 import {
   ConfirmDialog,
@@ -26,7 +32,14 @@ import {
   type ConfirmRequest,
   type StatusTone,
 } from '../../../shared/ui/ManagerPrimitives';
-import { AccountFields, DateCorrection, emptyAccount, type Account } from './SubscriptionManagement';
+import {
+  AccountFields,
+  DateCorrection,
+  OfferChangeForm,
+  emptyAccount,
+  type Account,
+  type OfferChangeRequest,
+} from './SubscriptionManagement';
 import { subscriptionFollowUp } from '../domain/subscriptionLifecycle';
 import { clientWhatsAppLink, subscriptionWhatsAppLink } from '../../manager/domain/phase4Helpers';
 import {
@@ -34,6 +47,11 @@ import {
   csvExportFilename,
   downloadCsvFile,
 } from '../../manager/domain/managerCsvExport';
+import {
+  SUBSCRIPTION_V2_SORT_OPTIONS,
+  sortSubscriptionsV2,
+  type SubscriptionV2SortKey,
+} from '../../manager/domain/managerSorting';
 
 function CalendarTitleHelp({ title }: { title: string }) {
   const [message, setMessage] = useState('');
@@ -170,6 +188,8 @@ export function ManagerSubscriptionsV2({
 }) {
   const [query, setQuery] = useState(initialQuery);
   const [status, setStatus] = useState(Object.hasOwn(labels, initialStatus) ? initialStatus : 'all');
+  const [sortKey, setSortKey] = useState<SubscriptionV2SortKey>('default');
+  const [viewMode, setViewMode] = useState<'list' | 'followups' | 'accounts'>('list');
   useEffect(() => {
     onStatusChange?.(status);
   }, [status, onStatusChange]);
@@ -187,11 +207,23 @@ export function ManagerSubscriptionsV2({
   const [account, setAccount] = useState<Account>(emptyAccount);
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
   const [editingPeriod, setEditingPeriod] = useState<string | null>(null);
+  const [editingOffer, setEditingOffer] = useState(false);
   const [manageError, setManageError] = useState('');
   const cancelEdit = () => {
     setEditingAccount(null);
     setEditingPeriod(null);
+    setEditingOffer(false);
     setManageError('');
+  };
+
+  const openSubscriptionDetail = (
+    id: string,
+    trigger?: HTMLButtonElement | null
+  ) => {
+    if (trigger) detailTrigger.current = trigger;
+    cancelEdit();
+    setDetailPage(0);
+    setDetailId(id);
   };
 
   const detailHeading = useRef<HTMLHeadingElement>(null);
@@ -282,7 +314,7 @@ export function ManagerSubscriptionsV2({
           const r = await client.rpc('jc_list_subscriptions_v2', {
             p_query: query,
             p_status: status,
-            p_offset: page * 30,
+            p_offset: sortKey === 'default' ? page * 30 : 0,
             p_customer: customerFilter?.id ?? null,
           });
           if (
@@ -294,8 +326,41 @@ export function ManagerSubscriptionsV2({
           ) {
             throw Error();
           }
+
+          let finalData: Result = r.data as Result;
+          if (sortKey !== 'default') {
+            let allRows: Row[] = [...finalData.rows];
+            if (finalData.count > 30 && finalData.count <= 300) {
+              const offsets: number[] = [];
+              for (let off = 30; off < finalData.count; off += 30) offsets.push(off);
+              const extras = await Promise.all(
+                offsets.map((off) =>
+                  client.rpc('jc_list_subscriptions_v2', {
+                    p_query: query,
+                    p_status: status,
+                    p_offset: off,
+                    p_customer: customerFilter?.id ?? null,
+                  })
+                )
+              );
+              for (const extra of extras) {
+                if (!extra.error && Array.isArray(extra.data?.rows)) {
+                  allRows.push(...(extra.data.rows as Row[]));
+                }
+              }
+            }
+            const sorted = sortSubscriptionsV2(allRows, sortKey);
+            finalData = {
+              ...finalData,
+              rows:
+                finalData.count <= 300
+                  ? sorted.slice(page * 30, page * 30 + 30)
+                  : sorted,
+            };
+          }
+
           await owner();
-          if (live) setResult(r.data);
+          if (live) setResult(finalData);
         } catch {
           if (live) {
             setError(
@@ -309,7 +374,7 @@ export function ManagerSubscriptionsV2({
       live = false;
       clearTimeout(timer);
     };
-  }, [client, query, status, page, rev, customerFilter]);
+  }, [client, query, status, page, rev, customerFilter, sortKey]);
 
   useEffect(() => {
     let live = true;
@@ -373,7 +438,7 @@ export function ManagerSubscriptionsV2({
   }, [client, detailId, detailPage, rev]);
 
   useEffect(() => {
-    if (!editorOpen) return;
+    if (!editorOpen && !editingOffer) return;
     let live = true;
     setCatalogLoading(true);
     setCatalogError(false);
@@ -418,7 +483,7 @@ export function ManagerSubscriptionsV2({
     return () => {
       live = false;
     };
-  }, [client, editorOpen, renew]);
+  }, [client, editorOpen, editingOffer, renew]);
 
   let end = '';
   try {
@@ -599,6 +664,70 @@ export function ManagerSubscriptionsV2({
     });
   };
 
+  const changeOffer = (req: OfferChangeRequest) => {
+    if (!detail) return;
+    const oldId = detail.id;
+    const wasSuspended = detail.state === 'suspended';
+    const latestActivePeriod = detail.periods.find((p) => p.activation_state !== 'cancelled');
+    const wasActivated = latestActivePeriod?.activation_state === 'activated';
+
+    setManageError('');
+    void run(async () => {
+      try {
+        const newSubId = crypto.randomUUID();
+        const newPeriodId = crypto.randomUUID();
+        const created = await client.rpc('jc_create_subscription_v2', {
+          p_id: newSubId,
+          p_period: newPeriodId,
+          p_customer: detail.customer.id,
+          p_label: req.label,
+          p_start: req.start,
+          p_end: req.end,
+          p_product: req.productId,
+          p_duration: req.formula,
+          p_expected_price: req.expectedPrice,
+          p_email: detail.assigned_email,
+          p_note: detail.note,
+        });
+        if (created.error || created.data !== newSubId) {
+          throw new Error(created.error?.message || 'create_failed');
+        }
+        if (wasActivated) {
+          const act = await client.rpc('jc_activate_period_v2', { p_period: newPeriodId });
+          if (act.error || act.data !== newPeriodId) {
+            throw new Error('activate_failed');
+          }
+        }
+        if (wasSuspended) {
+          const susp = await client.rpc('jc_set_suspended_v2', {
+            p_id: newSubId,
+            p_suspended: true,
+          });
+          if (susp.error || susp.data !== newSubId) {
+            throw new Error('suspend_failed');
+          }
+        }
+        const archived = await client.rpc('jc_archive_subscription_v2', { p_id: oldId });
+        if (archived.error || archived.data !== oldId) {
+          throw new Error('archive_failed');
+        }
+        cancelEdit();
+        setDetailId(newSubId);
+        setDetailPage(0);
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : '';
+        setManageError(
+          msg.includes('Catalogue price changed')
+            ? 'Le tarif catalogue de cette offre vient de changer. Fermez puis rouvrez le formulaire.'
+            : msg.includes('Catalogue duration mismatch')
+              ? 'La durée ne correspond pas à la formule catalogue choisie.'
+              : 'Changement d’offre non confirmé. Vérifiez les informations avant de réessayer.'
+        );
+        throw e;
+      }
+    });
+  };
+
   const requestSuspension = (suspend: boolean) => {
     setConfirmRequest({
       title: suspend ? 'Suspendre le suivi ?' : 'Reprendre le suivi ?',
@@ -693,12 +822,52 @@ export function ManagerSubscriptionsV2({
     >
       <div className="jc-v2-register-head">
         <div>
-          <h2>Registre des abonnements</h2>
+          <h2>
+            {viewMode === 'accounts'
+              ? 'Comptes partagés (places)'
+              : viewMode === 'followups'
+                ? 'Relances WhatsApp du jour'
+                : 'Registre des abonnements'}
+          </h2>
           <p>
-            Après votre échange sur WhatsApp, enregistrez la formule et les dates convenues.
+            {viewMode === 'accounts'
+              ? 'Visualisez les places occupées et disponibles par adresse e-mail attribuée.'
+              : viewMode === 'followups'
+                ? 'Messages personnalisés prêts à ouvrir sur WhatsApp (directement ou en choisissant le contact) ou à copier en un clic.'
+                : 'Après votre échange sur WhatsApp, enregistrez la formule et les dates convenues.'}
           </p>
         </div>
         <div className="manager-line">
+          <div
+            className="jc-sub-view-switch"
+            role="group"
+            aria-label="Affichage du registre des abonnements"
+          >
+            <button
+              type="button"
+              aria-pressed={viewMode === 'list'}
+              onClick={() => setViewMode('list')}
+            >
+              <List size={14} aria-hidden="true" />
+              <span>Liste</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={viewMode === 'followups'}
+              onClick={() => setViewMode('followups')}
+            >
+              <MessageCircle size={14} aria-hidden="true" />
+              <span>Relances</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={viewMode === 'accounts'}
+              onClick={() => setViewMode('accounts')}
+            >
+              <Users size={14} aria-hidden="true" />
+              <span>Comptes partagés</span>
+            </button>
+          </div>
           <button
             type="button"
             disabled={busy || exportingCsv || !result || result.count === 0}
@@ -725,9 +894,10 @@ export function ManagerSubscriptionsV2({
                     if (batch.length < 30 || collected.length >= r.data.count) break;
                     offset += 30;
                   }
+                  const sortedForCsv = sortSubscriptionsV2(collected, sortKey);
                   downloadCsvFile(
                     csvExportFilename('abonnements', status),
-                    buildSubscriptionsV2Csv(collected)
+                    buildSubscriptionsV2Csv(sortedForCsv)
                   );
                   setNotice(
                     `Export CSV prêt (${collected.length} abonnement${collected.length > 1 ? 's' : ''}).`
@@ -1086,30 +1256,44 @@ export function ManagerSubscriptionsV2({
       )}
       {error && <FeedbackBanner tone="error" message={error} />}
 
-      {customerFilter && (
-        <div className="jc-active-filter-bar">
-          <span>
-            Client filtré : <strong>{customerFilter.name}</strong>
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              setCustomerFilter(null);
-              setPage(0);
-            }}
-          >
-            Tous les clients
-          </button>
-        </div>
-      )}
+      {viewMode === 'accounts' ? (
+        <SharedAccountsView
+          client={client}
+          revision={rev}
+          onOpenSubscription={(id) => openSubscriptionDetail(id)}
+        />
+      ) : viewMode === 'followups' ? (
+        <DailyFollowUpsView
+          client={client}
+          revision={rev}
+          onOpenSubscription={(id) => openSubscriptionDetail(id)}
+        />
+      ) : (
+        <>
+          {customerFilter && (
+            <div className="jc-active-filter-bar">
+              <span>
+                Client filtré : <strong>{customerFilter.name}</strong>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomerFilter(null);
+                  setPage(0);
+                }}
+              >
+                Tous les clients
+              </button>
+            </div>
+          )}
 
-      {import.meta.env.VITE_MANAGER_V2_DASHBOARD === 'true' && (
-        <DeviceReminders client={client} today={result?.today} compact visible={deadlines} />
-      )}
+          {import.meta.env.VITE_MANAGER_V2_DASHBOARD === 'true' && (
+            <DeviceReminders client={client} today={result?.today} compact visible={deadlines} />
+          )}
 
-      {/* Quick status tabs + Search & exact Statut de l’abonnement select */}
-      <div className={deadlines ? 'jc-quick-filters is-deadlines' : 'jc-quick-filters'}
-        role="group" aria-label="Filtres rapides des abonnements">
+          {/* Quick status tabs + Search & exact Statut de l’abonnement select */}
+          <div className={deadlines ? 'jc-quick-filters is-deadlines' : 'jc-quick-filters'}
+            role="group" aria-label="Filtres rapides des abonnements">
         {quickStatusTabs.map((t) => (
           <button
             key={t.id}
@@ -1169,6 +1353,26 @@ export function ManagerSubscriptionsV2({
             {Object.entries(labels).map(([k, v]) => (
               <option key={k} value={k}>
                 {v}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span className="jc-inline-label">
+            <ArrowUpDown size={14} aria-hidden="true" />
+            Trier par
+          </span>
+          <select
+            aria-label="Trier les abonnements"
+            value={sortKey}
+            onChange={(e) => {
+              setSortKey(e.target.value as SubscriptionV2SortKey);
+              setPage(0);
+            }}
+          >
+            {SUBSCRIPTION_V2_SORT_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
               </option>
             ))}
           </select>
@@ -1296,12 +1500,7 @@ export function ManagerSubscriptionsV2({
                       <div className="manager-line jc-cell-actions">
                         <button
                           type="button"
-                          onClick={(e) => {
-                            detailTrigger.current = e.currentTarget;
-                            cancelEdit();
-                            setDetailId(r.id);
-                            setDetailPage(0);
-                          }}
+                          onClick={(e) => openSubscriptionDetail(r.id, e.currentTarget)}
                         >
                           <Eye size={14} aria-hidden="true" />
                           <span>Consulter la fiche</span>
@@ -1333,19 +1532,6 @@ export function ManagerSubscriptionsV2({
                             <CalendarClock size={14} aria-hidden="true" />
                             <span>{followUp.laterPeriod ? 'Prolonger encore' : 'Renouveler'}</span>
                           </button>
-                        )}
-
-                        {waLink && (
-                          <a
-                            className="jc-row-link-btn"
-                            href={waLink}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label={`Contacter ${r.customer_name} sur WhatsApp`}
-                          >
-                            <MessageCircle size={14} aria-hidden="true" />
-                            <span>WhatsApp</span>
-                          </a>
                         )}
 
                         {r.state !== 'archived' && (
@@ -1405,6 +1591,8 @@ export function ManagerSubscriptionsV2({
           )}
         </>
       )}
+        </>
+      )}
 
       {/* Side Drawer for Fiche abonnement V2 (stays inside register section for accessibility & tests) */}
       {detailId && (
@@ -1440,11 +1628,32 @@ export function ManagerSubscriptionsV2({
                   </div>
                   <div>
                     <dt>Notes internes</dt>
-                    <dd style={{ whiteSpace: 'pre-wrap' }}>{detail.note || 'Aucune'}</dd>
+                    <dd className="jc-pre-wrap">{detail.note || 'Aucune'}</dd>
                   </div>
                 </dl>
                 {detail.state === 'suspended' && (
                   <p role="status">Suivi suspendu. La date de fin reste inchangée.</p>
+                )}
+                {editingOffer && (
+                  <OfferChangeForm
+                    currentLabel={detail.label}
+                    defaultStart={
+                      detail.periods.find((p) => p.activation_state !== 'cancelled')?.starts_on ??
+                      result?.today ??
+                      today()
+                    }
+                    defaultEnd={
+                      detail.periods.find((p) => p.activation_state !== 'cancelled')?.ends_on ??
+                      nextMonth(result?.today ?? today(), 1)
+                    }
+                    products={products}
+                    prices={prices}
+                    catalogLoading={catalogLoading}
+                    catalogError={catalogError}
+                    busy={busy || !result}
+                    onSave={changeOffer}
+                    onCancel={cancelEdit}
+                  />
                 )}
                 {editingAccount && (
                   <form className="manager-form" onSubmit={(e) => {
@@ -1462,44 +1671,89 @@ export function ManagerSubscriptionsV2({
                   </form>
                 )}
                 {manageError && !editingPeriod && <p role="alert">{manageError}</p>}
-                {!editingAccount && !editingPeriod && (detail.state === 'open' || detail.state === 'suspended') && (
-                  <div className="manager-line">
-                    <button type="button" disabled={busy || !result} onClick={() => {
-                      setManageError('');
-                      setEditingAccount({ email: detail.assigned_email, note: detail.note });
-                    }}>Modifier le compte et les notes</button>
-                    <button type="button" disabled={busy || !result}
-                      onClick={() => requestSuspension(detail.state === 'open')}>
-                      {detail.state === 'open' ? 'Suspendre le suivi' : 'Reprendre le suivi'}
-                    </button>
+                {!editingOffer && !editingAccount && !editingPeriod && (
+                  <div className="jc-drawer-suboptions">
+                    {(detail.state === 'open' || detail.state === 'suspended') && (
+                      <>
+                        <div className="jc-drawer-suboption-group">
+                          <span className="jc-drawer-suboption-label">Offre</span>
+                          <div className="manager-line">
+                            <button
+                              type="button"
+                              disabled={busy || !result}
+                              onClick={() => {
+                                setManageError('');
+                                setEditingOffer(true);
+                              }}
+                            >
+                              <Pencil size={14} aria-hidden="true" />
+                              <span>Modifier l’offre</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="jc-drawer-suboption-group">
+                          <span className="jc-drawer-suboption-label">Compte et notes</span>
+                          <div className="manager-line">
+                            <button
+                              type="button"
+                              disabled={busy || !result}
+                              onClick={() => {
+                                setManageError('');
+                                setEditingAccount({ email: detail.assigned_email, note: detail.note });
+                              }}
+                            >
+                              Modifier le compte et les notes
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="jc-drawer-suboption-group">
+                          <span className="jc-drawer-suboption-label">Suivi</span>
+                          <div className="manager-line">
+                            <button
+                              type="button"
+                              disabled={busy || !result}
+                              onClick={() => requestSuspension(detail.state === 'open')}
+                            >
+                              {detail.state === 'open' ? 'Suspendre le suivi' : 'Reprendre le suivi'}
+                            </button>
+                          </div>
+                        </div>
+                      </>
+                    )}
+
+                    <div className="jc-drawer-suboption-group">
+                      <span className="jc-drawer-suboption-label">Client &amp; contact</span>
+                      <div className="manager-line">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            cancelEdit();
+                            setCustomerFilter(detail.customer);
+                            setQuery('');
+                            setStatus('all');
+                            setPage(0);
+                            setDetailId(null);
+                          }}
+                        >
+                          Rechercher les abonnements de ce client
+                        </button>
+                        {detailWa && (
+                          <a
+                            className="manager-action-link"
+                            href={detailWa}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <MessageCircle size={15} aria-hidden="true" />
+                            <span>{detailReminder ? 'Rappel WhatsApp' : 'Contacter sur WhatsApp'}</span>
+                          </a>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 )}
-                <div className="manager-line">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      cancelEdit();
-                      setCustomerFilter(detail.customer);
-                      setQuery('');
-                      setStatus('all');
-                      setPage(0);
-                      setDetailId(null);
-                    }}
-                  >
-                    Rechercher les abonnements de ce client
-                  </button>
-                  {detailWa && (
-                    <a
-                      className="manager-action-link"
-                      href={detailWa}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <MessageCircle size={15} aria-hidden="true" />
-                      <span>{detailReminder ? 'Rappel WhatsApp' : 'Contacter sur WhatsApp'}</span>
-                    </a>
-                  )}
-                </div>
               </div>
 
               <div>
@@ -1539,7 +1793,7 @@ export function ManagerSubscriptionsV2({
                         </>
                       )}
                       <div className="manager-line">
-                        {!editingAccount && !editingPeriod && p.activation_state !== 'cancelled' &&
+                        {!editingOffer && !editingAccount && !editingPeriod && p.activation_state !== 'cancelled' &&
                           (detail.state === 'open' || detail.state === 'suspended') && (
                             <button type="button" disabled={busy || !result} onClick={() => {
                               setManageError('');
@@ -1580,7 +1834,7 @@ export function ManagerSubscriptionsV2({
                               <CalendarTitleHelp title={reminderTitle(detail.customer.name, detail.label, p.formula_label)} />
                             </div>
                           )}
-                        {!editingAccount && !editingPeriod && detail.state === 'open' &&
+                        {!editingOffer && !editingAccount && !editingPeriod && detail.state === 'open' &&
                           p.activation_state === 'pending' &&
                           p.ends_on > (result?.today ?? today()) && (
                             <button
@@ -1605,14 +1859,14 @@ export function ManagerSubscriptionsV2({
                 <div className="manager-line jc-pagination-bar">
                   <button
                     type="button"
-                    disabled={!!editingAccount || !!editingPeriod || busy || detailPage === 0}
+                    disabled={editingOffer || !!editingAccount || !!editingPeriod || busy || detailPage === 0}
                     onClick={() => setDetailPage((v) => v - 1)}
                   >
                     Périodes précédentes
                   </button>
                   <button
                     type="button"
-                    disabled={!!editingAccount || !!editingPeriod || busy || (detailPage + 1) * 20 >= detail.count}
+                    disabled={editingOffer || !!editingAccount || !!editingPeriod || busy || (detailPage + 1) * 20 >= detail.count}
                     onClick={() => setDetailPage((v) => v + 1)}
                   >
                     Périodes suivantes
@@ -1635,7 +1889,7 @@ export function ManagerSubscriptionsV2({
                 </div>
               </div>
 
-              {!editingAccount && !editingPeriod && detail.state !== 'archived' && (
+              {!editingOffer && !editingAccount && !editingPeriod && detail.state !== 'archived' && (
                 <DangerZone
                   title="Archivage de l’abonnement"
                   description="Retire cet abonnement du registre courant tout en préservant l’historique des périodes. Aucune résiliation fournisseur n’est déclenchée."

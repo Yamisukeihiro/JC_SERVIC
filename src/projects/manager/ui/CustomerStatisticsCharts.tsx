@@ -633,3 +633,346 @@ export function MiniSparkArea({
     </svg>
   );
 }
+
+export function RevenueColumnChart({
+  series,
+  field,
+  selectedId,
+  year,
+  onSelectMonth,
+}: {
+  series: readonly {
+    month: string;
+    startedValue: number;
+    coveredValue: number;
+  }[];
+  field: 'startedValue' | 'coveredValue';
+  selectedId: string;
+  year: number;
+  onSelectMonth: (monthNum: number) => void;
+}) {
+  const width = 760;
+  const height = 264;
+  const padLeft = 58;
+  const padRight = 18;
+  const padTop = 26;
+  const padBottom = 34;
+  const plotW = width - padLeft - padRight;
+  const plotH = height - padTop - padBottom;
+
+  const rawMax = series.reduce((acc, m) => Math.max(acc, m[field]), 0);
+  const ticks = computeNiceAxisTicks(rawMax, 4);
+  const axisMax = Math.max(1, ticks[ticks.length - 1]);
+  const slotW = plotW / Math.max(1, series.length);
+  const barW = Math.min(34, Math.max(12, slotW * 0.54));
+
+  const yPos = (value: number) => padTop + plotH - (Math.max(0, value) / axisMax) * plotH;
+  const compactAmount = (val: number) => {
+    if (val >= 1_000_000) return `${(val / 1_000_000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} M`;
+    if (val >= 10_000) return `${Math.round(val / 1_000).toLocaleString('fr-FR')} k`;
+    return formatInt(val);
+  };
+
+  return (
+    <div className="jc-svg-chart-shell">
+      <svg
+        className="jc-vchart-svg"
+        viewBox={`0 0 ${width} ${height}`}
+        role="img"
+        aria-label={`Graphique tarifaire mensuel ${year} en FCFA`}
+      >
+        {ticks.map((tick) => {
+          const y = yPos(tick);
+          return (
+            <g key={tick}>
+              <line
+                x1={padLeft}
+                y1={y}
+                x2={width - padRight}
+                y2={y}
+                className={tick === 0 ? 'jc-axis-baseline' : 'jc-axis-grid'}
+              />
+              <text x={padLeft - 10} y={y + 4} textAnchor="end" className="jc-axis-label">
+                {compactAmount(tick)}
+              </text>
+            </g>
+          );
+        })}
+
+        {series.map((m, idx) => {
+          const mNum = Number(m.month.slice(5, 7));
+          const cx = padLeft + slotW * idx + slotW / 2;
+          const x = cx - barW / 2;
+          const val = m[field];
+          const barH = (Math.max(0, val) / axisMax) * plotH;
+          const topY = yPos(val);
+          const isSelected = m.month === selectedId;
+
+          return (
+            <g
+              key={m.month}
+              className={isSelected ? 'jc-vbar-group is-selected' : 'jc-vbar-group'}
+              onClick={() => onSelectMonth(mNum)}
+            >
+              <rect
+                x={padLeft + slotW * idx + 3}
+                y={padTop - 8}
+                width={Math.max(4, slotW - 6)}
+                height={plotH + 10}
+                rx={6}
+                className={isSelected ? 'jc-vbar-slot is-selected' : 'jc-vbar-slot'}
+              />
+
+              {barH > 0 && (
+                <rect
+                  x={x}
+                  y={topY}
+                  width={barW}
+                  height={barH}
+                  rx={4}
+                  className={field === 'coveredValue' ? 'jc-bar-fill-main' : 'jc-bar-fill-amber'}
+                />
+              )}
+
+              {(isSelected || val > 0) && (
+                <text
+                  x={cx}
+                  y={Math.max(14, topY - 7)}
+                  textAnchor="middle"
+                  className={isSelected ? 'jc-vbar-value is-selected' : 'jc-vbar-value'}
+                >
+                  {compactAmount(val)}
+                </text>
+              )}
+
+              <text
+                x={cx}
+                y={height - 10}
+                textAnchor="middle"
+                className={isSelected ? 'jc-xaxis-label is-selected' : 'jc-xaxis-label'}
+              >
+                {shortMonth(m.month)}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+
+      <div className="jc-month-pill-strip" role="group" aria-label="Sélection directe du mois (FCFA)">
+        {series.map((m) => {
+          const mNum = Number(m.month.slice(5, 7));
+          const isSelected = m.month === selectedId;
+          return (
+            <button
+              key={m.month}
+              type="button"
+              className="jc-month-chip"
+              aria-pressed={isSelected}
+              onClick={() => onSelectMonth(mNum)}
+            >
+              <span>{shortMonth(m.month)}</span>
+              <strong>{compactAmount(m[field])}</strong>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function RevenueTrendChart({
+  series,
+  selectedId,
+  year,
+  onSelectMonth,
+}: {
+  series: readonly {
+    month: string;
+    startedValue: number;
+    coveredValue: number;
+  }[];
+  selectedId: string;
+  year: number;
+  onSelectMonth: (monthNum: number) => void;
+}) {
+  const width = 760;
+  const height = 220;
+  const padLeft = 58;
+  const padRight = 22;
+  const padTop = 22;
+  const padBottom = 34;
+  const plotW = width - padLeft - padRight;
+  const plotH = height - padTop - padBottom;
+
+  const rawMax = series.reduce(
+    (acc, m) => Math.max(acc, m.startedValue, m.coveredValue),
+    0
+  );
+  const ticks = computeNiceAxisTicks(rawMax, 4);
+  const axisMax = Math.max(1, ticks[ticks.length - 1]);
+  const xStep = series.length > 1 ? plotW / (series.length - 1) : 0;
+  const xPos = (idx: number) => (series.length > 1 ? padLeft + idx * xStep : padLeft + plotW / 2);
+  const yPos = (value: number) => padTop + plotH - (Math.max(0, value) / axisMax) * plotH;
+
+  const compactAmount = (val: number) => {
+    if (val >= 1_000_000) return `${(val / 1_000_000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} M`;
+    if (val >= 10_000) return `${Math.round(val / 1_000).toLocaleString('fr-FR')} k`;
+    return formatInt(val);
+  };
+
+  const covPts = series.map((m, idx) => ({ x: xPos(idx), y: yPos(m.coveredValue), m }));
+  const startPts = series.map((m, idx) => ({ x: xPos(idx), y: yPos(m.startedValue), m }));
+
+  const toLine = (pts: ReadonlyArray<{ x: number; y: number }>) =>
+    pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+
+  const areaPath =
+    covPts.length > 1
+      ? `M ${covPts[0].x.toFixed(1)} ${(padTop + plotH).toFixed(1)} ` +
+        covPts.map((p) => `L ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ') +
+        ` L ${covPts[covPts.length - 1].x.toFixed(1)} ${(padTop + plotH).toFixed(1)} Z`
+      : '';
+
+  const selectedPt = covPts.find((p) => p.m.month === selectedId) ?? null;
+
+  return (
+    <svg
+      className="jc-vchart-svg"
+      viewBox={`0 0 ${width} ${height}`}
+      role="img"
+      aria-label={`Trajectoires tarifaires mensuelles ${year} en FCFA`}
+    >
+      {ticks.map((tick) => {
+        const y = yPos(tick);
+        return (
+          <g key={tick}>
+            <line
+              x1={padLeft}
+              y1={y}
+              x2={width - padRight}
+              y2={y}
+              className={tick === 0 ? 'jc-axis-baseline' : 'jc-axis-grid'}
+            />
+            <text x={padLeft - 10} y={y + 4} textAnchor="end" className="jc-axis-label">
+              {compactAmount(tick)}
+            </text>
+          </g>
+        );
+      })}
+
+      {selectedPt && (
+        <line
+          x1={selectedPt.x}
+          y1={padTop - 4}
+          x2={selectedPt.x}
+          y2={padTop + plotH}
+          className="jc-trend-crosshair"
+        />
+      )}
+
+      {areaPath && <path d={areaPath} className="jc-trend-area-main" />}
+      {covPts.length > 1 && (
+        <polyline points={toLine(covPts)} className="jc-trend-line-main" fill="none" />
+      )}
+      {startPts.length > 1 && (
+        <polyline points={toLine(startPts)} className="jc-trend-line-new" fill="none" />
+      )}
+
+      {series.map((m, idx) => {
+        const x = xPos(idx);
+        const mNum = Number(m.month.slice(5, 7));
+        const isSelected = m.month === selectedId;
+        const primaryVal = m.coveredValue > 0 ? m.coveredValue : m.startedValue;
+        const primaryY = yPos(primaryVal);
+        return (
+          <g key={m.month} className="jc-trend-hit" onClick={() => onSelectMonth(mNum)}>
+            <rect
+              x={x - Math.max(16, xStep / 2)}
+              y={padTop}
+              width={Math.max(32, xStep || 44)}
+              height={plotH + padBottom}
+              className="jc-hit-transparent"
+            />
+            <circle
+              cx={x}
+              cy={primaryY}
+              r={isSelected ? 5.5 : 3.2}
+              className={isSelected ? 'jc-trend-node is-selected' : 'jc-trend-node'}
+            />
+            {isSelected && primaryVal > 0 && (
+              <text
+                x={x}
+                y={Math.max(14, primaryY - 10)}
+                textAnchor="middle"
+                className="jc-vbar-value is-selected"
+              >
+                {compactAmount(primaryVal)} F
+              </text>
+            )}
+            <text
+              x={x}
+              y={height - 10}
+              textAnchor="middle"
+              className={isSelected ? 'jc-xaxis-label is-selected' : 'jc-xaxis-label'}
+            >
+              {shortMonth(m.month)}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+export function TopServicesValuation({
+  services,
+}: {
+  services: readonly {
+    service: string;
+    count: number;
+    totalValue: number;
+    avgPrice: number;
+    sharePercent: number;
+  }[];
+}) {
+  if (services.length === 0) {
+    return (
+      <p className="jc-stats-muted-note">
+        Aucun abonnement actif avec tarif catalogue enregistré pour le moment.
+      </p>
+    );
+  }
+  const maxVal = Math.max(1, ...services.map((s) => s.totalValue));
+
+  return (
+    <ul className="jc-quarter-bars">
+      {services.map((item) => {
+        const barW = Math.max(4, Math.round((item.totalValue / maxVal) * 100));
+        return (
+          <li key={item.service} className="jc-quarter-bar-item">
+            <div className="jc-quarter-bar-top">
+              <strong>
+                {item.service} <span>· {item.count} actif{item.count > 1 ? 's' : ''}</span>
+              </strong>
+              <span className="jc-quarter-bar-meta">
+                {formatInt(item.totalValue)} FCFA ({formatDecimal(item.sharePercent, 0)} %)
+              </span>
+            </div>
+            <svg
+              className="jc-quarter-svg"
+              viewBox="0 0 100 8"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <rect x="0" y="0" width="100" height="8" rx="2" className="jc-bar-bg" />
+              <rect x="0" y="0" width={barW} height="8" rx="2" className="jc-bar-fill-amber" />
+            </svg>
+            <div className="jc-quarter-bar-sub">
+              <span>Prix moyen : {formatInt(item.avgPrice)} FCFA</span>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

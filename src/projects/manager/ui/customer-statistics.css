@@ -590,6 +590,13 @@
   border-radius: 0;
 }
 
+.jc-swatch.is-spent {
+  width: 16px;
+  height: 0;
+  border-top: 2px dashed var(--jc-danger-fg);
+  border-radius: 0;
+}
+
 /* Metric segmented controls */
 .jc-stats-metric-controls {
   display: flex;
@@ -882,6 +889,74 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Executive FCFA Financial Hairline Strip */
+.jc-finance-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--jc-radius-md);
+  background: var(--bg-card);
+  overflow: hidden;
+}
+
+.jc-finance-strip > div {
+  display: grid;
+  gap: 5px;
+  padding: 15px 16px;
+  border-right: 1px solid var(--border-subtle);
+  min-width: 0;
+}
+
+.jc-finance-strip > div:last-child {
+  border-right: 0;
+}
+
+.jc-finance-strip > div > span:first-child {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: capitalize;
+}
+
+.jc-finance-strip > div > strong {
+  font-family: var(--font-mono);
+  font-size: 1.18rem;
+  line-height: 1.15;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-main);
+}
+
+.jc-finance-strip > div > small {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Executive Portfolio Valuation Block */
+.jc-exec-valuation-block {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 24px 32px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.jc-exec-valuation-main h3,
+.jc-exec-valuation-side h3 {
+  margin: 0 0 12px;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.jc-stats-muted-note {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
 /* ==========================================================================
    MODEL 2: TRENDLINE & MOMENTUM STUDIO
    ========================================================================== */
@@ -899,6 +974,10 @@
   border-radius: var(--jc-radius-md);
   border: 1px solid var(--border-subtle);
   background: var(--bg-subtle);
+}
+
+.jc-trend-readout.jc-trend-readout-priced {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
 .jc-trend-readout > div {
@@ -982,6 +1061,14 @@
   stroke-linecap: round;
 }
 
+.jc-trend-line-spent {
+  stroke: var(--jc-danger-fg);
+  stroke-width: 1.8;
+  stroke-dasharray: 5 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .jc-trend-hit {
   cursor: pointer;
 }
@@ -1046,6 +1133,14 @@
   font-size: 1.15rem;
   font-variant-numeric: tabular-nums;
   color: var(--text-main);
+}
+
+.jc-momentum-amount {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ==========================================================================
@@ -1205,27 +1300,33 @@
     border-top: 1px solid var(--border-subtle);
   }
 
-  .jc-exec-bottom-split {
+  .jc-exec-bottom-split,
+  .jc-exec-valuation-block {
     grid-template-columns: 1fr;
   }
 
-  .jc-trend-readout {
+  .jc-trend-readout,
+  .jc-trend-readout.jc-trend-readout-priced {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .jc-ledger-strip {
+  .jc-ledger-strip,
+  .jc-finance-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .jc-ledger-strip > div {
+  .jc-ledger-strip > div,
+  .jc-finance-strip > div {
     border-bottom: 1px solid var(--border-subtle);
   }
 
-  .jc-ledger-strip > div:nth-child(2n) {
+  .jc-ledger-strip > div:nth-child(2n),
+  .jc-finance-strip > div:nth-child(2n) {
     border-right: 0;
   }
 
-  .jc-ledger-strip > div:nth-last-child(-n + 2) {
+  .jc-ledger-strip > div:nth-last-child(-n + 2),
+  .jc-finance-strip > div:nth-last-child(-n + 2) {
     border-bottom: 0;
   }
 }
@@ -1244,20 +1345,24 @@
     width: 100%;
   }
 
-  .jc-trend-readout {
+  .jc-trend-readout,
+  .jc-trend-readout.jc-trend-readout-priced {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .jc-ledger-strip {
+  .jc-ledger-strip,
+  .jc-finance-strip {
     grid-template-columns: 1fr;
   }
 
-  .jc-ledger-strip > div {
+  .jc-ledger-strip > div,
+  .jc-finance-strip > div {
     border-right: 0;
     border-bottom: 1px solid var(--border-subtle);
   }
 
-  .jc-ledger-strip > div:last-child {
+  .jc-ledger-strip > div:last-child,
+  .jc-finance-strip > div:last-child {
     border-bottom: 0;
   }
 

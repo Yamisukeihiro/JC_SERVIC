@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { Plus, X, RefreshCw, MessageCircle, Eye, Archive, RotateCcw, Search, Download } from 'lucide-react';
+import { Plus, X, RefreshCw, MessageCircle, Eye, Archive, RotateCcw, Search, Download, ArrowUpDown } from 'lucide-react';
 import type { StaffRole } from '../domain/dashboard';
 import { ManagerRecordDetail } from './ManagerRecordDetail';
 import { searchPattern, PAGE_SIZE, subscriptionStatus } from '../domain/operationHelpers';
@@ -32,6 +32,14 @@ import {
   csvExportFilename,
   downloadCsvFile,
 } from '../domain/managerCsvExport';
+import {
+  CLIENT_SORT_OPTIONS,
+  LEGACY_SUBSCRIPTION_SORT_OPTIONS,
+  clientOrderColumn,
+  sortLegacySubscriptions,
+  type ClientSortKey,
+  type LegacySubscriptionSortKey,
+} from '../domain/managerSorting';
 
 type Customer = { id: string; name: string; phone: string; archived_at?: string | null };
 type Product = CatalogueProduct;
@@ -128,6 +136,8 @@ export function ManagerOperations({
   const [page, setPage] = useState(0);
   const [query, setQuery] = useState(initialQuery);
   const [searchField, setSearchField] = useState('name');
+  const [clientSort, setClientSort] = useState<ClientSortKey>('recent');
+  const [subSort, setSubSort] = useState<LegacySubscriptionSortKey>('expiry_asc');
   const [filter, setFilter] = useState(initialFilter ?? '');
   useEffect(() => {
     onDueChange?.(filter === 'due');
@@ -166,10 +176,11 @@ export function ManagerOperations({
     }
     const offset = page * PAGE_SIZE;
 
+    const cOrder = clientOrderColumn(clientSort);
     let customersQuery = client
       .from('jc_customers')
       .select(v2Owner ? 'id,name,phone,archived_at' : 'id,name,phone', { count: 'exact' })
-      .order('created_at', { ascending: false })
+      .order(cOrder.column, { ascending: cOrder.ascending })
       .order('id')
       .range(offset, offset + PAGE_SIZE - 1);
     if (tab === 'clients' && v2Owner) {
@@ -194,7 +205,9 @@ export function ManagerOperations({
         'id,order_item_id,unit_number,starts_on,expires_on,jc_order_items!inner(product_name,duration,order_id,jc_orders!inner(customer_id,jc_customers!inner(name,phone)))',
         { count: 'exact' }
       )
-      .order('expires_on')
+      .order(subSort === 'start_desc' ? 'starts_on' : 'expires_on', {
+        ascending: subSort !== 'expiry_desc' && subSort !== 'start_desc',
+      })
       .order('id')
       .range(offset, offset + PAGE_SIZE - 1);
     if (tab === 'abonnements' && query.trim()) {
@@ -258,11 +271,13 @@ export function ManagerOperations({
         tab === 'clients' ? results[0].count : tab === 'abonnements' ? results[3].count : null
       );
       setCatalogueCounts({ products: results[1].count, prices: results[2].count });
-      setData(
-        Object.fromEntries(
-          Object.keys(blank).map((key, i) => [key, results[i].data ?? []])
-        ) as unknown as Data
-      );
+      const loaded = Object.fromEntries(
+        Object.keys(blank).map((key, i) => [key, results[i].data ?? []])
+      ) as unknown as Data;
+      if (tab === 'abonnements' && ['name_asc', 'name_desc', 'service_asc'].includes(subSort)) {
+        loaded.subscriptions = sortLegacySubscriptions(loaded.subscriptions, subSort);
+      }
+      setData(loaded);
     }
   };
 
@@ -278,7 +293,7 @@ export function ManagerOperations({
       .finally(() => {
         if (mounted.current) setBusy(false);
       });
-  }, [page, filter, query, searchField, archivedClients]);
+  }, [page, filter, query, searchField, archivedClients, clientSort, subSort]);
 
   // Refresh totals without clearing a draft or leaving the selected catalogue tab.
   useEffect(() => {
@@ -423,13 +438,14 @@ export function ManagerOperations({
       const batchSize = 200;
 
       if (tab === 'clients') {
+        const cOrder = clientOrderColumn(clientSort);
         const collected: Customer[] = [];
         let offset = 0;
         while (collected.length < maxRows) {
           let q = client
             .from('jc_customers')
             .select(v2Owner ? 'id,name,phone,archived_at' : 'id,name,phone')
-            .order('created_at', { ascending: false })
+            .order(cOrder.column, { ascending: cOrder.ascending })
             .order('id')
             .range(offset, offset + batchSize - 1);
           if (v2Owner) {
@@ -466,7 +482,9 @@ export function ManagerOperations({
           .select(
             'id,order_item_id,unit_number,starts_on,expires_on,jc_order_items!inner(product_name,duration,order_id,jc_orders!inner(customer_id,jc_customers!inner(name,phone)))'
           )
-          .order('expires_on')
+          .order(subSort === 'start_desc' ? 'starts_on' : 'expires_on', {
+            ascending: subSort !== 'expiry_desc' && subSort !== 'start_desc',
+          })
           .order('id')
           .range(offset, offset + batchSize - 1);
         if (query.trim()) {
@@ -495,10 +513,12 @@ export function ManagerOperations({
         offset += batchSize;
       }
 
+      const sortedExportSubs = sortLegacySubscriptions(collectedSubs, subSort);
+
       downloadCsvFile(
         csvExportFilename('abonnements-store', filter || 'tous'),
         buildLegacySubscriptionsCsv(
-          collectedSubs.map((s) => ({
+          sortedExportSubs.map((s) => ({
             id: s.id,
             customer_name: s.jc_order_items?.jc_orders?.jc_customers?.name ?? '',
             phone: s.jc_order_items?.jc_orders?.jc_customers?.phone ?? '',
@@ -581,32 +601,78 @@ export function ManagerOperations({
                     <option value="phone">Téléphone</option>
                   </select>
                 </label>
+                <label>
+                  <span className="jc-inline-label">
+                    <ArrowUpDown size={14} aria-hidden="true" />
+                    Trier par
+                  </span>
+                  <select
+                    aria-label="Trier les clients"
+                    value={clientSort}
+                    disabled={busy}
+                    onChange={(e) => {
+                      setPage(0);
+                      setClientSort(e.target.value as ClientSortKey);
+                    }}
+                  >
+                    {CLIENT_SORT_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 <button type="submit" disabled={busy}>
                   Rechercher
                 </button>
               </form>
             ) : (
-              filterOptions.length > 0 && (
-                <label>
-                  Filtrer la liste
-                  <select
-                    aria-label="Filtrer la liste"
-                    value={filter}
-                    disabled={busy}
-                    onChange={(e) => {
-                      setPage(0);
-                      setFilter(e.target.value);
-                    }}
-                  >
-                    <option value="">Tous</option>
-                    {filterOptions.map(([k, v]) => (
-                      <option key={k} value={k}>
-                        {v}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )
+              <>
+                {filterOptions.length > 0 && (
+                  <label>
+                    Filtrer la liste
+                    <select
+                      aria-label="Filtrer la liste"
+                      value={filter}
+                      disabled={busy}
+                      onChange={(e) => {
+                        setPage(0);
+                        setFilter(e.target.value);
+                      }}
+                    >
+                      <option value="">Tous</option>
+                      {filterOptions.map(([k, v]) => (
+                        <option key={k} value={k}>
+                          {v}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {tab === 'abonnements' && (
+                  <label>
+                    <span className="jc-inline-label">
+                      <ArrowUpDown size={14} aria-hidden="true" />
+                      Trier par
+                    </span>
+                    <select
+                      aria-label="Trier les abonnements"
+                      value={subSort}
+                      disabled={busy}
+                      onChange={(e) => {
+                        setPage(0);
+                        setSubSort(e.target.value as LegacySubscriptionSortKey);
+                      }}
+                    >
+                      {LEGACY_SUBSCRIPTION_SORT_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </>
             )}
             <div className="jc-module-bar-right">
               <span className="jc-count-pill">{count ?? '—'} {count !== null && count > 1 ? 'résultats' : 'résultat'}</span>

@@ -43,6 +43,10 @@ import {
   type PromotionPricingMode,
 } from '../domain/promotionCustomPrices';
 import {
+  computePromotionsImpactOverview,
+  type ImpactSubscriptionRow,
+} from '../domain/promotionImpact';
+import {
   ConfirmDialog,
   EmptyState,
   FeedbackBanner,
@@ -133,6 +137,8 @@ export function ManagerPromotions({
   const [search, setSearch] = useState('');
   const [now, setNow] = useState(Date.now);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
+  const [impactSubs, setImpactSubs] = useState<ImpactSubscriptionRow[]>([]);
+  const [impactLoaded, setImpactLoaded] = useState(false);
 
   const lock = useRef(false);
   const pending = useRef<{ signature: string; id: string } | null>(null);
@@ -182,6 +188,44 @@ export function ManagerPromotions({
     const timer = window.setInterval(() => setNow(Date.now()), 30000);
     return () => window.clearInterval(timer);
   }, [client]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    let live = true;
+    void (async () => {
+      try {
+        const all: ImpactSubscriptionRow[] = [];
+        for (let pageIndex = 0; pageIndex < 20; pageIndex += 1) {
+          const res = await client.rpc('jc_list_subscriptions_v2', {
+            p_query: '',
+            p_status: 'all',
+            p_offset: pageIndex * 30,
+            p_customer: null,
+          });
+          if (res.error || !res.data || typeof res.data !== 'object') break;
+          const payload = res.data as { count?: number; rows?: ImpactSubscriptionRow[] };
+          const chunk = Array.isArray(payload.rows) ? payload.rows : [];
+          all.push(...chunk);
+          const total = typeof payload.count === 'number' ? payload.count : all.length;
+          if (chunk.length < 30 || all.length >= total) break;
+        }
+        if (live) {
+          setImpactSubs(all);
+          setImpactLoaded(true);
+        }
+      } catch {
+        if (live) setImpactLoaded(true);
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [client, loaded, rows]);
+
+  const impactOverview = useMemo(
+    () => computePromotionsImpactOverview(rows, impactSubs, products, prices, now),
+    [rows, impactSubs, products, prices, now]
+  );
 
   const change = (patch: Partial<SavedPromotion>) => {
     setDraft((d) => (d ? { ...d, ...patch } : d));
@@ -1110,6 +1154,55 @@ export function ManagerPromotions({
 
       {loaded && (
         <div className="jc-promo-campaigns">
+          {rows.length > 0 && (
+            <div
+              className="jc-promo-impact-strip"
+              role="group"
+              aria-label="Bilan global d’impact des promotions"
+            >
+              <div>
+                <span>Campagnes actives</span>
+                <strong>{impactOverview.activeCampaigns}</strong>
+                <small>sur {impactOverview.totalCampaigns} enregistrée(s)</small>
+              </div>
+              <div>
+                <span>Abonnements ciblés</span>
+                <strong>{impactLoaded ? impactOverview.totalTargetedSubscriptions : '—'}</strong>
+                <small>
+                  {impactLoaded
+                    ? `${impactOverview.totalUniqueCustomers} client(s) distinct(s)`
+                    : 'Analyse du registre…'}
+                </small>
+              </div>
+              <div>
+                <span>Valeur promo estimée</span>
+                <strong>
+                  {impactLoaded ? formatFCFA(impactOverview.totalEstimatedPromoValue) : '—'}
+                </strong>
+                <small>
+                  {impactLoaded
+                    ? `Remise offerte : ${formatFCFA(impactOverview.totalEstimatedDiscountGiven)}`
+                    : 'Tarifs remisés FCFA'}
+                </small>
+              </div>
+              <div>
+                <span>Meilleure campagne</span>
+                <strong className="jc-promo-best-name">
+                  {impactLoaded
+                    ? (impactOverview.bestCampaign?.campaignName ?? '—')
+                    : '—'}
+                </strong>
+                <small>
+                  {impactLoaded && impactOverview.bestCampaign
+                    ? `${impactOverview.bestCampaign.targetedSubscriptions} ab. · ${formatFCFA(
+                        impactOverview.bestCampaign.estimatedPromoValue
+                      )}`
+                    : 'Basé sur les abonnements démarrés'}
+                </small>
+              </div>
+            </div>
+          )}
+
           <h3>Campagnes ({rows.length})</h3>
           {!rows.length ? (
             <EmptyState
@@ -1120,6 +1213,7 @@ export function ManagerPromotions({
             <div className="manager-list">
               {rows.map((p) => {
                 const status = promotionStatus(p, now);
+                const impact = impactOverview.byCampaignId.get(p.id);
                 return (
                   <article className="jc-promo-card" key={p.id}>
                     <div className="jc-promo-card-head">
@@ -1138,6 +1232,53 @@ export function ManagerPromotions({
                     <span>
                       {dateLabel(p.startsAt)} → {dateLabel(p.endsAt)}
                     </span>
+                    <div className="jc-promo-card-impact">
+                      {status === 'scheduled' ? (
+                        <span className="jc-promo-impact-muted">
+                          Campagne programmée · le bilan d’impact s’affichera dès son démarrage.
+                        </span>
+                      ) : !impactLoaded || !impact ? (
+                        <span className="jc-promo-impact-muted">Calcul du bilan d’impact…</span>
+                      ) : impact.targetedSubscriptions > 0 ? (
+                        <>
+                          <span>
+                            Abonnements ciblés :{' '}
+                            <strong>{impact.targetedSubscriptions}</strong> ({impact.uniqueCustomers}{' '}
+                            client{impact.uniqueCustomers > 1 ? 's' : ''})
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span>
+                            Valeur promo :{' '}
+                            <strong>{formatFCFA(impact.estimatedPromoValue)}</strong>
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span>
+                            Remise offerte :{' '}
+                            <strong>{formatFCFA(impact.estimatedDiscountGiven)}</strong>
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span>
+                            Rythme :{' '}
+                            <strong>
+                              {impact.dailyRate.toLocaleString('fr-FR', {
+                                maximumFractionDigits: 1,
+                              })}{' '}
+                              / j
+                            </strong>
+                          </span>
+                        </>
+                      ) : (
+                        <span className="jc-promo-impact-muted">
+                          Aucun abonnement ciblé démarré sur cette période
+                          {impact.totalPeriodSubscriptions > 0
+                            ? ` (${impact.totalPeriodSubscriptions} autre${
+                                impact.totalPeriodSubscriptions > 1 ? 's' : ''
+                              } abonnement${impact.totalPeriodSubscriptions > 1 ? 's' : ''} hors cible)`
+                            : ''}
+                          .
+                        </span>
+                      )}
+                    </div>
                     <div className="manager-line">
                       <button type="button" disabled={busy} onClick={() => edit(p)}>
                         <Pencil size={14} aria-hidden="true" />

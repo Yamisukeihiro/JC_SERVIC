@@ -9,6 +9,7 @@ import {
   MessageCircle,
   Pencil,
   X,
+  ArrowUpDown,
 } from 'lucide-react';
 import {
   nextMonth,
@@ -34,6 +35,11 @@ import {
   csvExportFilename,
   downloadCsvFile,
 } from '../../manager/domain/managerCsvExport';
+import {
+  LEGACY_SUBSCRIPTION_SORT_OPTIONS,
+  sortRegisterSubscriptions,
+  type LegacySubscriptionSortKey,
+} from '../../manager/domain/managerSorting';
 
 type RecordRow = {
   id: string;
@@ -85,6 +91,7 @@ export function ManagerSubscriptionRegister({
   const [formOpen, setFormOpen] = useState(false);
   const [query, setQuery] = useState(initialQuery);
   const [filter, setFilter] = useState(initialFilter as string);
+  const [sortKey, setSortKey] = useState<LegacySubscriptionSortKey>('expiry_asc');
   useEffect(() => {
     onDueChange?.(filter === 'due');
   }, [filter, onDueChange]);
@@ -390,10 +397,11 @@ export function ManagerSubscriptionRegister({
                     if (batch.length < 30 || collected.length >= q.data.count) break;
                     offset += 30;
                   }
+                  const sortedForCsv = sortRegisterSubscriptions(collected, sortKey);
                   downloadCsvFile(
                     csvExportFilename('registre-abonnements', filter),
                     buildRegisterSubscriptionsCsv(
-                      collected.map((r) => ({
+                      sortedForCsv.map((r) => ({
                         id: r.id,
                         last_name: r.last_name,
                         first_name: r.first_name,
@@ -725,6 +733,23 @@ export function ManagerSubscriptionRegister({
             <option value="archived">Archivés</option>
           </select>
         </label>
+        <label>
+          <span className="jc-inline-label">
+            <ArrowUpDown size={14} aria-hidden="true" />
+            Trier par
+          </span>
+          <select
+            aria-label="Trier les abonnements du registre"
+            value={sortKey}
+            onChange={(e) => setSortKey(e.target.value as LegacySubscriptionSortKey)}
+          >
+            {LEGACY_SUBSCRIPTION_SORT_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
 
       {!result && !error && <LoadingState label="Chargement du registre…" rows={3} />}
@@ -744,7 +769,7 @@ export function ManagerSubscriptionRegister({
                 <span>Actions</span>
               </div>
               <div className="manager-list jc-table-body">
-                {result.rows.map((r) => {
+                {sortRegisterSubscriptions(result.rows, sortKey).map((r) => {
                   const st = r.archived
                     ? 'Archivé'
                     : subscriptionStatus(r.starts_on, r.expires_on, result.today);

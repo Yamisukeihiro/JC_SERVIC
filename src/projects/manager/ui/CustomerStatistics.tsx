@@ -25,9 +25,21 @@ import {
   type MetricDelta,
 } from '../domain/customerStatistics';
 import {
+  buildMonthlyPricingSeries,
+  computeAnnualPricingSummary,
+  computePortfolioValuation,
+  computeSelectedMonthPricing,
+  formatCompactFcfa,
+  type CataloguePriceRef,
+  type PricedSubscriptionRow,
+} from '../domain/statisticsPricing';
+import {
   MiniSparkArea,
   RetentionDonut,
   RetentionRateChart,
+  RevenueColumnChart,
+  RevenueTrendChart,
+  TopServicesValuation,
   TrendAreaChart,
   VerticalColumnChart,
 } from './CustomerStatisticsCharts';
@@ -37,6 +49,7 @@ import './customer-statistics.css';
 const formatInt = (n: number) => Math.round(n).toLocaleString('fr-FR');
 const formatDecimal = (n: number, digits = 1) =>
   n.toLocaleString('fr-FR', { maximumFractionDigits: digits });
+const formatFcfa = (n: number) => `${Math.round(n).toLocaleString('fr-FR')} FCFA`;
 
 const monthName = (id: string, short = false) =>
   new Intl.DateTimeFormat('fr-FR', {
@@ -44,16 +57,31 @@ const monthName = (id: string, short = false) =>
     timeZone: 'UTC',
   }).format(new Date(id + '-01T00:00:00Z'));
 
-const METRIC_LABELS: Record<CustomerMetricKey, string> = {
+type ChartMetricKey = CustomerMetricKey | 'startedValue' | 'coveredValue';
+
+const CHART_METRIC_LABELS: Record<ChartMetricKey, string> = {
   customers: 'Clients du mois',
   new_customers: 'Nouveaux',
   renewed: 'Renouvellements',
   covered: 'Couverts',
+  startedValue: 'Valeur démarrée (FCFA)',
+  coveredValue: 'Valeur active (FCFA)',
 };
 
 type StatisticsModel = 'executive' | 'trends' | 'ledger';
 
-function DeltaInline({ delta, suffix = '' }: { delta: MetricDelta; suffix?: string }) {
+const SUBSCRIPTIONS_PAGE_SIZE = 30;
+const SUBSCRIPTIONS_MAX_PAGES = 20;
+
+function DeltaInline({
+  delta,
+  suffix = '',
+  compactFcfa = false,
+}: {
+  delta: MetricDelta;
+  suffix?: string;
+  compactFcfa?: boolean;
+}) {
   if (delta.diff === null) {
     return <span className="jc-stat-delta is-neutral">—</span>;
   }
@@ -62,13 +90,15 @@ function DeltaInline({ delta, suffix = '' }: { delta: MetricDelta; suffix?: stri
   const tone = positive ? 'is-up' : negative ? 'is-down' : 'is-neutral';
   const sign = positive ? '+' : '';
   const Icon = positive ? ArrowUpRight : negative ? ArrowDownRight : Minus;
+  const formattedDiff = compactFcfa
+    ? `${sign}${formatCompactFcfa(delta.diff)} F`
+    : `${sign}${formatInt(delta.diff)}`;
 
   return (
     <span className={`jc-stat-delta ${tone}`}>
       <Icon size={13} aria-hidden="true" />
       <span>
-        {sign}
-        {formatInt(delta.diff)}
+        {formattedDiff}
         {delta.percent !== null ? ` (${sign}${formatDecimal(delta.percent)} %)` : ''}
         {suffix}
       </span>
@@ -92,12 +122,15 @@ export function CustomerStatistics({
   const [year, setYear] = useState(currentYear);
   const [month, setMonth] = useState(currentMonth);
   const [model, setModel] = useState<StatisticsModel>('executive');
-  const [metric, setMetric] = useState<CustomerMetricKey>('customers');
+  const [metric, setMetric] = useState<ChartMetricKey>('customers');
   const [comparePrevYear, setComparePrevYear] = useState(false);
   const [showCoveredLine, setShowCoveredLine] = useState(true);
 
   const [snapshot, setSnapshot] = useState<CustomerStatsSnapshot | null>(null);
   const [prevYearSnapshot, setPrevYearSnapshot] = useState<CustomerStatsSnapshot | null>(null);
+  const [pricedSubscriptions, setPricedSubscriptions] = useState<PricedSubscriptionRow[]>([]);
+  const [cataloguePrices, setCataloguePrices] = useState<CataloguePriceRef[]>([]);
+  const [pricingReady, setPricingReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [revision, refresh] = useState(0);
 
@@ -105,6 +138,7 @@ export function CustomerStatistics({
     let live = true;
     setSnapshot(null);
     setPrevYearSnapshot(null);
+    setPricingReady(false);
     setFailed(false);
 
     void (async () => {
@@ -140,6 +174,89 @@ export function CustomerStatistics({
     };
   }, [client, year, revision, compact]);
 
+  // Hydrate FCFA subscription valuations from V2 subscriptions + official catalogue prices (zero direct payment dependency)
+  useEffect(() => {
+    if (!snapshot || snapshot.year !== year) return;
+    let live = true;
+
+    void (async () => {
+      try {
+        const cataloguePromise = (async (): Promise<CataloguePriceRef[]> => {
+          try {
+            const [prodRes, priceRes] = await Promise.all([
+              client.from('jc_products').select('id,name'),
+              client.from('jc_prices').select('product_id,duration,months,unit_price'),
+            ]);
+            if (prodRes.error || priceRes.error) return [];
+            const nameById = new Map<string, string>(
+              (prodRes.data ?? []).map((p: { id: string; name: string }) => [p.id, p.name])
+            );
+            return (priceRes.data ?? [])
+              .map(
+                (q: {
+                  product_id: string;
+                  duration: string;
+                  months: number | null;
+                  unit_price: number;
+                }) => ({
+                  productId: q.product_id,
+                  productName: nameById.get(q.product_id) ?? '',
+                  duration: q.duration,
+                  months: typeof q.months === 'number' ? q.months : null,
+                  unitPrice: Number(q.unit_price) || 0,
+                })
+              )
+              .filter((item) => item.unitPrice > 0 && item.productName.length > 0);
+          } catch {
+            return [];
+          }
+        })();
+
+        const subsPromise = (async (): Promise<PricedSubscriptionRow[]> => {
+          const all: PricedSubscriptionRow[] = [];
+          const maxPages = compact ? 5 : SUBSCRIPTIONS_MAX_PAGES;
+          const statusParam = compact ? 'active' : 'all';
+
+          for (let pageIndex = 0; pageIndex < maxPages; pageIndex += 1) {
+            try {
+              const res = await client.rpc('jc_list_subscriptions_v2', {
+                p_query: '',
+                p_status: statusParam,
+                p_offset: pageIndex * SUBSCRIPTIONS_PAGE_SIZE,
+                p_customer: null,
+              });
+              if (res.error || !res.data || typeof res.data !== 'object') break;
+              const payload = res.data as {
+                count?: number;
+                rows?: PricedSubscriptionRow[];
+              };
+              const chunk = Array.isArray(payload.rows) ? payload.rows : [];
+              all.push(...chunk);
+              const total = typeof payload.count === 'number' ? payload.count : all.length;
+              if (chunk.length < SUBSCRIPTIONS_PAGE_SIZE || all.length >= total) break;
+            } catch {
+              break;
+            }
+          }
+          return all;
+        })();
+
+        const [catPrices, subs] = await Promise.all([cataloguePromise, subsPromise]);
+        if (!live) return;
+
+        setCataloguePrices(catPrices);
+        setPricedSubscriptions(subs);
+        setPricingReady(true);
+      } catch {
+        if (live) setPricingReady(true);
+      }
+    })();
+
+    return () => {
+      live = false;
+    };
+  }, [client, snapshot, year, compact, revision]);
+
   const months = useMemo(
     () =>
       snapshot?.year === year
@@ -174,12 +291,38 @@ export function CustomerStatistics({
     [months, prevYearMonths, month, year]
   );
 
+  const pricingSeries = useMemo(
+    () => buildMonthlyPricingSeries(months, pricedSubscriptions, cataloguePrices),
+    [months, pricedSubscriptions, cataloguePrices]
+  );
+
+  const pricingByMonth = useMemo(
+    () => new Map(pricingSeries.map((p) => [p.month, p])),
+    [pricingSeries]
+  );
+
+  const selectedPricing = useMemo(
+    () => computeSelectedMonthPricing(pricingSeries, selectedId),
+    [pricingSeries, selectedId]
+  );
+
+  const annualPricing = useMemo(
+    () => computeAnnualPricingSummary(pricingSeries),
+    [pricingSeries]
+  );
+
+  const portfolio = useMemo(
+    () => computePortfolioValuation(pricedSubscriptions, cataloguePrices, 6),
+    [pricedSubscriptions, cataloguePrices]
+  );
+
   const maxQuarterTotal = useMemo(
     () => Math.max(1, ...quarters.map((q) => q.totalCustomerMonths)),
     [quarters]
   );
 
   const maxMonthForYear = year === currentYear ? currentMonth : 12;
+  const isPriceMetric = metric === 'startedValue' || metric === 'coveredValue';
 
   const stepMonth = (delta: number) => {
     const nextMonth = month + delta;
@@ -202,7 +345,7 @@ export function CustomerStatistics({
 
   const exportCsv = () => {
     if (!months.length) return;
-    const csv = buildStatisticsCsv(year, months);
+    const csv = buildStatisticsCsv(year, months, pricingReady ? pricingByMonth : undefined);
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -266,6 +409,14 @@ export function CustomerStatistics({
               <span>
                 Couverts <strong>{formatInt(analysis.month.covered)}</strong>
               </span>
+              {pricingReady && portfolio.activeValue > 0 && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    Portefeuille actif <strong>{formatFcfa(portfolio.activeValue)}</strong>
+                  </span>
+                </>
+              )}
             </div>
             <MiniSparkArea months={recentSix} selectedId={selectedId} />
           </div>
@@ -278,11 +429,11 @@ export function CustomerStatistics({
     <div className="jc-stats-page">
       <section
         className="manager-panel jc-customer-stats"
-        aria-label="Statistiques mensuelles des clients"
+        aria-label="Statistiques mensuelles des clients et valorisation tarifaire"
       >
         <header className="jc-customer-stats-head">
           <div className="jc-stats-title-block">
-            <h2>Statistiques clients · {year}</h2>
+            <h2>Statistiques clients &amp; tarifs · {year}</h2>
             <p className="jc-stats-meta-line">
               <span>
                 {monthName(selectedId)} {year}
@@ -294,7 +445,7 @@ export function CustomerStatistics({
                 </>
               )}
               <span aria-hidden="true">·</span>
-              <span>Registre abonnements V2</span>
+              <span>Registre abonnements V2 &amp; tarifs catalogue FCFA</span>
             </p>
           </div>
           <div className="jc-stats-head-actions">
@@ -302,7 +453,7 @@ export function CustomerStatistics({
               type="button"
               disabled={!months.length}
               onClick={exportCsv}
-              title="Exporter les données mensuelles au format CSV"
+              title="Exporter les statistiques clients et valorisations FCFA au format CSV"
             >
               <Download size={15} aria-hidden="true" />
               <span>Exporter CSV</span>
@@ -482,11 +633,74 @@ export function CustomerStatistics({
                   </div>
                 </div>
 
+                <div
+                  className="jc-finance-strip"
+                  role="group"
+                  aria-label={`Valorisation tarifaire en FCFA · ${monthName(selectedId)} ${year}`}
+                >
+                  <div>
+                    <span>Valeur démarrée · {monthName(selectedId, true)}</span>
+                    <strong>
+                      {pricingReady && selectedPricing
+                        ? formatFcfa(selectedPricing.month.startedValue)
+                        : '—'}
+                    </strong>
+                    {pricingReady && selectedPricing ? (
+                      <DeltaInline delta={selectedPricing.startedDelta} compactFcfa />
+                    ) : (
+                      <small>Calcul en cours…</small>
+                    )}
+                  </div>
+                  <div>
+                    <span>Valeur active du mois</span>
+                    <strong>
+                      {pricingReady && selectedPricing
+                        ? formatFcfa(selectedPricing.month.coveredValue)
+                        : '—'}
+                    </strong>
+                    {pricingReady && selectedPricing ? (
+                      <DeltaInline delta={selectedPricing.coveredDelta} compactFcfa />
+                    ) : (
+                      <small>Abonnements couvrant le mois</small>
+                    )}
+                  </div>
+                  <div>
+                    <span>Portefeuille actif actuel</span>
+                    <strong>{pricingReady ? formatFcfa(portfolio.activeValue) : '—'}</strong>
+                    <small>
+                      {pricingReady
+                        ? `${portfolio.activeCount} actif${portfolio.activeCount > 1 ? 's' : ''}${
+                            portfolio.dueSoonValue > 0
+                              ? ` · ${formatCompactFcfa(portfolio.dueSoonValue)} F sous 7 j`
+                              : ''
+                          }`
+                        : 'Calcul en cours…'}
+                    </small>
+                  </div>
+                  <div>
+                    <span>Panier moyen · {monthName(selectedId, true)}</span>
+                    <strong>
+                      {pricingReady && selectedPricing?.month.avgTicket
+                        ? formatFcfa(selectedPricing.month.avgTicket)
+                        : pricingReady && portfolio.avgActivePrice
+                          ? formatFcfa(portfolio.avgActivePrice)
+                          : '—'}
+                    </strong>
+                    <small>
+                      {pricingReady
+                        ? portfolio.expiredValue > 0
+                          ? `Expirés : ${formatCompactFcfa(portfolio.expiredValue)} F`
+                          : 'Tarifs catalogue V2'
+                        : 'Tarifs catalogue'}
+                    </small>
+                  </div>
+                </div>
+
                 <div className="jc-section-block">
                   <div className="jc-section-head">
                     <div>
                       <h3>
-                        Évolution mensuelle · {METRIC_LABELS[metric]} ({year})
+                        Évolution mensuelle · {CHART_METRIC_LABELS[metric]} ({year})
                       </h3>
                       <div className="jc-legend-items">
                         {metric === 'customers' ? (
@@ -500,13 +714,18 @@ export function CustomerStatistics({
                               Nouveaux clients
                             </span>
                           </>
+                        ) : metric === 'startedValue' ? (
+                          <span className="jc-legend-item">
+                            <i className="jc-swatch is-amber" aria-hidden="true" />
+                            Valeur catalogue démarrée {year} (FCFA)
+                          </span>
                         ) : (
                           <span className="jc-legend-item">
                             <i className="jc-swatch is-forest" aria-hidden="true" />
-                            {METRIC_LABELS[metric]} {year}
+                            {CHART_METRIC_LABELS[metric]} {year}
                           </span>
                         )}
-                        {comparePrevYear && prevYearMonths.length > 0 && (
+                        {!isPriceMetric && comparePrevYear && prevYearMonths.length > 0 && (
                           <span className="jc-legend-item">
                             <i className="jc-swatch is-line-prev" aria-hidden="true" />
                             Courbe {year - 1}
@@ -521,19 +740,19 @@ export function CustomerStatistics({
                         role="group"
                         aria-label="Indicateur du graphique"
                       >
-                        {(Object.keys(METRIC_LABELS) as CustomerMetricKey[]).map((key) => (
+                        {(Object.keys(CHART_METRIC_LABELS) as ChartMetricKey[]).map((key) => (
                           <button
                             key={key}
                             type="button"
                             aria-pressed={metric === key}
                             onClick={() => setMetric(key)}
                           >
-                            {METRIC_LABELS[key]}
+                            {CHART_METRIC_LABELS[key]}
                           </button>
                         ))}
                       </div>
 
-                      {prevYearMonths.length > 0 && (
+                      {!isPriceMetric && prevYearMonths.length > 0 && (
                         <button
                           type="button"
                           className="jc-stats-toggle-btn"
@@ -547,15 +766,25 @@ export function CustomerStatistics({
                     </div>
                   </div>
 
-                  <VerticalColumnChart
-                    months={months}
-                    prevByMonthNum={prevByMonthNum}
-                    metric={metric}
-                    selectedId={selectedId}
-                    comparePrevYear={comparePrevYear}
-                    year={year}
-                    onSelectMonth={setMonth}
-                  />
+                  {isPriceMetric ? (
+                    <RevenueColumnChart
+                      series={pricingSeries}
+                      field={metric}
+                      selectedId={selectedId}
+                      year={year}
+                      onSelectMonth={setMonth}
+                    />
+                  ) : (
+                    <VerticalColumnChart
+                      months={months}
+                      prevByMonthNum={prevByMonthNum}
+                      metric={metric}
+                      selectedId={selectedId}
+                      comparePrevYear={comparePrevYear}
+                      year={year}
+                      onSelectMonth={setMonth}
+                    />
+                  )}
                 </div>
 
                 <div className="jc-exec-bottom-split">
@@ -567,15 +796,25 @@ export function CustomerStatistics({
                         <dd>{formatDecimal(annual.avgCustomersPerMonth)} clients / mois</dd>
                       </div>
                       <div>
-                        <dt>Cumul nouveaux clients</dt>
-                        <dd>{formatInt(annual.totalNewCustomers)}</dd>
+                        <dt>Valeur démarrée cumulée</dt>
+                        <dd>{pricingReady ? formatFcfa(annualPricing.totalStartedValue) : '—'}</dd>
                       </div>
                       <div>
-                        <dt>Cumul renouvellements</dt>
-                        <dd>{formatInt(annual.totalRenewed)}</dd>
+                        <dt>Valeur active moyenne / mois</dt>
+                        <dd>
+                          {pricingReady ? formatFcfa(annualPricing.avgMonthlyCoveredValue) : '—'}
+                        </dd>
                       </div>
                       <div>
-                        <dt>Meilleur mois</dt>
+                        <dt>Panier moyen ({year})</dt>
+                        <dd>
+                          {pricingReady && annualPricing.avgTicket
+                            ? formatFcfa(annualPricing.avgTicket)
+                            : '—'}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Meilleur mois (clients)</dt>
                         <dd>
                           {annual.bestMonth
                             ? `${monthName(annual.bestMonth.month)} · ${formatInt(annual.bestMonth.customers)}`
@@ -583,16 +822,20 @@ export function CustomerStatistics({
                         </dd>
                       </div>
                       <div>
-                        <dt>Mois le plus calme</dt>
+                        <dt>Meilleur mois (valeur FCFA)</dt>
                         <dd>
-                          {annual.lowestMonth
-                            ? `${monthName(annual.lowestMonth.month)} · ${formatInt(annual.lowestMonth.customers)}`
+                          {pricingReady && annualPricing.bestValueMonth
+                            ? `${monthName(annualPricing.bestValueMonth.month)} · ${formatFcfa(
+                                annualPricing.bestValueMonth.startedValue > 0
+                                  ? annualPricing.bestValueMonth.startedValue
+                                  : annualPricing.bestValueMonth.coveredValue
+                              )}`
                             : '—'}
                         </dd>
                       </div>
                       {yoy && yoy.ytdPreviousCustomers > 0 && (
                         <div>
-                          <dt>Cumul à date vs {yoy.previousYear}</dt>
+                          <dt>Cumul clients vs {yoy.previousYear}</dt>
                           <dd>
                             {yoy.ytdPercent !== null
                               ? `${yoy.ytdPercent > 0 ? '+' : ''}${formatDecimal(yoy.ytdPercent)} %`
@@ -665,12 +908,64 @@ export function CustomerStatistics({
                     </ul>
                   </div>
                 </div>
+
+                <div className="jc-exec-valuation-block">
+                  <div className="jc-exec-valuation-main">
+                    <h3>Top services actifs par valeur tarifaire (FCFA)</h3>
+                    <TopServicesValuation services={portfolio.topServices} />
+                  </div>
+                  <div className="jc-exec-valuation-side">
+                    <h3>État du portefeuille tarifaire</h3>
+                    <dl className="jc-key-figures">
+                      <div>
+                        <dt>Abonnements actifs</dt>
+                        <dd>
+                          {formatFcfa(portfolio.activeValue)} ({portfolio.activeCount})
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Échéances sous 7 jours</dt>
+                        <dd>
+                          {formatFcfa(portfolio.dueSoonValue)} ({portfolio.dueSoonCount})
+                        </dd>
+                      </div>
+                      {portfolio.pendingCount > 0 && (
+                        <div>
+                          <dt>En attente / planifiés</dt>
+                          <dd>
+                            {formatFcfa(portfolio.pendingValue)} ({portfolio.pendingCount})
+                          </dd>
+                        </div>
+                      )}
+                      <div>
+                        <dt>Expirés (potentiel reprise)</dt>
+                        <dd>
+                          {formatFcfa(portfolio.expiredValue)} ({portfolio.expiredCount})
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Tarif moyen actif</dt>
+                        <dd>
+                          {portfolio.avgActivePrice !== null
+                            ? formatFcfa(portfolio.avgActivePrice)
+                            : '—'}
+                        </dd>
+                      </div>
+                      {portfolio.unpricedActiveCount > 0 && (
+                        <div>
+                          <dt>Actifs hors catalogue</dt>
+                          <dd>{formatInt(portfolio.unpricedActiveCount)} sans tarif</dd>
+                        </div>
+                      )}
+                    </dl>
+                  </div>
+                </div>
               </div>
             )}
 
             {model === 'trends' && (
               <div className="jc-model-trends">
-                <div className="jc-trend-readout" aria-live="polite">
+                <div className="jc-trend-readout jc-trend-readout-priced" aria-live="polite">
                   <div className="jc-trend-readout-month">
                     <span>Mois inspecté</span>
                     <strong>
@@ -701,16 +996,62 @@ export function CustomerStatistics({
                     </small>
                   </div>
                   <div>
-                    <span>Clients couverts</span>
-                    <strong>{formatInt(analysis.month.covered)}</strong>
-                    <DeltaInline delta={analysis.deltas.covered} />
+                    <span>Valeur démarrée</span>
+                    <strong>
+                      {pricingReady && selectedPricing
+                        ? `${formatCompactFcfa(selectedPricing.month.startedValue)} F`
+                        : '—'}
+                    </strong>
+                    {pricingReady && selectedPricing ? (
+                      <DeltaInline delta={selectedPricing.startedDelta} compactFcfa />
+                    ) : (
+                      <small>—</small>
+                    )}
+                  </div>
+                  <div>
+                    <span>Valeur active</span>
+                    <strong>
+                      {pricingReady && selectedPricing
+                        ? `${formatCompactFcfa(selectedPricing.month.coveredValue)} F`
+                        : '—'}
+                    </strong>
+                    <small>
+                      {pricingReady && selectedPricing?.month.avgTicket
+                        ? `Moy. ${formatCompactFcfa(selectedPricing.month.avgTicket)} F`
+                        : '—'}
+                    </small>
                   </div>
                 </div>
 
                 <div className="jc-section-block">
                   <div className="jc-section-head">
                     <div>
-                      <h3>Trajectoires mensuelles · {year}</h3>
+                      <h3>Trajectoire tarifaire mensuelle (FCFA) · {year}</h3>
+                      <div className="jc-legend-items">
+                        <span className="jc-legend-item">
+                          <i className="jc-swatch is-forest" aria-hidden="true" />
+                          Valeur active du mois
+                        </span>
+                        <span className="jc-legend-item">
+                          <i className="jc-swatch is-amber" aria-hidden="true" />
+                          Valeur démarrée du mois
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <RevenueTrendChart
+                    series={pricingSeries}
+                    selectedId={selectedId}
+                    year={year}
+                    onSelectMonth={setMonth}
+                  />
+                </div>
+
+                <div className="jc-section-block">
+                  <div className="jc-section-head">
+                    <div>
+                      <h3>Trajectoires clients mensuelles · {year}</h3>
                       <div className="jc-legend-items">
                         <span className="jc-legend-item">
                           <i className="jc-swatch is-forest" aria-hidden="true" />
@@ -801,6 +1142,12 @@ export function CustomerStatistics({
                   {months.map((m) => {
                     const mNum = Number(m.month.slice(5, 7));
                     const mAnalysis = snapshot ? computeMonthMetrics(snapshot.months, m.month) : null;
+                    const mPrice = pricingByMonth.get(m.month);
+                    const amount = mPrice
+                      ? mPrice.startedValue > 0
+                        ? mPrice.startedValue
+                        : mPrice.coveredValue
+                      : 0;
                     const isSelected = m.month === selectedId;
                     return (
                       <button
@@ -813,6 +1160,9 @@ export function CustomerStatistics({
                         <span className="jc-momentum-month">{monthName(m.month, true)}</span>
                         <strong>{formatInt(m.customers)}</strong>
                         {mAnalysis ? <DeltaInline delta={mAnalysis.deltas.customers} /> : <span>—</span>}
+                        {pricingReady && amount > 0 && (
+                          <span className="jc-momentum-amount">{formatCompactFcfa(amount)} F</span>
+                        )}
                       </button>
                     );
                   })}
@@ -822,7 +1172,7 @@ export function CustomerStatistics({
 
             {model === 'ledger' && (
               <div className="jc-model-ledger">
-                <div className="jc-ledger-strip" role="group" aria-label={`Synthèse ${year}`}>
+                <div className="jc-ledger-strip" role="group" aria-label={`Synthèse clients ${year}`}>
                   <div>
                     <span>Clients cumulés ({year})</span>
                     <strong>{formatInt(annual.totalCustomerMonths)}</strong>
@@ -857,6 +1207,57 @@ export function CustomerStatistics({
                   </div>
                 </div>
 
+                <div
+                  className="jc-ledger-strip"
+                  role="group"
+                  aria-label={`Synthèse tarifaire ${year} en FCFA`}
+                >
+                  <div>
+                    <span>Valeur démarrée ({year})</span>
+                    <strong>
+                      {pricingReady ? formatFcfa(annualPricing.totalStartedValue) : '—'}
+                    </strong>
+                    <small>
+                      {pricingReady
+                        ? `Moy. ${formatFcfa(annualPricing.avgMonthlyStartedValue)} / mois`
+                        : 'Chargement…'}
+                    </small>
+                  </div>
+                  <div>
+                    <span>Valeur active moyenne</span>
+                    <strong>
+                      {pricingReady ? formatFcfa(annualPricing.avgMonthlyCoveredValue) : '—'}
+                    </strong>
+                    <small>Par mois couvert</small>
+                  </div>
+                  <div>
+                    <span>Portefeuille actif actuel</span>
+                    <strong>{pricingReady ? formatFcfa(portfolio.activeValue) : '—'}</strong>
+                    <small>
+                      {pricingReady
+                        ? `${portfolio.activeCount} actif${portfolio.activeCount > 1 ? 's' : ''}${
+                            portfolio.dueSoonValue > 0
+                              ? ` · ${formatCompactFcfa(portfolio.dueSoonValue)} F sous 7 j`
+                              : ''
+                          }`
+                        : 'Abonnements actifs'}
+                    </small>
+                  </div>
+                  <div>
+                    <span>Panier moyen ({year})</span>
+                    <strong>
+                      {pricingReady && annualPricing.avgTicket
+                        ? formatFcfa(annualPricing.avgTicket)
+                        : '—'}
+                    </strong>
+                    <small>
+                      {pricingReady && portfolio.expiredValue > 0
+                        ? `Expirés : ${formatFcfa(portfolio.expiredValue)}`
+                        : 'Tarifs catalogue V2'}
+                    </small>
+                  </div>
+                </div>
+
                 <div className="jc-stats-table-wrap">
                   <table className="jc-stats-table">
                     <thead>
@@ -865,9 +1266,12 @@ export function CustomerStatistics({
                         <th className="is-num">Clients</th>
                         <th className="is-num">Évolution</th>
                         <th className="is-num">Nouveaux</th>
-                        <th className="is-num">Renouvellements</th>
+                        <th className="is-num">Renouv.</th>
                         <th className="is-num">Taux renouv.</th>
                         <th>Répartition</th>
+                        <th className="is-num">Val. démarrée</th>
+                        <th className="is-num">Val. active</th>
+                        <th className="is-num">Panier moy.</th>
                         <th className="is-num">Couverts</th>
                         {prevYearMonths.length > 0 && <th className="is-num">{year - 1}</th>}
                       </tr>
@@ -878,6 +1282,7 @@ export function CustomerStatistics({
                         const mAnalysis = snapshot
                           ? computeMonthMetrics(snapshot.months, m.month)
                           : null;
+                        const mPrice = pricingByMonth.get(m.month);
                         const prevM = prevByMonthNum.get(mNum);
                         const isSelected = m.month === selectedId;
                         const renW =
@@ -948,6 +1353,19 @@ export function CustomerStatistics({
                                 )}
                               </svg>
                             </td>
+                            <td className="is-num">
+                              <strong>
+                                {pricingReady && mPrice ? formatFcfa(mPrice.startedValue) : '—'}
+                              </strong>
+                            </td>
+                            <td className="is-num">
+                              {pricingReady && mPrice ? formatFcfa(mPrice.coveredValue) : '—'}
+                            </td>
+                            <td className="is-num">
+                              {pricingReady && mPrice?.avgTicket
+                                ? formatFcfa(mPrice.avgTicket)
+                                : '—'}
+                            </td>
                             <td className="is-num">{formatInt(m.covered)}</td>
                             {prevYearMonths.length > 0 && (
                               <td className="is-num">
@@ -971,6 +1389,19 @@ export function CustomerStatistics({
                             : '—'}
                         </th>
                         <th aria-hidden="true" />
+                        <th className="is-num">
+                          {pricingReady ? formatFcfa(annualPricing.totalStartedValue) : '—'}
+                        </th>
+                        <th className="is-num">
+                          {pricingReady
+                            ? `Moy. ${formatFcfa(annualPricing.avgMonthlyCoveredValue)}`
+                            : '—'}
+                        </th>
+                        <th className="is-num">
+                          {pricingReady && annualPricing.avgTicket
+                            ? formatFcfa(annualPricing.avgTicket)
+                            : '—'}
+                        </th>
                         <th className="is-num">Moy. {formatDecimal(annual.avgCoveredPerMonth)}</th>
                         {prevYearMonths.length > 0 && (
                           <th className="is-num">
@@ -1024,15 +1455,21 @@ export function CustomerStatistics({
             )}
 
             <details className="jc-customer-stats-method">
-              <summary>Comment sont calculés les indicateurs ?</summary>
+              <summary>Comment sont calculés les indicateurs clients et tarifaires ?</summary>
               <p>
                 Clients du mois : périodes débutant pendant le mois, y compris les renouvellements.
                 Nouveaux : première période connue du client. Renouvellements : période liée à une
                 précédente. Clients couverts : au moins une période activée chevauchant le mois
                 (estimation ; ne reconstitue pas les suspensions historiques). Les périodes annulées
-                et futures ne sont pas incluses. L’historique archivé reste compté. Chaque client
-                est compté une seule fois par indicateur, même avec plusieurs abonnements. Les
-                données peuvent évoluer après correction de dates ou import.
+                et futures ne sont pas incluses.
+              </p>
+              <p>
+                Valorisation tarifaire (FCFA) : calculée exclusivement à partir des tarifs catalogue
+                associés aux abonnements du registre V2 (et, à défaut, par correspondance avec la
+                grille tarifaire officielle du catalogue JC Store — sans module de paiement direct).
+                La valeur démarrée cumule les abonnements dont la période débute pendant le mois ;
+                la valeur active cumule les abonnements couvrant le mois ; le portefeuille actif
+                correspond aux abonnements actuellement actifs ou à échéance sous 7 jours.
               </p>
             </details>
           </>
