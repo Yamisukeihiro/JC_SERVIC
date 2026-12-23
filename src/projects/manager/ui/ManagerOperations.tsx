@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { Plus, X, RefreshCw, MessageCircle, Eye, Archive, RotateCcw, Search } from 'lucide-react';
+import { Plus, X, RefreshCw, MessageCircle, Eye, Archive, RotateCcw, Search, Download } from 'lucide-react';
 import type { StaffRole } from '../domain/dashboard';
 import { ManagerRecordDetail } from './ManagerRecordDetail';
 import { searchPattern, PAGE_SIZE, subscriptionStatus } from '../domain/operationHelpers';
@@ -26,6 +26,12 @@ import {
   type StatusTone,
 } from '../../../shared/ui/ManagerPrimitives';
 import { clientWhatsAppLink, subscriptionWhatsAppLink } from '../domain/phase4Helpers';
+import {
+  buildClientsCsv,
+  buildLegacySubscriptionsCsv,
+  csvExportFilename,
+  downloadCsvFile,
+} from '../domain/managerCsvExport';
 
 type Customer = { id: string; name: string; phone: string; archived_at?: string | null };
 type Product = CatalogueProduct;
@@ -90,6 +96,8 @@ export function ManagerOperations({
   tab,
   catalogueRevision = 0,
   initialFilter,
+  initialQuery = '',
+  initialClientId = null,
   onDueChange,
   onChanged,
   onDenied,
@@ -100,6 +108,8 @@ export function ManagerOperations({
   tab: ManagerModule;
   catalogueRevision?: number;
   initialFilter?: string;
+  initialQuery?: string;
+  initialClientId?: string | null;
   onDueChange?: (selected: boolean) => void;
   onChanged: () => void;
   onDenied: () => void;
@@ -109,20 +119,23 @@ export function ManagerOperations({
   const [archivedClients, setArchivedClients] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
+  const [exportingCsv, setExportingCsv] = useState(false);
 
   const [data, setData] = useState<Data>(blank);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [failed, setFailed] = useState(false);
   const [page, setPage] = useState(0);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery);
   const [searchField, setSearchField] = useState('name');
   const [filter, setFilter] = useState(initialFilter ?? '');
   useEffect(() => {
     onDueChange?.(filter === 'due');
   }, [filter, onDueChange]);
   const [count, setCount] = useState<number | null>(null);
-  const [detail, setDetail] = useState<{ kind: 'client'; id: string } | null>(null);
+  const [detail, setDetail] = useState<{ kind: 'client'; id: string } | null>(
+    initialClientId ? { kind: 'client', id: initialClientId } : null
+  );
   const [catalogueCounts, setCatalogueCounts] = useState<CatalogueCounts>({
     products: null,
     prices: null,
@@ -395,6 +408,122 @@ export function ManagerOperations({
 
   const showCreateButton = tab === 'clients';
 
+  const exportCurrentTabCsv = async () => {
+    if (exportingCsv || (tab !== 'clients' && tab !== 'abonnements')) return;
+    setExportingCsv(true);
+    setMessage('');
+    try {
+      const access = await client.rpc('jc_my_role');
+      if (access.error || access.data !== role) {
+        onDenied();
+        return;
+      }
+
+      const maxRows = 5000;
+      const batchSize = 200;
+
+      if (tab === 'clients') {
+        const collected: Customer[] = [];
+        let offset = 0;
+        while (collected.length < maxRows) {
+          let q = client
+            .from('jc_customers')
+            .select(v2Owner ? 'id,name,phone,archived_at' : 'id,name,phone')
+            .order('created_at', { ascending: false })
+            .order('id')
+            .range(offset, offset + batchSize - 1);
+          if (v2Owner) {
+            q = archivedClients ? q.not('archived_at', 'is', null) : q.is('archived_at', null);
+          }
+          if (query.trim()) {
+            q = q.ilike(searchField === 'phone' ? 'phone' : 'name', searchPattern(query));
+          }
+          const res = await q;
+          if (res.error || !res.data) throw Error();
+          const batch = res.data as unknown as Customer[];
+          collected.push(...batch);
+          if (batch.length < batchSize) break;
+          offset += batchSize;
+        }
+        downloadCsvFile(
+          csvExportFilename('clients', archivedClients ? 'archives' : 'actifs'),
+          buildClientsCsv(collected)
+        );
+        if (mounted.current) {
+          setMessage(`Export CSV prêt (${collected.length} client${collected.length > 1 ? 's' : ''}).`);
+        }
+        return;
+      }
+
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const weekDate = new Date(todayStr + 'T00:00:00Z');
+      weekDate.setUTCDate(weekDate.getUTCDate() + 7);
+      const collectedSubs: Subscription[] = [];
+      let offset = 0;
+      while (collectedSubs.length < maxRows) {
+        let q = client
+          .from('jc_subscriptions')
+          .select(
+            'id,order_item_id,unit_number,starts_on,expires_on,jc_order_items!inner(product_name,duration,order_id,jc_orders!inner(customer_id,jc_customers!inner(name,phone)))'
+          )
+          .order('expires_on')
+          .order('id')
+          .range(offset, offset + batchSize - 1);
+        if (query.trim()) {
+          const field =
+            searchField === 'phone'
+              ? 'jc_order_items.jc_orders.jc_customers.phone'
+              : searchField === 'product'
+                ? 'jc_order_items.product_name'
+                : 'jc_order_items.jc_orders.jc_customers.name';
+          q = q.ilike(field, searchPattern(query));
+        }
+        if (filter === 'planned') q = q.gt('starts_on', todayStr);
+        if (filter === 'due') {
+          q = q
+            .lte('starts_on', todayStr)
+            .gt('expires_on', todayStr)
+            .lte('expires_on', weekDate.toISOString().slice(0, 10));
+        }
+        if (filter === 'expired') q = q.lte('expires_on', todayStr);
+        if (filter === 'active') q = q.lte('starts_on', todayStr).gt('expires_on', todayStr);
+        const res = await q;
+        if (res.error || !res.data) throw Error();
+        const batch = res.data as unknown as Subscription[];
+        collectedSubs.push(...batch);
+        if (batch.length < batchSize) break;
+        offset += batchSize;
+      }
+
+      downloadCsvFile(
+        csvExportFilename('abonnements-store', filter || 'tous'),
+        buildLegacySubscriptionsCsv(
+          collectedSubs.map((s) => ({
+            id: s.id,
+            customer_name: s.jc_order_items?.jc_orders?.jc_customers?.name ?? '',
+            phone: s.jc_order_items?.jc_orders?.jc_customers?.phone ?? '',
+            product_name: s.jc_order_items?.product_name ?? '',
+            duration: s.jc_order_items?.duration ?? '',
+            status: subscriptionStatus(s.starts_on, s.expires_on, todayStr),
+            starts_on: s.starts_on,
+            expires_on: s.expires_on,
+          }))
+        )
+      );
+      if (mounted.current) {
+        setMessage(
+          `Export CSV prêt (${collectedSubs.length} abonnement${collectedSubs.length > 1 ? 's' : ''}).`
+        );
+      }
+    } catch {
+      if (mounted.current) {
+        setMessage('Export CSV indisponible. Vérifiez la connexion et réessayez.');
+      }
+    } finally {
+      if (mounted.current) setExportingCsv(false);
+    }
+  };
+
   return (
     <section className="manager-operations">
       <h2 className="sr-only">Gestion opérationnelle</h2>
@@ -436,7 +565,7 @@ export function ManagerOperations({
                     <Search size={14} aria-hidden="true" />
                     Rechercher un client
                   </span>
-                  <input name="q" placeholder="Nom ou téléphone" maxLength={100} />
+                  <input name="q" defaultValue={initialQuery} placeholder="Nom ou téléphone" maxLength={100} />
                 </label>
                 <label>
                   Rechercher par
@@ -481,6 +610,15 @@ export function ManagerOperations({
             )}
             <div className="jc-module-bar-right">
               <span className="jc-count-pill">{count ?? '—'} {count !== null && count > 1 ? 'résultats' : 'résultat'}</span>
+              <button
+                type="button"
+                disabled={busy || exportingCsv || (count !== null && count === 0)}
+                onClick={() => void exportCurrentTabCsv()}
+                title="Exporter la liste filtrée au format CSV (Excel)"
+              >
+                <Download size={15} aria-hidden="true" />
+                <span>{exportingCsv ? 'Export…' : 'Exporter CSV'}</span>
+              </button>
               {showCreateButton && (
                 <button
                   type="button"

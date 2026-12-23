@@ -17,6 +17,7 @@ import {
   Download,
   Tag,
   BarChart3,
+  Search,
 } from 'lucide-react';
 import { ManagerOperations, type ManagerModule } from './ManagerOperations';
 import type { StaffRole } from '../domain/dashboard';
@@ -25,6 +26,8 @@ import { ManagerMigrationV2 } from '../../subscriptions/ui/ManagerMigrationV2';
 import { ManagerSubscriptionsV2 } from '../../subscriptions/ui/ManagerSubscriptionsV2';
 import { ManagerSubscriptionRegister } from '../../subscriptions/ui/ManagerSubscriptionRegister';
 import { CustomerStatistics } from './CustomerStatistics';
+import { GlobalSearchPalette, type GlobalSearchAction } from './GlobalSearchPalette';
+import type { SearchNavShortcut } from '../domain/globalSearch';
 import { readStorage, writeStorage } from '../../../domain/storage';
 
 type View = 'overview' | ManagerModule | 'settings' | 'statistics';
@@ -156,6 +159,10 @@ export function ManagerWorkspace({
 
   const [view, setView] = useState<View>(readView);
   const [initialFilter, setInitialFilter] = useState('');
+  const [initialQuery, setInitialQuery] = useState('');
+  const [initialClientId, setInitialClientId] = useState<string | null>(null);
+  const [initialSubDetailId, setInitialSubDetailId] = useState<string | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [dueSelected, setDueSelected] = useState(false);
   const [v2Status, setV2Status] = useState('all');
   const [filterRevision, resetFilter] = useState(0);
@@ -215,6 +222,18 @@ export function ManagerWorkspace({
       window.removeEventListener('beforeinstallprompt', handler);
       window.removeEventListener('appinstalled', installed);
     };
+  }, []);
+
+  useEffect(() => {
+    const onGlobalKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setMobileMenuOpen(false);
+        setSearchOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onGlobalKey);
+    return () => window.removeEventListener('keydown', onGlobalKey);
   }, []);
 
   useEffect(() => {
@@ -311,11 +330,20 @@ export function ManagerWorkspace({
     NAV_GROUPS.find((g) => g.id === current.group)?.label ?? 'Espace de gestion';
 
   const mobileDueFilter = unified ? 'v2-due_soon' : role === 'owner' ? 'register-due' : 'due';
-  const navigate = (v: View, filter = '') => {
+  const navigate = (
+    v: View,
+    filter = '',
+    options?: { query?: string; clientId?: string | null; subDetailId?: string | null }
+  ) => {
     if (!visible.some((module) => module.id === v)) return;
     if (location.hash !== '#' + v) history.pushState(null, '', '#' + v);
     setInitialFilter(filter);
-    if (v === 'abonnements') {
+    setInitialQuery(options?.query ?? '');
+    setInitialClientId(options?.clientId ?? null);
+    setInitialSubDetailId(options?.subDetailId ?? null);
+    if (options?.query || options?.clientId || options?.subDetailId) {
+      resetFilter((n) => n + 1);
+    } else if (v === 'abonnements') {
       // Reapply the shortcut even if a manual selection changed the original filter.
       const needsReset = unified
         ? v2Status !== (filter.startsWith('v2-') ? filter.slice(3) : 'all')
@@ -328,6 +356,50 @@ export function ManagerWorkspace({
     setMobileMenuOpen(false);
     setView(v);
     window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
+  const searchShortcuts: SearchNavShortcut[] = [
+    ...visible.map((m) => ({
+      id: `mod-${m.id}`,
+      label: m.label,
+      subtitle: m.subtitle,
+      keywords: [m.id, m.shortLabel, m.group],
+      view: m.id,
+    })),
+    {
+      id: 'quick-due',
+      label: 'Échéances sous 7 jours',
+      subtitle: 'Filtrer les abonnements à renouveler prochainement',
+      keywords: ['relance', 'bientot', '7 jours', 'renouvellement', 'echeance'],
+      view: 'abonnements',
+      filter: mobileDueFilter,
+    },
+    {
+      id: 'quick-expired',
+      label: 'Abonnements expirés',
+      subtitle: 'Voir les accès arrivés à échéance',
+      keywords: ['expire', 'retard', 'relancer', 'coupe'],
+      view: 'abonnements',
+      filter: unified ? 'v2-expired' : role === 'owner' ? 'register-expired' : 'expired',
+    },
+  ];
+
+  const handleGlobalSearchSelect = (action: GlobalSearchAction) => {
+    if (action.kind === 'navigate') {
+      navigate(action.view, action.filter ?? '');
+      return;
+    }
+    if (action.kind === 'client') {
+      navigate('clients', '', { query: action.name, clientId: action.id });
+      return;
+    }
+    if (action.kind === 'subscription') {
+      navigate('abonnements', '', { query: action.customerName, subDetailId: action.id });
+      return;
+    }
+    if (action.kind === 'catalog') {
+      navigate('catalogue');
+    }
   };
 
   const dueOrExpiredCount = registerAlerts ? registerAlerts.due + registerAlerts.expired : 0;
@@ -378,6 +450,14 @@ export function ManagerWorkspace({
             <strong>JC Manager</strong>
           </div>
           <div className="manager-mobile-top-actions">
+            <button
+              type="button"
+              className="manager-theme-icon-btn"
+              aria-label="Recherche globale (Ctrl+K)"
+              onClick={() => setSearchOpen(true)}
+            >
+              <Search size={17} aria-hidden="true" />
+            </button>
             <button
               type="button"
               className="manager-theme-icon-btn"
@@ -493,6 +573,18 @@ export function ManagerWorkspace({
           </div>
 
           <div className="manager-topbar-actions">
+            <button
+              type="button"
+              className="jc-topbar-search-btn"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Recherche globale dans JC Manager (Ctrl+K)"
+              title="Recherche globale (Ctrl+K)"
+            >
+              <Search size={15} aria-hidden="true" />
+              <span>Rechercher…</span>
+              <kbd className="jc-topbar-search-kbd">Ctrl K</kbd>
+            </button>
+
             {!(
               unified &&
               ((view === 'overview' && v2Dashboard) ||
@@ -605,6 +697,8 @@ export function ManagerWorkspace({
             onStatusChange={setV2Status}
             client={client}
             initialStatus={initialFilter.startsWith('v2-') ? initialFilter.slice(3) : 'all'}
+            initialQuery={initialQuery}
+            initialDetailId={initialSubDetailId}
           />
         )}
 
@@ -613,6 +707,7 @@ export function ManagerWorkspace({
               key={'legacy-register:' + initialFilter + ':' + filterRevision}
               onDueChange={setDueSelected}
               client={client}
+              initialQuery={initialQuery}
               initialFilter={
                 initialFilter === 'register-expired'
                   ? 'expired'
@@ -741,6 +836,8 @@ export function ManagerWorkspace({
                     ? ''
                     : initialFilter
                 }
+                initialQuery={initialQuery}
+                initialClientId={view === 'clients' ? initialClientId : null}
                 client={client}
                 role={role}
                 tab={view}
@@ -897,6 +994,15 @@ export function ManagerWorkspace({
           </div>
         </div>
       )}
+      <GlobalSearchPalette
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        client={client}
+        role={role}
+        unified={unified}
+        shortcuts={searchShortcuts}
+        onSelect={handleGlobalSearchSelect}
+      />
     </div>
   );
 }

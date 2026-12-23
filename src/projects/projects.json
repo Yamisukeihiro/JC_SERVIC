@@ -24,7 +24,8 @@
       "invitation.test.mjs",
       "manager-ui-helpers.test.mjs",
       "manager-sale-classification.test.mjs",
-      "customer-statistics.test.mjs"
+      "customer-statistics.test.mjs",
+      "manager-export-search.test.mjs"
     ]
   },
   "subscriptions": {

@@ -29,6 +29,11 @@ import {
   type ConfirmRequest,
 } from '../../../shared/ui/ManagerPrimitives';
 import { subscriptionWhatsAppLink } from '../../manager/domain/phase4Helpers';
+import {
+  buildRegisterSubscriptionsCsv,
+  csvExportFilename,
+  downloadCsvFile,
+} from '../../manager/domain/managerCsvExport';
 
 type RecordRow = {
   id: string;
@@ -67,16 +72,18 @@ const empty = () => ({
 export function ManagerSubscriptionRegister({
   client,
   initialFilter = 'all',
+  initialQuery = '',
   onDueChange,
 }: {
   client: SupabaseClient;
   initialFilter?: 'all' | 'expired' | 'due';
+  initialQuery?: string;
   onDueChange?: (selected: boolean) => void;
 }) {
   const [draft, setDraft] = useState(empty);
   const [editing, setEditing] = useState<RecordRow | null>(null);
   const [formOpen, setFormOpen] = useState(false);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery);
   const [filter, setFilter] = useState(initialFilter as string);
   useEffect(() => {
     onDueChange?.(filter === 'due');
@@ -87,6 +94,7 @@ export function ManagerSubscriptionRegister({
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [exportingCsv, setExportingCsv] = useState(false);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
 
   const [candidates, setCandidates] = useState<ReturnType<typeof localTransferCandidates>>([]);
@@ -355,26 +363,89 @@ export function ManagerSubscriptionRegister({
             Enregistrez les services déjà activés et leurs dates de validité.
           </p>
         </div>
-        <button
-          type="button"
-          className="jc-v2-primary"
-          aria-expanded={formOpen}
-          onClick={() => {
-            if (formOpen && !editing && !transferId) {
-              setFormOpen(false);
-            } else {
-              reset();
-              setFormOpen(true);
-            }
-          }}
-        >
-          {formOpen && !editing && !transferId ? (
-            <X size={16} aria-hidden="true" />
-          ) : (
-            <Plus size={16} aria-hidden="true" />
-          )}
-          <span>{formOpen && !editing && !transferId ? 'Fermer le formulaire' : 'Nouvel abonnement'}</span>
-        </button>
+        <div className="manager-line">
+          <button
+            type="button"
+            disabled={busy || exportingCsv || !result || result.count === 0}
+            onClick={() => {
+              if (exportingCsv || !result) return;
+              setExportingCsv(true);
+              setMessage('');
+              void (async () => {
+                try {
+                  await authorize();
+                  const collected: RecordRow[] = [];
+                  let offset = 0;
+                  let todayStr = result.today;
+                  while (collected.length < 3000) {
+                    const q = await client.rpc('jc_subscription_register', {
+                      p_query: query,
+                      p_filter: filter,
+                      p_offset: offset,
+                    });
+                    if (q.error || !q.data || !Array.isArray(q.data.rows)) throw Error();
+                    todayStr = q.data.today ?? todayStr;
+                    const batch = q.data.rows as RecordRow[];
+                    collected.push(...batch);
+                    if (batch.length < 30 || collected.length >= q.data.count) break;
+                    offset += 30;
+                  }
+                  downloadCsvFile(
+                    csvExportFilename('registre-abonnements', filter),
+                    buildRegisterSubscriptionsCsv(
+                      collected.map((r) => ({
+                        id: r.id,
+                        last_name: r.last_name,
+                        first_name: r.first_name,
+                        phone: r.phone,
+                        assigned_email: r.assigned_email,
+                        service: r.service,
+                        starts_on: r.starts_on,
+                        months: r.months,
+                        expires_on: r.expires_on,
+                        note: r.note,
+                        status: r.archived
+                          ? 'Archivé'
+                          : subscriptionStatus(r.starts_on, r.expires_on, todayStr),
+                      }))
+                    )
+                  );
+                  setMessage(
+                    `Export CSV prêt (${collected.length} abonnement${collected.length > 1 ? 's' : ''}).`
+                  );
+                } catch {
+                  setMessage('Export CSV indisponible. Vérifiez la connexion et réessayez.');
+                } finally {
+                  setExportingCsv(false);
+                }
+              })();
+            }}
+            title="Exporter la liste filtrée au format CSV (Excel)"
+          >
+            <Download size={15} aria-hidden="true" />
+            <span>{exportingCsv ? 'Export…' : 'Exporter CSV'}</span>
+          </button>
+          <button
+            type="button"
+            className="jc-v2-primary"
+            aria-expanded={formOpen}
+            onClick={() => {
+              if (formOpen && !editing && !transferId) {
+                setFormOpen(false);
+              } else {
+                reset();
+                setFormOpen(true);
+              }
+            }}
+          >
+            {formOpen && !editing && !transferId ? (
+              <X size={16} aria-hidden="true" />
+            ) : (
+              <Plus size={16} aria-hidden="true" />
+            )}
+            <span>{formOpen && !editing && !transferId ? 'Fermer le formulaire' : 'Nouvel abonnement'}</span>
+          </button>
+        </div>
       </header>
 
       {result && (

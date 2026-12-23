@@ -29,6 +29,11 @@ import {
 import { AccountFields, DateCorrection, emptyAccount, type Account } from './SubscriptionManagement';
 import { subscriptionFollowUp } from '../domain/subscriptionLifecycle';
 import { clientWhatsAppLink, subscriptionWhatsAppLink } from '../../manager/domain/phase4Helpers';
+import {
+  buildSubscriptionsV2Csv,
+  csvExportFilename,
+  downloadCsvFile,
+} from '../../manager/domain/managerCsvExport';
 
 function CalendarTitleHelp({ title }: { title: string }) {
   const [message, setMessage] = useState('');
@@ -153,13 +158,17 @@ const DURATION_PRESETS = [1, 3, 6, 12] as const;
 export function ManagerSubscriptionsV2({
   client,
   initialStatus = 'all',
+  initialQuery = '',
+  initialDetailId = null,
   onStatusChange,
 }: {
   client: SupabaseClient;
   initialStatus?: string;
+  initialQuery?: string;
+  initialDetailId?: string | null;
   onStatusChange?: (status: string) => void;
 }) {
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery);
   const [status, setStatus] = useState(Object.hasOwn(labels, initialStatus) ? initialStatus : 'all');
   useEffect(() => {
     onStatusChange?.(status);
@@ -170,6 +179,7 @@ export function ManagerSubscriptionsV2({
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [exportingCsv, setExportingCsv] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [customerFilter, setCustomerFilter] = useState<Customer | null>(null);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
@@ -209,7 +219,7 @@ export function ManagerSubscriptionsV2({
     if (editorOpen) editorHeading.current?.focus();
   }, [editorOpen]);
 
-  const [detailId, setDetailId] = useState<string | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(initialDetailId);
   const [detailPage, setDetailPage] = useState(0);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [detailError, setDetailError] = useState(false);
@@ -688,25 +698,72 @@ export function ManagerSubscriptionsV2({
             Après votre échange sur WhatsApp, enregistrez la formule et les dates convenues.
           </p>
         </div>
-        <button
-          type="button"
-          className="jc-v2-primary"
-          ref={editorToggle}
-          disabled={busy}
-          aria-expanded={editorOpen}
-          aria-controls="jc-v2-editor"
-          onClick={() => {
-            if (editorOpen) {
-              closeEditor();
-            } else {
-              reset();
-              setEditorOpen(true);
-            }
-          }}
-        >
-          {editorOpen ? <X size={16} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
-          <span>{editorOpen ? 'Fermer la saisie' : 'Nouvel abonnement'}</span>
-        </button>
+        <div className="manager-line">
+          <button
+            type="button"
+            disabled={busy || exportingCsv || !result || result.count === 0}
+            onClick={() => {
+              if (exportingCsv || !result) return;
+              setExportingCsv(true);
+              setNotice('');
+              void (async () => {
+                try {
+                  await owner();
+                  const collected: Row[] = [];
+                  const maxRows = 3000;
+                  let offset = 0;
+                  while (collected.length < maxRows) {
+                    const r = await client.rpc('jc_list_subscriptions_v2', {
+                      p_query: query,
+                      p_status: status,
+                      p_offset: offset,
+                      p_customer: customerFilter?.id ?? null,
+                    });
+                    if (r.error || !r.data || !Array.isArray(r.data.rows)) throw Error();
+                    const batch = r.data.rows as Row[];
+                    collected.push(...batch);
+                    if (batch.length < 30 || collected.length >= r.data.count) break;
+                    offset += 30;
+                  }
+                  downloadCsvFile(
+                    csvExportFilename('abonnements', status),
+                    buildSubscriptionsV2Csv(collected)
+                  );
+                  setNotice(
+                    `Export CSV prêt (${collected.length} abonnement${collected.length > 1 ? 's' : ''}).`
+                  );
+                } catch {
+                  setNotice('Export CSV non confirmé. Vérifiez la connexion et réessayez.');
+                } finally {
+                  setExportingCsv(false);
+                }
+              })();
+            }}
+            title="Exporter la liste filtrée des abonnements au format CSV (Excel)"
+          >
+            <Download size={15} aria-hidden="true" />
+            <span>{exportingCsv ? 'Export…' : 'Exporter CSV'}</span>
+          </button>
+          <button
+            type="button"
+            className="jc-v2-primary"
+            ref={editorToggle}
+            disabled={busy}
+            aria-expanded={editorOpen}
+            aria-controls="jc-v2-editor"
+            onClick={() => {
+              if (editorOpen) {
+                closeEditor();
+              } else {
+                reset();
+                setEditorOpen(true);
+              }
+            }}
+          >
+            {editorOpen ? <X size={16} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
+            <span>{editorOpen ? 'Fermer la saisie' : 'Nouvel abonnement'}</span>
+          </button>
+        </div>
       </div>
 
       {/* On-demand creation / renewal editor with live pre-validation summary */}
