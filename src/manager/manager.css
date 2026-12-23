@@ -6675,6 +6675,28 @@ button.manager-priority-tile:hover:not(:disabled) {
   }
 }
 
+.jc-client-edit-form {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.jc-stats-glossary {
+  margin: -6px 0 0;
+  padding: 9px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--jc-radius-sm);
+  background: var(--bg-subtle);
+  font-size: 0.81rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.jc-stats-glossary strong {
+  color: var(--text-main);
+  font-weight: 700;
+}
+
 
 
 

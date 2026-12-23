@@ -17,6 +17,10 @@ import {
 test('escapeCsvCell neutralizes spreadsheet formula injection and quotes delimiters', () => {
   assert.equal(escapeCsvCell('=SUM(A1:A2)'), "'=SUM(A1:A2)");
   assert.equal(escapeCsvCell('+22670123456'), "'+22670123456");
+  assert.equal(escapeCsvCell(" =CMD|' /C calc'!A0"), "' =CMD|' /C calc'!A0");
+  assert.equal(escapeCsvCell('\uFEFF=HYPERLINK("https://example.test")'), '"\'\uFEFF=HYPERLINK(""https://example.test"")"');
+  assert.equal(escapeCsvCell('\n=1+1'), '"\'\n=1+1"');
+  assert.equal(escapeCsvCell('Client\x00Test'), 'Client Test');
   assert.equal(escapeCsvCell('Netflix; 4K'), '"Netflix; 4K"');
   assert.equal(escapeCsvCell('Texte "cité"'), '"Texte ""cité"""');
   assert.equal(escapeCsvCell(null), '');

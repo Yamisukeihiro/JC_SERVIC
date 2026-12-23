@@ -308,8 +308,10 @@ export function compareYears(
 }
 
 function escapeCsvCell(value: string | number): string {
-  const str = String(value);
-  const neutralized = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  const cleaned = String(value).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ' ');
+  const neutralized = /^(?:[\s\uFEFF]*[=+\-@]|[\t\r\n])/u.test(cleaned)
+    ? `'${cleaned}`
+    : cleaned;
   return /[;"\r\n]/.test(neutralized)
     ? `"${neutralized.replace(/"/g, '""')}"`
     : neutralized;

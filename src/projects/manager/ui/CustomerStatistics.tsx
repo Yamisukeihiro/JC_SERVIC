@@ -64,8 +64,8 @@ const CHART_METRIC_LABELS: Record<ChartMetricKey, string> = {
   new_customers: 'Nouveaux',
   renewed: 'Renouvellements',
   covered: 'Couverts',
-  startedValue: 'Valeur démarrée (FCFA)',
-  coveredValue: 'Valeur active (FCFA)',
+  startedValue: 'Ventes du mois (FCFA)',
+  coveredValue: 'Parc actif du mois (FCFA)',
 };
 
 type StatisticsModel = 'executive' | 'trends' | 'ledger';
@@ -639,37 +639,43 @@ export function CustomerStatistics({
                   aria-label={`Valorisation tarifaire en FCFA · ${monthName(selectedId)} ${year}`}
                 >
                   <div>
-                    <span>Valeur démarrée · {monthName(selectedId, true)}</span>
+                    <span>Ventes du mois · {monthName(selectedId, true)}</span>
                     <strong>
                       {pricingReady && selectedPricing
                         ? formatFcfa(selectedPricing.month.startedValue)
                         : '—'}
                     </strong>
                     {pricingReady && selectedPricing ? (
-                      <DeltaInline delta={selectedPricing.startedDelta} compactFcfa />
+                      <>
+                        <DeltaInline delta={selectedPricing.startedDelta} compactFcfa />
+                        <small>Abonnements démarrés ce mois</small>
+                      </>
                     ) : (
-                      <small>Calcul en cours…</small>
+                      <small>Abonnements démarrés ce mois</small>
                     )}
                   </div>
                   <div>
-                    <span>Valeur active du mois</span>
+                    <span>Parc actif du mois</span>
                     <strong>
                       {pricingReady && selectedPricing
                         ? formatFcfa(selectedPricing.month.coveredValue)
                         : '—'}
                     </strong>
                     {pricingReady && selectedPricing ? (
-                      <DeltaInline delta={selectedPricing.coveredDelta} compactFcfa />
+                      <>
+                        <DeltaInline delta={selectedPricing.coveredDelta} compactFcfa />
+                        <small>Tous les abonnements en cours ce mois</small>
+                      </>
                     ) : (
-                      <small>Abonnements couvrant le mois</small>
+                      <small>Tous les abonnements en cours ce mois</small>
                     )}
                   </div>
                   <div>
-                    <span>Portefeuille actif actuel</span>
+                    <span>Portefeuille actif aujourd’hui</span>
                     <strong>{pricingReady ? formatFcfa(portfolio.activeValue) : '—'}</strong>
                     <small>
                       {pricingReady
-                        ? `${portfolio.activeCount} actif${portfolio.activeCount > 1 ? 's' : ''}${
+                        ? `${portfolio.activeCount} actif${portfolio.activeCount > 1 ? 's' : ''} en ce moment${
                             portfolio.dueSoonValue > 0
                               ? ` · ${formatCompactFcfa(portfolio.dueSoonValue)} F sous 7 j`
                               : ''
@@ -689,12 +695,16 @@ export function CustomerStatistics({
                     <small>
                       {pricingReady
                         ? portfolio.expiredValue > 0
-                          ? `Expirés : ${formatCompactFcfa(portfolio.expiredValue)} F`
-                          : 'Tarifs catalogue V2'
+                          ? `Prix moyen / ab. · Expirés : ${formatCompactFcfa(portfolio.expiredValue)} F`
+                          : 'Prix moyen par abonnement (tarifs catalogue)'
                         : 'Tarifs catalogue'}
                     </small>
                   </div>
                 </div>
+                <p className="jc-stats-glossary">
+                  <strong>Ventes du mois</strong> = abonnements commencés pendant ce mois.{' '}
+                  <strong>Parc actif du mois</strong> = tous les abonnements en cours ce mois-ci (y compris ceux de 3 à 12 mois démarrés avant). Estimations basées sur vos tarifs catalogue.
+                </p>
 
                 <div className="jc-section-block">
                   <div className="jc-section-head">
@@ -717,7 +727,7 @@ export function CustomerStatistics({
                         ) : metric === 'startedValue' ? (
                           <span className="jc-legend-item">
                             <i className="jc-swatch is-amber" aria-hidden="true" />
-                            Valeur catalogue démarrée {year} (FCFA)
+                            Ventes du mois {year} (FCFA)
                           </span>
                         ) : (
                           <span className="jc-legend-item">
@@ -796,11 +806,11 @@ export function CustomerStatistics({
                         <dd>{formatDecimal(annual.avgCustomersPerMonth)} clients / mois</dd>
                       </div>
                       <div>
-                        <dt>Valeur démarrée cumulée</dt>
+                        <dt>Ventes cumulées ({year})</dt>
                         <dd>{pricingReady ? formatFcfa(annualPricing.totalStartedValue) : '—'}</dd>
                       </div>
                       <div>
-                        <dt>Valeur active moyenne / mois</dt>
+                        <dt>Parc actif moyen / mois</dt>
                         <dd>
                           {pricingReady ? formatFcfa(annualPricing.avgMonthlyCoveredValue) : '—'}
                         </dd>
@@ -996,7 +1006,7 @@ export function CustomerStatistics({
                     </small>
                   </div>
                   <div>
-                    <span>Valeur démarrée</span>
+                    <span>Ventes du mois</span>
                     <strong>
                       {pricingReady && selectedPricing
                         ? `${formatCompactFcfa(selectedPricing.month.startedValue)} F`
@@ -1009,7 +1019,7 @@ export function CustomerStatistics({
                     )}
                   </div>
                   <div>
-                    <span>Valeur active</span>
+                    <span>Parc actif</span>
                     <strong>
                       {pricingReady && selectedPricing
                         ? `${formatCompactFcfa(selectedPricing.month.coveredValue)} F`
@@ -1030,11 +1040,11 @@ export function CustomerStatistics({
                       <div className="jc-legend-items">
                         <span className="jc-legend-item">
                           <i className="jc-swatch is-forest" aria-hidden="true" />
-                          Valeur active du mois
+                          Parc actif du mois (tous les abonnements en cours)
                         </span>
                         <span className="jc-legend-item">
                           <i className="jc-swatch is-amber" aria-hidden="true" />
-                          Valeur démarrée du mois
+                          Ventes du mois (abonnements commencés ce mois)
                         </span>
                       </div>
                     </div>
@@ -1213,7 +1223,7 @@ export function CustomerStatistics({
                   aria-label={`Synthèse tarifaire ${year} en FCFA`}
                 >
                   <div>
-                    <span>Valeur démarrée ({year})</span>
+                    <span>Ventes cumulées ({year})</span>
                     <strong>
                       {pricingReady ? formatFcfa(annualPricing.totalStartedValue) : '—'}
                     </strong>
@@ -1224,14 +1234,14 @@ export function CustomerStatistics({
                     </small>
                   </div>
                   <div>
-                    <span>Valeur active moyenne</span>
+                    <span>Parc actif moyen</span>
                     <strong>
                       {pricingReady ? formatFcfa(annualPricing.avgMonthlyCoveredValue) : '—'}
                     </strong>
-                    <small>Par mois couvert</small>
+                    <small>Abonnements en cours / mois</small>
                   </div>
                   <div>
-                    <span>Portefeuille actif actuel</span>
+                    <span>Portefeuille actif aujourd’hui</span>
                     <strong>{pricingReady ? formatFcfa(portfolio.activeValue) : '—'}</strong>
                     <small>
                       {pricingReady
@@ -1253,7 +1263,7 @@ export function CustomerStatistics({
                     <small>
                       {pricingReady && portfolio.expiredValue > 0
                         ? `Expirés : ${formatFcfa(portfolio.expiredValue)}`
-                        : 'Tarifs catalogue V2'}
+                        : 'Tarifs catalogue'}
                     </small>
                   </div>
                 </div>
@@ -1269,8 +1279,8 @@ export function CustomerStatistics({
                         <th className="is-num">Renouv.</th>
                         <th className="is-num">Taux renouv.</th>
                         <th>Répartition</th>
-                        <th className="is-num">Val. démarrée</th>
-                        <th className="is-num">Val. active</th>
+                        <th className="is-num">Ventes (FCFA)</th>
+                        <th className="is-num">Parc actif</th>
                         <th className="is-num">Panier moy.</th>
                         <th className="is-num">Couverts</th>
                         {prevYearMonths.length > 0 && <th className="is-num">{year - 1}</th>}

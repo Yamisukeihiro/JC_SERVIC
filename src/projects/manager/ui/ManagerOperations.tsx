@@ -1106,6 +1106,11 @@ export function ManagerOperations({
           id={detail.id}
           onClose={() => setDetail(null)}
           onArchiveClient={v2Owner ? requestClientArchive : undefined}
+          onCustomerUpdated={() => {
+            setAuditRev((v) => v + 1);
+            onChanged();
+            void load();
+          }}
         />
       )}
 

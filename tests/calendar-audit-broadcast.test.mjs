@@ -11,6 +11,10 @@ import {
   normalizeAuditNameTokens,
   normalizeAuditPhone,
 } from '../src/projects/manager/domain/customerAudit.ts';
+import {
+  normalizeCustomerPhoneInput,
+  validateCustomerEdit,
+} from '../src/projects/manager/domain/customerEdit.ts';
 
 test('renewalsCalendar shifts months across year boundaries cleanly', () => {
   assert.deepEqual(shiftYearMonth(2026, 1, -1), { year: 2025, month: 12 });
@@ -163,4 +167,25 @@ test('customerAudit normalizes phone/name and flags duplicate phones, reordered 
   assert.equal(report.duplicateClientOffers.length, 1);
   assert.equal(report.duplicateClientOffers[0].customerId, 'c4');
   assert.equal(report.duplicateClientOffers[0].count, 2);
+});
+
+test('customerEdit normalizes international phones and validates name and phone cleanly', () => {
+  assert.equal(normalizeCustomerPhoneInput(' +226 70-12-34-56 '), '+22670123456');
+  assert.equal(normalizeCustomerPhoneInput('00226 70 12 34 56'), '+22670123456');
+  assert.equal(normalizeCustomerPhoneInput('   '), '');
+
+  assert.deepEqual(validateCustomerEdit('  Ouédraogo   Aminata ', '+226 70 12 34 56'), {
+    ok: true,
+    name: 'Ouédraogo Aminata',
+    phone: '+22670123456',
+  });
+  assert.deepEqual(validateCustomerEdit('Kaboré Issa', ''), {
+    ok: true,
+    name: 'Kaboré Issa',
+    phone: '',
+  });
+  assert.equal(validateCustomerEdit('   ', '+22670123456').ok, false);
+  assert.equal(validateCustomerEdit('Kaboré\x00Issa', '+22670123456').ok, false);
+  assert.equal(validateCustomerEdit('Kaboré\x1bIssa', '+22670123456').ok, false);
+  assert.equal(validateCustomerEdit('Kaboré Issa', '70123456').ok, false);
 });
