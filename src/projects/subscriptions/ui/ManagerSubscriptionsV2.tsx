@@ -15,10 +15,12 @@ import {
   Users,
   List,
   Pencil,
+  CalendarDays,
 } from 'lucide-react';
 import { DeviceReminders } from './DeviceReminders';
 import { SharedAccountsView } from './SharedAccountsView';
 import { DailyFollowUpsView } from './DailyFollowUpsView';
+import { RenewalsCalendarView } from './RenewalsCalendarView';
 import { nextMonth, calendarFilename, reminderTitle, reminderDay, subscriptionCalendar } from '../domain/localManager';
 import {
   ConfirmDialog,
@@ -189,7 +191,7 @@ export function ManagerSubscriptionsV2({
   const [query, setQuery] = useState(initialQuery);
   const [status, setStatus] = useState(Object.hasOwn(labels, initialStatus) ? initialStatus : 'all');
   const [sortKey, setSortKey] = useState<SubscriptionV2SortKey>('default');
-  const [viewMode, setViewMode] = useState<'list' | 'followups' | 'accounts'>('list');
+  const [viewMode, setViewMode] = useState<'list' | 'calendar' | 'followups' | 'accounts'>('list');
   useEffect(() => {
     onStatusChange?.(status);
   }, [status, onStatusChange]);
@@ -254,6 +256,7 @@ export function ManagerSubscriptionsV2({
   const [detailId, setDetailId] = useState<string | null>(initialDetailId);
   const [detailPage, setDetailPage] = useState(0);
   const [detail, setDetail] = useState<Detail | null>(null);
+  const [detailActiveSubCount, setDetailActiveSubCount] = useState<number | null>(null);
   const [detailError, setDetailError] = useState(false);
 
   const [lookup, setLookup] = useState('');
@@ -409,6 +412,7 @@ export function ManagerSubscriptionsV2({
   useEffect(() => {
     let live = true;
     setDetail(null);
+    setDetailActiveSubCount(null);
     setDetailError(false);
     if (!detailId) return;
     void (async () => {
@@ -426,8 +430,27 @@ export function ManagerSubscriptionsV2({
         ) {
           throw Error();
         }
+        let activeCount: number | null = null;
+        if (r.data.customer?.id) {
+          const activeRes = await client.rpc('jc_list_subscriptions_v2', {
+            p_query: '',
+            p_status: 'all',
+            p_offset: 0,
+            p_customer: r.data.customer.id,
+          });
+          if (
+            !activeRes.error &&
+            activeRes.data &&
+            typeof (activeRes.data as { count?: unknown }).count === 'number'
+          ) {
+            activeCount = (activeRes.data as { count: number }).count;
+          }
+        }
         await owner();
-        if (live) setDetail(r.data);
+        if (live) {
+          setDetail(r.data);
+          setDetailActiveSubCount(activeCount);
+        }
       } catch {
         if (live) setDetailError(true);
       }
@@ -825,16 +848,20 @@ export function ManagerSubscriptionsV2({
           <h2>
             {viewMode === 'accounts'
               ? 'Comptes partagés (places)'
-              : viewMode === 'followups'
-                ? 'Relances WhatsApp du jour'
-                : 'Registre des abonnements'}
+              : viewMode === 'calendar'
+                ? 'Calendrier des échéances'
+                : viewMode === 'followups'
+                  ? 'Relances WhatsApp du jour'
+                  : 'Registre des abonnements'}
           </h2>
           <p>
             {viewMode === 'accounts'
               ? 'Visualisez les places occupées et disponibles par adresse e-mail attribuée.'
-              : viewMode === 'followups'
-                ? 'Messages personnalisés prêts à ouvrir sur WhatsApp (directement ou en choisissant le contact) ou à copier en un clic.'
-                : 'Après votre échange sur WhatsApp, enregistrez la formule et les dates convenues.'}
+              : viewMode === 'calendar'
+                ? 'Visualisez jour par jour les renouvellements prévus sur le mois et leur valeur catalogue estimée.'
+                : viewMode === 'followups'
+                  ? 'Messages personnalisés prêts à ouvrir sur WhatsApp (directement ou en choisissant le contact) ou à copier en un clic.'
+                  : 'Après votre échange sur WhatsApp, enregistrez la formule et les dates convenues.'}
           </p>
         </div>
         <div className="manager-line">
@@ -850,6 +877,14 @@ export function ManagerSubscriptionsV2({
             >
               <List size={14} aria-hidden="true" />
               <span>Liste</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={viewMode === 'calendar'}
+              onClick={() => setViewMode('calendar')}
+            >
+              <CalendarDays size={14} aria-hidden="true" />
+              <span>Calendrier</span>
             </button>
             <button
               type="button"
@@ -1262,6 +1297,12 @@ export function ManagerSubscriptionsV2({
           revision={rev}
           onOpenSubscription={(id) => openSubscriptionDetail(id)}
         />
+      ) : viewMode === 'calendar' ? (
+        <RenewalsCalendarView
+          client={client}
+          revision={rev}
+          onOpenSubscription={(id) => openSubscriptionDetail(id)}
+        />
       ) : viewMode === 'followups' ? (
         <DailyFollowUpsView
           client={client}
@@ -1620,7 +1661,27 @@ export function ManagerSubscriptionsV2({
                   </div>
                   <div>
                     <dt>Abonnements du client</dt>
-                    <dd>{detail.customer_subscription_count} abonnement(s) pour ce client.</dd>
+                    <dd>
+                      {detailActiveSubCount !== null ? (
+                        <>
+                          {detailActiveSubCount} abonnement{detailActiveSubCount > 1 ? 's' : ''} courant
+                          {detailActiveSubCount > 1 ? 's' : ''}
+                          {detail.customer_subscription_count > detailActiveSubCount && (
+                            <span className="jc-v2-muted">
+                              {' '}
+                              (dont {detail.customer_subscription_count - detailActiveSubCount}{' '}
+                              archivé
+                              {detail.customer_subscription_count - detailActiveSubCount > 1
+                                ? 's'
+                                : ''}
+                              )
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        `${detail.customer_subscription_count} abonnement(s) pour ce client.`
+                      )}
+                    </dd>
                   </div>
                   <div>
                     <dt>Compte confié</dt>

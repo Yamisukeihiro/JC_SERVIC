@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { Plus, X, RefreshCw, MessageCircle, Eye, Archive, RotateCcw, Search, Download, ArrowUpDown } from 'lucide-react';
 import type { StaffRole } from '../domain/dashboard';
 import { ManagerRecordDetail } from './ManagerRecordDetail';
+import { CustomerAuditPanel } from './CustomerAuditPanel';
 import { searchPattern, PAGE_SIZE, subscriptionStatus } from '../domain/operationHelpers';
 import { ManagerCatalogueWorkspace } from '../../../manager/ManagerCatalogueWorkspace';
 import { ManagerPromotions } from '../../catalogue/ui/ManagerPromotions';
@@ -125,6 +126,8 @@ export function ManagerOperations({
 }) {
   const v2Owner = role === 'owner' && import.meta.env.VITE_MANAGER_V2 === 'true';
   const [archivedClients, setArchivedClients] = useState(false);
+  const [auditMode, setAuditMode] = useState(false);
+  const [auditRev, setAuditRev] = useState(0);
   const [formOpen, setFormOpen] = useState(false);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
   const [exportingCsv, setExportingCsv] = useState(false);
@@ -382,6 +385,7 @@ export function ManagerOperations({
           if (r.data !== c.id) throw Error();
           setDetail(null);
           setMessage(restore ? 'Client restauré.' : 'Client archivé.');
+          setAuditRev((v) => v + 1);
           onChanged();
           await load();
         } catch {
@@ -568,7 +572,7 @@ export function ManagerOperations({
         />
       )}
 
-      {tab !== 'catalogue' && tab !== 'promotions' && (
+      {tab !== 'catalogue' && tab !== 'promotions' && !(tab === 'clients' && auditMode) && (
         <div className="jc-module-bar">
           <div className="manager-filterbar">
             {tab === 'clients' ? (
@@ -717,9 +721,10 @@ export function ManagerOperations({
                 <button
                   type="button"
                   className="jc-quick-filter-btn"
-                  aria-pressed={!archivedClients}
+                  aria-pressed={!archivedClients && !auditMode}
                   onClick={() => {
                     setPage(0);
+                    setAuditMode(false);
                     setArchivedClients(false);
                   }}
                 >
@@ -728,17 +733,38 @@ export function ManagerOperations({
                 <button
                   type="button"
                   className="jc-quick-filter-btn"
-                  aria-pressed={archivedClients}
+                  aria-pressed={archivedClients && !auditMode}
                   onClick={() => {
                     setPage(0);
+                    setAuditMode(false);
                     setArchivedClients(true);
                   }}
                 >
                   Clients archivés
                 </button>
+                <button
+                  type="button"
+                  className="jc-quick-filter-btn"
+                  aria-pressed={auditMode}
+                  onClick={() => {
+                    setFormOpen(false);
+                    setAuditMode(true);
+                  }}
+                >
+                  Contrôle &amp; doublons
+                </button>
               </div>
             )}
 
+            {auditMode && v2Owner ? (
+              <CustomerAuditPanel
+                client={client}
+                revision={auditRev}
+                onOpenClient={(id) => setDetail({ kind: 'client', id })}
+                onArchiveClient={requestClientArchive}
+              />
+            ) : (
+              <>
             {formOpen && (
               <form className="manager-form jc-form-structured" onSubmit={createCustomer}>
                 <div className="jc-form-header">
@@ -880,6 +906,8 @@ export function ManagerOperations({
                   })}
                 </div>
               </div>
+            )}
+              </>
             )}
           </>
         )}
@@ -1081,7 +1109,7 @@ export function ManagerOperations({
         />
       )}
 
-      {tab !== 'catalogue' && tab !== 'promotions' && (
+      {tab !== 'catalogue' && tab !== 'promotions' && !(tab === 'clients' && auditMode) && (
         <div className="manager-line jc-pagination-bar">
           {(page > 0 || (count ?? 0) > PAGE_SIZE) && (
             <>

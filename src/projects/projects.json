@@ -36,7 +36,8 @@
       "renewal.test.mjs",
       "subscription-lifecycle.test.mjs",
       "shared-accounts-promotion-impact.test.mjs",
-      "daily-followups.test.mjs"
+      "daily-followups.test.mjs",
+      "calendar-audit-broadcast.test.mjs"
     ]
   },
   "finance": {
