@@ -4,6 +4,14 @@
    Single-elevation hairline layout, zero nested card clutter, WCAG AA.
    ========================================================================== */
 
+.jc-stats-page,
+.jc-customer-stats,
+.jc-model-executive,
+.jc-model-trends,
+.jc-model-ledger {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .jc-stats-page {
   display: grid;
   gap: 20px;
@@ -53,6 +61,7 @@
 }
 
 .jc-stats-head-actions {
+  max-width: 100%;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -1375,4 +1384,28 @@
     flex: 1;
     justify-content: center;
   }
+}
+
+@media (max-width: 420px) {
+  .jc-stats-nav-group {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    gap: 6px;
+  }
+  .jc-stats-nav-group label { grid-column: 2; min-width: 0; }
+  .jc-stats-nav-group select { width: 100%; }
+  .jc-stats-nav-group button {
+    grid-row: 1 / 3;
+    justify-content: center;
+    min-height: 44px;
+  }
+  .jc-stats-nav-group button:last-child { grid-column: 3; }
+  .manager-app .jc-model-switcher button {
+    min-width: 0;
+    padding: 8px 3px;
+    font-size: 0.82rem;
+  }
+  .jc-model-switcher button svg { display: none; }
+  .jc-customer-stats { overflow-wrap: anywhere; }
 }
