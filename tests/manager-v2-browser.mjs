@@ -222,6 +222,11 @@ try{
   assert.equal(await page.getByText('Autres registres et reprise des données').count(),0);
   assert.equal(await page.getByRole('navigation',{name:'Sections des abonnements'}).count(),0);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Registre à '+width);
+  if(width===320) {
+   const tab=page.getByRole('navigation',{name:'Navigation rapide mobile'}).getByText('Abonnements',{exact:true});
+   assert.ok(await tab.isVisible());
+   assert.ok(await tab.evaluate(el=>el.offsetHeight<=parseFloat(getComputedStyle(el).lineHeight)+1),'Libellé Abonnements sur une ligne');
+  }
  }
  await page.setViewportSize({width:390,height:844});
  await panel.getByLabel('Rechercher un abonnement').fill(name);

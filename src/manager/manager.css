@@ -5113,9 +5113,6 @@ button.manager-priority-tile:hover:not(:disabled) {
   .manager-app .jc-v2-kpi-action { padding: 10px 12px; min-height: 48px; }
 }
 @media (max-width: 370px) {
-  .manager-mobile-bar {
-    grid-template-columns: auto auto auto auto auto;
-  }
   .manager-mobile-bar button { letter-spacing: -.025em; padding-inline: 0; }
 }
 
@@ -5146,6 +5143,13 @@ button.manager-priority-tile:hover:not(:disabled) {
     white-space: normal;
   }
   .manager-app .jc-v2-register .jc-v2-register-head { margin-bottom: 12px; }
+}
+
+@media (max-width: 380px) {
+  /* Give Abonnements more room than Plus without shrinking the text. */
+  .manager-app .manager-mobile-bar {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, .8fr);
+  }
 }
 
 .manager-extra > summary,
