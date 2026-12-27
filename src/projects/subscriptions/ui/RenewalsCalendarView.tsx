@@ -1,3 +1,4 @@
+import { readTrackingRows } from '../domain/subscriptionTracking';
 import React, { useEffect, useMemo, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
@@ -99,8 +100,10 @@ export function RenewalsCalendarView({
   const [refreshTick, setRefreshTick] = useState(0);
 
   useEffect(() => {
+    const controller = new AbortController();
     let live = true;
     setLoading(true);
+    setRows([]);
     setError('');
 
     void (async () => {
@@ -110,33 +113,8 @@ export function RenewalsCalendarView({
           client.from('jc_prices').select('product_id,duration,unit_price,months'),
         ]);
 
-        const collected: CalendarSubscriptionInput[] = [];
-        let offset = 0;
-        let serverToday = new Date().toISOString().slice(0, 10);
-        const maxRows = 2400;
-
-        while (collected.length < maxRows) {
-          const res = await client.rpc('jc_list_subscriptions_v2', {
-            p_query: '',
-            p_status: 'all',
-            p_offset: offset,
-            p_customer: null,
-          });
-          if (res.error) throw new Error(res.error.message || 'Load failed');
-          const payload = res.data as {
-            today?: string;
-            count?: number;
-            rows?: CalendarSubscriptionInput[];
-          } | null;
-          if (payload?.today && /^\d{4}-\d{2}-\d{2}$/.test(payload.today)) {
-            serverToday = payload.today;
-          }
-          const chunk = Array.isArray(payload?.rows) ? payload.rows : [];
-          collected.push(...chunk);
-          const total = typeof payload?.count === 'number' ? payload.count : collected.length;
-          if (chunk.length < 30 || collected.length >= total) break;
-          offset += 30;
-        }
+        const { today: serverToday, rows: collected } =
+          await readTrackingRows<CalendarSubscriptionInput>(client, 'calendar', controller.signal);
 
         if (live) {
           setToday(serverToday);
@@ -156,6 +134,7 @@ export function RenewalsCalendarView({
 
     return () => {
       live = false;
+      controller.abort();
     };
   }, [client, revision, refreshTick]);
 
@@ -283,7 +262,7 @@ export function RenewalsCalendarView({
         </div>
       </div>
 
-      {loading ? (
+      {error ? null : loading ? (
         <LoadingState label="Chargement du calendrier des échéances…" />
       ) : (
         <>
@@ -321,7 +300,7 @@ export function RenewalsCalendarView({
                     {hasItems && (
                       <div className="jc-calendar-day-stats">
                         <strong className="jc-calendar-day-count">
-                          {cell.items.length} échéance{cell.items.length > 1 ? 's' : ''}
+                          {cell.items.length}<span> échéance{cell.items.length > 1 ? 's' : ''}</span>
                         </strong>
                         {cell.totalValueXof > 0 && (
                           <small className="jc-calendar-day-val">

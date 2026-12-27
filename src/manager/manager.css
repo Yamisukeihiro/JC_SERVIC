@@ -701,6 +701,8 @@
 }
 
 .manager-topbar-actions {
+  min-width: 0;
+  max-width: 100%;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -5868,21 +5870,72 @@ button.manager-priority-tile:hover:not(:disabled) {
 }
 
 @media (max-width: 600px) {
-  .jc-shared-kpi-strip,
+  .manager-app .jc-sub-view-switch {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .manager-app .jc-sub-view-switch button {
+    white-space: normal;
+    min-height: 44px;
+    padding: 5px;
+    justify-content: center;
+    line-height: 1.25;
+  }
+  .manager-app .jc-sub-view-switch button[aria-pressed="true"] {
+    background: var(--jc-forest);
+    border-color: var(--jc-forest);
+    color: white;
+  }
+  .manager-app .jc-shared-kpi-strip > div {
+    padding: 10px;
+    align-content: start;
+    overflow-wrap: anywhere;
+  }
+  .jc-shared-kpi-strip strong { font-size: 1rem; }
+
   .jc-promo-impact-strip {
     grid-template-columns: 1fr;
   }
 
-  .jc-shared-kpi-strip > div,
   .jc-promo-impact-strip > div {
     border-right: 0;
     border-bottom: 1px solid var(--border-subtle);
   }
 
-  .jc-shared-kpi-strip > div:last-child,
   .jc-promo-impact-strip > div:last-child {
     border-bottom: 0;
   }
+
+  .jc-shared-members-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .jc-shared-members-table,
+  .jc-shared-members-table tbody { display: block; }
+  .jc-shared-members-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .jc-shared-members-table tbody tr:last-child { border-bottom: 0; }
+  .jc-shared-members-table tbody td {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+  .jc-shared-members-table td:nth-child(2) { grid-column: 1; }
+  .jc-shared-members-table td:nth-child(3) { grid-area: 1 / 2; justify-self: end; }
+  .jc-shared-members-table td:last-child { grid-column: 1 / -1; }
+  .jc-followup-toolbar-right { margin-top: 10px; }
 
   .jc-shared-ratio-block {
     text-align: left;
@@ -6021,6 +6074,21 @@ button.manager-priority-tile:hover:not(:disabled) {
   border-color: var(--border-strong);
 }
 
+.jc-followup-toolbar-right .jc-shared-search {
+  display: flex;
+  padding: 8px 10px;
+  gap: 8px;
+  align-items: center;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--jc-radius-sm);
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.jc-followup-toolbar-right .jc-shared-search input {
+  min-width: 0;
+  width: 100%;
+  background: transparent;
+}
 .jc-followup-toolbar-right {
   display: flex;
   flex-wrap: wrap;
@@ -6102,7 +6170,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   flex-shrink: 0;
 }
 
-.jc-followup-check.is-done {
+.manager-app .jc-followup-check.is-done {
   border-color: var(--jc-ok-fg);
   background: var(--jc-ok-fg);
   color: #ffffff;
@@ -6299,6 +6367,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 
 .jc-calendar-view {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
@@ -6442,6 +6511,7 @@ button.manager-priority-tile:hover:not(:disabled) {
 
 .jc-calendar-day-detail {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   padding: 16px;
   border: 1px solid var(--border-subtle);
@@ -6655,8 +6725,45 @@ button.manager-priority-tile:hover:not(:disabled) {
     padding: 6px;
   }
 
-  .jc-calendar-day-val {
+  .jc-calendar-day-val, .jc-calendar-day-count span {
     display: none;
+  }
+
+  .jc-calendar-day-count {
+    justify-self: center;
+    min-width: 20px;
+    padding: 2px;
+    border-radius: 6px;
+    text-align: center;
+    background: var(--bg-subtle);
+  }
+
+  .jc-calendar-nav {
+    width: 100%;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .jc-calendar-month-title {
+    min-width: 0;
+    text-align: center;
+  }
+
+  .jc-calendar-toolbar {
+    padding: 8px;
+    justify-content: center;
+  }
+
+  .jc-calendar-weekdays span { padding-inline: 0; }
+  .jc-calendar-month-title svg { display: none; }
+
+  .manager-app .jc-calendar-nav button,
+  .manager-app .jc-shared-cap-stepper button,
+  .manager-app .jc-followup-check {
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+    justify-content: center;
   }
 }
 

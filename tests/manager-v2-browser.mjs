@@ -130,6 +130,27 @@ try{
  await file.getByRole('button',{name:'Suspendre le suivi',exact:true}).waitFor();
  await file.getByRole('button',{name:'Fermer la fiche'}).click();
  await card.waitFor();
+ // V6: verify server persistence on remount and explicit confirmation.
+ const switchView=label=>panel.getByRole('button',{name:label,exact:true}).click();
+ await switchView('Relances');
+ await switchView('Actifs (promo)');
+ const followup=panel.locator('.jc-followup-row').filter({hasText:name});
+ await followup.waitFor();
+ await followup.getByRole('button',{name:'Copier',exact:true}).click();
+ await followup.locator('.jc-followup-check[aria-pressed="false"]').click();
+ await followup.locator('.jc-followup-check[aria-pressed="true"]').waitFor();
+ await switchView('Comptes partagés');
+ const accountRow=panel.locator('.jc-shared-account-block').filter({hasText:'corrige@example.invalid'});
+ await accountRow.getByRole('button',{name:'Réduire la capacité maximale'}).click();
+ await accountRow.getByText('Max 4',{exact:true}).waitFor();
+ await switchView('Relances');
+ await switchView('Actifs (promo)');
+ await followup.locator('.jc-followup-check[aria-pressed="true"]').waitFor();
+ await followup.locator('.jc-followup-check').click();
+ await followup.locator('.jc-followup-check[aria-pressed="false"]').waitFor();
+ await switchView('Comptes partagés');
+ await accountRow.getByText('Max 4',{exact:true}).waitFor();
+ await switchView('Liste');
  await card.getByRole('button',{name:'Renouveler',exact:true}).click();
  await panel.getByRole('button',{name:'Créer la nouvelle période',exact:true}).click();
  await card.waitFor();

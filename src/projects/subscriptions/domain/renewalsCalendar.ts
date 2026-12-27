@@ -1,3 +1,5 @@
+import { hasLaterPeriod, type RenewalFields } from './subscriptionLifecycle.ts';
+import { reminderLabel } from './localManager.ts';
 import {
   subscriptionRowPrice,
   type CataloguePriceRef,
@@ -15,7 +17,7 @@ export interface CalendarPriceInput {
   months: number | null;
 }
 
-export interface CalendarSubscriptionInput {
+export interface CalendarSubscriptionInput extends RenewalFields {
   id: string;
   customer_id: string;
   customer_name: string;
@@ -25,10 +27,7 @@ export interface CalendarSubscriptionInput {
   displayed_formula_label?: string | null;
   formula_label?: string | null;
   status: string;
-  state?: string;
   starts_on?: string | null;
-  ends_on?: string | null;
-  latest_ends_on?: string | null;
   catalogue_price?: number | null;
   latest_catalogue_price?: number | null;
 }
@@ -130,17 +129,22 @@ export function buildMonthlyRenewalsCalendar(
     if (EXCLUDED_STATUSES.has(row.status) || row.state === 'archived' || row.state === 'suspended') {
       continue;
     }
-    const endsOn = row.ends_on || row.latest_ends_on || null;
+    const later = hasLaterPeriod(row);
+    const endsOn = later ? row.latest_ends_on : row.ends_on || row.latest_ends_on;
     if (!endsOn || !/^\d{4}-\d{2}-\d{2}$/.test(endsOn)) continue;
 
-    const estimatedPriceXof = subscriptionRowPrice(row, cataloguePrices) ?? 0;
+    const formula = later ? row.formula_label : row.displayed_formula_label || row.formula_label;
+    const estimatedPriceXof = subscriptionRowPrice(later ? {
+      ...row, starts_on: row.latest_starts_on, ends_on: endsOn,
+      displayed_formula_label: formula, catalogue_price: row.latest_catalogue_price,
+    } : row, cataloguePrices) ?? 0;
     const item: CalendarRenewalItem = {
       id: row.id,
       customerId: row.customer_id,
       customerName: (row.customer_name || 'Client').trim(),
       phone: (row.phone ?? '').trim(),
-      serviceLabel: (row.displayed_formula_label || row.formula_label || row.historical_label || 'Abonnement').trim(),
-      status: row.status,
+      serviceLabel: reminderLabel(row.historical_label || 'Abonnement', formula),
+      status: !later ? row.status : row.latest_activation_state === 'pending' ? 'pending_activation' : 'planned',
       endsOn,
       estimatedPriceXof,
     };

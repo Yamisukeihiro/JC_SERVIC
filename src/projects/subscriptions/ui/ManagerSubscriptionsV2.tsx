@@ -687,53 +687,28 @@ export function ManagerSubscriptionsV2({
     });
   };
 
+  const offerRequest = useRef<{ signature: string; id: string; period: string } | null>(null);
   const changeOffer = (req: OfferChangeRequest) => {
     if (!detail) return;
-    const oldId = detail.id;
-    const wasSuspended = detail.state === 'suspended';
-    const latestActivePeriod = detail.periods.find((p) => p.activation_state !== 'cancelled');
-    const wasActivated = latestActivePeriod?.activation_state === 'activated';
-
+    const previous = detail.periods.find(p => p.activation_state !== 'cancelled');
+    if (!previous || detailPage !== 0) return;
     setManageError('');
     void run(async () => {
       try {
-        const newSubId = crypto.randomUUID();
-        const newPeriodId = crypto.randomUUID();
-        const created = await client.rpc('jc_create_subscription_v2', {
-          p_id: newSubId,
-          p_period: newPeriodId,
-          p_customer: detail.customer.id,
-          p_label: req.label,
-          p_start: req.start,
-          p_end: req.end,
-          p_product: req.productId,
-          p_duration: req.formula,
-          p_expected_price: req.expectedPrice,
-          p_email: detail.assigned_email,
-          p_note: detail.note,
+        const signature = JSON.stringify([detail.id, previous.id, req]);
+        if (offerRequest.current?.signature !== signature) {
+          offerRequest.current = { signature, id: crypto.randomUUID(), period: crypto.randomUUID() };
+        }
+        const { id: newSubId, period } = offerRequest.current;
+        const changed = await client.rpc('jc_change_offer_v2', {
+          p_id: detail.id, p_previous: previous.id, p_new_id: newSubId, p_period: period,
+          p_label: req.label, p_start: req.start, p_end: req.end,
+          p_product: req.productId, p_duration: req.formula, p_expected_price: req.expectedPrice,
         });
-        if (created.error || created.data !== newSubId) {
-          throw new Error(created.error?.message || 'create_failed');
+        if (changed.error || changed.data !== newSubId) {
+          throw new Error(changed.error?.message || 'change_failed');
         }
-        if (wasActivated) {
-          const act = await client.rpc('jc_activate_period_v2', { p_period: newPeriodId });
-          if (act.error || act.data !== newPeriodId) {
-            throw new Error('activate_failed');
-          }
-        }
-        if (wasSuspended) {
-          const susp = await client.rpc('jc_set_suspended_v2', {
-            p_id: newSubId,
-            p_suspended: true,
-          });
-          if (susp.error || susp.data !== newSubId) {
-            throw new Error('suspend_failed');
-          }
-        }
-        const archived = await client.rpc('jc_archive_subscription_v2', { p_id: oldId });
-        if (archived.error || archived.data !== oldId) {
-          throw new Error('archive_failed');
-        }
+        offerRequest.current = null;
         cancelEdit();
         setDetailId(newSubId);
         setDetailPage(0);
@@ -1511,7 +1486,9 @@ export function ManagerSubscriptionsV2({
                         >
                           {followUp.laterPeriod ? 'Période prévue' : labels[r.status] ?? r.status}
                         </StatusBadge>
-                        {followUp.caption && <small>{followUp.caption}</small>}
+                        {followUp.laterPeriod
+                          ? <small>Prochaine fin de validité · {r.latest_ends_on}</small>
+                          : followUp.caption && <small>{followUp.caption}</small>}
                       </div>
 
                       <div className="jc-cell-dates">
@@ -1521,7 +1498,7 @@ export function ManagerSubscriptionsV2({
                             <dd>{r.starts_on ?? '—'}</dd>
                           </div>
                           <div>
-                            <dt>Fin de validité</dt>
+                            <dt>{followUp.laterPeriod ? 'Fin de la période en cours' : 'Fin de validité'}</dt>
                             <dd>{r.ends_on ?? '—'}</dd>
                           </div>
                         </dl>
@@ -1738,10 +1715,12 @@ export function ManagerSubscriptionsV2({
                       <>
                         <div className="jc-drawer-suboption-group">
                           <span className="jc-drawer-suboption-label">Offre</span>
+                          {detailPage !== 0 && <small>Revenez aux périodes récentes pour changer d’offre.</small>}
                           <div className="manager-line">
                             <button
                               type="button"
-                              disabled={busy || !result}
+                              disabled={busy || !result || detailPage !== 0 ||
+                                !detail.periods.some(p => p.activation_state !== 'cancelled')}
                               onClick={() => {
                                 setManageError('');
                                 setEditingOffer(true);
@@ -1863,6 +1842,7 @@ export function ManagerSubscriptionsV2({
                           )}
                         {(import.meta.env.VITE_MANAGER_V2_DASHBOARD === 'true') &&
                           detail.state === 'open' &&
+                          detailPage === 0 && detail.periods.find(item => item.activation_state !== 'cancelled')?.id === p.id &&
                           p.activation_state === 'activated' &&
                           p.ends_on > (result?.today ?? today()) && (
                             <div className="jc-calendar-reminder">
