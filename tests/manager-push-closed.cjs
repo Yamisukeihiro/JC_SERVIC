@@ -15,6 +15,8 @@ const origin = 'http://127.0.0.1:4173';
     await observer.goto(origin + '/favicon.svg');
     const cdp = await context.newCDPSession(observer);
     const ids = new Map();
+    const errors = [];
+    cdp.on('ServiceWorker.workerErrorReported', ({errorMessage}) => errors.push(errorMessage.errorMessage));
     cdp.on('ServiceWorker.workerRegistrationUpdated', ({registrations}) => {
       for (const registration of registrations) ids.set(registration.scopeURL, registration.registrationId);
     });
@@ -34,16 +36,19 @@ const origin = 'http://127.0.0.1:4173';
     const registrationId = ids.get(scope);
     assert.ok(registrationId);
     await cdp.send('ServiceWorker.deliverPushMessage', {origin, registrationId, data: 'private-test-only'});
-    // Capture the actual notice on the first observation. Linux can dismiss it
-    // between a separate availability check and the subsequent browser call.
-    const snapshot = await observer.waitForFunction(async () => {
+    // Poll resolved results. Playwright 1.58 treats an async predicate's
+    // pending Promise as truthy even if that first check later resolves false.
+    const notices = await observer.evaluate(async () => {
       const reg = await navigator.serviceWorker.getRegistration('/manager/');
-      const rows = await reg.getNotifications();
-      if (!rows.length) return false;
-      return rows.map(row => [row.title, row.body, row.tag]);
-    }, null, {timeout: 10000, polling: 10});
-    const notices = await snapshot.jsonValue();
-    await snapshot.dispose();
+      const deadline = performance.now() + 10000;
+      do {
+        const rows = await reg.getNotifications();
+        if (rows.length) return rows.map(row => [row.title, row.body, row.tag]);
+        await new Promise(resolve => setTimeout(resolve, 25));
+      } while (performance.now() < deadline);
+      return [];
+    });
+    assert.deepEqual(errors, []);
     assert.deepEqual(notices, [['JC Manager', 'Consultez vos échéances dans votre espace privé.', 'jc-v2-reminders']]);
     assert.ok(context.pages().every(page => !page.url().startsWith(scope)));
     console.log('JC Manager fermé : notification privée vérifiée dans Chrome sur événement simulé.');
