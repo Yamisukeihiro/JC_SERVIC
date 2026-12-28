@@ -18,6 +18,7 @@ import {
   CalendarDays,
 } from 'lucide-react';
 import { DeviceReminders } from './DeviceReminders';
+import { SupplierExpiryNotice } from './SupplierExpiry';
 import { SharedAccountsView } from './SharedAccountsView';
 import { DailyFollowUpsView } from './DailyFollowUpsView';
 import { RenewalsCalendarView } from './RenewalsCalendarView';
@@ -833,7 +834,7 @@ export function ManagerSubscriptionsV2({
           </h2>
           <p>
             {viewMode === 'accounts'
-              ? 'Visualisez les places occupées et disponibles par adresse e-mail attribuée.'
+              ? 'Suivez les places et la validité de chaque compte par service et adresse e-mail.'
               : viewMode === 'calendar'
                 ? 'Visualisez jour par jour les renouvellements prévus sur le mois et leur valeur catalogue estimée.'
                 : viewMode === 'followups'
@@ -1226,6 +1227,9 @@ export function ManagerSubscriptionsV2({
             </div>
           )}
 
+          <SupplierExpiryNotice client={client} end={end} subscriptionId={renew?.id}
+            email={renew ? undefined : account.email} product={renew ? undefined : product}
+            label={renew ? undefined : label} />
           <SummaryBox
             title="Récapitulatif avant validation"
             items={[
@@ -1676,6 +1680,7 @@ export function ManagerSubscriptionsV2({
                 )}
                 {editingOffer && (
                   <OfferChangeForm
+                    client={client} email={detail.assigned_email}
                     currentLabel={detail.label}
                     defaultStart={
                       detail.periods.find((p) => p.activation_state !== 'cancelled')?.starts_on ??
@@ -1704,6 +1709,8 @@ export function ManagerSubscriptionsV2({
                     });
                   }}>
                     <AccountFields value={editingAccount} onChange={setEditingAccount} busy={busy} />
+                    <SupplierExpiryNotice client={client} subscriptionId={detail.id} email={editingAccount.email}
+                      end={detail.periods.find(p => p.activation_state !== 'cancelled')?.ends_on ?? ''} />
                     <div className="manager-line">
                       <button type="submit" className="jc-v2-primary" disabled={busy || !result}>Enregistrer les modifications</button>
                       <button type="button" disabled={busy} onClick={cancelEdit}>Annuler</button>
@@ -1826,7 +1833,7 @@ export function ManagerSubscriptionsV2({
                       {p.formula_label && <span>Formule d’origine · {p.formula_label}</span>}
                       {editingPeriod === p.id && (
                         <>
-                          <DateCorrection period={p} busy={busy || !result} onCancel={cancelEdit}
+                          <DateCorrection client={client} subscriptionId={detail.id} period={p} busy={busy || !result} onCancel={cancelEdit}
                             onSave={(start, end) => manage('jc_correct_period_v2', {
                               p_period: p.id, p_old_start: p.starts_on, p_old_end: p.ends_on,
                               p_start: start, p_end: end,

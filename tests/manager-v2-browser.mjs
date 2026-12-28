@@ -143,6 +143,12 @@ try{
  const accountRow=panel.locator('.jc-shared-account-block').filter({hasText:'corrige@example.invalid'});
  await accountRow.getByRole('button',{name:'Réduire la capacité maximale'}).click();
  await accountRow.getByText('Max 4',{exact:true}).waitFor();
+ // The supplier covers the corrected client period exactly. No warning until it is extended.
+ await accountRow.getByRole('button',{name:'Ajouter une date'}).click();
+ await accountRow.getByLabel('Fin de validité du compte (non incluse)',{exact:true}).fill(correctedEnd);
+ await accountRow.getByRole('button',{name:'Enregistrer la date'}).click();
+ await accountRow.getByText('Date fournisseur enregistrée.',{exact:true}).waitFor();
+ assert.equal(await accountRow.locator('.jc-provider-overrun').count(),0);
  await switchView('Relances');
  await switchView('Actifs (promo)');
  await followup.locator('.jc-followup-check[aria-pressed="true"]').waitFor();
@@ -150,9 +156,22 @@ try{
  await followup.locator('.jc-followup-check[aria-pressed="false"]').waitFor();
  await switchView('Comptes partagés');
  await accountRow.getByText('Max 4',{exact:true}).waitFor();
+ await accountRow.getByRole('button',{name:'Modifier la date'}).waitFor();
  await switchView('Liste');
  await card.getByRole('button',{name:'Renouveler',exact:true}).click();
+ await panel.locator('#jc-v2-form .jc-provider-warning').getByText(/avant la fin de l’abonnement/).waitFor();
  await panel.getByRole('button',{name:'Créer la nouvelle période',exact:true}).click();
+ await panel.getByRole('button',{name:'Créer la nouvelle période',exact:true}).waitFor({state:'hidden'});
+ await card.waitFor();
+ await switchView('Comptes partagés');
+ await accountRow.getByText('Dépasse la validité',{exact:true}).waitFor();
+ await accountRow.getByText('1 occupée',{exact:true}).waitFor();
+ await accountRow.getByText('0 réservées',{exact:true}).waitFor();
+ await accountRow.getByRole('button',{name:'Modifier la date'}).click();
+ await accountRow.getByRole('button',{name:'Retirer la date'}).click();
+ await accountRow.getByText('Date fournisseur retirée.',{exact:true}).waitFor();
+ assert.equal(await accountRow.locator('.jc-provider-overrun').count(),0);
+ await switchView('Liste');
  await card.waitFor();
  await card.getByRole('button',{name:'Consulter la fiche',exact:true}).click();
  const detail=panel.getByRole('region',{name:'Fiche abonnement V2'});

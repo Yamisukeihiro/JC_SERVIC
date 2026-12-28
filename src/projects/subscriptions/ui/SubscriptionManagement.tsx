@@ -1,3 +1,5 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { SupplierExpiryNotice } from './SupplierExpiry';
 import React, { useState } from 'react';
 import { nextMonth } from '../domain/localManager';
 
@@ -63,7 +65,9 @@ function addDaysIso(iso: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-export function DateCorrection({ period, busy, onSave, onCancel }: {
+export function DateCorrection({ period, busy, onSave, onCancel, client, subscriptionId }: {
+  client: SupabaseClient;
+  subscriptionId: string;
   period: Period;
   busy: boolean;
   onSave: (start: string, end: string) => void;
@@ -109,6 +113,7 @@ export function DateCorrection({ period, busy, onSave, onCancel }: {
             setMonths('');
           }} />
       </label>
+      {valid && <SupplierExpiryNotice client={client} subscriptionId={subscriptionId} end={end} />}
       {!valid && <p role="alert">La fin doit suivre le début, dans la limite de 24 mois.</p>}
       <small>
         {period.formula_label && 'La formule d’origine reste inchangée. '}
@@ -123,6 +128,8 @@ export function DateCorrection({ period, busy, onSave, onCancel }: {
 }
 
 export function OfferChangeForm({
+  client,
+  email,
   currentLabel,
   defaultStart,
   defaultEnd,
@@ -134,6 +141,8 @@ export function OfferChangeForm({
   onSave,
   onCancel,
 }: {
+  client: SupabaseClient;
+  email: string;
   currentLabel: string;
   defaultStart: string;
   defaultEnd: string;
@@ -289,6 +298,8 @@ export function OfferChangeForm({
       {!validDates && (
         <p role="alert">La fin doit suivre le début, dans la limite de 24 mois.</p>
       )}
+      {validDates && <SupplierExpiryNotice client={client} end={computedEnd} email={email ?? ''}
+        product={productId} label={resolvedLabel} />}
       {resolvedLabel === currentLabel.trim() && (
         <small>Choisissez une nouvelle offre ou modifiez le libellé pour enregistrer.</small>
       )}
