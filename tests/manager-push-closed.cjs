@@ -34,18 +34,16 @@ const origin = 'http://127.0.0.1:4173';
     const registrationId = ids.get(scope);
     assert.ok(registrationId);
     await cdp.send('ServiceWorker.deliverPushMessage', {origin, registrationId, data: 'private-test-only'});
-    await observer.waitForFunction(async () => {
-      const reg = await navigator.serviceWorker.getRegistration('/manager/');
-      return (await reg.getNotifications()).length > 0;
-    }, null, {timeout: 10000});
-    const notices = await observer.evaluate(async () => {
+    // Capture the actual notice on the first observation. Linux can dismiss it
+    // between a separate availability check and the subsequent browser call.
+    const snapshot = await observer.waitForFunction(async () => {
       const reg = await navigator.serviceWorker.getRegistration('/manager/');
       const rows = await reg.getNotifications();
-      const displayed = rows.map(row => [row.title, row.body, row.tag]);
-      for (const row of rows) row.close();
-      await reg.unregister();
-      return displayed;
-    });
+      if (!rows.length) return false;
+      return rows.map(row => [row.title, row.body, row.tag]);
+    }, null, {timeout: 10000, polling: 10});
+    const notices = await snapshot.jsonValue();
+    await snapshot.dispose();
     assert.deepEqual(notices, [['JC Manager', 'Consultez vos échéances dans votre espace privé.', 'jc-v2-reminders']]);
     assert.ok(context.pages().every(page => !page.url().startsWith(scope)));
     console.log('JC Manager fermé : notification privée vérifiée dans Chrome sur événement simulé.');

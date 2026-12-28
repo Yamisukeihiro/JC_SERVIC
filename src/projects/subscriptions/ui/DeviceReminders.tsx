@@ -74,6 +74,8 @@ export function DeviceReminders({ client, today, hasDue, compact = false, visibl
   }, []);
   const toggle = async () => {
     if (enabled) {
+      // End the current opt-in session. Keep the persisted day to prevent a duplicate on re-enable.
+      sent.current = '';
       setEnabled(false);
       setNamed(false);
       save(enabledKey, null);
