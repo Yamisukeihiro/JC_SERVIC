@@ -37,6 +37,7 @@
       "subscription-lifecycle.test.mjs",
       "shared-accounts-promotion-impact.test.mjs",
       "daily-followups.test.mjs",
+      "manager-push.test.mjs",
       "calendar-audit-broadcast.test.mjs"
     ]
   },

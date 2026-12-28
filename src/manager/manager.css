@@ -6812,3 +6812,41 @@ button.manager-priority-tile:hover:not(:disabled) {
 
 
 
+
+/* Notifications for this device only */
+.manager-app .jc-opening-alerts, .manager-app .jc-push-settings fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 8px;
+}
+.manager-app .jc-push-settings {
+  min-width: 0;
+  padding: 0 12px;
+  border: 1px solid var(--border, #93ad9c66);
+  border-radius: 14px;
+}
+.manager-app .jc-push-settings[open] { padding-bottom: 12px; }
+.manager-app .jc-push-settings summary {
+  min-height: 44px;
+  padding: 12px 0;
+  cursor: pointer;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.manager-app .jc-push-settings p { font-size: 14px; margin: 6px 0 12px; line-height: 1.5; }
+.manager-app .jc-push-settings fieldset { padding: 0; border: none; margin: 0; }
+.manager-app .jc-push-settings legend { font-weight: 600; padding: 0; }
+.manager-app .jc-push-days {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
+  gap: 2px 8px;
+}
+.manager-app .jc-push-days label { margin: 0; font-size: 14px; }
+.manager-app .jc-push-days input[type="checkbox"] { accent-color: #227552; width: 19px; min-height: 19px; height: 19px; margin: 0; flex: none; }
+.manager-app .jc-push-hour { flex-wrap: wrap; font-size: 14px; }
+.manager-app .jc-push-hour select { width: auto; max-width: 100%; min-height: 44px; }
+.manager-app .jc-push-settings button { min-width: 0; margin-top: 6px; overflow-wrap: anywhere; }
+.manager-app .jc-planned-starts { min-width: 0; overflow-wrap: anywhere; }
+.manager-app .jc-planned-starts h3 { font-size: 1rem; margin: 0 0 8px; }
+.manager-app .jc-planned-starts .jc-followup-open-btn { min-height: 44px; justify-content: center; }

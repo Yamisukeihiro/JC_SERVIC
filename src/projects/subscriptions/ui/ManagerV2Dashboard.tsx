@@ -94,7 +94,7 @@ export function ManagerV2Dashboard({
 
   useEffect(() => {
     let live = true;
-    setData(null);
+    // Keep the settings form mounted during periodic background refreshes.
     setError(false);
     void (async () => {
       try {
@@ -107,7 +107,7 @@ export function ManagerV2Dashboard({
           setData({ today, counts, upcoming });
         }
       } catch {
-        if (live) setError(true);
+        if (live) { setData(null); setError(true); }
       }
     })();
     return () => {

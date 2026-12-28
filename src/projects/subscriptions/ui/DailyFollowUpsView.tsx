@@ -1,3 +1,4 @@
+import { readPlannedStarts, type PlannedStart } from '../domain/pushReminders';
 import { readTrackingRows } from '../domain/subscriptionTracking';
 import React, { useEffect, useMemo, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -17,6 +18,8 @@ import {
   DEFAULT_FOLLOWUP_TEMPLATES,
   FOLLOWUP_TEMPLATE_LABELS,
   buildDailyFollowUpQueue,
+  diffCalendarDays,
+  formatShortFrenchDate,
   buildFollowUpWhatsAppLink,
   renderFollowUpMessage,
   resolveTemplateKeyForItem,
@@ -55,6 +58,8 @@ export function DailyFollowUpsView({
   onOpenSubscription,
 }: DailyFollowUpsViewProps) {
   const [rows, setRows] = useState<FollowUpSubscriptionInput[]>([]);
+  const [starts, setStarts] = useState<PlannedStart[]>([]);
+  const [startsUnavailable, setStartsUnavailable] = useState(false);
   const [today, setToday] = useState(() => new Date().toISOString().slice(0, 10));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -76,10 +81,26 @@ export function DailyFollowUpsView({
   const [copyWarning, setCopyWarning] = useState('');
 
   useEffect(() => {
+    if (!navigator.serviceWorker?.addEventListener) return;
+    const refresh = (event: MessageEvent) => {
+      if (event.data === 'jc-open-reminders') setRefreshTick(t => t + 1);
+    };
+    navigator.serviceWorker.addEventListener('message', refresh);
+    return () => navigator.serviceWorker.removeEventListener('message', refresh);
+  }, []);
+
+  useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setError('');
     setRows([]);
+    setStarts([]);
+    setStartsUnavailable(false);
+    void readPlannedStarts(client, controller.signal).then(items => {
+      if (!controller.signal.aborted) setStarts(items);
+    }).catch(() => {
+      if (!controller.signal.aborted) setStartsUnavailable(true);
+    });
     void readTrackingRows<FollowUpSubscriptionInput>(client, 'followups', controller.signal)
       .then(data => {
         if (controller.signal.aborted) return;
@@ -92,6 +113,17 @@ export function DailyFollowUpsView({
       });
     return () => controller.abort();
   }, [client, revision, refreshTick]);
+
+  const plannedStarts = useMemo(() => {
+    const subscriptions = new Map(rows.map(row => [row.id, row]));
+    return starts.flatMap(start => {
+      const row = subscriptions.get(start.subscription_id);
+      if (!row || (row.state && row.state !== 'open')) return [];
+      const days = diffCalendarDays(today, start.starts_on);
+      const when = days === 0 ? 'Aujourd’hui' : days === 1 ? 'Demain' : formatShortFrenchDate(start.starts_on);
+      return [{...start, row, when}];
+    });
+  }, [rows, starts, today]);
 
   const queue = useMemo(() => buildDailyFollowUpQueue(rows, today), [rows, today]);
 
@@ -182,6 +214,26 @@ export function DailyFollowUpsView({
       {error && <FeedbackBanner tone="error" message={error} />}
       {copyWarning && (
         <FeedbackBanner tone="warning" message={copyWarning} onDismiss={() => setCopyWarning('')} />
+      )}
+
+      {startsUnavailable && <FeedbackBanner tone="warning" message="Débuts planifiés indisponibles. Actualisez pour réessayer." />}
+      {plannedStarts.length > 0 && (
+        <section className="jc-planned-starts" aria-label="Débuts planifiés">
+          <h3>Débuts planifiés</h3>
+          <div className="jc-followup-queue">
+            {plannedStarts.map(({period_id, row, when, activation_state}) => (
+              <article key={period_id} className="jc-followup-row">
+                <div className="jc-followup-main">
+                  <strong>{row.customer_name} · {row.historical_label}</strong>
+                  <span>{when} · {activation_state === 'pending' ? 'À activer' : 'Accès confirmé'}</span>
+                </div>
+                <button type="button" className="jc-followup-open-btn" onClick={() => onOpenSubscription(row.id)}>
+                  <Eye size={14} aria-hidden="true" /> Fiche
+                </button>
+              </article>
+            ))}
+          </div>
+        </section>
       )}
 
       {/* 4-column hairline KPI summary strip */}
