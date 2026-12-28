@@ -1,4 +1,9 @@
-export interface SharedAccountSeatRow {
+import { hasLaterPeriod, type RenewalFields } from './subscriptionLifecycle.ts';
+
+export interface SharedAccountSeatRow extends RenewalFields {
+  product_id?: string | null;
+  account_key?: string | null;
+  capacity?: number | null;
   id: string;
   customer_id: string;
   customer_name: string;
@@ -8,8 +13,6 @@ export interface SharedAccountSeatRow {
   displayed_formula_label?: string | null;
   formula_label?: string | null;
   starts_on?: string | null;
-  ends_on?: string | null;
-  latest_ends_on?: string | null;
   assigned_email: string;
   note?: string;
 }
@@ -102,16 +105,18 @@ export function buildSharedAccountsSummary(
       continue;
     }
 
-    const label = row.displayed_formula_label || row.formula_label || row.historical_label;
-    const family = extractAccountServiceFamily(label);
-    const key = `${email}::${family.toLowerCase()}`;
-
+    const family = extractAccountServiceFamily(row.historical_label || row.product_id || '');
+    const identity = (row.product_id?.trim() || family).toLowerCase();
+    const key = row.account_key || email + '::' + identity;
     const bucket = byKey.get(key) ?? {
       email,
       serviceCounts: new Map<string, number>(),
       members: [],
     };
-    bucket.members.push(row);
+    bucket.members.push(hasLaterPeriod(row) ? {
+      ...row, ends_on: row.latest_ends_on, displayed_formula_label: row.formula_label,
+      status: row.latest_activation_state === 'pending' ? 'pending_activation' : 'planned',
+    } : row);
     bucket.serviceCounts.set(family, (bucket.serviceCounts.get(family) ?? 0) + 1);
     byKey.set(key, bucket);
   }
@@ -129,7 +134,7 @@ export function buildSharedAccountsSummary(
     }
 
     const defaultCap = defaultCapacityForService(serviceFamily);
-    const override = capacityOverrides[key];
+    const override = capacityOverrides[key] ?? bucket.members[0]?.capacity;
     const capacity =
       typeof override === 'number' && Number.isFinite(override) && override >= 1
         ? Math.min(50, Math.round(override))

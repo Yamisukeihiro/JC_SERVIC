@@ -1,10 +1,15 @@
+import { hasLaterPeriod, type RenewalFields } from './subscriptionLifecycle.ts';
+import { reminderLabel } from './localManager.ts';
+
 export type FollowUpCategory = 'due_soon' | 'expired' | 'pending_activation' | 'active';
 
 export type FollowUpTemplateId = 'auto' | 'due_soon' | 'expired' | 'pending_activation' | 'promo';
 
 export type FollowUpFilter = 'priority' | 'due_soon' | 'expired' | 'pending_activation' | 'active';
 
-export interface FollowUpSubscriptionInput {
+export interface FollowUpSubscriptionInput extends RenewalFields {
+  handled_today?: boolean;
+  displayed_formula_label?: string | null;
   id: string;
   customer_id: string;
   customer_name: string;
@@ -12,8 +17,6 @@ export interface FollowUpSubscriptionInput {
   historical_label: string;
   status: string;
   starts_on?: string | null;
-  ends_on?: string | null;
-  latest_ends_on?: string | null;
 }
 
 export interface FollowUpWhatsAppTarget {
@@ -23,6 +26,7 @@ export interface FollowUpWhatsAppTarget {
 }
 
 export interface FollowUpQueueItem {
+  periodId: string | null;
   id: string;
   customerId: string;
   customerName: string;
@@ -233,6 +237,8 @@ export function buildDailyFollowUpQueue(
   let missingPhonePriorityCount = 0;
 
   for (const row of rows) {
+    if (hasLaterPeriod(row) || (row.state && row.state !== 'open') ||
+        (row.status === 'expired' && row.activation_state === 'pending')) continue;
     const endsOn = row.ends_on || row.latest_ends_on || null;
     const daysUntilEnd = endsOn ? diffCalendarDays(safeToday, endsOn) : null;
     const category = classifyFollowUp(row.status, daysUntilEnd);
@@ -253,13 +259,14 @@ export function buildDailyFollowUpQueue(
 
     items.push({
       id: row.id,
+      periodId: row.period_id ?? null,
       customerId: row.customer_id,
       customerName: (row.customer_name || 'Client').trim(),
       firstName: extractFirstName(row.customer_name),
       phone: rawPhone,
       cleanPhone,
       hasDirectPhone,
-      serviceLabel: (row.historical_label || 'Abonnement').trim(),
+      serviceLabel: reminderLabel(row.historical_label || 'Abonnement', row.displayed_formula_label),
       status: row.status,
       category,
       endsOn,

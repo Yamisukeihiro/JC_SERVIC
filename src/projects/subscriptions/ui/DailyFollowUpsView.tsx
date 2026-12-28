@@ -1,3 +1,4 @@
+import { readTrackingRows } from '../domain/subscriptionTracking';
 import React, { useEffect, useMemo, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
@@ -69,60 +70,27 @@ export function DailyFollowUpsView({
   });
   const [editorOpen, setEditorOpen] = useState(false);
 
-  const [doneIds, setDoneIds] = useState<Set<string>>(() => new Set());
+  const doneIds = useMemo(() => new Set(rows.filter(r => r.handled_today).map(r => r.id)), [rows]);
+  const [saving, setSaving] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copyWarning, setCopyWarning] = useState('');
 
   useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      setLoading(true);
-      setError('');
-      try {
-        const collected: FollowUpSubscriptionInput[] = [];
-        let offset = 0;
-        let serverToday = new Date().toISOString().slice(0, 10);
-        const maxRows = 2400;
-
-        while (collected.length < maxRows) {
-          const res = await client.rpc('jc_list_subscriptions_v2', {
-            p_query: '',
-            p_status: 'all',
-            p_offset: offset,
-            p_customer: null,
-          });
-          if (res.error) throw new Error(res.error.message || 'Load failed');
-          const payload = res.data as {
-            today?: string;
-            count?: number;
-            rows?: FollowUpSubscriptionInput[];
-          } | null;
-          if (payload?.today && /^\d{4}-\d{2}-\d{2}$/.test(payload.today)) {
-            serverToday = payload.today;
-          }
-          const chunk = Array.isArray(payload?.rows) ? payload.rows : [];
-          collected.push(...chunk);
-          const total = typeof payload?.count === 'number' ? payload.count : collected.length;
-          if (chunk.length < 30 || collected.length >= total) break;
-          offset += 30;
-        }
-
-        if (!cancelled) {
-          setToday(serverToday);
-          setRows(collected);
-        }
-      } catch {
-        if (!cancelled) {
-          setError('Impossible de charger la file de relances. Réessayez.');
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-    void load();
-    return () => {
-      cancelled = true;
-    };
+    const controller = new AbortController();
+    setLoading(true);
+    setError('');
+    setRows([]);
+    void readTrackingRows<FollowUpSubscriptionInput>(client, 'followups', controller.signal)
+      .then(data => {
+        if (controller.signal.aborted) return;
+        setToday(data.today);
+        setRows(data.rows);
+      }).catch(() => {
+        if (!controller.signal.aborted) setError('Relances indisponibles. Actualisez pour réessayer.');
+      }).finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
   }, [client, revision, refreshTick]);
 
   const queue = useMemo(() => buildDailyFollowUpQueue(rows, today), [rows, today]);
@@ -168,22 +136,23 @@ export function DailyFollowUpsView({
             : 'due_soon'
       : templateMode;
 
-  function markHandled(id: string) {
-    setDoneIds((prev) => {
-      if (prev.has(id)) return prev;
-      const next = new Set(prev);
-      next.add(id);
-      return next;
-    });
-  }
-
-  function toggleHandled(id: string) {
-    setDoneIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  async function toggleHandled(id: string, periodId: string | null) {
+    if (!periodId || saving) return;
+    const done = !doneIds.has(id);
+    setSaving(true);
+    setError('');
+    try {
+      const res = await client.rpc('jc_set_contact_day_v2', {
+        p_id: id, p_period: periodId, p_day: today, p_done: done,
+      });
+      if (res.error || res.data !== done) throw Error();
+      setRows(list => list.map(row => row.id === id && row.period_id === periodId
+        ? { ...row, handled_today: done } : row));
+    } catch {
+      setError('Confirmation impossible. Actualisez les relances avant de réessayer.');
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function copyMessage(id: string, text: string) {
@@ -191,7 +160,6 @@ export function DailyFollowUpsView({
     try {
       await navigator.clipboard.writeText(text);
       setCopiedId(id);
-      markHandled(id);
       window.setTimeout(() => {
         setCopiedId((cur) => (cur === id ? null : cur));
       }, 2000);
@@ -220,10 +188,10 @@ export function DailyFollowUpsView({
       <div className="jc-shared-kpi-strip" role="region" aria-label="Synthèse des relances du jour">
         <div className="jc-shared-kpi-cell">
           <span className="jc-shared-kpi-label">À relancer aujourd’hui</span>
-          <strong className="jc-shared-kpi-value">{queue.priorityCount}</strong>
+          <strong className="jc-shared-kpi-value">{queue.priorityCount - handledPriorityCount}</strong>
           <small className="jc-shared-kpi-sub">
             {handledPriorityCount > 0
-              ? `${handledPriorityCount} / ${queue.priorityCount} traité${handledPriorityCount > 1 ? 's' : ''} (session)`
+              ? `${handledPriorityCount} / ${queue.priorityCount} traité${handledPriorityCount > 1 ? 's' : ''} aujourd’hui`
               : 'Échéances proches + expirés'}
           </small>
         </div>
@@ -256,7 +224,9 @@ export function DailyFollowUpsView({
         </div>
       </div>
 
-      {/* Compact message template bar + optional inline editor */}
+      <p className="jc-v2-muted">
+        Cochez le client après l’envoi sur WhatsApp. La confirmation est enregistrée pour la journée.
+      </p>
       <div className="jc-followup-template-box">
         <div className="jc-followup-template-bar">
           <div className="jc-followup-template-modes" role="group" aria-label="Modèle de message">
@@ -348,6 +318,7 @@ export function DailyFollowUpsView({
             <Search size={14} aria-hidden="true" />
             <input
               type="search"
+              aria-label="Rechercher dans les relances"
               placeholder="Client, service, téléphone…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -359,12 +330,12 @@ export function DailyFollowUpsView({
               checked={hideDone}
               onChange={(e) => setHideDone(e.target.checked)}
             />
-            <span>Masquer relancés</span>
+            <span>Masquer les clients relancés</span>
           </label>
           <button
             type="button"
             className="jc-shared-refresh"
-            disabled={loading}
+            disabled={loading || saving}
             onClick={() => setRefreshTick((t) => t + 1)}
             title="Actualiser la file de relances"
           >
@@ -374,14 +345,14 @@ export function DailyFollowUpsView({
         </div>
       </div>
 
-      {loading ? (
+      {error && !rows.length ? null : loading ? (
         <LoadingState label="Préparation de la file de relances…" />
       ) : visibleItems.length === 0 ? (
         <EmptyState
           title="Aucune relance dans cette vue"
           description={
             hideDone && doneIds.size > 0
-              ? 'Tous les clients affichés ont déjà été marqués comme relancés pour cette session.'
+              ? 'Tous les clients affichés ont déjà été marqués comme relancés aujourd’hui.'
               : filter === 'priority'
                 ? 'Aucun abonnement n’arrive à échéance dans les 7 jours ou n’est expiré.'
                 : 'Aucun abonnement ne correspond à ce filtre ou à votre recherche.'
@@ -414,9 +385,10 @@ export function DailyFollowUpsView({
                             : `Marquer ${item.customerName} comme relancé`
                         }
                         title={isDone ? 'Marqué comme relancé' : 'Marquer comme relancé'}
-                        onClick={() => toggleHandled(item.id)}
+                        disabled={saving || !item.periodId}
+                        onClick={() => void toggleHandled(item.id, item.periodId)}
                       >
-                        <Check size={13} aria-hidden="true" />
+                        {isDone && <Check size={18} aria-hidden="true" />}
                       </button>
                       <strong>{item.customerName}</strong>
                       <StatusBadge tone={toneForCategory(item.category, item.daysUntilEnd)}>
@@ -462,7 +434,6 @@ export function DailyFollowUpsView({
                         ? 'jc-followup-wa-btn is-direct'
                         : 'jc-followup-wa-btn is-picker'
                     }
-                    onClick={() => markHandled(item.id)}
                     title={
                       waTarget.mode === 'direct'
                         ? 'Ouvrir directement la discussion WhatsApp de ce client'

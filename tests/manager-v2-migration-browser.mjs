@@ -29,6 +29,22 @@ const origin='http://127.0.0.1:4175',apiOrigin='https://iuhepuyfkplgznrqmxyn.sup
 const browser=await chromium.launch({headless:true});
 const date=(delta)=>new Date(Date.now()+delta*86400000).toISOString().slice(0,10);
 try {
+ // Only the +3 day client should appear in alerts. The +1 day contact was
+ // confirmed today and the +2 day subscription is renewed in the UI below.
+ const dueName='Relance CI '+randomUUID().slice(0,8),handledName='Contact CI '+randomUUID().slice(0,8);
+ for(const [clientName,days] of [[handledName,1],[dueName,3]]){
+  const cid=randomUUID(),subscription=randomUUID(),period=randomUUID();
+  assert.ifError((await owner.rpc('jc_create_customer_v2',{p_id:cid,p_name:clientName,p_phone:null})).error);
+  assert.ifError((await owner.rpc('jc_create_subscription_v2',{
+   p_id:subscription,p_period:period,p_customer:cid,p_label:'Service relance CI',
+   p_start:date(-14),p_end:date(days),p_product:null,p_duration:null,p_expected_price:null,
+   p_email:null,p_note:null
+  })).error);
+  assert.ifError((await owner.rpc('jc_activate_period_v2',{p_period:period})).error);
+  if(days===1)assert.ifError((await owner.rpc('jc_set_contact_day_v2',{
+   p_id:subscription,p_period:period,p_day:date(0),p_done:true
+  })).error);
+ }
  for(const width of [390,1440]){
   const name='Migration CI '+randomUUID().slice(0,8),customer=randomUUID(),legacy=randomUUID(),first=randomUUID(),second=randomUUID();
   assert.ifError((await owner.rpc('jc_create_customer_v2',{p_id:customer,p_name:name,p_phone:null})).error);
@@ -92,10 +108,22 @@ try {
   const after=await owner.rpc('jc_dashboard');assert.ifError(after.error);assert.equal(after.data.receivedAllTime,before.data.receivedAllTime);
 
   const detailRegion=register.getByRole('region',{name:'Fiche abonnement V2'});
-  const activePeriod=detailRegion.locator('article').filter({hasText:date(-30)+' — '+date(2)});
+  const renewed=await owner.rpc('jc_subscription_detail_v2',{p_subscription:sid,p_offset:0});
+  assert.ifError(renewed.error);
+  const latest=renewed.data.periods[0];
+  assert.equal(latest.starts_on,date(2));
+  assert.ok(latest.ends_on>date(2));
+  assert.equal(latest.activation_state,'pending');
+  const reminder=detailRegion.getByRole('button',{name:'Ajouter un rappel au calendrier'});
+  assert.equal(await reminder.count(),0,'Do not export the superseded date or an unconfirmed period');
+  const activePeriod=detailRegion.locator('article').filter({hasText:latest.starts_on+' — '+latest.ends_on});
+  await activePeriod.getByRole('button',{name:'Activer cette période'}).click();
+  await page.locator('dialog.jc-confirm-dialog[open]').getByRole('button',{name:'Confirmer l’activation',exact:true}).click();
+  await reminder.waitFor();
+  assert.equal(await reminder.count(),1);
   const downloadPromise=page.waitForEvent('download');
   await activePeriod.getByRole('button',{name:'Ajouter un rappel au calendrier'}).click();
-  const download=await downloadPromise;assert.ok(download.suggestedFilename().startsWith('jc-echeance-'+date(2)+'-'));
+  const download=await downloadPromise;assert.ok(download.suggestedFilename().startsWith('jc-echeance-'+latest.ends_on+'-'));
   assert.match(download.suggestedFilename(),/-\d{6}\.ics$/);
   const ics=await download.path();
   const calendar=(await import('node:fs/promises')).readFile;
@@ -107,7 +135,7 @@ try {
   await activePeriod.locator('.jc-calendar-reminder summary').click();
   await activePeriod.getByRole('button',{name:'Copier le titre'}).waitFor();
   assert.ok(text.split('BEGIN:VALARM')[1].includes('DESCRIPTION:'+title));
-  assert.ok(text.includes('DTSTART;VALUE=DATE:'+date(2).replaceAll('-','')));
+  assert.ok(text.includes('DTSTART;VALUE=DATE:'+latest.ends_on.replaceAll('-','')));
   assert.match(text,/TRIGGER:-P3D/);
   assert.ok(!download.suggestedFilename().includes(name));
   assert.doesNotMatch(await detailRegion.innerText(), /règlement|paiement|remboursement|prix convenu|FCFA/i);
@@ -171,11 +199,9 @@ try {
   await dashboard.getByRole('button',{name:'Activer les alertes de cet appareil',exact:true}).click();
   await page.waitForFunction(()=>window.__jcNotice.calls.length===2);
   const named=await page.evaluate(()=>window.__jcNotice.calls[1]);
-  const duePage=await owner.rpc('jc_list_subscriptions_v2',{p_query:'',p_status:'due_soon',p_offset:0,p_customer:null});
-  assert.ifError(duePage.error);
-  const firstDue=duePage.data.rows[0];
-  assert.ok(named.title.startsWith(firstDue.customer_name+' — '));
-  assert.ok(named.title.includes(firstDue.historical_label.split(' — ')[0]));
+  assert.equal(named.title,dueName+' — Service relance CI');
+  assert.ok(!JSON.stringify(named).includes(handledName));
+  assert.ok(!JSON.stringify(named).includes(name));
   assert.match(named.body,/Échéance le/);
   assert.ok(!JSON.stringify(named).includes('@'));
   await dashboard.getByRole('button',{name:'Désactiver les alertes de cet appareil'}).click();

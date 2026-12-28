@@ -4,7 +4,17 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  const detail=page.locator(path.startsWith('/offres/')?'article':'dialog[aria-labelledby="product-title"]');
  await detail.getByRole('heading',{name:'Google One',exact:true}).waitFor();
  assert.doesNotMatch(await detail.innerText(),/\d\s*(Go|To|GB|TB|mois)|FCFA|panier|paiement/i);
- assert.equal(await detail.locator('a').count(),1);
+ // One order link, one recipient-free share link, and one navigation link.
+ const standalone=path.startsWith('/offres/');
+ const links=await detail.locator('a').allTextContents();
+ const navigation=standalone?'Retour à la boutique':'Ouvrir la fiche partageable';
+ assert.deepEqual(links.map(s=>s.trim()).sort(),['Choisir sur WhatsApp','Partager sur WhatsApp',navigation].sort());
+ assert.equal(await detail.getByRole('link',{name:navigation,exact:true}).getAttribute('href'),standalone?'/#catalogue':'/offres/google-one/');
+ const share=new URL(await detail.getByRole('link',{name:'Partager sur WhatsApp',exact:true}).getAttribute('href'));
+ assert.equal(share.origin+share.pathname,'https://wa.me/');
+ assert.match(share.searchParams.get('text'),/Google One/);
+ assert.ok(share.searchParams.get('text').endsWith(base+'/offres/google-one/'));
+ assert.doesNotMatch(share.searchParams.get('text'),/FCFA|\d\s*(Go|To|GB|TB|mois)/i);
  const url=new URL(await detail.getByRole('link',{name:'Choisir sur WhatsApp'}).getAttribute('href'));
  assert.equal(url.origin+url.pathname,'https://wa.me/22660084067');
  assert.match(url.searchParams.get('text'),/Google One/);
@@ -44,7 +54,8 @@ if(width>700){
  assert.equal(await page.locator('#catalogue').getByLabel('Budget maximum').inputValue(),'');
  await page.goto(base);
 }else{
- await home.getByText('Offres en FCFA · Commande sur WhatsApp').waitFor();
+ await home.getByText(/en FCFA, confirmés sur WhatsApp/).waitFor();
+ await home.getByText(/Tarifs en FCFA · Sans prélèvement automatique/).waitFor();
 }
 if(width<701){await page.getByRole('button',{name:'Menu principal'}).click();await page.getByRole('button',{name:'Thème sombre',exact:true}).click()}else await page.getByRole('button',{name:'Activer le mode sombre'}).click();
 await page.waitForFunction(()=>document.documentElement.dataset.theme==='dark');

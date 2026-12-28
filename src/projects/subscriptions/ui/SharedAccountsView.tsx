@@ -1,3 +1,5 @@
+import { reminderLabel } from '../domain/localManager';
+import { readTrackingRows } from '../domain/subscriptionTracking';
 import { useEffect, useMemo, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
@@ -25,10 +27,6 @@ import {
 } from '../../../shared/ui/ManagerPrimitives';
 
 type AccountsFilter = 'all' | 'watch' | 'available' | 'unassigned';
-
-const PAGE_SIZE = 30;
-const MAX_PAGES = 60;
-const DETAIL_BATCH_SIZE = 10;
 
 function normalizeSearchText(value: string | null | undefined): string {
   return (value ?? '')
@@ -93,89 +91,28 @@ export function SharedAccountsView({
   const [localRefresh, setLocalRefresh] = useState(0);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<AccountsFilter>('all');
-  const [capacityOverrides, setCapacityOverrides] = useState<Record<string, number>>({});
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [copiedEmail, setCopiedEmail] = useState('');
 
   useEffect(() => {
-    let live = true;
+    const controller = new AbortController();
     setLoading(true);
+    setRows([]);
     setFailed(false);
-
-    void (async () => {
-      try {
-        const activeRows: Array<Omit<SharedAccountSeatRow, 'assigned_email' | 'note'>> = [];
-
-        for (let pageIndex = 0; pageIndex < MAX_PAGES; pageIndex += 1) {
-          const res = await client.rpc('jc_list_subscriptions_v2', {
-            p_query: '',
-            p_status: 'all',
-            p_offset: pageIndex * PAGE_SIZE,
-            p_customer: null,
-          });
-          if (res.error || !res.data || typeof res.data !== 'object') {
-            throw Error('List failed');
-          }
-          const payload = res.data as {
-            count?: number;
-            rows?: Array<Omit<SharedAccountSeatRow, 'assigned_email' | 'note'>>;
-          };
-          const chunk = Array.isArray(payload.rows) ? payload.rows : [];
-          activeRows.push(...chunk);
-          const total = typeof payload.count === 'number' ? payload.count : activeRows.length;
-          if (chunk.length < PAGE_SIZE || activeRows.length >= total) break;
-        }
-
-        const trackedStatuses = new Set(['active', 'due_soon', 'pending_activation', 'planned']);
-        const tracked = activeRows.filter((r) => trackedStatuses.has(r.status));
-        const hydrated: SharedAccountSeatRow[] = [];
-
-        for (let i = 0; i < tracked.length; i += DETAIL_BATCH_SIZE) {
-          const batch = tracked.slice(i, i + DETAIL_BATCH_SIZE);
-          const details = await Promise.all(
-            batch.map(async (item) => {
-              try {
-                const detailRes = await client.rpc('jc_subscription_detail_v2', {
-                  p_subscription: item.id,
-                  p_offset: 0,
-                });
-                const d =
-                  !detailRes.error && detailRes.data && typeof detailRes.data === 'object'
-                    ? (detailRes.data as { assigned_email?: string; note?: string })
-                    : null;
-                return {
-                  ...item,
-                  assigned_email: typeof d?.assigned_email === 'string' ? d.assigned_email : '',
-                  note: typeof d?.note === 'string' ? d.note : '',
-                } as SharedAccountSeatRow;
-              } catch {
-                return { ...item, assigned_email: '', note: '' } as SharedAccountSeatRow;
-              }
-            })
-          );
-          hydrated.push(...details);
-        }
-
-        if (live) {
-          setRows(hydrated);
-          setLoading(false);
-        }
-      } catch {
-        if (live) {
-          setFailed(true);
-          setLoading(false);
-        }
-      }
-    })();
-
-    return () => {
-      live = false;
-    };
+    setSaveError('');
+    void readTrackingRows<SharedAccountSeatRow>(client, 'accounts', controller.signal)
+      .then(data => {
+        if (!controller.signal.aborted) setRows(data.rows);
+      }).catch(() => {
+        if (!controller.signal.aborted) setFailed(true);
+      }).finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
   }, [client, revision, localRefresh]);
 
-  const summary = useMemo(
-    () => buildSharedAccountsSummary(rows, capacityOverrides),
-    [rows, capacityOverrides]
-  );
+  const summary = useMemo(() => buildSharedAccountsSummary(rows), [rows]);
 
   const normalizedQuery = normalizeSearchText(query);
 
@@ -215,10 +152,22 @@ export function SharedAccountsView({
     });
   }, [summary.unassignedActive, filter, normalizedQuery]);
 
-  const adjustCapacity = (key: string, current: number, delta: number) => {
-    const next = Math.max(1, Math.min(50, current + delta));
-    setCapacityOverrides((prev) => ({ ...prev, [key]: next }));
-  };
+  async function adjustCapacity(member: SharedAccountSeatRow, capacity: number) {
+    if (saving || !member.account_key) return;
+    setSaving(true);
+    setSaveError('');
+    try {
+      const res = await client.rpc('jc_set_account_capacity_v2', {
+        p_id: member.id, p_key: member.account_key, p_old: member.capacity ?? null, p_capacity: capacity,
+      });
+      if (res.error || res.data !== capacity) throw Error();
+      setRows(list => list.map(row => row.account_key === member.account_key ? { ...row, capacity } : row));
+    } catch {
+      setSaveError('Capacité non confirmée. Actualisez les comptes avant de réessayer.');
+    } finally {
+      setSaving(false);
+    }
+  }
 
   const copyEmail = (email: string) => {
     if (navigator.clipboard?.writeText) {
@@ -309,7 +258,7 @@ export function SharedAccountsView({
 
         <button
           type="button"
-          disabled={loading}
+          disabled={loading || saving}
           onClick={() => setLocalRefresh((v) => v + 1)}
         >
           <RefreshCw size={15} className={loading ? 'animate-spin' : undefined} aria-hidden="true" />
@@ -317,6 +266,7 @@ export function SharedAccountsView({
         </button>
       </div>
 
+      {saveError && <FeedbackBanner tone="error" message={saveError} />}
       {failed && (
         <FeedbackBanner
           tone="error"
@@ -326,7 +276,7 @@ export function SharedAccountsView({
 
       {loading ? (
         <LoadingState label="Analyse des places par compte partagé…" />
-      ) : (
+      ) : failed ? null : (
         <>
           {filter !== 'unassigned' && (
             visibleGroups.length > 0 ? (
@@ -397,13 +347,13 @@ export function SharedAccountsView({
                           <div
                             className="jc-shared-cap-stepper"
                             role="group"
-                            aria-label={`Capacité maximale de ${group.email}`}
+                            aria-label={`Capacité maximale pour ${group.serviceFamily} de ${group.email}`}
                           >
                             <button
                               type="button"
                               aria-label="Réduire la capacité maximale"
-                              disabled={group.capacity <= 1}
-                              onClick={() => adjustCapacity(group.key, group.capacity, -1)}
+                              disabled={saving || !group.members[0].account_key || group.capacity <= 1}
+                              onClick={() => void adjustCapacity(group.members[0], group.capacity - 1)}
                             >
                               <Minus size={13} aria-hidden="true" />
                             </button>
@@ -411,8 +361,8 @@ export function SharedAccountsView({
                             <button
                               type="button"
                               aria-label="Augmenter la capacité maximale"
-                              disabled={group.capacity >= 50}
-                              onClick={() => adjustCapacity(group.key, group.capacity, 1)}
+                              disabled={saving || !group.members[0].account_key || group.capacity >= 50}
+                              onClick={() => void adjustCapacity(group.members[0], group.capacity + 1)}
                             >
                               <Plus size={13} aria-hidden="true" />
                             </button>
@@ -529,9 +479,7 @@ export function SharedAccountsView({
                           <small>{item.phone}</small>
                         </td>
                         <td>
-                          {item.displayed_formula_label ||
-                            item.formula_label ||
-                            item.historical_label}
+                          {reminderLabel(item.historical_label, item.displayed_formula_label || item.formula_label)}
                         </td>
                         <td>
                           <StatusBadge tone={STATUS_TONE[item.status] ?? 'neutral'}>

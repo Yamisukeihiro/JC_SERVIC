@@ -41,3 +41,4 @@ end$$;
 rollback;
 
 \ir manager-v2-management.test.sql
+\ir manager-v6-tracking.test.sql

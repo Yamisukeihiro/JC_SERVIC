@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Bell, BellOff } from 'lucide-react';
 import { reminderTitle } from '../domain/localManager';
+import { readTrackingRows } from '../domain/subscriptionTracking';
+import { buildDailyFollowUpQueue, type FollowUpSubscriptionInput } from '../domain/dailyFollowUps';
 
 const enabledKey = 'jc-v2-device-reminders';
 const namesKey = 'jc-v2-reminder-details';
@@ -21,26 +23,21 @@ const privateAlert = {
   body: 'Consultez votre tableau de bord sécurisé.',
 };
 
-// Use the same owner-only, date-ordered pages as the register. Never include
-// contact details, account addresses, internal notes or prices in the payload.
-async function dailyAlert(client: SupabaseClient, today: string, named: boolean) {
-  const pages = await Promise.all(['due_soon', 'expired'].map(async (status) => {
-    const { data, error } = await client.rpc('jc_list_subscriptions_v2', {
-      p_query: '', p_status: status, p_offset: 0, p_customer: null,
-    });
-    if (error || data?.today !== today || !Array.isArray(data.rows) ||
-        !Number.isSafeInteger(data.count) || data.count < data.rows.length) throw Error();
-    return data;
-  }));
-  const count = pages[0].count + pages[1].count;
+// Only suggest contacts who still need a renewal request. Never expose their phone or account.
+async function dailyAlert(client: SupabaseClient, today: string, named: boolean, signal: AbortSignal) {
+  const page = await readTrackingRows<FollowUpSubscriptionInput>(client, 'followups', signal);
+  if (page.today !== today) throw Error();
+  const pending = buildDailyFollowUpQueue(page.rows.filter(row => !row.handled_today), today)
+    .items.filter(item => item.category === 'due_soon' || item.category === 'expired');
+  const count = pending.length;
   if (!count) return null;
   if (!named) return privateAlert;
-  const items = pages.flatMap(page => page.rows).slice(0, 3).map(row => {
-    const label = reminderTitle(row.customer_name, row.historical_label, row.displayed_formula_label);
-    const date = new Date(row.ends_on + 'T00:00:00Z').toLocaleDateString('fr-FR', {
+  const items = pending.slice(0, 3).map(row => {
+    const label = reminderTitle(row.customerName, row.serviceLabel);
+    const date = new Date(row.endsOn + 'T00:00:00Z').toLocaleDateString('fr-FR', {
       timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric',
     });
-    const action = row.status === 'expired' ? 'Expiré le' : 'Échéance le';
+    const action = row.category === 'expired' ? 'Expiré le' : 'Échéance le';
     return { label, date: action + ' ' + date };
   });
   if (!items.length) return null;
@@ -93,9 +90,10 @@ export function DeviceReminders({ client, today, hasDue, compact = false, visibl
     if (!enabled || !today || hasDue === false || !('Notification' in window) ||
         Notification.permission !== 'granted' || sent.current === today || read(lastKey) === today) return;
     let live = true;
+    const controller = new AbortController();
     void (async () => {
       try {
-        const notice = hasDue && !named ? privateAlert : await dailyAlert(client, today, named);
+        const notice = await dailyAlert(client, today, named, controller.signal);
         if (!notice || !live) return;
         const registration = 'serviceWorker' in navigator
           ? await navigator.serviceWorker.getRegistration() : undefined;
@@ -113,7 +111,7 @@ export function DeviceReminders({ client, today, hasDue, compact = false, visibl
         }
       }
     })();
-    return () => { live = false; };
+    return () => { live = false; controller.abort(); };
   }, [client, enabled, today, named, hasDue]);
 
   if (!visible) return null;

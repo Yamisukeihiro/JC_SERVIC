@@ -40,6 +40,24 @@ export function expiryCaption(end: string | null, today: string): string {
   return `Expire dans ${days} jours`;
 }
 
+export type RenewalFields = {
+  state?: string;
+  period_id?: string | null;
+  ends_on?: string | null;
+  activation_state?: string | null;
+  latest_period_id?: string | null;
+  latest_starts_on?: string | null;
+  latest_ends_on?: string | null;
+  latest_activation_state?: string | null;
+};
+
+// A later period supersedes the renewal request but may still need activation.
+export function hasLaterPeriod(row: RenewalFields): boolean {
+  return Boolean(row.period_id && row.latest_period_id && row.period_id !== row.latest_period_id &&
+    row.ends_on && row.latest_ends_on && row.latest_ends_on > row.ends_on &&
+    (row.latest_activation_state === 'pending' || row.latest_activation_state === 'activated'));
+}
+
 type FollowUpRow = {
   state: string;
   status: string;
@@ -55,12 +73,7 @@ export function subscriptionFollowUp(row: FollowUpRow, today: string) {
     ? expiryCaption(row.ends_on, today)
     : '';
   // A later period may have a gap or still need activation. Do not infer uninterrupted access.
-  const laterPeriod = Boolean(
-    row.state === 'open' && row.period_id && row.latest_period_id &&
-    row.period_id !== row.latest_period_id && row.ends_on && row.latest_ends_on &&
-    row.latest_ends_on > row.ends_on &&
-    (row.latest_activation_state === 'pending' || row.latest_activation_state === 'activated')
-  );
+  const laterPeriod = row.state === 'open' && hasLaterPeriod(row);
   return {
     caption,
     laterPeriod,
