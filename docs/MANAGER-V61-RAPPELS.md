@@ -3,14 +3,20 @@
 ## Sur le téléphone du propriétaire
 
 1. Ouvrir **Échéances**, puis **Alertes de cet appareil** sur mobile et **Rappels automatiques**. Sur ordinateur, le réglage est dans **Rappels à traiter**.
-2. Choisir les jours de rappel et l’heure de Ouagadougou. Les choix proposés au départ sont trois jours avant, la veille et le jour même à 8 h. Il est aussi possible de cocher sept jours avant.
+2. Régler **Début planifié** et **Expiration** indépendamment. Par défaut, le rappel de début arrive la veille et le jour même. Celui d’expiration arrive trois jours avant, la veille et le jour même. L’heure commune proposée est 8 h à Ouagadougou. Chaque groupe propose aussi un rappel sept jours avant. Décocher tout un groupe pour le désactiver.
 3. Appuyer sur **Activer les rappels automatiques** et autoriser les notifications du navigateur. Sur iPhone, ouvrir l’application depuis l’écran d’accueil.
-4. Appuyer sur **Tester sur cet appareil**. Fermer l’application et attendre la notification. L’essai n’utilise aucune fiche client et n’envoie aucun message WhatsApp. Toucher la notification pour ouvrir **Relances**. La connexion propriétaire reste requise.
+4. Appuyer sur **Tester sur cet appareil**. Fermer l’application et attendre la notification. L’essai n’utilise aucune fiche client et n’envoie aucun message WhatsApp. Toucher la notification pour ouvrir **Relances**. La connexion propriétaire reste requise. La section **Débuts planifiés** présente les démarrages qui correspondent aux jours choisis sur cet appareil. Ouvrir **Fiche** pour vérifier un accès.
 5. Pour arrêter ces rappels, choisir **Désactiver les rappels automatiques**. La déconnexion explicite tente aussi de retirer cet appareil. En cas de problème de réseau, retirer l’autorisation du site dans les réglages du navigateur.
 
 Chaque appareil a ses propres réglages. L’activation remplace l’alerte à l’ouverture sur cet appareil. Le résumé est générique, même si les noms étaient visibles dans l’ancien mode. Les anciens rappels déjà enregistrés dans l’agenda ne sont pas modifiés.
 
-Le serveur vérifie les échéances toutes les dix minutes pendant l’heure choisie. Une seule notification groupée est prévue par jour et par appareil, en dehors des essais volontaires. Les périodes en attente, futures, déjà renouvelées, suspendues, archivées, annulées ou déjà traitées aujourd’hui sont exclues. La réception dépend du réseau, des permissions et des restrictions du téléphone. Le fournisseur peut conserver la notification jusqu’à une heure. Une acceptation par le fournisseur ne garantit pas son affichage.
+Le serveur vérifie les rappels toutes les dix minutes pendant l’heure choisie. Une seule notification groupée est prévue par jour et par appareil, en dehors des essais volontaires.
+
+- Un début est planifié si la période a été enregistrée avant sa date de début. Le rappel inclut les accès en attente ou déjà confirmés, y compris les renouvellements. Il ne modifie jamais le statut de l’abonnement.
+- L’expiration concerne la dernière période confirmée et commencée, sans nouvelle période en cours de préparation. Une période ultérieure annulée ne supprime pas le rappel.
+- Les abonnements suspendus ou archivés et les périodes annulées ou déjà traitées ce jour sont exclus.
+
+La réception dépend du réseau, des permissions et des restrictions du téléphone. Le fournisseur peut conserver la notification jusqu’à une heure. Une acceptation par le fournisseur ne garantit pas son affichage.
 
 ## Déploiement
 

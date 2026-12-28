@@ -837,7 +837,7 @@ export function ManagerSubscriptionsV2({
               : viewMode === 'calendar'
                 ? 'Visualisez jour par jour les renouvellements prévus sur le mois et leur valeur catalogue estimée.'
                 : viewMode === 'followups'
-                  ? 'Messages personnalisés prêts à ouvrir sur WhatsApp (directement ou en choisissant le contact) ou à copier en un clic.'
+                  ? 'Vérifiez les débuts planifiés et les échéances. Vous choisissez quand contacter un client sur WhatsApp.'
                   : 'Après votre échange sur WhatsApp, enregistrez la formule et les dates convenues.'}
           </p>
         </div>
@@ -1306,7 +1306,7 @@ export function ManagerSubscriptionsV2({
           )}
 
           {import.meta.env.VITE_MANAGER_V2_DASHBOARD === 'true' && (
-            <DeviceReminders client={client} today={result?.today} compact visible={deadlines} />
+            <DeviceReminders client={client} today={result?.today} compact visible={deadlines || status === 'planned'} />
           )}
 
           {/* Quick status tabs + Search & exact Statut de l’abonnement select */}

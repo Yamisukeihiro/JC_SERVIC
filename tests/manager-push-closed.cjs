@@ -49,7 +49,7 @@ const origin = 'http://127.0.0.1:4173';
       return [];
     });
     assert.deepEqual(errors, []);
-    assert.deepEqual(notices, [['JC Manager', 'Consultez vos échéances dans votre espace privé.', 'jc-v2-reminders']]);
+    assert.deepEqual(notices, [['JC Manager', 'Consultez vos rappels d’abonnement dans votre espace privé.', 'jc-v2-reminders']]);
     assert.ok(context.pages().every(page => !page.url().startsWith(scope)));
     console.log('JC Manager fermé : notification privée vérifiée dans Chrome sur événement simulé.');
   } finally {

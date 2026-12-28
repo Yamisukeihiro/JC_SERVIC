@@ -18,7 +18,7 @@ const replies={
    const page=await browser.newPage({viewport:{width,height:900}});
    page.setDefaultTimeout(8000);
    const errors=[], actions=[];
-   let settings={active:false,key:'B'+'A'.repeat(86),days:null,hour:null};
+   let settings={active:false,start_days:null,key:'B'+'A'.repeat(86),days:null,hour:null};
    page.on('pageerror',e=>errors.push(e.message));
    await page.addInitScript(()=>{
      window.testDevice={sub:null,answer:'denied',permission:'default',requests:0};
@@ -49,9 +49,17 @@ const replies={
      const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,OPTIONS'};
      if(req.method()==='OPTIONS')return route.fulfill({headers,status:204});
      const key=url.pathname.split('/').pop();
+     if(key==='jc_subscription_tracking_v2' && req.postDataJSON().p_view==='followups'){
+       return route.fulfill({headers,json:{today,count:1,rows:[{
+         id:'scheduled',customer_id:'one',customer_name:'Fiche de test',status:'planned',state:'open',
+         historical_label:'Offre exemple',starts_on:'2026-12-29',ends_on:'2027-01-29',period_id:'period',
+       }]}});
+     }
      if(key==='jc_push_device_v2'){
        const body=req.postDataJSON(); actions.push(body.p_action);
-       if(body.p_action==='save')settings={...settings,active:true,hour:body.p_hour,days:body.p_days};
+       if(body.p_action==='starts')return route.fulfill({headers,json:settings.active&&settings.start_days?.includes(1)
+         ? [{subscription_id:'scheduled',period_id:'period',starts_on:'2026-12-29',activation_state:'pending'}]:[]});
+       if(body.p_action==='save')settings={...settings,active:true,hour:body.p_hour,days:body.p_days,start_days:body.p_start_days};
        if(body.p_action==='remove')settings={...settings,active:false};
        return route.fulfill({headers,json:settings});
      }
@@ -70,6 +78,14 @@ const replies={
    const btn=name=>box.getByRole('button',{name,exact:true});
    const enable=btn('Activer les rappels automatiques');
    await enable.waitFor();
+   const starts=box.getByRole('group',{name:'Début planifié',exact:true});
+   const ends=box.getByRole('group',{name:'Expiration',exact:true});
+   for(const group of [starts,ends]){
+     assert.ok(await group.getByLabel('Le jour même').isChecked());
+     assert.ok(await group.getByLabel('La veille').isChecked());
+     assert.equal(await group.getByLabel('3 jours avant').isChecked(),group===ends);
+   }
+   assert.equal(await box.getByRole('combobox').inputValue(),'8');
    assert.equal(await page.evaluate(()=>window.testDevice.requests),0);
    await enable.click();
    await box.getByText(/Autorisation non accordée/).waitFor();
@@ -77,29 +93,51 @@ const replies={
    await page.evaluate(()=>{window.testDevice.answer='granted';});
    for(const checkbox of await box.getByRole('checkbox').all())await checkbox.uncheck();
    assert.ok(await enable.isDisabled());
-   await box.getByLabel('7 jours avant').check();
-   await box.getByLabel('La veille').check();
+   await starts.getByLabel('7 jours avant').check();
+   await starts.getByLabel('La veille').check();
    await box.getByRole('combobox').selectOption('13');
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'overflow '+width);
    await enable.click();
    await btn('Tester sur cet appareil').waitFor();
-   assert.deepEqual(settings.days,[7,1]);assert.equal(settings.hour,13);
+   assert.deepEqual(settings.start_days,[7,1]);assert.deepEqual(settings.days,[]);assert.equal(settings.hour,13);
    assert.equal(await page.locator('.jc-opening-alerts').count(),0);
    await btn('Tester sur cet appareil').click();
    await box.getByText(/Essai demandé/).waitFor();
+   await ends.getByLabel('Le jour même').check();
    await box.getByRole('combobox').selectOption('9');
    await btn('Enregistrer les horaires').click();
    await box.getByText('Horaires enregistrés.').waitFor();
    assert.equal(settings.hour,9);
+   assert.deepEqual(settings.days,[0]);assert.deepEqual(settings.start_days,[7,1]);
+   await page.evaluate(()=>{location.hash='#relances';});
+   const planned=page.getByRole('region',{name:'Débuts planifiés'});
+   await planned.getByText('Fiche de test · Offre exemple').waitFor();
+   await planned.getByText('Demain · À activer').waitFor();
+   await planned.getByRole('button',{name:'Fiche',exact:true}).waitFor();
+   assert.equal(await planned.getByRole('link').count(),0);
+   assert.equal(await page.locator('.jc-followup-wa-btn').count(),0);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'planned overflow '+width);
+   await page.evaluate(()=>{location.hash='#overview';});
+   await planned.waitFor({state:'detached'});
+   if(width<=768){
+     await page.getByRole('navigation',{name:'Navigation rapide mobile'}).getByRole('button',{name:'Échéances',exact:true}).click();
+     await page.getByText('Alertes de cet appareil',{exact:true}).click();
+   }
+   await box.locator('summary').click();
+   await btn('Désactiver les rappels automatiques').waitFor();
+   await btn('Enregistrer les horaires').waitFor();
+   assert.ok(await starts.getByLabel('La veille').isChecked());
+   assert.ok(!await starts.getByLabel('Le jour même').isChecked());
+   assert.ok(await ends.getByLabel('Le jour même').isChecked());
    await btn('Désactiver les rappels automatiques').click();
    await enable.waitFor();
    assert.ok(await page.evaluate(()=>!window.testDevice.sub));
-   assert.deepEqual(actions.filter(a=>a!=='status'),['save','test','save','remove']);
+   assert.deepEqual(actions.filter(a=>a!=='status'),['save','test','save','starts','remove']);
    await page.evaluate(()=>{location.hash='#relances';});
    await page.getByRole('heading',{name:'Relances WhatsApp du jour'}).waitFor();
    assert.deepEqual(errors,[]);
    await page.close();
-   console.log('Push opt-in, permission, schedule, test, removal and destination verified at '+width+'px.');
+   console.log('Push opt-in, both schedules, planned start, test, removal and destination verified at '+width+'px.');
   }
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

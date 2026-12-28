@@ -10,10 +10,25 @@ type Props = {
   onActive: (value: boolean) => void;
 };
 
+function ReminderDays({title, days, change}: {title: string; days: number[]; change: (days: number[]) => void}) {
+  return <div role="group" aria-label={title}>
+    <strong>{title}</strong>
+    <div className="jc-push-days">
+      {offsets.map(n => <label key={n}>
+        <input type="checkbox" checked={days.includes(n)}
+          onChange={event => change(event.target.checked ? [...days, n] : days.filter(d => d !== n))} />
+        {n === 0 ? 'Le jour même' : n === 1 ? 'La veille' : n + ' jours avant'}
+      </label>)}
+    </div>
+  </div>;
+}
+
 export function PushReminders({client, active, onActive}: Props) {
   const supported = supportsPush();
   const [opened, setOpened] = useState(false);
   const [days, setDays] = useState([3, 1, 0]);
+  const [startDays, setStartDays] = useState([1, 0]);
+  const hasSchedule = days.length + startDays.length > 0;
   const [hour, setHour] = useState(8);
   const [key, setKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(supported);
@@ -38,6 +53,7 @@ export function PushReminders({client, active, onActive}: Props) {
         onActive(settings.active);
         if (settings.active) {
           setDays(settings.days!);
+          setStartDays(settings.start_days!);
           setHour(settings.hour!);
         }
         if (!settings.key) setMessage('Les rappels automatiques ne sont pas encore disponibles.');
@@ -56,8 +72,8 @@ export function PushReminders({client, active, onActive}: Props) {
     setBusy(true);
     setMessage('');
     try {
-      if (action === 'save' && key && days.length) {
-        const {sub} = await enableDevice(client, key, days, hour);
+      if (action === 'save' && key && hasSchedule) {
+        const {sub} = await enableDevice(client, key, days, hour, startDays);
         subscription.current = sub;
         onActive(true);
         setMessage(active ? 'Horaires enregistrés.' : 'Rappels activés. Vous pouvez tester cet appareil.');
@@ -86,27 +102,22 @@ export function PushReminders({client, active, onActive}: Props) {
 
   return <details className="jc-push-settings" onToggle={e => { if (e.currentTarget.open) setOpened(true); }}>
     <summary>Rappels automatiques{active ? ' · activés' : ''}</summary>
-    <p>Un rappel par jour, même si JC Manager est fermé. Aucun nom ni offre sur l’écran verrouillé.</p>
+    <p>Une alerte groupée par jour si un rappel est prévu, même si JC Manager est fermé. Le nom et l’offre restent privés.</p>
     {!supported && <p>Les notifications en arrière-plan ne sont pas disponibles ici. Sur iPhone, ouvrez JC Manager depuis l’écran d’accueil. Le calendrier reste disponible.</p>}
     {supported && loading && <p role="status">Chargement des réglages…</p>}
     {supported && !loading && !key && <button type="button" onClick={() => retry(n => n + 1)}>Vérifier à nouveau</button>}
     {key && !loading && <fieldset disabled={busy}>
       <legend>Quand vous prévenir ?</legend>
-      <div className="jc-push-days">
-        {offsets.map(n => <label key={n}>
-          <input type="checkbox" checked={days.includes(n)}
-            onChange={event => setDays(event.target.checked ? [...days, n] : days.filter(d => d !== n))} />
-          {n === 0 ? 'Le jour même' : n === 1 ? 'La veille' : n + ' jours avant'}
-        </label>)}
-      </div>
-      {!days.length && <small>Choisissez au moins un jour.</small>}
+      <ReminderDays title="Début planifié" days={startDays} change={setStartDays} />
+      <ReminderDays title="Expiration" days={days} change={setDays} />
+      {!hasSchedule && <small>Choisissez au moins un jour de rappel.</small>}
       <label className="jc-push-hour">Heure de Ouagadougou
         <select value={hour} onChange={e => setHour(Number(e.target.value))}>
           {Array.from({length: 24}, (_, h) => <option key={h} value={h}>{String(h).padStart(2,'0')} h 00</option>)}
         </select>
       </label>
-      <small>Les échéances renouvelées ou déjà traitées sont exclues. Connexion requise. Aucun envoi aux clients.</small>
-      <button type="button" className="jc-v2-primary" disabled={!days.length} onClick={() => void run('save')}>
+      <small>Décochez tous les jours d’un groupe pour le désactiver. Aucun message ne sera envoyé aux clients.</small>
+      <button type="button" className="jc-v2-primary" disabled={!hasSchedule} onClick={() => void run('save')}>
         {active ? 'Enregistrer les horaires' : 'Activer les rappels automatiques'}
       </button>
       {active && <button type="button" onClick={() => void run('test')}>Tester sur cet appareil</button>}

@@ -86,4 +86,56 @@ begin
   perform public.jc_push_device_v2('remove','https://web.push.apple.com/'||repeat('X',40),null,null);
   if exists(select from jc_private.push_devices_v2) then raise exception 'Opt-out';end if;
 end $$;
+-- Check planned renewals and first periods separately from expiration.
+do $$
+declare
+  addr text:='https://fcm.googleapis.com/fcm/send/'||repeat('Q',40);
+  d date:=(now() at time zone 'UTC')::date;
+  t timestamptz:=(d+time '08:00') at time zone 'UTC';
+  c uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); p uuid:=gen_random_uuid();
+  x jsonb; l uuid;
+begin
+  begin perform public.jc_push_device_v2('save',addr,'{}',8,'{}');
+    raise exception 'No reminder selected';exception when invalid_parameter_value then null;end;
+  begin perform public.jc_push_device_v2('save',addr,array[0],8,array[2]);
+    raise exception 'Unsupported start day';exception when invalid_parameter_value then null;end;
+  perform public.jc_push_device_v2('save',addr,'{}',8,array[3]);
+  x:=public.jc_push_device_v2('starts',addr,null,null);
+  if jsonb_array_length(x)<>1 or x->0->>'starts_on'<>(d+3)::text or
+     x->0->>'activation_state'<>'pending' or x::text like '%Exemple%' then raise exception 'Renewal start';end if;
+  if not exists(select from jc_private.push_due_v2(t)) then raise exception 'Missing renewal';end if;
+  if public.jc_push_device_v2('starts',addr||'Z',null,null)<>'[]'::jsonb then raise exception 'Other device';end if;
+  perform public.jc_push_device_v2('save',addr,'{}',8,array[1,0]);
+  x:=public.jc_push_device_v2('status',addr,null,null);
+  if x->'days'<>'[]'::jsonb or x->'start_days'<>'[1,0]'::jsonb then raise exception 'Start options';end if;
+  perform public.jc_create_customer_v2(c,'Planifié',null);
+  perform public.jc_create_subscription_v2(gen_random_uuid(),gen_random_uuid(),c,'Saisie du jour',d,d+30,null,null,null,null,null);
+  if exists(select from jc_private.push_due_v2(t)) then raise exception 'Same-day sale or unwanted expiration';end if;
+  perform public.jc_create_subscription_v2(s,p,c,'Début demain',d+1,d+31,null,null,null,null,null);
+  if not exists(select from jc_private.push_due_v2(t)) then raise exception 'Eve of start';end if;
+  if not exists(select from jc_private.push_due_v2(t+interval '1 day')) then raise exception 'Start today';end if;
+  if exists(select from jc_private.push_due_v2(t+interval '1 hour')) then raise exception 'Wrong start hour';end if;
+  perform public.jc_set_suspended_v2(s,true);
+  if exists(select from jc_private.push_due_v2(t)) then raise exception 'Suspended start';end if;
+  perform public.jc_set_suspended_v2(s,false);
+  perform public.jc_activate_period_v2(p);
+  if public.jc_push_device_v2('starts',addr,null,null)->0->>'activation_state' is distinct from 'activated'
+    then raise exception 'Preconfirmed start';end if;
+  perform public.jc_push_device_v2('save',addr,array[1],8,array[1,0]);
+  if (select count(*) from jc_private.push_due_v2(t))<>1 then raise exception 'Multiple categories';end if;
+  select lease into strict l from jc_private.push_take_v2(t);
+  perform jc_private.push_finish_v2(l,d,false,201);
+  if exists(select from jc_private.push_due_v2(t+interval '10 minutes')) then raise exception 'Duplicate summary';end if;
+  update jc_private.push_devices_v2 set sent_on=null;
+  perform public.jc_push_device_v2('save',addr,'{}',8,array[1,0]);
+  insert into jc_private.contact_days_v2(period_id,contact_day) values (p,d);
+  if exists(select from jc_private.push_due_v2(t)) then raise exception 'Handled';end if;
+  delete from jc_private.contact_days_v2 where period_id=p;
+  perform public.jc_archive_subscription_v2(s);
+  if exists(select from jc_private.push_due_v2(t)) then raise exception 'Archived start';end if;
+  s:=gen_random_uuid();p:=gen_random_uuid();
+  perform public.jc_create_subscription_v2(s,p,c,'Annulé',d+1,d+31,null,null,null,null,null);
+  update jc_private.subscription_periods_v2 set activation_state='cancelled' where id=p;
+  if exists(select from jc_private.push_due_v2(t)) then raise exception 'Cancelled start';end if;
+end $$;
 rollback;

@@ -17,24 +17,49 @@ export async function deviceSubscription() {
 }
 
 type Action = 'status' | 'save' | 'test' | 'remove';
-export type DeviceSettings = { key: string | null; active: boolean; days: number[] | null; hour: number | null };
+export type DeviceSettings = { key: string | null; active: boolean; days: number[] | null; start_days: number[] | null; hour: number | null };
+
+function validDays(days: unknown): days is number[] {
+  return Array.isArray(days) && days.length <= offsets.length && days.every(day => offsets.includes(day));
+}
+
+export type PlannedStart = {
+  subscription_id: string;
+  period_id: string;
+  starts_on: string;
+  activation_state: 'pending' | 'activated';
+};
+
+export async function readPlannedStarts(client: SupabaseClient, signal: AbortSignal): Promise<PlannedStart[]> {
+  const sub = await deviceSubscription();
+  if (!sub || signal.aborted) return [];
+  const {data, error} = await client.rpc('jc_push_device_v2', {
+    p_action: 'starts', p_endpoint: sub.endpoint, p_days: null, p_start_days: null, p_hour: null,
+  }).abortSignal(signal);
+  if (error || !Array.isArray(data) || !data.every(row =>
+    typeof row?.subscription_id === 'string' && typeof row.period_id === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(row.starts_on) && ['pending','activated'].includes(row.activation_state)
+  )) throw Error('starts');
+  return data;
+}
 
 export async function deviceRequest(client: SupabaseClient, action: Action, sub: PushSubscription | null,
-  days?: number[], hour?: number): Promise<DeviceSettings> {
+  days?: number[], hour?: number, startDays?: number[]): Promise<DeviceSettings> {
   const {data, error} = await client.rpc('jc_push_device_v2', {
     p_action: action, p_endpoint: sub?.endpoint ?? null, p_days: days ?? null, p_hour: hour ?? null,
+    p_start_days: startDays ?? null,
   });
   if (error) throw Error(error.code);
   if (!data || typeof data.active !== 'boolean' ||
     (data.key !== null && !/^B[A-Za-z0-9_-]{86}$/.test(data.key)) ||
     (data.active && (!Number.isInteger(data.hour) || data.hour < 0 || data.hour > 23 ||
-      !Array.isArray(data.days) || !data.days.length || !data.days.every((day: number) => offsets.includes(day))))) {
+      !validDays(data.days) || !validDays(data.start_days) || data.days.length + data.start_days.length === 0))) {
     throw Error('invalid');
   }
   return data;
 }
 
-export async function enableDevice(client: SupabaseClient, key: string, days: number[], hour: number) {
+export async function enableDevice(client: SupabaseClient, key: string, days: number[], hour: number, startDays: number[]) {
   // Called directly from a user gesture, including on browsers requiring an installed web app.
   if (Notification.permission !== 'granted' && await Notification.requestPermission() !== 'granted') {
     throw Error('permission');
@@ -64,7 +89,7 @@ export async function enableDevice(client: SupabaseClient, key: string, days: nu
   const applicationServerKey = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
   const sub = previous ?? await manager.subscribe({userVisibleOnly: true, applicationServerKey});
   try {
-    const settings = await deviceRequest(client, 'save', sub, days, hour);
+    const settings = await deviceRequest(client, 'save', sub, days, hour, startDays);
     if (!settings.active) throw Error('inactive');
     return {sub, settings};
   } catch (e) {
