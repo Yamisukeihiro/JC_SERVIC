@@ -265,21 +265,26 @@ try{
  await page.setViewportSize({width:390,height:844});
  await navigateModule(page,'Catalogue');
  const totals=page.getByRole('group',{name:'Totaux du catalogue'}).locator('strong');
- await totals.first().waitFor();
+ await totals.filter({hasText:/^[0-9]+$/}).nth(3).waitFor();
  const beforeOffer=(await totals.allTextContents()).map(Number);
  assert.ok(beforeOffer.length===4 && beforeOffer.every(Number.isSafeInteger));
  await page.getByRole('button',{name:/^Ajouter une offre/}).click();
  const additions=page.getByRole('region',{name:'Ajout au catalogue de gestion'});
  const newOffer='Offre CI '+randomUUID().slice(0,8);
  await additions.getByLabel('Nom de l’offre').fill(newOffer);
+ // This fixture must publish precisely two manually priced durations.
+ const automatic=additions.getByRole('checkbox',{name:/^Recalculer automatiquement les tarifs/});
+ assert.ok(await automatic.isChecked());
+ await automatic.uncheck();
  await additions.getByLabel('Tarif 1 mois',{exact:true}).fill('1500');
  await additions.getByLabel('Tarif 3 mois',{exact:true}).fill('4000');
+ assert.equal(await additions.getByLabel('Tarif 6 mois',{exact:true}).inputValue(),'');
  const pub=additions.locator('form').first();
  await pub.getByLabel('Description publique').fill('Description publique de recette CI.');
  await pub.getByLabel('Logo du produit').setInputFiles({name:'logo-ci.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9ZkAAAAASUVORK5CYII=','base64')});
  await pub.getByRole('img',{name:'Aperçu du logo'}).waitFor();
  assert.equal(await pub.getByRole('button',{name:'Publier sur JC Store'}).isDisabled(),true);
- await pub.getByRole('checkbox').check();
+ await pub.getByRole('checkbox',{name:/^Je confirme les droits de vente/}).check();
  await pub.getByRole('button',{name:'Publier sur JC Store'}).click();
  await confirmDialog(page,'Publier sur JC Store');
  // The form preview already contains this name. Only the reloaded card proves persistence.
@@ -297,7 +302,7 @@ try{
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  const catalogueNav=page.getByRole('navigation',{name:'Vues du catalogue'});
  assert.deepEqual(await catalogueNav.getByRole('button').allTextContents(),
-   ['Toutes les offres','Ajouter une offre','Modifier les offres initiales','Campagnes promo']);
+   ['Toutes les offres','Remises 3 & 6 mois','Modifier les offres initiales','Ajouter une offre','Campagnes promo']);
  assert.equal(await page.locator('.jc-catalogue-advanced, .manager-price-drafts').count(),0);
 
  // The live editor still previews a price change without committing it.
@@ -311,7 +316,7 @@ try{
  assert.ok(Number(prior)>0);
  await basePrice.fill(String(Number(prior)+100));
  await editor.getByText('Modifié',{exact:true}).first().waitFor();
- assert.ok(await editor.getByRole('button',{name:'Publier les modifications'}).isDisabled());
+ assert.ok(await editor.getByRole('button',{name:'Publier et synchroniser sur JC Store'}).isDisabled());
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await catalogueNav.getByRole('button',{name:'Toutes les offres'}).click();
  console.log('Catalogue : tarification directe accessible et publication soumise à confirmation.');
@@ -354,7 +359,8 @@ try{
  await promoPanel.getByRole('button',{name:'Créer une promotion',exact:true}).click();
  const promoName='Promotion CI '+randomUUID().slice(0,8);
  await promoPanel.getByLabel('Nom de la campagne').fill(promoName);
- await promoPanel.getByLabel('Valeur de la réduction').fill('20');
+ await promoPanel.getByRole('button',{name:'Pourcentage global (%)',exact:true}).click();
+ await promoPanel.getByLabel('Pourcentage de réduction (%)',{exact:true}).fill('20');
  await promoPanel.getByLabel('Rechercher une offre').fill(newOffer);
  await promoPanel.getByRole('checkbox',{name:new RegExp(newOffer+' · 3 mois')}).check();
  await promoPanel.getByRole('checkbox',{name:'Activer ou programmer la campagne'}).check();
