@@ -1,6 +1,7 @@
 import { Eye, EyeOff, ArrowLeft, ShieldCheck } from 'lucide-react';
 import React,{useEffect,useRef,useState} from 'react';
 import type {SupabaseClient} from '@supabase/supabase-js';
+import {stopDeviceOnLogout} from '../../subscriptions/domain/pushReminders';
 import {createManagerClient} from '../domain/client';
 import {ManagerDashboard} from './ManagerDashboard';
 import {ManagerWorkspace} from './ManagerWorkspace';
@@ -30,7 +31,12 @@ export default function ManagerApp({initialInvite=null}:{initialInvite?:Invite|n
   const {data:{subscription}}=client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')clear()});
   return()=>{subscription.unsubscribe();void client.auth.stopAutoRefresh()};
  },[client]);
- const logout=async()=>{if(logoutRef.current)return;logoutRef.current=true;busyRef.current=true;setBusy(true);clear();setError('');try{if(client){const {error:e}=await client.auth.signOut({scope:'local'});if(e){setError('Session locale masquée. Fermez cet onglet et révoquez la session depuis Supabase.');return}}}catch{setError('Déconnexion distante non confirmée. Fermez cet onglet.');return}logoutRef.current=false;busyRef.current=false;setBusy(false)};
+ const logout=async()=>{if(logoutRef.current)return;logoutRef.current=true;busyRef.current=true;setBusy(true);clear();setError('');try{if(client){
+   // Never block sign-out on an unreachable push service.
+   if (role === 'owner') {
+     await Promise.race([stopDeviceOnLogout(client).catch(()=>{}), new Promise(r=>setTimeout(r,1500))]);
+   }
+   const {error:e}=await client.auth.signOut({scope:'local'});if(e){setError('Session locale masquée. Fermez cet onglet et révoquez la session depuis Supabase.');return}}}catch{setError('Déconnexion distante non confirmée. Fermez cet onglet.');return}logoutRef.current=false;busyRef.current=false;setBusy(false)};
  const authorize=async(c:SupabaseClient,token=epoch.current)=>{
   const {data,error:e}=await c.rpc('jc_my_role');
   if(token!==epoch.current)return;

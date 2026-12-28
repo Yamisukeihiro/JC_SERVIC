@@ -142,6 +142,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p1-finance.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-p1-adjustments.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-archive.test.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v61-push.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-catalogue-additions.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-checkout-form.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-historical-catalogue.test.sql
@@ -233,6 +234,7 @@ jobs:
           psql "$db" -v ON_ERROR_STOP=1 -c "notify pgrst, 'reload schema'"
           node tests/manager-v2-browser.mjs
           node tests/manager-v2-migration-browser.mjs
+          JC_PUSH_TEST_PORT=4175 node tests/manager-push-browser.cjs
 
   release-gate:
     name: P4 — Porte de recette générale
@@ -274,6 +276,8 @@ jobs:
           while IFS= read -r file; do
             if [[ -n "${pinned_files[$file]:-}" ]]; then continue; fi
             case "$file" in
+              # V6.1. Seuls le worker de Manager et les deux modules d’envoi sont ajoutés.
+              Public/manager/reminders-sw.js|supabase/functions/jc-manager-reminders/index.js|supabase/functions/jc-manager-reminders/delivery.mjs) ;;
               # Google One sur WhatsApp. Seules les versions contrôlées sont admises.
               src/data/services.ts) test "$(git rev-parse HEAD:src/data/services.ts)" = c83e209f47a88884c3affdd9961866dbec439e3f ;;
               src/domain/releaseReadiness.ts) test "$(git rev-parse HEAD:src/domain/releaseReadiness.ts)" = 7e1f9aa8a4c052b6c6096a28c9605ba6a160f2a7 ;;

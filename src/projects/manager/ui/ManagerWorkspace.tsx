@@ -150,6 +150,7 @@ export function ManagerWorkspace({
   const visible = MODULES.filter((m) => (!m.ownerOnly || role === 'owner') &&
     (m.id !== 'statistics' || import.meta.env.VITE_MANAGER_V2 === 'true'));
   const readView = (): View => {
+    if (window.location.hash === '#relances' && role === 'owner') return 'abonnements';
     const requested = visible.find((m) => m.id === window.location.hash.slice(1))?.id;
     const mobile = window.matchMedia(mobileQuery).matches;
     return mobile && (!requested || desktopOnly.includes(requested))
@@ -158,7 +159,7 @@ export function ManagerWorkspace({
   };
 
   const [view, setView] = useState<View>(readView);
-  const [initialFilter, setInitialFilter] = useState('');
+  const [initialFilter, setInitialFilter] = useState(() => window.location.hash === '#relances' ? 'followups' : '');
   const [initialQuery, setInitialQuery] = useState('');
   const [initialClientId, setInitialClientId] = useState<string | null>(null);
   const [initialSubDetailId, setInitialSubDetailId] = useState<string | null>(null);
@@ -193,7 +194,10 @@ export function ManagerWorkspace({
 
   useEffect(() => {
     const restore = () => {
-      setInitialFilter('');
+      setInitialFilter(window.location.hash === '#relances' ? 'followups' : '');
+      setInitialClientId(null);
+      setInitialSubDetailId(null);
+      setInitialQuery('');
       setImportOpen(false);
       setMobileMenuOpen(false);
       setView(readView());
@@ -696,6 +700,7 @@ export function ManagerWorkspace({
             key={'canonical-v2:' + initialFilter + ':' + filterRevision}
             onStatusChange={setV2Status}
             client={client}
+            openFollowups={initialFilter === 'followups'}
             initialStatus={initialFilter.startsWith('v2-') ? initialFilter.slice(3) : 'all'}
             initialQuery={initialQuery}
             initialDetailId={initialSubDetailId}

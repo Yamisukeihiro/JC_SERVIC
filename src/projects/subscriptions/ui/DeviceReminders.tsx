@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Bell, BellOff } from 'lucide-react';
+import { PushReminders } from './PushReminders';
 import { reminderTitle } from '../domain/localManager';
 import { readTrackingRows } from '../domain/subscriptionTracking';
 import { buildDailyFollowUpQueue, type FollowUpSubscriptionInput } from '../domain/dailyFollowUps';
@@ -60,6 +61,17 @@ export function DeviceReminders({ client, today, hasDue, compact = false, visibl
   const [named, setNamed] = useState(() => read(namesKey) === 'enabled');
   const [message, setMessage] = useState('');
   const sent = useRef('');
+  const [background, setBackground] = useState(false);
+  const changeBackground = useCallback((value: boolean) => {
+    setBackground(value);
+    if (value) {
+      setEnabled(false);
+      save(enabledKey, null);
+      setNamed(false);
+      save(namesKey, null);
+      setMessage('');
+    }
+  }, []);
   const toggle = async () => {
     if (enabled) {
       setEnabled(false);
@@ -117,6 +129,9 @@ export function DeviceReminders({ client, today, hasDue, compact = false, visibl
   if (!visible) return null;
   const controls = (
     <div className="jc-device-alerts">
+      <PushReminders client={client} active={background} onActive={changeBackground} />
+      {!background && <div className="jc-opening-alerts">
+      <strong>À l’ouverture de JC Manager</strong>
       <label className="manager-checkbox">
         <input type="checkbox" checked={named} onChange={e => {
           const checked = e.target.checked;
@@ -132,8 +147,9 @@ export function DeviceReminders({ client, today, hasDue, compact = false, visibl
         {enabled ? <BellOff size={15} aria-hidden="true" /> : <Bell size={15} aria-hidden="true" />}
         <span>{enabled ? 'Désactiver les alertes de cet appareil' : 'Activer les alertes de cet appareil'}</span>
       </button>
-      <small>Une alerte par jour à l’ouverture des abonnements ou des échéances. Pour un rappel avec l’application fermée, utilisez le calendrier.</small>
+      <small>Une alerte par jour à l’ouverture des abonnements ou des échéances. Les rappels automatiques remplacent cette alerte.</small>
       {message && <p role="status" className="manager-message">{message}</p>}
+      </div>}
     </div>
   );
   return compact ? (

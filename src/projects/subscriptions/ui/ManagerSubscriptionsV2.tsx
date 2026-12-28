@@ -177,12 +177,14 @@ const DURATION_PRESETS = [1, 3, 6, 12] as const;
 
 export function ManagerSubscriptionsV2({
   client,
+  openFollowups = false,
   initialStatus = 'all',
   initialQuery = '',
   initialDetailId = null,
   onStatusChange,
 }: {
   client: SupabaseClient;
+  openFollowups?: boolean;
   initialStatus?: string;
   initialQuery?: string;
   initialDetailId?: string | null;
@@ -191,7 +193,7 @@ export function ManagerSubscriptionsV2({
   const [query, setQuery] = useState(initialQuery);
   const [status, setStatus] = useState(Object.hasOwn(labels, initialStatus) ? initialStatus : 'all');
   const [sortKey, setSortKey] = useState<SubscriptionV2SortKey>('default');
-  const [viewMode, setViewMode] = useState<'list' | 'calendar' | 'followups' | 'accounts'>('list');
+  const [viewMode, setViewMode] = useState<'list' | 'calendar' | 'followups' | 'accounts'>(openFollowups ? 'followups' : 'list');
   useEffect(() => {
     onStatusChange?.(status);
   }, [status, onStatusChange]);
