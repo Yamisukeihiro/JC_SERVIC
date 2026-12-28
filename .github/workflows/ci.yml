@@ -248,8 +248,31 @@ jobs:
           set -euo pipefail
           baseline=50d818b18ae2146900069d91c31e08e24031ab48
           git fetch --no-tags --depth=1 origin "$baseline"
+          # Versions déjà présentes dans main à 11ece01. Vérifier aussi les
+          # suppressions qui seraient invisibles depuis la référence historique.
+          declare -A pinned_files=(
+            [Public/store-share.js]=4edd3203d33bb715a67704791cbc286af27e9398
+            [public/assets/aistudio/image_a75447ee.png]=def5b21488ede04e101757b12430a09771ba0b21
+            [src/projects/catalogue/domain/discountPricing.ts]=6d457b1bf6497b10d770983b72ed41764c12265d
+            [src/projects/catalogue/domain/groupedPriceDraft.ts]=4c521b2e45c3bfffc22c6348507aea8c1325898f
+            [src/projects/catalogue/domain/promotionCustomPrices.ts]=d20c7e1846a2c857980d504d330935049b27dee2
+            [src/projects/catalogue/domain/promotionImpact.ts]=2491380e420265c451c28cbfbc1ae7c86e58277a
+            [src/projects/catalogue/ui/ManagerDiscountPricing.tsx]=af149105767d4cd186869b5478217f806bb0abc6
+            [src/projects/catalogue/ui/ManagerGroupedPriceDrafts.tsx]=f669be510e0d2849967fc345ddfa8332364eb606
+            [src/projects/catalogue/ui/StoreSyncBar.tsx]=b5f67b8030d8f7bbfff5cd7e6cb388c0bd7fb842
+            [src/shared/domain/share.ts]=fed96a3e28c5e923206cfd94f48fa97070b2d16d
+            [src/shared/domain/storeSync.ts]=aafd92272ef6bb92986c09d8fdc438e24422b086
+          )
+          for path in "${!pinned_files[@]}"; do
+            entry=$(git ls-tree --format='%(objectmode) %(objectname)' HEAD -- "$path")
+            if [[ "$entry" != "100644 ${pinned_files[$path]}" ]]; then
+              echo "Version non validée ou fichier absent : $path"
+              exit 1
+            fi
+          done
           git diff --name-only "$baseline" HEAD > "$RUNNER_TEMP/jc-release-changes.txt"
           while IFS= read -r file; do
+            if [[ -n "${pinned_files[$file]:-}" ]]; then continue; fi
             case "$file" in
               # Google One sur WhatsApp. Seules les versions contrôlées sont admises.
               src/data/services.ts) test "$(git rev-parse HEAD:src/data/services.ts)" = c83e209f47a88884c3affdd9961866dbec439e3f ;;
