@@ -70,7 +70,7 @@ module.exports = async function checkMobileHome(browser) {
       const unsuitable = await cards.evaluateAll((nodes) =>
         nodes.flatMap((card) =>
           [...card.querySelectorAll('button')]
-            .filter((b) => b.offsetHeight < 44 || b.scrollWidth > b.clientWidth + 1)
+            .filter((b) => b.offsetHeight < 44 || (b.matches('.jc-offer-icon') && b.offsetWidth < 44) || b.scrollWidth > b.clientWidth + 1)
             .map((b) => b.getAttribute('aria-label') || b.innerText)
         )
       );
@@ -94,11 +94,16 @@ module.exports = async function checkMobileHome(browser) {
         )
       );
       for (const layout of layouts)
-        assert.deepEqual(layout, ['fiche', 'favoris', 'commander', 'Voir l’offre', 'Comparer']);
+        assert.deepEqual(layout, ['favoris', 'fiche', 'commander', 'Voir l’offre', 'Comparer']);
       assert.equal(
-        await cards.locator('button.jc-offer-action').filter({ hasText: 'Ajouter' }).count(),
+        await cards.getByRole('button', { name: /^Ajouter au panier / }).and(cards.locator('.jc-offer-action')).count(),
         (await cards.count()) - (await cards.locator('a.jc-offer-action').count())
       );
+      for (const action of await cards.locator('button.jc-offer-action').all()) {
+        if (await action.getAttribute('aria-haspopup') === 'dialog')
+          assert.equal((await action.innerText()).trim(), 'Choisir la formule');
+        else assert.match(await action.innerText(), /^Ajouter/);
+      }
       const chat = cards.filter({ hasText: 'ChatGPT' }).first();
       assert.match(await chat.innerText(), /Compte partagé/);
       assert.equal(await chat.locator('.store-quick-add').count(), 0);
@@ -157,7 +162,10 @@ module.exports = async function checkMobileHome(browser) {
     await catalog.getByRole('button', { name: 'Streaming', exact: true }).click();
     assert.equal(await compact.count(), 3);
     const netflix = catalog.locator('[data-brand="netflix"]');
-    await netflix.getByRole('button', { name: /Ajouter aux favoris Netflix/ }).click();
+    const favorite = netflix.getByRole('button', { name: /Ajouter aux favoris Netflix/ });
+    assert.equal(await favorite.getAttribute('aria-pressed'), 'false');
+    await favorite.click();
+    assert.equal(await netflix.getByRole('button', { name: /Retirer des favoris Netflix/ }).getAttribute('aria-pressed'), 'true');
     await netflix.getByRole('checkbox', { name: 'Comparer', exact: true }).check();
     await catalog.getByRole('button', { name: 'Voir le comparatif' }).click();
     await page.getByRole('button', { name: 'Fermer le comparateur' }).click();
