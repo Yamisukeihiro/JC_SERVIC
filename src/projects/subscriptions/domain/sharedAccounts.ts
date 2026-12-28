@@ -4,6 +4,7 @@ export interface SharedAccountSeatRow extends RenewalFields {
   product_id?: string | null;
   account_key?: string | null;
   capacity?: number | null;
+  supplier_expires_on?: string | null;
   id: string;
   customer_id: string;
   customer_name: string;
@@ -17,7 +18,25 @@ export interface SharedAccountSeatRow extends RenewalFields {
   note?: string;
 }
 
-export type AccountHealthState = 'available' | 'full' | 'overloaded';
+export type AccountHealthState = 'available' | 'full' | 'overloaded' | 'expired';
+export type SupplierValidity = 'unknown' | 'expired' | 'soon' | 'valid';
+
+// Both client and supplier ends are exclusive calendar dates. Matching ends are covered.
+export function exceedsSupplierValidity(end?: string | null, supplierEnd?: string | null): boolean {
+  return Boolean(end && supplierEnd && end > supplierEnd);
+}
+
+export function supplierValidity(expiresOn: string | null, today: string): SupplierValidity {
+  if (!expiresOn || !today) return 'unknown';
+  const remaining = (Date.parse(expiresOn) - Date.parse(today)) / 86400000;
+  if (!Number.isFinite(remaining)) return 'unknown';
+  return remaining <= 0 ? 'expired' : remaining <= 7 ? 'soon' : 'valid';
+}
+
+export function seatEnd(row: SharedAccountSeatRow): string | null {
+  if (hasLaterPeriod(row)) return row.latest_ends_on!;
+  return row.ends_on ?? (row.latest_activation_state === 'cancelled' ? null : row.latest_ends_on ?? null);
+}
 
 export interface SharedAccountGroup {
   key: string;
@@ -26,6 +45,12 @@ export interface SharedAccountGroup {
   defaultCapacity: number;
   capacity: number;
   occupiedCount: number;
+  reservedCount: number;
+  committedCount: number;
+  supplierEnd: string | null;
+  validity: SupplierValidity;
+  uncoveredCount: number;
+  needsAttention: boolean;
   dueSoonCount: number;
   availableSeats: number;
   occupancyPercent: number;
@@ -37,12 +62,16 @@ export interface SharedAccountGroup {
 export interface SharedAccountsSummary {
   totalAccounts: number;
   totalOccupiedSeats: number;
+  totalReservedSeats: number;
+  totalAvailableSeats: number;
+  attentionCount: number;
   overloadedAccounts: number;
   fullAccounts: number;
   availableAccounts: number;
   unassignedActiveCount: number;
   groups: SharedAccountGroup[];
   unassignedActive: SharedAccountSeatRow[];
+  unassigned: SharedAccountSeatRow[];
 }
 
 const SERVICE_CAPACITY_RULES: readonly { pattern: RegExp; seats: number }[] = [
@@ -81,10 +110,12 @@ export function normalizeAccountEmail(email: string | null | undefined): string 
 
 export function buildSharedAccountsSummary(
   rows: readonly SharedAccountSeatRow[],
-  capacityOverrides: Readonly<Record<string, number>> = {}
+  capacityOverrides: Readonly<Record<string, number>> = {},
+  today = '',
 ): SharedAccountsSummary {
   const activeStatuses = new Set(['active', 'due_soon', 'pending_activation', 'planned']);
-  const relevantRows = rows.filter((r) => activeStatuses.has(r.status));
+  const relevantRows = rows.filter((r) => activeStatuses.has(r.status) &&
+    (!r.state || r.state === 'open') && r.activation_state !== 'cancelled');
 
   const byKey = new Map<
     string,
@@ -94,14 +125,12 @@ export function buildSharedAccountsSummary(
       members: SharedAccountSeatRow[];
     }
   >();
-  const unassignedActive: SharedAccountSeatRow[] = [];
+  const unassigned: SharedAccountSeatRow[] = [];
 
   for (const row of relevantRows) {
     const email = normalizeAccountEmail(row.assigned_email);
     if (!email) {
-      if (row.status === 'active' || row.status === 'due_soon') {
-        unassignedActive.push(row);
-      }
+      unassigned.push(row);
       continue;
     }
 
@@ -113,10 +142,8 @@ export function buildSharedAccountsSummary(
       serviceCounts: new Map<string, number>(),
       members: [],
     };
-    bucket.members.push(hasLaterPeriod(row) ? {
-      ...row, ends_on: row.latest_ends_on, displayed_formula_label: row.formula_label,
-      status: row.latest_activation_state === 'pending' ? 'pending_activation' : 'planned',
-    } : row);
+    // The current status determines occupancy. An extension is not another seat.
+    bucket.members.push(row);
     bucket.serviceCounts.set(family, (bucket.serviceCounts.get(family) ?? 0) + 1);
     byKey.set(key, bucket);
   }
@@ -141,25 +168,24 @@ export function buildSharedAccountsSummary(
         : defaultCap;
 
     const sortedMembers = [...bucket.members].sort((a, b) => {
-      const aEnd = a.ends_on ?? a.latest_ends_on ?? '9999-12-31';
-      const bEnd = b.ends_on ?? b.latest_ends_on ?? '9999-12-31';
+      const aEnd = seatEnd(a) ?? '9999-12-31';
+      const bEnd = seatEnd(b) ?? '9999-12-31';
       return aEnd.localeCompare(bEnd) || a.customer_name.localeCompare(b.customer_name, 'fr');
     });
 
-    const occupiedCount = sortedMembers.length;
-    const dueSoonCount = sortedMembers.filter((m) => m.status === 'due_soon').length;
-    const availableSeats = Math.max(0, capacity - occupiedCount);
-    const occupancyPercent = capacity > 0 ? Math.round((occupiedCount / capacity) * 100) : 100;
-
-    let health: AccountHealthState = 'available';
-    if (occupiedCount > capacity) health = 'overloaded';
-    else if (occupiedCount === capacity) health = 'full';
-
-    const nextExpiry =
-      sortedMembers
-        .map((m) => m.ends_on ?? m.latest_ends_on ?? null)
-        .filter((d): d is string => Boolean(d))
-        .sort()[0] ?? null;
+    const committedCount = sortedMembers.length;
+    const occupiedCount = sortedMembers.filter(m => m.status === 'active' || m.status === 'due_soon').length;
+    const reservedCount = committedCount - occupiedCount;
+    const dueSoonCount = sortedMembers.filter(m => m.status === 'due_soon' && !hasLaterPeriod(m)).length;
+    const supplierEnd = sortedMembers[0].supplier_expires_on ?? null;
+    const validity = supplierValidity(supplierEnd, today);
+    const uncoveredCount = sortedMembers.filter(m => exceedsSupplierValidity(seatEnd(m), supplierEnd)).length;
+    const availableSeats = validity === 'expired' ? 0 : Math.max(0, capacity - committedCount);
+    const occupancyPercent = Math.round((committedCount / capacity) * 100);
+    const health: AccountHealthState = committedCount > capacity ? 'overloaded'
+      : validity === 'expired' ? 'expired' : committedCount === capacity ? 'full' : 'available';
+    const needsAttention = uncoveredCount > 0 || validity === 'expired' || validity === 'soon' || health === 'overloaded';
+    const nextExpiry = seatEnd(sortedMembers[0]);
 
     groups.push({
       key,
@@ -168,6 +194,12 @@ export function buildSharedAccountsSummary(
       defaultCapacity: defaultCap,
       capacity,
       occupiedCount,
+      reservedCount,
+      committedCount,
+      supplierEnd,
+      validity,
+      uncoveredCount,
+      needsAttention,
       dueSoonCount,
       availableSeats,
       occupancyPercent,
@@ -178,6 +210,7 @@ export function buildSharedAccountsSummary(
   }
 
   const healthOrder: Record<AccountHealthState, number> = {
+    expired: -1,
     overloaded: 0,
     full: 1,
     available: 2,
@@ -185,25 +218,32 @@ export function buildSharedAccountsSummary(
 
   groups.sort(
     (a, b) =>
+      Number(b.needsAttention) - Number(a.needsAttention) ||
       healthOrder[a.health] - healthOrder[b.health] ||
+      b.uncoveredCount - a.uncoveredCount ||
       b.occupiedCount - a.occupiedCount ||
       a.email.localeCompare(b.email, 'fr')
   );
 
-  unassignedActive.sort((a, b) => {
+  unassigned.sort((a, b) => {
     const aEnd = a.ends_on ?? a.latest_ends_on ?? '9999-12-31';
     const bEnd = b.ends_on ?? b.latest_ends_on ?? '9999-12-31';
     return aEnd.localeCompare(bEnd) || a.customer_name.localeCompare(b.customer_name, 'fr');
   });
 
+  const unassignedActive = unassigned.filter(r => r.status === 'active' || r.status === 'due_soon');
   return {
     totalAccounts: groups.length,
     totalOccupiedSeats: groups.reduce((acc, g) => acc + g.occupiedCount, 0),
+    totalReservedSeats: groups.reduce((acc, g) => acc + g.reservedCount, 0),
+    totalAvailableSeats: groups.reduce((acc, g) => acc + g.availableSeats, 0),
+    attentionCount: groups.filter(g => g.needsAttention).length,
     overloadedAccounts: groups.filter((g) => g.health === 'overloaded').length,
     fullAccounts: groups.filter((g) => g.health === 'full').length,
     availableAccounts: groups.filter((g) => g.health === 'available').length,
     unassignedActiveCount: unassignedActive.length,
     groups,
     unassignedActive,
+    unassigned,
   };
 }

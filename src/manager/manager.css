@@ -6850,3 +6850,55 @@ button.manager-priority-tile:hover:not(:disabled) {
 .manager-app .jc-planned-starts { min-width: 0; overflow-wrap: anywhere; }
 .manager-app .jc-planned-starts h3 { font-size: 1rem; margin: 0 0 8px; }
 .manager-app .jc-planned-starts .jc-followup-open-btn { min-height: 44px; justify-content: center; }
+
+/* Shared seats and the supplier's own end date. */
+.manager-app .jc-shared-accounts, .manager-app .jc-shared-account-list,
+.manager-app .jc-shared-account-block, .manager-app .jc-shared-unassigned,
+.manager-app .jc-provider, .manager-app .jc-provider-form {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.manager-app .jc-places-summary, .manager-app .jc-provider-line,
+.manager-app .jc-provider-line > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 0.875rem;
+}
+.manager-app .jc-places-summary { margin-top: -4px; color: var(--text-muted); }
+.manager-app .jc-places-summary span { display: inline-flex; align-items: center; gap: 5px; }
+.manager-app .jc-places-summary span::before {
+  content: ''; width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--text-muted);
+}
+.manager-app .jc-places-summary span:first-child::before { background: var(--jc-ok-fg); border-color: var(--jc-ok-fg); }
+.manager-app .jc-places-summary span:nth-child(2)::before { background: var(--jc-amber); border-color: var(--jc-amber); }
+.manager-app .jc-shared-progress-svg { border-radius: 5px; overflow: hidden; }
+.manager-app .jc-shared-bar-ok { fill: var(--jc-ok-fg); }
+.manager-app .jc-provider,
+.manager-app .jc-provider-form { display: grid; gap: 8px; }
+.manager-app .jc-provider { border-top: 1px solid var(--border-subtle); padding-top: 10px; }
+.manager-app .jc-provider-line > span { color: var(--text-muted); gap: 6px; }
+.manager-app .jc-provider-line button { margin-inline-start: auto; }
+.manager-app .jc-provider-form { background: var(--bg-subtle); padding: 12px; border-radius: var(--jc-radius-sm); }
+.manager-app .jc-provider-form label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+.manager-app .jc-provider-form input { min-width: 0; width: 100%; max-width: 16rem; min-height: 44px; }
+.manager-app .jc-provider-warning {
+  display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: var(--jc-radius-sm);
+  font-size: .875rem; line-height: 1.45; color: var(--jc-warn-fg); background: var(--jc-warn-bg);
+  border: 1px solid var(--jc-warn-border); overflow-wrap: anywhere;
+}
+.manager-app .jc-provider-warning svg { flex: none; margin-top: 2px; }
+.manager-app .jc-shared-members-table .jc-provider-overrun { color: var(--jc-danger-fg); font-weight: 650; }
+.manager-app .jc-provider .manager-line { flex-wrap: wrap; }
+.manager-app .jc-shared-accounts button { min-height: 44px; max-width: 100%; white-space: normal; }
+@media (max-width: 600px) {
+  .manager-app .jc-provider-line button { margin-inline-start: 0; }
+  .manager-app .jc-shared-accounts .jc-shared-filter-seg { display: flex; min-width: 0; }
+  .manager-app .jc-shared-accounts .jc-shared-filter-seg button { flex: 1 1 auto; }
+  .manager-app .jc-shared-accounts .jc-office-toolbar label { min-width: 0; }
+  .manager-app .jc-shared-account-block, .manager-app .jc-shared-unassigned { padding: 12px; }
+  .manager-app .jc-shared-members-table tbody tr { grid-template-columns: minmax(0,1fr) minmax(0, 44%); }
+  .manager-app .jc-shared-members-table .is-num { white-space: normal; }
+  .manager-app .jc-shared-members-table td:nth-child(4) { grid-column: 1 / -1; text-align: left; }
+}

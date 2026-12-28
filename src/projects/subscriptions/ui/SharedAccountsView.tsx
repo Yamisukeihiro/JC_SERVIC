@@ -1,3 +1,5 @@
+import { SupplierExpiryEditor } from './SupplierExpiry';
+import { hasLaterPeriod } from '../domain/subscriptionLifecycle';
 import { reminderLabel } from '../domain/localManager';
 import { readTrackingRows } from '../domain/subscriptionTracking';
 import { useEffect, useMemo, useState } from 'react';
@@ -15,6 +17,8 @@ import {
 } from 'lucide-react';
 import {
   buildSharedAccountsSummary,
+  exceedsSupplierValidity,
+  seatEnd,
   type AccountHealthState,
   type SharedAccountSeatRow,
 } from '../domain/sharedAccounts';
@@ -26,7 +30,7 @@ import {
   type StatusTone,
 } from '../../../shared/ui/ManagerPrimitives';
 
-type AccountsFilter = 'all' | 'watch' | 'available' | 'unassigned';
+type AccountsFilter = 'all' | 'alerts' | 'watch' | 'available' | 'unassigned';
 
 function normalizeSearchText(value: string | null | undefined): string {
   return (value ?? '')
@@ -40,12 +44,14 @@ const HEALTH_LABEL: Record<AccountHealthState, string> = {
   available: 'Disponible',
   full: 'Complet',
   overloaded: 'Surcharge',
+  expired: 'Expiré',
 };
 
 const HEALTH_TONE: Record<AccountHealthState, StatusTone> = {
   available: 'ok',
   full: 'warn',
   overloaded: 'danger',
+  expired: 'danger',
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -86,6 +92,7 @@ export function SharedAccountsView({
   onOpenSubscription: (subscriptionId: string) => void;
 }) {
   const [rows, setRows] = useState<SharedAccountSeatRow[]>([]);
+  const [today, setToday] = useState('');
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [localRefresh, setLocalRefresh] = useState(0);
@@ -103,7 +110,10 @@ export function SharedAccountsView({
     setSaveError('');
     void readTrackingRows<SharedAccountSeatRow>(client, 'accounts', controller.signal)
       .then(data => {
-        if (!controller.signal.aborted) setRows(data.rows);
+        if (!controller.signal.aborted) {
+          setToday(data.today);
+          setRows(data.rows);
+        }
       }).catch(() => {
         if (!controller.signal.aborted) setFailed(true);
       }).finally(() => {
@@ -112,14 +122,15 @@ export function SharedAccountsView({
     return () => controller.abort();
   }, [client, revision, localRefresh]);
 
-  const summary = useMemo(() => buildSharedAccountsSummary(rows), [rows]);
+  const summary = useMemo(() => buildSharedAccountsSummary(rows, {}, today), [rows, today]);
 
   const normalizedQuery = normalizeSearchText(query);
 
   const visibleGroups = useMemo(() => {
     if (filter === 'unassigned') return [];
     return summary.groups.filter((group) => {
-      if (filter === 'watch' && group.health === 'available') return false;
+      if (filter === 'watch' && group.health !== 'full' && group.health !== 'overloaded') return false;
+      if (filter === 'alerts' && !group.needsAttention) return false;
       if (filter === 'available' && group.health !== 'available') return false;
       if (!normalizedQuery) return true;
       if (normalizeSearchText(group.email).includes(normalizedQuery)) return true;
@@ -139,7 +150,7 @@ export function SharedAccountsView({
 
   const visibleUnassigned = useMemo(() => {
     if (filter !== 'all' && filter !== 'unassigned') return [];
-    return summary.unassignedActive.filter((item) => {
+    return summary.unassigned.filter((item) => {
       if (!normalizedQuery) return true;
       return (
         normalizeSearchText(item.customer_name).includes(normalizedQuery) ||
@@ -150,7 +161,7 @@ export function SharedAccountsView({
         normalizeSearchText(item.note).includes(normalizedQuery)
       );
     });
-  }, [summary.unassignedActive, filter, normalizedQuery]);
+  }, [summary.unassigned, filter, normalizedQuery]);
 
   async function adjustCapacity(member: SharedAccountSeatRow, capacity: number) {
     if (saving || !member.account_key) return;
@@ -184,30 +195,22 @@ export function SharedAccountsView({
         <div>
           <span>Comptes suivis</span>
           <strong>{loading ? '—' : summary.totalAccounts}</strong>
-          <small>Adresses e-mail attribuées</small>
+          <small>{summary.attentionCount} à vérifier</small>
         </div>
         <div>
           <span>Places occupées</span>
           <strong>{loading ? '—' : summary.totalOccupiedSeats}</strong>
-          <small>Accès actifs ou planifiés</small>
+          <small>Accès actifs</small>
         </div>
         <div>
-          <span>Complets / surchargés</span>
-          <strong>
-            {loading ? '—' : summary.fullAccounts + summary.overloadedAccounts}
-          </strong>
-          <small>
-            {loading
-              ? 'Analyse…'
-              : summary.overloadedAccounts > 0
-                ? `${summary.overloadedAccounts} en surcharge`
-                : `${summary.availableAccounts} avec place(s) libre(s)`}
-          </small>
+          <span>Places réservées</span>
+          <strong>{loading ? '—' : summary.totalReservedSeats}</strong>
+          <small>Planifiées ou à activer</small>
         </div>
         <div>
-          <span>Actifs sans e-mail</span>
-          <strong>{loading ? '—' : summary.unassignedActiveCount}</strong>
-          <small>À rattacher à un compte</small>
+          <span>Places libres</span>
+          <strong>{loading ? '—' : summary.totalAvailableSeats}</strong>
+          <small>Hors comptes expirés</small>
         </div>
       </div>
 
@@ -233,6 +236,9 @@ export function SharedAccountsView({
           >
             Tous ({summary.totalAccounts})
           </button>
+          <button type="button" aria-pressed={filter === 'alerts'} onClick={() => setFilter('alerts')}>
+            À vérifier ({summary.attentionCount})
+          </button>
           <button
             type="button"
             aria-pressed={filter === 'watch'}
@@ -252,7 +258,7 @@ export function SharedAccountsView({
             aria-pressed={filter === 'unassigned'}
             onClick={() => setFilter('unassigned')}
           >
-            Sans e-mail ({summary.unassignedActiveCount})
+            Sans e-mail ({summary.unassigned.length})
           </button>
         </div>
 
@@ -282,13 +288,8 @@ export function SharedAccountsView({
             visibleGroups.length > 0 ? (
               <div className="jc-shared-account-list">
                 {visibleGroups.map((group) => {
-                  const fillWidth = Math.min(100, Math.max(4, group.occupancyPercent));
-                  const barClass =
-                    group.health === 'overloaded'
-                      ? 'jc-shared-bar-danger'
-                      : group.health === 'full'
-                        ? 'jc-shared-bar-warn'
-                        : 'jc-shared-bar-ok';
+                  const occupiedWidth = Math.min(100, group.occupiedCount / group.capacity * 100);
+                  const reservedWidth = Math.min(100 - occupiedWidth, group.reservedCount / group.capacity * 100);
                   return (
                     <article key={group.key} className="jc-shared-account-block">
                       <header className="jc-shared-account-head">
@@ -316,7 +317,7 @@ export function SharedAccountsView({
                             {group.nextExpiry && (
                               <>
                                 <span aria-hidden="true">·</span>
-                                <span>Prochaine échéance : {formatDate(group.nextExpiry)}</span>
+                                <span>Prochaine échéance client le {formatDate(group.nextExpiry)}</span>
                               </>
                             )}
                             {group.dueSoonCount > 0 && (
@@ -334,15 +335,10 @@ export function SharedAccountsView({
                           </StatusBadge>
                           <div className="jc-shared-ratio-block">
                             <strong className="jc-shared-ratio">
-                              {group.occupiedCount} / {group.capacity} place{group.capacity > 1 ? 's' : ''}
+                              {group.committedCount} / {group.capacity} place{group.capacity > 1 ? 's' : ''}
                             </strong>
-                            <span className="jc-shared-seats-left">
-                              {group.health === 'overloaded'
-                                ? `+${group.occupiedCount - group.capacity} en trop`
-                                : group.availableSeats === 0
-                                  ? 'Aucune place libre'
-                                  : `${group.availableSeats} libre${group.availableSeats > 1 ? 's' : ''}`}
-                            </span>
+                            {group.health === 'overloaded' &&
+                              <span className="jc-shared-seats-left">{group.committedCount - group.capacity} en trop</span>}
                           </div>
                           <div
                             className="jc-shared-cap-stepper"
@@ -377,8 +373,18 @@ export function SharedAccountsView({
                         aria-hidden="true"
                       >
                         <rect x="0" y="0" width="100" height="6" rx="2" className="jc-shared-bar-bg" />
-                        <rect x="0" y="0" width={fillWidth} height="6" rx="2" className={barClass} />
+                        <rect x="0" y="0" width={occupiedWidth} height="6" className="jc-shared-bar-ok" />
+                        <rect x={occupiedWidth} y="0" width={reservedWidth} height="6" className="jc-shared-bar-warn" />
                       </svg>
+                      <div className="jc-places-summary">
+                        <span>{group.occupiedCount} occupée{group.occupiedCount === 1 ? '' : 's'}</span>
+                        <span>{group.reservedCount} réservée{group.reservedCount === 1 ? '' : 's'}</span>
+                        <span>{group.availableSeats} libre{group.availableSeats === 1 ? '' : 's'}</span>
+                      </div>
+                      <SupplierExpiryEditor client={client} group={group} onSaved={expires => {
+                        setRows(list => list.map(row => row.account_key === group.key
+                          ? { ...row, supplier_expires_on: expires } : row));
+                      }} />
 
                       <div className="jc-shared-members-wrap">
                         <table className="jc-shared-members-table">
@@ -404,17 +410,23 @@ export function SharedAccountsView({
                                     member.historical_label}
                                 </td>
                                 <td>
-                                  <StatusBadge tone={STATUS_TONE[member.status] ?? 'neutral'}>
-                                    {STATUS_LABELS[member.status] ?? member.status}
-                                  </StatusBadge>
+                                  {member.status === 'due_soon' && hasLaterPeriod(member)
+                                    ? <StatusBadge tone="ok">Actif</StatusBadge>
+                                    : <StatusBadge tone={STATUS_TONE[member.status] ?? 'neutral'}>
+                                        {STATUS_LABELS[member.status] ?? member.status}
+                                      </StatusBadge>}
                                 </td>
                                 <td className="is-num">
-                                  {formatDate(member.ends_on ?? member.latest_ends_on)}
+                                  {formatDate(seatEnd(member))}
+                                  {hasLaterPeriod(member) && <small>Renouvellement inclus</small>}
+                                  {exceedsSupplierValidity(seatEnd(member), group.supplierEnd) &&
+                                    <small className="jc-provider-overrun">Dépasse la validité</small>}
                                 </td>
                                 <td className="is-num">
                                   <button
                                     type="button"
                                     className="jc-shared-open-btn"
+                                    aria-label={'Fiche de ' + member.customer_name}
                                     onClick={() => onOpenSubscription(member.id)}
                                   >
                                     <Eye size={13} aria-hidden="true" />
@@ -434,12 +446,14 @@ export function SharedAccountsView({
               <EmptyState
                 title={
                   query || filter !== 'all'
-                    ? 'Aucun compte partagé ne correspond à ce filtre.'
+                    ? filter === 'alerts' && !query ? 'Aucune alerte sur les comptes suivis.' : 'Aucun compte partagé ne correspond à ce filtre.'
                     : 'Aucun compte partagé suivi pour le moment.'
                 }
                 description={
                   query || filter !== 'all'
-                    ? 'Modifiez votre recherche ou affichez tous les comptes.'
+                    ? filter === 'alerts' && !query
+                      ? 'Seuls les comptes avec une date renseignée permettent de vérifier la couverture fournisseur.'
+                      : 'Modifiez votre recherche ou affichez tous les comptes.'
                     : 'Renseignez l’adresse e-mail attribuée sur vos abonnements pour suivre automatiquement le nombre de places occupées par compte.'
                 }
               />
@@ -447,12 +461,12 @@ export function SharedAccountsView({
           )}
 
           {visibleUnassigned.length > 0 && (
-            <section className="jc-shared-unassigned" aria-label="Abonnements actifs sans adresse e-mail">
+            <section className="jc-shared-unassigned" aria-label="Abonnements sans adresse e-mail">
               <div className="jc-shared-unassigned-head">
                 <div>
                   <h3>
                     <Users size={16} aria-hidden="true" />
-                    <span>Abonnements actifs sans e-mail attribué ({visibleUnassigned.length})</span>
+                    <span>Abonnements sans e-mail attribué ({visibleUnassigned.length})</span>
                   </h3>
                   <p>
                     Ouvrez une fiche pour renseigner l’e-mail du compte partagé afin de l’inclure

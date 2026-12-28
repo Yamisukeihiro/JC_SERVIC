@@ -129,3 +129,59 @@ test('promotionImpact calculates targeted subscriptions, promo value, discount g
   assert.equal(overview.totalEstimatedDiscountGiven, 2000); // 1000 + 1000
   assert.equal(overview.bestCampaign?.campaignId, 'promo-1'); // tie on 4000 FCFA, wins on 2 vs 1 subscriptions
 });
+
+const accountSeat = {
+  id:'1',customer_id:'one',customer_name:'Test',phone:'',historical_label:'Compte — 1 mois',
+  assigned_email:'groupe@example.invalid',state:'open',status:'active',capacity:4,
+  period_id:'current',activation_state:'activated',ends_on:'2027-01-10',
+};
+const day = '2027-01-01';
+const accounts = rows => buildSharedAccountsSummary(rows,{},day);
+
+test('V6.2 — places occupées, réservées et libres, sans doubler les renouvellements',()=>{
+  const renewed={...accountSeat,status:'due_soon',ends_on:'2027-01-04',
+    latest_period_id:'next',latest_ends_on:'2027-02-04',latest_activation_state:'pending'};
+  const rows=[renewed,{...accountSeat,id:'p',status:'planned'},
+    {...accountSeat,id:'w',status:'pending_activation',activation_state:'pending'},
+    {...accountSeat,id:'x',state:'suspended'},{...accountSeat,id:'y',state:'archived'},
+    {...accountSeat,id:'z',status:'expired'},{...accountSeat,id:'c',activation_state:'cancelled'}];
+  const s=accounts(rows),g=s.groups[0];
+  assert.deepEqual([s.totalOccupiedSeats,s.totalReservedSeats,s.totalAvailableSeats],[1,2,1]);
+  assert.equal(g.dueSoonCount,0);
+  assert.equal(g.occupancyPercent,75);
+  assert.equal(g.members.find(m=>m.id==='1').status,'due_soon');
+  assert.equal(g.nextExpiry,'2027-01-10');
+  const overload=accounts(rows.map(r=>({...r,capacity:2}))).groups[0];
+  assert.equal(overload.health,'overloaded');
+  assert.equal(overload.availableSeats,0);
+  assert.equal(overload.needsAttention,true);
+});
+
+test('V6.2 — la fin exclusive du fournisseur couvre la même date, une prolongation peut la dépasser',()=>{
+  const row={...accountSeat,supplier_expires_on:accountSeat.ends_on};
+  assert.equal(accounts([row]).groups[0].uncoveredCount,0);
+  const next={...row,latest_ends_on:'2027-02-10',latest_period_id:'next',latest_activation_state:'pending'};
+  assert.equal(accounts([next]).groups[0].uncoveredCount,1);
+  assert.equal(accounts([next]).attentionCount,1);
+  assert.equal(accounts([{...next,latest_activation_state:'cancelled'}]).attentionCount,0);
+  assert.equal(accounts([{...next,supplier_expires_on:null}]).groups[0].validity,'unknown');
+  const planned={...row,status:'planned',id:'p',ends_on:'2027-03-06'};
+  assert.equal(accounts([row,planned]).groups[0].uncoveredCount,1);
+});
+
+test('V6.2 — validité à sept jours et compte expiré exclus des erreurs de disponibilité',()=>{
+  const near=accounts([{...accountSeat,ends_on:'2027-01-06',supplier_expires_on:'2027-01-08'}]);
+  assert.equal(near.groups[0].validity,'soon');
+  assert.equal(near.attentionCount,1);
+  assert.equal(near.groups[0].uncoveredCount,0);
+  const expired=accounts([{...accountSeat,supplier_expires_on:day}]);
+  assert.equal(expired.groups[0].health,'expired');
+  assert.equal(expired.availableAccounts,0);
+  assert.equal(expired.totalAvailableSeats,0);
+  assert.equal(expired.totalOccupiedSeats,1);
+  assert.equal(expired.groups[0].uncoveredCount,1);
+  const missing=accounts([{...accountSeat,status:'planned',assigned_email:''}]);
+  assert.equal(missing.totalAccounts,0);
+  assert.equal(missing.unassigned.length,1);
+  assert.equal(missing.totalReservedSeats,0);
+});
