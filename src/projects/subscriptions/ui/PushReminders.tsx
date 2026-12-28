@@ -86,7 +86,7 @@ export function PushReminders({client, active, onActive}: Props) {
 
   return <details className="jc-push-settings" onToggle={e => { if (e.currentTarget.open) setOpened(true); }}>
     <summary>Rappels automatiques{active ? ' · activés' : ''}</summary>
-    <p>Un rappel groupé par jour sur cet appareil, même si JC Manager est fermé. Les noms et les offres restent privés.</p>
+    <p>Un rappel par jour, même si JC Manager est fermé. Aucun nom ni offre sur l’écran verrouillé.</p>
     {!supported && <p>Les notifications en arrière-plan ne sont pas disponibles ici. Sur iPhone, ouvrez JC Manager depuis l’écran d’accueil. Le calendrier reste disponible.</p>}
     {supported && loading && <p role="status">Chargement des réglages…</p>}
     {supported && !loading && !key && <button type="button" onClick={() => retry(n => n + 1)}>Vérifier à nouveau</button>}
@@ -105,7 +105,7 @@ export function PushReminders({client, active, onActive}: Props) {
           {Array.from({length: 24}, (_, h) => <option key={h} value={h}>{String(h).padStart(2,'0')} h 00</option>)}
         </select>
       </label>
-      <small>Seulement pour les échéances non renouvelées et non traitées. Une connexion est nécessaire. Aucun message ne part chez les clients.</small>
+      <small>Les échéances renouvelées ou déjà traitées sont exclues. Connexion requise. Aucun envoi aux clients.</small>
       <button type="button" className="jc-v2-primary" disabled={!days.length} onClick={() => void run('save')}>
         {active ? 'Enregistrer les horaires' : 'Activer les rappels automatiques'}
       </button>

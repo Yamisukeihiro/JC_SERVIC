@@ -6843,7 +6843,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   gap: 2px 12px;
 }
 .manager-app .jc-push-days label { margin: 0; font-size: 14px; }
-.manager-app .jc-push-days input[type="checkbox"] { width: 19px; min-height: 19px; height: 19px; margin: 0; flex: none; }
+.manager-app .jc-push-days input[type="checkbox"] { accent-color: #227552; width: 19px; min-height: 19px; height: 19px; margin: 0; flex: none; }
 .manager-app .jc-push-hour { flex-wrap: wrap; font-size: 14px; }
 .manager-app .jc-push-hour select { width: auto; max-width: 100%; min-height: 44px; }
 .manager-app .jc-push-settings button { min-width: 0; margin-top: 6px; overflow-wrap: anywhere; }
