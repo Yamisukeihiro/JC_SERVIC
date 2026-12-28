@@ -44,6 +44,7 @@ import {
   type OfferChangeRequest,
 } from './SubscriptionManagement';
 import { subscriptionFollowUp } from '../domain/subscriptionLifecycle';
+import { removalError, removalPrompt, type RemovalAction, type RemovalPeriod, type RemovalSubject } from '../domain/removals';
 import { clientWhatsAppLink, subscriptionWhatsAppLink } from '../../manager/domain/phase4Helpers';
 import {
   buildSubscriptionsV2Csv,
@@ -90,6 +91,7 @@ const labels: Record<string, string> = {
   suspended: 'Suspendu',
   cancelled: 'Annulé',
   archived: 'Archivés',
+  trash: 'Corbeille',
 };
 
 const statusTone = (status: string): StatusTone => {
@@ -100,7 +102,8 @@ const statusTone = (status: string): StatusTone => {
   return 'neutral';
 };
 
-type Row = {
+type Row = RemovalSubject & {
+  trashed_count: number;
   id: string;
   source: string;
   state: string;
@@ -127,7 +130,8 @@ type Result = { today: string; count: number; rows: Row[] };
 type Customer = { id: string; name: string; phone: string };
 type Product = { id: string; name: string };
 type Price = { product_id: string; duration: string; months: number | null; unit_price: number };
-type Detail = {
+type Detail = RemovalSubject & {
+  trashed_periods: RemovalPeriod[];
   id: string;
   customer: Customer;
   label: string;
@@ -203,6 +207,12 @@ export function ManagerSubscriptionsV2({
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [removalFailure, setRemovalFailure] = useState('');
+  const [periodMessage, setPeriodMessage] = useState('');
+  const clearRemovalFeedback = () => {
+    setRemovalFailure('');
+    setPeriodMessage('');
+  };
   const [busy, setBusy] = useState(false);
   const [exportingCsv, setExportingCsv] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -226,6 +236,7 @@ export function ManagerSubscriptionsV2({
     trigger?: HTMLButtonElement | null
   ) => {
     if (trigger) detailTrigger.current = trigger;
+    clearRemovalFeedback();
     cancelEdit();
     setDetailPage(0);
     setDetailId(id);
@@ -244,6 +255,7 @@ export function ManagerSubscriptionsV2({
     restoreFocus();
   };
   const closeDetail = () => {
+    clearRemovalFeedback();
     cancelEdit();
     setDetailId(null);
     requestAnimationFrame(() => {
@@ -546,18 +558,20 @@ export function ManagerSubscriptionsV2({
   const selectedCustomerObj = customers.find((c) => c.id === customer);
   const catalogueReady = !product || (!catalogLoading && !catalogError && !!selectedPrice);
 
-  const run = async (action: () => Promise<void>) => {
+  const run = async (action: () => Promise<void>, success = 'Opération enregistrée.', removal = false) => {
     if (lock.current || !result) return;
     lock.current = true;
+    clearRemovalFeedback();
     setBusy(true);
     setNotice('');
     try {
       await owner();
       await action();
-      setNotice('Opération enregistrée.');
+      setNotice(success);
       reload((v) => v + 1);
-    } catch {
-      setNotice('Opération non confirmée. Actualisez et vérifiez avant de réessayer.');
+    } catch (err) {
+      if (removal) setRemovalFailure(removalError((err as {code?: string})?.code));
+      else setNotice('Opération non confirmée. Actualisez et vérifiez avant de réessayer.');
     } finally {
       lock.current = false;
       setBusy(false);
@@ -744,7 +758,7 @@ export function ManagerSubscriptionsV2({
   const requestArchive = (id: string, titleLabel: string) => {
     setConfirmRequest({
       title: 'Archiver cet abonnement',
-      message: `Supprimer « ${titleLabel} » du registre courant ? Les périodes restent dans les archives. Cette action ne résilie pas le service chez le fournisseur.`,
+      message: `Archiver « ${titleLabel} » ? Cette fiche et ses périodes resteront consultables dans les archives. Le service chez le fournisseur reste inchangé.`,
       confirmLabel: 'Archiver l’abonnement',
       tone: 'danger',
       onConfirm: () =>
@@ -757,6 +771,33 @@ export function ManagerSubscriptionsV2({
         }),
     });
   };
+
+  function requestRemoval(action: RemovalAction, record: RemovalSubject, name: string, period?: RemovalPeriod) {
+    const prompt = removalPrompt(action, record, name, period);
+    setConfirmRequest({
+      ...prompt,
+      tone: ['restore', 'reinstate', 'unarchive'].includes(action) ? 'primary' : 'danger',
+      onConfirm: () => run(async () => {
+        const {data, error} = await client.rpc('jc_manage_removal_v2', {
+          p_id: record.id, p_period: period?.id ?? null, p_action: action, p_state: record.state,
+          p_revision: record.period_revision, p_confirm: prompt.confirmationWord ?? null,
+        });
+        if (error || data !== record.id) throw error ?? Error();
+        if (renew?.id === record.id) closeEditor();
+        if (period) {
+          setDetailPage(0);
+          setPeriodMessage(prompt.success);
+        } else if (detailId === record.id) closeDetail();
+        setPage(0);
+      }, prompt.success, true),
+    });
+  }
+
+  const periodAction = (action: RemovalAction, period: RemovalPeriod) => {
+    if (detail) requestRemoval(action, detail, detail.customer.name + ' · ' + detail.label, period);
+  };
+  const showPeriodActions = detail && ['open','suspended','cancelled'].includes(detail.state) &&
+    !editingOffer && !editingAccount && !editingPeriod;
 
   const requestActivatePeriod = (periodId: string, labelText: string) => {
     setConfirmRequest({
@@ -803,6 +844,7 @@ export function ManagerSubscriptionsV2({
     { id: 'expired', label: 'Expirés' },
     { id: 'pending_activation', label: 'À activer' },
     { id: 'archived', label: 'Archivés' },
+    { id: 'trash', label: 'Corbeille' },
   ];
 
   // Keep the reminder tied to the displayed period, never to a page of history.
@@ -1227,7 +1269,7 @@ export function ManagerSubscriptionsV2({
             </div>
           )}
 
-          <SupplierExpiryNotice client={client} end={end} subscriptionId={renew?.id}
+          <SupplierExpiryNotice client={client} start={start} end={end} subscriptionId={renew?.id}
             email={renew ? undefined : account.email} product={renew ? undefined : product}
             label={renew ? undefined : label} />
           <SummaryBox
@@ -1263,6 +1305,9 @@ export function ManagerSubscriptionsV2({
         </form>
       </div>
 
+      {removalFailure && !detailId && (
+        <FeedbackBanner tone="error" message={removalFailure} onDismiss={clearRemovalFeedback} />
+      )}
       {notice && (
         <FeedbackBanner
           tone={notice.includes('non confirmée') ? 'warning' : 'success'}
@@ -1405,6 +1450,9 @@ export function ManagerSubscriptionsV2({
         </button>
       </div>
 
+      {status === 'trash' && (
+        <p className="jc-bin-description">Ouvrez une fiche pour restaurer ou supprimer définitivement ses éléments. La corbeille ne se vide pas automatiquement.</p>
+      )}
       {status === 'pending_activation' && (
         <p className="manager-footnote">
           Une fois l’accès remis au client, choisissez « Activer » pour démarrer le suivi des échéances.
@@ -1492,6 +1540,9 @@ export function ManagerSubscriptionsV2({
                         >
                           {followUp.laterPeriod ? 'Période prévue' : labels[r.status] ?? r.status}
                         </StatusBadge>
+                        {status === 'trash' && r.state !== 'trash' && (
+                          <strong>{r.trashed_count} période{r.trashed_count > 1 ? 's supprimées' : ' supprimée'}</strong>
+                        )}
                         {followUp.laterPeriod
                           ? <small>Prochaine fin de validité · {r.latest_ends_on}</small>
                           : followUp.caption && <small>{followUp.caption}</small>}
@@ -1530,7 +1581,7 @@ export function ManagerSubscriptionsV2({
                           <span>Consulter la fiche</span>
                         </button>
 
-                        {canActivate && (
+                        {status !== 'trash' && canActivate && (
                           <button
                             type="button"
                             className="jc-v2-primary"
@@ -1547,7 +1598,7 @@ export function ManagerSubscriptionsV2({
                           </button>
                         )}
 
-                        {canRenew && (
+                        {status !== 'trash' && canRenew && (
                           <button
                             type="button"
                             disabled={busy}
@@ -1558,17 +1609,23 @@ export function ManagerSubscriptionsV2({
                           </button>
                         )}
 
-                        {r.state !== 'archived' && (
+                        {status !== 'trash' && r.state !== 'trash' && (
                           <button
                             type="button"
                             className="jc-v2-danger"
                             disabled={busy}
                             onClick={() =>
-                              requestArchive(r.id, `${r.customer_name} · ${r.historical_label}`)
+                              requestRemoval('trash', r, r.customer_name + ' · ' + r.historical_label)
                             }
                           >
                             <Trash2 size={14} aria-hidden="true" />
                             <span>Supprimer l’abonnement</span>
+                          </button>
+                        )}
+                        {r.state === 'trash' && (
+                          <button type="button" disabled={busy || !result}
+                            onClick={() => requestRemoval('restore', r, r.customer_name + ' · ' + r.historical_label)}>
+                            Restaurer l’abonnement
                           </button>
                         )}
                       </div>
@@ -1633,6 +1690,39 @@ export function ManagerSubscriptionsV2({
           {!detail && !detailError && <LoadingState label="Chargement de la fiche…" rows={3} />}
           {detail && (
             <div className="jc-drawer-stack">
+              {removalFailure && <FeedbackBanner tone="error" message={removalFailure} onDismiss={clearRemovalFeedback} />}
+              {periodMessage && <FeedbackBanner tone="success" message={periodMessage} onDismiss={clearRemovalFeedback} />}
+              {detail.state === 'trash' && (
+                <DangerZone title="Abonnement dans la corbeille"
+                  description="Une suppression définitive inclut toutes les périodes, même celles déjà dans la corbeille.">
+                  <div className="jc-bin-actions">
+                    <button type="button" disabled={busy || !result}
+                      onClick={() => requestRemoval('restore', detail, detail.customer.name + ' · ' + detail.label)}>Restaurer l’abonnement</button>
+                    <button type="button" className="jc-v2-danger" disabled={busy || !result}
+                      onClick={() => requestRemoval('purge', detail, detail.customer.name + ' · ' + detail.label)}>Supprimer définitivement l’abonnement</button>
+                  </div>
+                </DangerZone>
+              )}
+              {detail.state === 'archived' && (
+                <button type="button" disabled={busy || !result}
+                  onClick={() => requestRemoval('unarchive', detail, detail.customer.name + ' · ' + detail.label)}>
+                  Désarchiver l’abonnement
+                </button>
+              )}
+              {!!detail.trashed_periods?.length && (
+                <section className="jc-period-bin" aria-label="Corbeille des périodes">
+                  <h4>Périodes supprimées ({detail.trashed_periods.length})</h4>
+                  {detail.trashed_periods.map(p => <article key={p.id}>
+                    <strong>{p.starts_on} — {p.ends_on}</strong>
+                    <small>Avant suppression · {p.trash_from === 'activated' ? 'Activée' : p.trash_from === 'pending' ? 'En attente' : 'Annulée'}</small>
+                    {showPeriodActions ? <div className="jc-bin-actions">
+                      <button type="button" disabled={busy || !result} onClick={() => periodAction('restore', p)}>Restaurer la période</button>
+                      <button type="button" disabled={busy || !result} className="jc-v2-danger"
+                        onClick={() => periodAction('purge', p)}>Supprimer définitivement la période</button>
+                    </div> : ['trash','archived'].includes(detail.state) && <small>Restaurez ou désarchivez l’abonnement pour gérer cette période.</small>}
+                  </article>)}
+                </section>
+              )}
               <div className="jc-drawer-summary-card">
                 <h4>
                   {detail.customer.name} — {detail.label}
@@ -1652,7 +1742,7 @@ export function ManagerSubscriptionsV2({
                           {detail.customer_subscription_count > detailActiveSubCount && (
                             <span className="jc-v2-muted">
                               {' '}
-                              (dont {detail.customer_subscription_count - detailActiveSubCount}{' '}
+                              (+ {detail.customer_subscription_count - detailActiveSubCount}{' '}
                               archivé
                               {detail.customer_subscription_count - detailActiveSubCount > 1
                                 ? 's'
@@ -1710,6 +1800,7 @@ export function ManagerSubscriptionsV2({
                   }}>
                     <AccountFields value={editingAccount} onChange={setEditingAccount} busy={busy} />
                     <SupplierExpiryNotice client={client} subscriptionId={detail.id} email={editingAccount.email}
+                      start={detail.periods.find(p => p.activation_state !== 'cancelled')?.starts_on ?? ''}
                       end={detail.periods.find(p => p.activation_state !== 'cancelled')?.ends_on ?? ''} />
                     <div className="manager-line">
                       <button type="submit" className="jc-v2-primary" disabled={busy || !result}>Enregistrer les modifications</button>
@@ -1841,7 +1932,7 @@ export function ManagerSubscriptionsV2({
                           {manageError && <p role="alert">{manageError}</p>}
                         </>
                       )}
-                      <div className="manager-line">
+                      <div className="manager-line jc-period-actions">
                         {!editingOffer && !editingAccount && !editingPeriod && p.activation_state !== 'cancelled' &&
                           (detail.state === 'open' || detail.state === 'suspended') && (
                             <button type="button" disabled={busy || !result} onClick={() => {
@@ -1902,6 +1993,15 @@ export function ManagerSubscriptionsV2({
                               <span>Activer cette période</span>
                             </button>
                           )}
+                        {showPeriodActions && <>
+                          {p.activation_state !== 'cancelled'
+                            ? <button type="button" disabled={busy || !result}
+                                onClick={() => periodAction('cancel', p)}>Annuler la période</button>
+                            : <button type="button" disabled={busy || !result}
+                                onClick={() => periodAction('reinstate', p)}>Rétablir la période</button>}
+                          <button type="button" className="jc-v2-danger" disabled={busy || !result}
+                            onClick={() => periodAction('trash', p)}>Supprimer la période</button>
+                        </>}
                       </div>
                     </article>
                   ))}
@@ -1939,12 +2039,13 @@ export function ManagerSubscriptionsV2({
                 </div>
               </div>
 
-              {!editingOffer && !editingAccount && !editingPeriod && detail.state !== 'archived' && (
+              {!editingOffer && !editingAccount && !editingPeriod && detail.state !== 'trash' && (
                 <DangerZone
-                  title="Archivage de l’abonnement"
-                  description="Retire cet abonnement du registre courant tout en préservant l’historique des périodes. Aucune résiliation fournisseur n’est déclenchée."
+                  title="Retirer l’abonnement"
+                  description="L’archivage conserve la fiche dans les archives. La suppression la place dans la corbeille. Ces actions concernent uniquement JC Manager."
                 >
-                  <button
+                  <div className="jc-bin-actions">
+                  {detail.state !== 'archived' && <button
                     type="button"
                     className="jc-v2-danger"
                     disabled={busy}
@@ -1952,9 +2053,11 @@ export function ManagerSubscriptionsV2({
                       requestArchive(detail.id, `${detail.customer.name} · ${detail.label}`)
                     }
                   >
-                    <Trash2 size={14} aria-hidden="true" />
                     <span>Archiver cet abonnement</span>
-                  </button>
+                  </button>}
+                  <button type="button" className="jc-v2-danger" disabled={busy || !result}
+                    onClick={() => requestRemoval('trash', detail, detail.customer.name + ' · ' + detail.label)}>Supprimer l’abonnement</button>
+                  </div>
                 </DangerZone>
               )}
             </div>

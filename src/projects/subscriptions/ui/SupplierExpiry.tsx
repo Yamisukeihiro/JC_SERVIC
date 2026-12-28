@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { CalendarDays, TriangleAlert } from 'lucide-react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { exceedsSupplierValidity, type SharedAccountGroup } from '../domain/sharedAccounts';
+import { exceedsSupplierValidity, intersectsGap, type SharedAccountGroup, type SupplierGap } from '../domain/sharedAccounts';
+import { nextMonth } from '../domain/localManager';
 
 function dateLabel(day: string) {
   return new Date(day + 'T00:00:00Z').toLocaleDateString('fr-FR', {
@@ -9,28 +10,48 @@ function dateLabel(day: string) {
   });
 }
 
-export function SupplierExpiryEditor({group, client, onSaved}: {
+export function SupplierExpiryEditor({group, client, today, onSaved}: {
+  today: string;
   group: SharedAccountGroup;
   client: SupabaseClient;
-  onSaved: (expires: string | null) => void;
+  onSaved: (expires: string | null, renewed: boolean) => void;
 }) {
   const member = group.members[0];
   const [draft, setDraft] = useState(group.supplierEnd ?? '');
-  const [editing, setEditing] = useState(false);
+  const [mode, setMode] = useState<'date' | 'renew' | null>(null);
+  const [start, setStart] = useState('');
+  const [months, setMonths] = useState('1');
+  const renewing = mode === 'renew';
+  const valid = draft >= '2000-01-01' && draft <= '2102-12-31' && draft !== group.supplierEnd &&
+    (!renewing || (start >= '2000-01-01' && start < draft && !!group.supplierEnd && draft > group.supplierEnd));
+  function calculate(day: string, duration: string) {
+    if (!duration) return;
+    setDraft(day && day >= '2000-01-01' && day <= '2102-12-30' ? nextMonth(day, Number(duration)) : '');
+  }
+  function openRenewal() {
+    if (!group.supplierEnd) return;
+    const firstDay = group.supplierEnd < today ? today : group.supplierEnd;
+    setMessage('');
+    setMode('renew');
+    setStart(firstDay);
+    setMonths('1');
+    calculate(firstDay, '1');
+  }
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
 
   async function save(next: string | null) {
-    if (saving || !member.account_key) return;
+    if (saving || !member.account_key || (renewing && (!valid || !next))) return;
     setSaving(true);
     setMessage('');
     try {
-      const {data,error} = await client.rpc('jc_set_account_expiry_v2', {
-        p_id: member.id, p_key: member.account_key, p_old: group.supplierEnd, p_expiry: next,
-      });
+      const params = {p_id: member.id, p_key: member.account_key, p_old: group.supplierEnd};
+      const {data,error} = renewing
+        ? await client.rpc('jc_renew_account_v2', {...params, p_start: start, p_end: next})
+        : await client.rpc('jc_set_account_expiry_v2', {...params, p_expiry: next});
       if (error || data !== next) throw Error();
-      onSaved(next);
-      setEditing(false);
+      onSaved(next, renewing);
+      setMode(null);
       setMessage(next ? 'Date fournisseur enregistrée.' : 'Date fournisseur retirée.');
     } catch {
       setMessage('Enregistrement non confirmé. Actualisez les comptes avant de réessayer.');
@@ -43,27 +64,53 @@ export function SupplierExpiryEditor({group, client, onSaved}: {
     <div className="jc-provider-line">
       <span><CalendarDays size={16} aria-hidden="true" /> Expiration fournisseur</span>
       <strong>{group.supplierEnd ? dateLabel(group.supplierEnd) : 'Non renseignée'}</strong>
-      {!editing && <button type="button" disabled={!member.account_key} onClick={() => {
+      {!mode && <button type="button" disabled={!member.account_key} onClick={() => {
         setDraft(group.supplierEnd ?? '');
         setMessage('');
-        setEditing(true);
+        setMode('date');
       }}>{group.supplierEnd ? 'Modifier la date' : 'Ajouter une date'}</button>}
+      {!mode && group.supplierEnd && <button type="button" className="jc-extend-account"
+        disabled={!member.account_key} onClick={openRenewal}>Renouveler le compte</button>}
     </div>
-    {editing && <form className="jc-provider-form" onSubmit={e => {
+    {group.supplierStart && group.supplierEnd && <small>Dernier renouvellement du {dateLabel(group.supplierStart)} au {dateLabel(group.supplierEnd)} (fin non incluse).</small>}
+    {group.gaps.map(g => <small className="jc-provider-warning" key={g.start}>
+      Accès interrompu le {dateLabel(g.start)}. Reprise le {dateLabel(g.end)}.
+    </small>)}
+    {mode && <form className="jc-provider-form" onSubmit={e => {
       e.preventDefault();
-      if (draft && draft !== group.supplierEnd) void save(draft);
+      if (valid) void save(draft);
     }}>
-      <label>Fin de validité du compte (non incluse)
+      {renewing && <>
+        <strong>Renouvellement fournisseur</strong>
+        <label>Début du renouvellement
+          <input type="date" min="2000-01-01" max="2102-12-30" required disabled={saving}
+            value={start} onChange={e => { setStart(e.target.value); calculate(e.target.value, months); }} />
+        </label>
+        <label>Durée du renouvellement
+          <select disabled={saving} value={months} onChange={e => {
+            setMonths(e.target.value);
+            calculate(start, e.target.value);
+          }}>
+            {[1, 3, 6, 12].map(n => <option key={n} value={n}>{n} mois</option>)}
+            <option value="">Dates personnalisées</option>
+          </select>
+        </label>
+      </>}
+      <label>{renewing ? 'Fin du renouvellement (non incluse)' : 'Fin de validité du compte (non incluse)'}
         <input type="date" required min="2000-01-01" max="2102-12-31" value={draft}
-          disabled={saving} onChange={e => setDraft(e.target.value)} />
+          disabled={saving} onChange={e => { setDraft(e.target.value); if (renewing) setMonths(''); }} />
       </label>
+      {renewing && !valid && <small role="alert">La fin doit être postérieure au début et à l’expiration actuelle.</small>}
+      {renewing && valid && group.supplierEnd && start > group.supplierEnd && <small className="jc-provider-warning" role="status">
+        Interruption du {dateLabel(group.supplierEnd)} jusqu’à la reprise du {dateLabel(start)}.
+      </small>}
       <small>La date vaut pour tous les clients de ce compte. Leurs abonnements restent inchangés.</small>
       <div className="manager-line">
-        <button type="submit" className="jc-v2-primary" disabled={saving || !draft || draft === group.supplierEnd}>
-          Enregistrer la date
+        <button type="submit" className="jc-v2-primary" disabled={saving || !valid}>
+          {renewing ? 'Enregistrer le renouvellement' : 'Enregistrer la date'}
         </button>
-        <button type="button" disabled={saving} onClick={() => { setEditing(false); setMessage(''); }}>Annuler</button>
-        {group.supplierEnd && <button type="button" disabled={saving} onClick={() => void save(null)}>Retirer la date</button>}
+        <button type="button" disabled={saving} onClick={() => { setMode(null); setMessage(''); }}>Annuler</button>
+        {!renewing && group.supplierEnd && <button type="button" disabled={saving} onClick={() => void save(null)}>Retirer la date</button>}
       </div>
     </form>}
     {message && <small role="status">{message}</small>}
@@ -83,6 +130,7 @@ export function SupplierExpiryEditor({group, client, onSaved}: {
 type PreviewProps = {
   client: SupabaseClient;
   end: string;
+  start: string;
   subscriptionId?: string;
   email?: string;
   product?: string;
@@ -90,25 +138,25 @@ type PreviewProps = {
 };
 
 // Only request one date. Changing the duration reuses it. Never trust a late response from a different account.
-export function SupplierExpiryNotice({client, end, subscriptionId, email, product, label}: PreviewProps) {
+export function SupplierExpiryNotice({client, start, end, subscriptionId, email, product, label}: PreviewProps) {
   const address = email?.trim().toLowerCase() ?? null;
   const code = product?.trim() || null;
   const name = code ? null : label?.trim() || null;
   const ready = Boolean(subscriptionId || (address && (code || name))) &&
     (address === null || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address));
   const key = JSON.stringify([subscriptionId, address, code, name]);
-  const [result, setResult] = useState<{key: string; date: string | null; failed?: boolean} | null>(null);
+  const [result, setResult] = useState<{key: string; date: string | null; gaps?: SupplierGap[]; failed?: boolean} | null>(null);
   useEffect(() => {
     setResult(null);
     if (!ready) return;
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
-        const {data,error} = await client.rpc('jc_account_expiry_v2', {
+        const {data,error} = await client.rpc('jc_account_coverage_v2', {
           p_id: subscriptionId ?? null, p_email: address, p_product: code, p_label: name,
         }).abortSignal(controller.signal);
-        if (error || (data !== null && (typeof data !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(data)))) throw Error();
-        if (!controller.signal.aborted) setResult({key, date: data});
+        if (error || (data !== null && (!/^\d{4}-\d{2}-\d{2}$/.test(data.expires_on) || !Array.isArray(data.gaps)))) throw Error();
+        if (!controller.signal.aborted) setResult({key, date: data?.expires_on ?? null, gaps: data?.gaps ?? []});
       } catch {
         if (!controller.signal.aborted) setResult({key, date: null, failed: true});
       }
@@ -119,6 +167,12 @@ export function SupplierExpiryNotice({client, end, subscriptionId, email, produc
   if (!result || result.key !== key) return <small role="status">Vérification de la date fournisseur…</small>;
   if (result.failed) return <small role="status">Date fournisseur indisponible. Vérifiez le compte partagé.</small>;
   if (!result.date) return null;
+  if (intersectsGap(start, end, result.gaps ?? [])) {
+    return <div className="jc-provider-warning jc-form-span-full" role="alert">
+      <TriangleAlert size={17} aria-hidden="true" />
+      <span>Cette période traverse une interruption du compte fournisseur. Vérifiez les dates de renouvellement.</span>
+    </div>;
+  }
   if (!exceedsSupplierValidity(end, result.date)) {
     return <small>Expiration fournisseur le {dateLabel(result.date)}.</small>;
   }

@@ -4,6 +4,7 @@ import {
   buildSharedAccountsSummary,
   defaultCapacityForService,
   extractAccountServiceFamily,
+  intersectsGap,
 } from '../src/projects/subscriptions/domain/sharedAccounts.ts';
 import {
   computeCampaignImpact,
@@ -184,4 +185,30 @@ test('V6.2 — validité à sept jours et compte expiré exclus des erreurs de d
   assert.equal(missing.totalAccounts,0);
   assert.equal(missing.unassigned.length,1);
   assert.equal(missing.totalReservedSeats,0);
+});
+
+test('Une reprise différée ne rend aucune place disponible pendant la coupure', () => {
+  const gaps = [{start:'2027-01-02',end:'2027-01-05'}];
+  const row = {id:'one',customer_id:'abc',customer_name:'Test',phone:'',assigned_email:'test@example.invalid',
+    historical_label:'Netflix',status:'active',ends_on:'2027-01-18',
+    supplier_expires_on:'2027-02-05',supplier_renewed_from:'2027-01-05',supplier_gaps:gaps};
+  assert.equal(intersectsGap('2026-12-01','2027-01-02',gaps),false);
+  assert.equal(intersectsGap('2027-01-05','2027-01-06',gaps),false);
+  assert.equal(intersectsGap('2027-01-03','2027-01-05',gaps),true);
+  const group = day => buildSharedAccountsSummary([row],{},day).groups[0];
+  assert.equal(group('2027-01-01').needsAttention,true);
+  assert.equal(group('2027-01-01').availableSeats,4);
+  assert.equal(group('2027-01-02').availableSeats,0);
+  assert.equal(group('2027-01-04').interrupted,true);
+  assert.equal(group('2027-01-05').availableSeats,4);
+  assert.equal(group('2027-01-05').needsAttention,false);
+});
+
+test('La corbeille et les périodes annulées libèrent les places, sans double comptage', () => {
+  const base={id:'a',customer_id:'b',customer_name:'Test',phone:'',assigned_email:'a@example.invalid',
+    historical_label:'Netflix',status:'active',ends_on:'2027-01-12'};
+  const s=buildSharedAccountsSummary([base,{...base,state:'trash'},{...base,activation_state:'cancelled'},
+    {...base,state:'archived'},{...base, state:'cancelled'}]);
+  assert.equal(s.totalOccupiedSeats,1);
+  assert.equal(s.totalAvailableSeats,4);
 });

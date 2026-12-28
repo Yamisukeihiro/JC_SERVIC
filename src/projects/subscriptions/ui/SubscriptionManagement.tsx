@@ -113,7 +113,7 @@ export function DateCorrection({ period, busy, onSave, onCancel, client, subscri
             setMonths('');
           }} />
       </label>
-      {valid && <SupplierExpiryNotice client={client} subscriptionId={subscriptionId} end={end} />}
+      {valid && <SupplierExpiryNotice client={client} start={start} subscriptionId={subscriptionId} end={end} />}
       {!valid && <p role="alert">La fin doit suivre le début, dans la limite de 24 mois.</p>}
       <small>
         {period.formula_label && 'La formule d’origine reste inchangée. '}
@@ -298,7 +298,7 @@ export function OfferChangeForm({
       {!validDates && (
         <p role="alert">La fin doit suivre le début, dans la limite de 24 mois.</p>
       )}
-      {validDates && <SupplierExpiryNotice client={client} end={computedEnd} email={email ?? ''}
+      {validDates && <SupplierExpiryNotice client={client} start={start} end={computedEnd} email={email ?? ''}
         product={productId} label={resolvedLabel} />}
       {resolvedLabel === currentLabel.trim() && (
         <small>Choisissez une nouvelle offre ou modifiez le libellé pour enregistrer.</small>

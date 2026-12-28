@@ -6902,3 +6902,42 @@ button.manager-priority-tile:hover:not(:disabled) {
   .manager-app .jc-shared-members-table .is-num { white-space: normal; }
   .manager-app .jc-shared-members-table td:nth-child(4) { grid-column: 1 / -1; text-align: left; }
 }
+
+/* V6.2.1 — dates et actions de la corbeille */
+.manager-app .jc-provider-form select,
+.manager-app .jc-confirm-word input {
+  max-width: 100%;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  color: var(--text-main);
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  padding: 8px;
+  border-radius: var(--jc-radius-sm);
+}
+.manager-app .jc-confirm-word { display: grid; gap: 8px; min-width: 0; }
+.manager-app .jc-provider-form select { max-width: 16rem; }
+.manager-app .jc-provider-line .jc-extend-account { margin-inline-start: 0; font-weight: 650; }
+.manager-app .jc-period-actions, .manager-app .jc-bin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.manager-app .jc-period-actions button,
+.manager-app .jc-bin-actions button,
+.manager-app .jc-provider-line button,
+.manager-app .jc-provider-form button {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.manager-app .jc-period-bin { display: grid; gap: 12px; }
+.manager-app .jc-period-bin article { display: grid; gap: 8px; }
+.manager-app .jc-period-bin h4 { margin: 0; }
+.manager-app .jc-bin-description { color: var(--text-muted); font-size: .9rem; }
+.manager-app .jc-confirm-dialog { max-height: 90dvh; overflow-y: auto; }
+.manager-app .jc-confirm-actions { flex-wrap: wrap; }

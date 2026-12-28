@@ -331,7 +331,7 @@ export function SharedAccountsView({
 
                         <div className="jc-shared-account-capacity">
                           <StatusBadge tone={HEALTH_TONE[group.health]}>
-                            {HEALTH_LABEL[group.health]}
+                            {group.interrupted ? 'Interrompu' : HEALTH_LABEL[group.health]}
                           </StatusBadge>
                           <div className="jc-shared-ratio-block">
                             <strong className="jc-shared-ratio">
@@ -381,7 +381,11 @@ export function SharedAccountsView({
                         <span>{group.reservedCount} réservée{group.reservedCount === 1 ? '' : 's'}</span>
                         <span>{group.availableSeats} libre{group.availableSeats === 1 ? '' : 's'}</span>
                       </div>
-                      <SupplierExpiryEditor client={client} group={group} onSaved={expires => {
+                      <SupplierExpiryEditor client={client} group={group} today={today} onSaved={(expires, renewed) => {
+                        if (renewed || group.gaps.length || group.supplierStart) {
+                          setLocalRefresh(v => v + 1);
+                          return;
+                        }
                         setRows(list => list.map(row => row.account_key === group.key
                           ? { ...row, supplier_expires_on: expires } : row));
                       }} />
@@ -421,6 +425,8 @@ export function SharedAccountsView({
                                   {hasLaterPeriod(member) && <small>Renouvellement inclus</small>}
                                   {exceedsSupplierValidity(seatEnd(member), group.supplierEnd) &&
                                     <small className="jc-provider-overrun">Dépasse la validité</small>}
+                                  {member.supplier_gap &&
+                                    <small className="jc-provider-overrun">Interruption fournisseur</small>}
                                 </td>
                                 <td className="is-num">
                                   <button

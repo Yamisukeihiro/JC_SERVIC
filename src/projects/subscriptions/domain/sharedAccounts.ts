@@ -1,10 +1,18 @@
 import { hasLaterPeriod, type RenewalFields } from './subscriptionLifecycle.ts';
 
+export type SupplierGap = { start: string; end: string };
+export function intersectsGap(start: string, end: string, gaps: readonly SupplierGap[]): boolean {
+  return Boolean(start && end && end > start && gaps.some(g => start < g.end && g.start < end));
+}
+
 export interface SharedAccountSeatRow extends RenewalFields {
   product_id?: string | null;
   account_key?: string | null;
   capacity?: number | null;
   supplier_expires_on?: string | null;
+  supplier_renewed_from?: string | null;
+  supplier_gaps?: SupplierGap[];
+  supplier_gap?: boolean;
   id: string;
   customer_id: string;
   customer_name: string;
@@ -48,6 +56,9 @@ export interface SharedAccountGroup {
   reservedCount: number;
   committedCount: number;
   supplierEnd: string | null;
+  supplierStart: string | null;
+  gaps: SupplierGap[];
+  interrupted: boolean;
   validity: SupplierValidity;
   uncoveredCount: number;
   needsAttention: boolean;
@@ -180,11 +191,13 @@ export function buildSharedAccountsSummary(
     const supplierEnd = sortedMembers[0].supplier_expires_on ?? null;
     const validity = supplierValidity(supplierEnd, today);
     const uncoveredCount = sortedMembers.filter(m => exceedsSupplierValidity(seatEnd(m), supplierEnd)).length;
-    const availableSeats = validity === 'expired' ? 0 : Math.max(0, capacity - committedCount);
+    const gaps = sortedMembers[0].supplier_gaps ?? [];
+    const interrupted = gaps.some(g => g.start <= today && today < g.end);
+    const availableSeats = interrupted || validity === 'expired' ? 0 : Math.max(0, capacity - committedCount);
     const occupancyPercent = Math.round((committedCount / capacity) * 100);
     const health: AccountHealthState = committedCount > capacity ? 'overloaded'
-      : validity === 'expired' ? 'expired' : committedCount === capacity ? 'full' : 'available';
-    const needsAttention = uncoveredCount > 0 || validity === 'expired' || validity === 'soon' || health === 'overloaded';
+      : interrupted || validity === 'expired' ? 'expired' : committedCount === capacity ? 'full' : 'available';
+    const needsAttention = gaps.some(g => g.end > today) || uncoveredCount > 0 || validity === 'expired' || validity === 'soon' || health === 'overloaded';
     const nextExpiry = seatEnd(sortedMembers[0]);
 
     groups.push({
@@ -197,6 +210,9 @@ export function buildSharedAccountsSummary(
       reservedCount,
       committedCount,
       supplierEnd,
+      supplierStart: sortedMembers[0].supplier_renewed_from ?? null,
+      gaps,
+      interrupted,
       validity,
       uncoveredCount,
       needsAttention,
