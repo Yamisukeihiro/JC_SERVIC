@@ -22,6 +22,8 @@ export interface SharedAccountSeatRow extends RenewalFields {
   displayed_formula_label?: string | null;
   formula_label?: string | null;
   starts_on?: string | null;
+  catalogue_price?: number | null;
+  latest_catalogue_price?: number | null;
   assigned_email: string;
   note?: string;
 }

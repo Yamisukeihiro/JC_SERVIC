@@ -308,6 +308,9 @@ export function compareYears(
 }
 
 function escapeCsvCell(value: string | number): string {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? String(value) : '';
+  }
   const cleaned = String(value).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ' ');
   const neutralized = /^(?:[\s\uFEFF]*[=+\-@]|[\t\r\n])/u.test(cleaned)
     ? `'${cleaned}`
@@ -322,6 +325,10 @@ export interface CsvPricingColumns {
   coveredValue: number;
   startedCount: number;
   avgTicket: number | null;
+  normalizedCoveredValue?: number;
+  supplierCost?: number;
+  netMargin?: number | null;
+  hasSupplierCost?: boolean;
 }
 
 export function buildStatisticsCsv(
@@ -330,6 +337,10 @@ export function buildStatisticsCsv(
   pricingByMonth?: ReadonlyMap<string, CsvPricingColumns>
 ): string {
   const includePricing = Boolean(pricingByMonth && pricingByMonth.size > 0);
+  const includeMargin =
+    includePricing &&
+    Array.from(pricingByMonth!.values()).some((p) => Boolean(p.hasSupplierCost));
+
   const header = [
     'Mois',
     'Clients du mois',
@@ -345,12 +356,22 @@ export function buildStatisticsCsv(
           'Abonnements tarifés',
         ]
       : []),
+    ...(includeMargin
+      ? [
+          'Revenu mensuel lissé (FCFA)',
+          'Coût fournisseurs / mois (FCFA)',
+          'Marge nette estimée (FCFA)',
+        ]
+      : []),
   ];
 
   const lines = [header.map(escapeCsvCell).join(';')];
   let totalStartedValue = 0;
   let totalCoveredValue = 0;
   let totalStartedCount = 0;
+  let totalNormalizedRevenue = 0;
+  let totalSupplierCost = 0;
+  let totalNetMargin = 0;
 
   for (const m of months) {
     const renewalRate =
@@ -360,6 +381,11 @@ export function buildStatisticsCsv(
       totalStartedValue += p.startedValue;
       totalCoveredValue += p.coveredValue;
       totalStartedCount += p.startedCount;
+      if (includeMargin) {
+        totalNormalizedRevenue += p.normalizedCoveredValue ?? 0;
+        totalSupplierCost += p.supplierCost ?? 0;
+        totalNetMargin += p.netMargin ?? 0;
+      }
     }
     const row: (string | number)[] = [
       m.month,
@@ -374,6 +400,13 @@ export function buildStatisticsCsv(
             p ? Math.round(p.coveredValue) : 0,
             p && p.avgTicket !== null ? Math.round(p.avgTicket) : '',
             p ? p.startedCount : 0,
+          ]
+        : []),
+      ...(includeMargin
+        ? [
+            p ? Math.round(p.normalizedCoveredValue ?? 0) : 0,
+            p ? Math.round(p.supplierCost ?? 0) : 0,
+            p && p.netMargin !== null && p.netMargin !== undefined ? Math.round(p.netMargin) : '',
           ]
         : []),
     ];
@@ -403,6 +436,13 @@ export function buildStatisticsCsv(
             avgMonthlyCovered,
             avgAnnualTicket,
             totalStartedCount,
+          ]
+        : []),
+      ...(includeMargin
+        ? [
+            Math.round(totalNormalizedRevenue),
+            Math.round(totalSupplierCost),
+            Math.round(totalNetMargin),
           ]
         : []),
     ]

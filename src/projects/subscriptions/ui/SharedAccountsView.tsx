@@ -1,36 +1,84 @@
-import { SupplierExpiryEditor } from './SupplierExpiry';
-import { hasLaterPeriod } from '../domain/subscriptionLifecycle';
-import { reminderLabel } from '../domain/localManager';
-import { readTrackingRows } from '../domain/subscriptionTracking';
-import { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
+  ArrowLeftRight,
   Check,
   Copy,
   Eye,
   Mail,
   Minus,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
+  Trash2,
+  TrendingUp,
   Users,
+  X,
 } from 'lucide-react';
+import { SupplierExpiryEditor } from './SupplierExpiry';
+import { EmailAccountMigrationModal } from './EmailAccountMigrationModal';
+import { AccountProfitabilityPanel } from './AccountProfitabilityPanel';
+import { hasLaterPeriod } from '../domain/subscriptionLifecycle';
+import { reminderLabel } from '../domain/localManager';
+import { readTrackingRows } from '../domain/subscriptionTracking';
+import {
+  computeAccountProfitability,
+  PROFITABILITY_STATUS_LABELS,
+  PROFITABILITY_STATUS_TONES,
+  type AccountCataloguePrice,
+} from '../domain/accountProfitability';
 import {
   buildSharedAccountsSummary,
+  defaultCapacityForService,
   exceedsSupplierValidity,
   seatEnd,
   type AccountHealthState,
+  type SharedAccountGroup,
   type SharedAccountSeatRow,
 } from '../domain/sharedAccounts';
 import {
+  emailRegistryError,
+  MAIL_STATUS_LABELS,
+  MAIL_STATUS_TONES,
+  mergeRegistryWithSharedGroups,
+  validateManagedEmailInput,
+  type MailAccountStatus,
+  type ManagedEmailAccount,
+  type UnifiedEmailAccount,
+} from '../domain/emailRegistry';
+import {
+  ConfirmDialog,
   EmptyState,
   FeedbackBanner,
   LoadingState,
   StatusBadge,
+  type ConfirmRequest,
   type StatusTone,
 } from '../../../shared/ui/ManagerPrimitives';
 
-type AccountsFilter = 'all' | 'alerts' | 'watch' | 'available' | 'unassigned';
+type AccountsFilter =
+  | 'all'
+  | 'alerts'
+  | 'underfilled'
+  | 'reserve'
+  | 'watch'
+  | 'available'
+  | 'retired'
+  | 'unassigned';
+
+type MailSectionTab = 'fleet' | 'profitability';
+
+const SERVICE_PRESETS = [
+  'Netflix 4K Ultra HD',
+  'ChatGPT Plus',
+  'Canva Pro',
+  'Spotify Premium',
+  'Prime Video',
+  'CapCut Pro',
+  'Microsoft 365',
+  'Google One 2 To',
+] as const;
 
 function normalizeSearchText(value: string | null | undefined): string {
   return (value ?? '')
@@ -82,20 +130,64 @@ function formatDate(iso: string | null | undefined): string {
   }
 }
 
+function formatXof(amount: number | null | undefined): string {
+  if (amount === null || amount === undefined || !Number.isFinite(amount)) return '—';
+  const sign = amount < 0 ? '−' : '';
+  return (
+    sign +
+    Math.abs(Math.round(amount))
+      .toString()
+      .replace(/\B(?=(\d{3})+(?!\d))/g, ' ') +
+    ' FCFA'
+  );
+}
+
+function formatSignedXof(amount: number | null | undefined): string {
+  if (amount === null || amount === undefined || !Number.isFinite(amount)) return '—';
+  return amount > 0 ? '+' + formatXof(amount) : formatXof(amount);
+}
+
+interface MailFormState {
+  id: string | null;
+  email: string;
+  service_family: string;
+  capacity: string;
+  supplier_expires_on: string;
+  monthly_cost_xof: string;
+  status: MailAccountStatus;
+  notes: string;
+}
+
+const EMPTY_FORM: MailFormState = {
+  id: null,
+  email: '',
+  service_family: 'Netflix 4K Ultra HD',
+  capacity: '5',
+  supplier_expires_on: '',
+  monthly_cost_xof: '',
+  status: 'reserve',
+  notes: '',
+};
+
 export function SharedAccountsView({
   client,
   revision,
   onOpenSubscription,
+  onDataChanged,
 }: {
   client: SupabaseClient;
   revision: number;
   onOpenSubscription: (subscriptionId: string) => void;
+  onDataChanged?: () => void;
 }) {
   const [rows, setRows] = useState<SharedAccountSeatRow[]>([]);
+  const [registry, setRegistry] = useState<ManagedEmailAccount[]>([]);
+  const [cataloguePrices, setCataloguePrices] = useState<AccountCataloguePrice[]>([]);
   const [today, setToday] = useState('');
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [localRefresh, setLocalRefresh] = useState(0);
+  const [sectionTab, setSectionTab] = useState<MailSectionTab>('fleet');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<AccountsFilter>('all');
   const [saving, setSaving] = useState(false);
@@ -103,40 +195,119 @@ export function SharedAccountsView({
   const [supplierNotice, setSupplierNotice] = useState('');
   const [copiedEmail, setCopiedEmail] = useState('');
 
+  // Registry create/edit form state
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [form, setForm] = useState<MailFormState>(EMPTY_FORM);
+  const [formError, setFormError] = useState('');
+
+  // Migration drawer & delete confirmation state
+  const [migrationSource, setMigrationSource] = useState<UnifiedEmailAccount | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<ConfirmRequest | null>(null);
+
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setRows([]);
     setFailed(false);
     setSaveError('');
-    void readTrackingRows<SharedAccountSeatRow>(client, 'accounts', controller.signal)
-      .then(data => {
+    const loadCataloguePrices = async (): Promise<AccountCataloguePrice[]> => {
+      try {
+        const [prodRes, priceRes] = await Promise.all([
+          Promise.resolve(client.from('jc_products').select('id,name')),
+          Promise.resolve(client.from('jc_prices').select('product_id,duration,months,unit_price')),
+        ]);
+        if (prodRes.error || priceRes.error) return [];
+        const nameById = new Map<string, string>(
+          (prodRes.data ?? []).map((p: { id: string; name: string }) => [p.id, p.name])
+        );
+        return (priceRes.data ?? [])
+          .map(
+            (q: {
+              product_id: string;
+              duration: string;
+              months: number | null;
+              unit_price: number;
+            }) => ({
+              productId: q.product_id,
+              productName: nameById.get(q.product_id) ?? '',
+              duration: q.duration,
+              months: typeof q.months === 'number' ? q.months : null,
+              unitPrice: Number(q.unit_price) || 0,
+            })
+          )
+          .filter((item) => item.unitPrice > 0 && item.productName.length > 0);
+      } catch {
+        return [];
+      }
+    };
+
+    void Promise.all([
+      readTrackingRows<SharedAccountSeatRow>(client, 'accounts', controller.signal),
+      Promise.resolve(client.rpc('jc_list_email_accounts_v2'))
+        .then((res) => (res.error || !Array.isArray(res.data) ? [] : (res.data as ManagedEmailAccount[])))
+        .catch(() => [] as ManagedEmailAccount[]),
+      loadCataloguePrices(),
+    ])
+      .then(([tracking, regList, pricesList]) => {
         if (!controller.signal.aborted) {
-          setToday(data.today);
-          setRows(data.rows);
+          setToday(tracking.today);
+          setRows(tracking.rows);
+          setRegistry(regList);
+          setCataloguePrices(pricesList);
         }
-      }).catch(() => {
+      })
+      .catch(() => {
         if (!controller.signal.aborted) setFailed(true);
-      }).finally(() => {
+      })
+      .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
   }, [client, revision, localRefresh]);
 
   const summary = useMemo(() => buildSharedAccountsSummary(rows, {}, today), [rows, today]);
+  const inventory = useMemo(
+    () => mergeRegistryWithSharedGroups(summary, registry, today),
+    [summary, registry, today]
+  );
+  const profitability = useMemo(
+    () => computeAccountProfitability(inventory.accounts, cataloguePrices),
+    [inventory.accounts, cataloguePrices]
+  );
+  const accountsByKey = useMemo(
+    () => new Map(inventory.accounts.map((a) => [a.key, a])),
+    [inventory.accounts]
+  );
 
   const normalizedQuery = normalizeSearchText(query);
 
-  const visibleGroups = useMemo(() => {
+  const visibleAccounts = useMemo(() => {
     if (filter === 'unassigned') return [];
-    return summary.groups.filter((group) => {
-      if (filter === 'watch' && group.health !== 'full' && group.health !== 'overloaded') return false;
-      if (filter === 'alerts' && !group.needsAttention) return false;
-      if (filter === 'available' && group.health !== 'available') return false;
+    return inventory.accounts.filter((account) => {
+      if (filter === 'retired') {
+        if (account.status !== 'retired') return false;
+      } else {
+        if (account.status === 'retired') return false;
+      }
+      if (filter === 'reserve' && account.status !== 'reserve' && !account.isReserveEmpty) {
+        return false;
+      }
+      if (filter === 'watch' && account.health !== 'full' && account.health !== 'overloaded') {
+        return false;
+      }
+      if (filter === 'alerts' && !account.needsAttention) return false;
+      if (filter === 'underfilled') {
+        const prof = profitability.byAccount.get(account.key);
+        if (!prof || (!prof.underfilled && prof.profitabilityStatus !== 'loss')) return false;
+      }
+      if (filter === 'available' && (account.health !== 'available' || account.status === 'replace')) {
+        return false;
+      }
       if (!normalizedQuery) return true;
-      if (normalizeSearchText(group.email).includes(normalizedQuery)) return true;
-      if (normalizeSearchText(group.serviceFamily).includes(normalizedQuery)) return true;
-      return group.members.some(
+      if (normalizeSearchText(account.email).includes(normalizedQuery)) return true;
+      if (normalizeSearchText(account.serviceFamily).includes(normalizedQuery)) return true;
+      if (normalizeSearchText(account.notes).includes(normalizedQuery)) return true;
+      return account.members.some(
         (m) =>
           normalizeSearchText(m.assigned_email).includes(normalizedQuery) ||
           normalizeSearchText(m.customer_name).includes(normalizedQuery) ||
@@ -147,7 +318,7 @@ export function SharedAccountsView({
           normalizeSearchText(m.note).includes(normalizedQuery)
       );
     });
-  }, [summary.groups, filter, normalizedQuery]);
+  }, [inventory.accounts, profitability.byAccount, filter, normalizedQuery]);
 
   const visibleUnassigned = useMemo(() => {
     if (filter !== 'all' && filter !== 'unassigned') return [];
@@ -164,16 +335,138 @@ export function SharedAccountsView({
     });
   }, [summary.unassigned, filter, normalizedQuery]);
 
+  const openCreateForm = () => {
+    setForm(EMPTY_FORM);
+    setFormError('');
+    setEditorOpen(true);
+  };
+
+  const openEditForm = (account: UnifiedEmailAccount) => {
+    setForm({
+      id: account.registryId,
+      email: account.email,
+      service_family: account.serviceFamily,
+      capacity: String(account.capacity),
+      supplier_expires_on: account.supplierEnd ?? '',
+      monthly_cost_xof:
+        account.monthlyCostXof !== null ? String(account.monthlyCostXof) : '',
+      status: account.status,
+      notes: account.notes,
+    });
+    setFormError('');
+    setEditorOpen(true);
+  };
+
+  const saveEmailAccount = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
+    const validated = validateManagedEmailInput({
+      id: form.id,
+      email: form.email,
+      service_family: form.service_family,
+      capacity: Number(form.capacity),
+      supplier_expires_on: form.supplier_expires_on || null,
+      monthly_cost_xof: form.monthly_cost_xof.trim()
+        ? Number(form.monthly_cost_xof)
+        : null,
+      status: form.status,
+      notes: form.notes,
+    });
+    if (!validated.ok) {
+      setFormError(validated.error);
+      return;
+    }
+
+    setSaving(true);
+    setFormError('');
+    setSaveError('');
+    setSupplierNotice('');
+    void (async () => {
+      try {
+        const res = await client.rpc('jc_upsert_email_account_v2', {
+          p_id: validated.value.id,
+          p_email: validated.value.email,
+          p_service_family: validated.value.service_family,
+          p_capacity: validated.value.capacity,
+          p_supplier_expires_on: validated.value.supplier_expires_on,
+          p_monthly_cost_xof: validated.value.monthly_cost_xof,
+          p_status: validated.value.status,
+          p_notes: validated.value.notes,
+        });
+        if (res.error) throw res.error;
+        setEditorOpen(false);
+        setForm(EMPTY_FORM);
+        setSupplierNotice(
+          validated.value.id
+            ? `Adresse ${validated.value.email} mise à jour.`
+            : `Adresse ${validated.value.email} enregistrée dans le répertoire.`
+        );
+        setLocalRefresh((v) => v + 1);
+        onDataChanged?.();
+      } catch (err) {
+        const errObj = err as { code?: string; message?: string };
+        setFormError(emailRegistryError(errObj?.code, errObj?.message));
+      } finally {
+        setSaving(false);
+      }
+    })();
+  };
+
+  const requestDeleteAccount = (account: UnifiedEmailAccount) => {
+    if (!account.registryId || account.members.length > 0) return;
+    setConfirmDelete({
+      title: `Supprimer ${account.email}`,
+      message: `Retirer l’adresse ${account.email} (${account.serviceFamily}) du répertoire des comptes ? Aucun abonnement actif n’y est rattaché.`,
+      confirmLabel: 'Supprimer du répertoire',
+      tone: 'danger',
+      onConfirm: () => {
+        setSaving(true);
+        setSaveError('');
+        setSupplierNotice('');
+        void (async () => {
+          try {
+            const res = await client.rpc('jc_delete_email_account_v2', {
+              p_id: account.registryId,
+            });
+            if (res.error) throw res.error;
+            setSupplierNotice(`Adresse ${account.email} retirée du répertoire.`);
+            setLocalRefresh((v) => v + 1);
+            onDataChanged?.();
+          } catch (err) {
+            const errObj = err as { code?: string; message?: string };
+            setSaveError(emailRegistryError(errObj?.code, errObj?.message));
+          } finally {
+            setSaving(false);
+          }
+        })();
+      },
+    });
+  };
+
   async function adjustCapacity(member: SharedAccountSeatRow, capacity: number) {
     if (saving || !member.account_key) return;
     setSaving(true);
     setSaveError('');
     try {
       const res = await client.rpc('jc_set_account_capacity_v2', {
-        p_id: member.id, p_key: member.account_key, p_old: member.capacity ?? null, p_capacity: capacity,
+        p_id: member.id,
+        p_key: member.account_key,
+        p_old: member.capacity ?? null,
+        p_capacity: capacity,
       });
       if (res.error || res.data !== capacity) throw Error();
-      setRows(list => list.map(row => row.account_key === member.account_key ? { ...row, capacity } : row));
+      setRows((list) =>
+        list.map((row) =>
+          row.account_key === member.account_key ? { ...row, capacity } : row
+        )
+      );
+      setRegistry((list) =>
+        list.map((item) =>
+          item.email.toLowerCase() === member.assigned_email.toLowerCase()
+            ? { ...item, capacity }
+            : item
+        )
+      );
     } catch {
       setSaveError('Capacité non confirmée. Actualisez les comptes avant de réessayer.');
     } finally {
@@ -190,93 +483,334 @@ export function SharedAccountsView({
     }
   };
 
+  const toSharedGroup = (account: UnifiedEmailAccount): SharedAccountGroup => ({
+    key: account.key,
+    email: account.email,
+    serviceFamily: account.serviceFamily,
+    defaultCapacity: account.defaultCapacity,
+    capacity: account.capacity,
+    occupiedCount: account.occupiedCount,
+    reservedCount: account.reservedCount,
+    committedCount: account.committedCount,
+    supplierEnd: account.supplierEnd,
+    supplierStart: account.supplierStart,
+    gaps: account.gaps,
+    interrupted: account.interrupted,
+    validity: account.validity,
+    uncoveredCount: account.uncoveredCount,
+    needsAttention: account.needsAttention,
+    dueSoonCount: account.dueSoonCount,
+    availableSeats: account.availableSeats,
+    occupancyPercent: account.occupancyPercent,
+    health: account.health,
+    nextExpiry: account.nextExpiry,
+    members: account.members,
+  });
+
   return (
     <div className="jc-shared-accounts">
-      <div className="jc-shared-kpi-strip" role="group" aria-label="Synthèse des comptes partagés">
-        <div>
-          <span>Comptes suivis</span>
-          <strong>{loading ? '—' : summary.totalAccounts}</strong>
-          <small>{summary.attentionCount} à vérifier</small>
+      <div className="jc-mail-section-bar">
+        <div className="jc-sub-view-switch" role="group" aria-label="Mode d’affichage des comptes et mails">
+          <button
+            type="button"
+            aria-pressed={sectionTab === 'fleet'}
+            onClick={() => setSectionTab('fleet')}
+          >
+            <Mail size={14} aria-hidden="true" />
+            <span>Parc &amp; places</span>
+          </button>
+          <button
+            type="button"
+            aria-pressed={sectionTab === 'profitability'}
+            onClick={() => setSectionTab('profitability')}
+          >
+            <TrendingUp size={14} aria-hidden="true" />
+            <span>Rentabilité</span>
+          </button>
         </div>
-        <div>
-          <span>Places occupées</span>
-          <strong>{loading ? '—' : summary.totalOccupiedSeats}</strong>
-          <small>Accès actifs</small>
-        </div>
-        <div>
-          <span>Places réservées</span>
-          <strong>{loading ? '—' : summary.totalReservedSeats}</strong>
-          <small>Planifiées ou à activer</small>
-        </div>
-        <div>
-          <span>Places libres</span>
-          <strong>{loading ? '—' : summary.totalAvailableSeats}</strong>
-          <small>Hors comptes expirés</small>
+
+        <div className="manager-line">
+          <button
+            type="button"
+            disabled={loading || saving}
+            onClick={() => setLocalRefresh((v) => v + 1)}
+          >
+            <RefreshCw size={15} className={loading ? 'animate-spin' : undefined} aria-hidden="true" />
+            <span>Actualiser</span>
+          </button>
+          <button
+            type="button"
+            className="jc-v2-primary"
+            disabled={saving}
+            aria-expanded={editorOpen}
+            onClick={() => (editorOpen ? setEditorOpen(false) : openCreateForm())}
+          >
+            {editorOpen ? <X size={15} aria-hidden="true" /> : <Plus size={15} aria-hidden="true" />}
+            <span>{editorOpen ? 'Fermer' : 'Nouvelle adresse e-mail'}</span>
+          </button>
         </div>
       </div>
 
-      <div className="jc-office-toolbar">
-        <label>
-          <span className="jc-inline-label">
-            <Search size={14} aria-hidden="true" />
-            Rechercher un compte ou client
-          </span>
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="E-mail, service, nom du client…"
-            maxLength={120}
-          />
-        </label>
+      {sectionTab === 'fleet' && (
+        <>
+          <div className="jc-shared-kpi-strip" role="group" aria-label="Synthèse du répertoire des mails">
+            <button
+              type="button"
+              className={`jc-shared-kpi-cell jc-kpi-btn${filter === 'all' ? ' is-selected' : ''}`}
+              onClick={() => setFilter('all')}
+            >
+              <span className="jc-shared-kpi-label">Adresses suivies</span>
+              <strong className="jc-shared-kpi-value">{loading ? '—' : inventory.totalAccounts}</strong>
+              <small className="jc-shared-kpi-sub">{inventory.attentionCount} à vérifier</small>
+            </button>
+            <button
+              type="button"
+              className={`jc-shared-kpi-cell jc-kpi-btn${filter === 'reserve' ? ' is-selected' : ''}`}
+              onClick={() => setFilter((cur) => (cur === 'reserve' ? 'all' : 'reserve'))}
+            >
+              <span className="jc-shared-kpi-label">En réserve</span>
+              <strong className="jc-shared-kpi-value">{loading ? '—' : inventory.reserveAccounts}</strong>
+              <small className="jc-shared-kpi-sub">Prêtes à attribuer</small>
+            </button>
+            <button
+              type="button"
+              className={`jc-shared-kpi-cell jc-kpi-btn${filter === 'available' ? ' is-selected' : ''}`}
+              onClick={() => setFilter((cur) => (cur === 'available' ? 'all' : 'available'))}
+            >
+              <span className="jc-shared-kpi-label">Places libres</span>
+              <strong className="jc-shared-kpi-value">{loading ? '—' : inventory.totalAvailableSeats}</strong>
+              <small className="jc-shared-kpi-sub">
+                {inventory.totalOccupiedSeats} occupées · {inventory.totalReservedSeats} réservées
+              </small>
+            </button>
+            <button
+              type="button"
+              className="jc-shared-kpi-cell jc-kpi-btn"
+              onClick={() => setSectionTab('profitability')}
+            >
+              <span className="jc-shared-kpi-label">Marge nette / mois</span>
+              <strong
+                className={`jc-shared-kpi-value jc-mono-num ${
+                  !loading && profitability.totalNetMarginXof !== null
+                    ? profitability.totalNetMarginXof > 0
+                      ? 'is-ok'
+                      : profitability.totalNetMarginXof < 0
+                        ? 'is-danger'
+                        : ''
+                    : ''
+                }`}
+              >
+                {loading
+                  ? '—'
+                  : profitability.totalNetMarginXof !== null
+                    ? formatSignedXof(profitability.totalNetMarginXof)
+                    : formatXof(profitability.totalMonthlyRevenueXof)}
+              </strong>
+              <small className="jc-shared-kpi-sub">
+                {loading
+                  ? 'Calcul en cours…'
+                  : `Rev. ${formatXof(profitability.totalMonthlyRevenueXof)} · Coût ${formatXof(profitability.totalMonthlyCostXof)}`}
+              </small>
+            </button>
+          </div>
 
-        <div className="jc-shared-filter-seg" role="group" aria-label="Filtrer les comptes">
-          <button
-            type="button"
-            aria-pressed={filter === 'all'}
-            onClick={() => setFilter('all')}
-          >
-            Tous ({summary.totalAccounts})
+          <div className="jc-office-toolbar jc-mail-toolbar">
+            <label>
+              <span className="jc-inline-label">
+                <Search size={14} aria-hidden="true" />
+                Rechercher une adresse, un service ou un client
+              </span>
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="E-mail, service, nom du client…"
+                maxLength={120}
+              />
+            </label>
+          </div>
+        </>
+      )}
+
+      {editorOpen && (
+        <div className="jc-v2-editor" role="region" aria-label="Enregistrer une adresse e-mail">
+          <form className="manager-form jc-form-structured" onSubmit={saveEmailAccount}>
+            <div className="jc-form-header">
+              <h3>{form.id ? `Modifier ${form.email}` : 'Ajouter une adresse e-mail au répertoire'}</h3>
+              <button type="button" disabled={saving} onClick={() => setEditorOpen(false)}>
+                <X size={15} aria-hidden="true" />
+                <span>Fermer</span>
+              </button>
+            </div>
+
+            {formError && <FeedbackBanner tone="error" message={formError} />}
+
+            <div className="jc-form-grid">
+              <label>
+                Adresse e-mail
+                <input
+                  type="email"
+                  required
+                  disabled={saving}
+                  value={form.email}
+                  placeholder="Ex. netflix.famille2@jcservices.bf"
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  maxLength={254}
+                  onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                />
+              </label>
+
+              <label>
+                Service associé
+                <input
+                  required
+                  list="jc-mail-service-presets"
+                  disabled={saving}
+                  value={form.service_family}
+                  placeholder="Ex. Netflix 4K Ultra HD"
+                  maxLength={80}
+                  onChange={(e) => {
+                    const nextService = e.target.value;
+                    setForm((f) => ({
+                      ...f,
+                      service_family: nextService,
+                      capacity: f.id ? f.capacity : String(defaultCapacityForService(nextService)),
+                    }));
+                  }}
+                />
+                <datalist id="jc-mail-service-presets">
+                  {SERVICE_PRESETS.map((preset) => (
+                    <option key={preset} value={preset} />
+                  ))}
+                </datalist>
+              </label>
+
+              <label>
+                Capacité maximale (places)
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  max={50}
+                  disabled={saving}
+                  value={form.capacity}
+                  onChange={(e) => setForm((f) => ({ ...f, capacity: e.target.value }))}
+                />
+              </label>
+
+              <label>
+                Statut du compte
+                <select
+                  aria-label="Statut du compte"
+                  disabled={saving}
+                  value={form.status}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, status: e.target.value as MailAccountStatus }))
+                  }
+                >
+                  <option value="reserve">En réserve (prêt à attribuer)</option>
+                  <option value="active">Actif (en production)</option>
+                  <option value="replace">À remplacer</option>
+                  <option value="retired">Retiré (clôturé)</option>
+                </select>
+              </label>
+
+              <label>
+                Expiration fournisseur (facultatif)
+                <input
+                  type="date"
+                  min="2000-01-01"
+                  max="2102-12-31"
+                  disabled={saving}
+                  value={form.supplier_expires_on}
+                  onChange={(e) => setForm((f) => ({ ...f, supplier_expires_on: e.target.value }))}
+                />
+              </label>
+
+              <label>
+                Coût mensuel fournisseur (FCFA, facultatif)
+                <input
+                  type="number"
+                  min={0}
+                  step={100}
+                  disabled={saving}
+                  value={form.monthly_cost_xof}
+                  placeholder="Ex. 12000"
+                  onChange={(e) => setForm((f) => ({ ...f, monthly_cost_xof: e.target.value }))}
+                />
+              </label>
+
+              <label className="jc-form-span-full">
+                Notes internes (facultatif)
+                <input
+                  maxLength={1000}
+                  disabled={saving}
+                  value={form.notes}
+                  placeholder="Ex. Compte famille secondaire, fournisseur principal…"
+                  onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
+                />
+              </label>
+              <small className="jc-form-span-full">
+                Ne saisissez aucun mot de passe ni code de connexion dans ce champ.
+              </small>
+            </div>
+
+            <div className="manager-line">
+              <button type="submit" className="jc-v2-primary" disabled={saving}>
+                {form.id ? 'Enregistrer les modifications' : 'Enregistrer l’adresse'}
+              </button>
+              <button type="button" disabled={saving} onClick={() => setEditorOpen(false)}>
+                Annuler
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {sectionTab === 'fleet' && (
+        <div className="jc-shared-filter-seg" role="group" aria-label="Filtrer les adresses e-mail">
+          <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
+            Toutes ({inventory.totalAccounts})
           </button>
           <button type="button" aria-pressed={filter === 'alerts'} onClick={() => setFilter('alerts')}>
-            À vérifier ({summary.attentionCount})
+            À vérifier ({inventory.attentionCount})
           </button>
-          <button
-            type="button"
-            aria-pressed={filter === 'watch'}
-            onClick={() => setFilter('watch')}
-          >
-            Complets / surcharge ({summary.fullAccounts + summary.overloadedAccounts})
+          {profitability.underfilledCount > 0 && (
+            <button
+              type="button"
+              aria-pressed={filter === 'underfilled'}
+              onClick={() => setFilter('underfilled')}
+            >
+              À optimiser ({profitability.underfilledCount})
+            </button>
+          )}
+          <button type="button" aria-pressed={filter === 'reserve'} onClick={() => setFilter('reserve')}>
+            En réserve ({inventory.reserveAccounts})
           </button>
-          <button
-            type="button"
-            aria-pressed={filter === 'available'}
-            onClick={() => setFilter('available')}
-          >
-            Disponibles ({summary.availableAccounts})
+          <button type="button" aria-pressed={filter === 'watch'} onClick={() => setFilter('watch')}>
+            Complets / surcharge ({inventory.fullAccounts + inventory.overloadedAccounts})
           </button>
-          <button
-            type="button"
-            aria-pressed={filter === 'unassigned'}
-            onClick={() => setFilter('unassigned')}
-          >
+          <button type="button" aria-pressed={filter === 'available'} onClick={() => setFilter('available')}>
+            Disponibles ({inventory.availableAccounts})
+          </button>
+          {inventory.retiredAccounts > 0 && (
+            <button type="button" aria-pressed={filter === 'retired'} onClick={() => setFilter('retired')}>
+              Retirées ({inventory.retiredAccounts})
+            </button>
+          )}
+          <button type="button" aria-pressed={filter === 'unassigned'} onClick={() => setFilter('unassigned')}>
             Sans e-mail ({summary.unassigned.length})
           </button>
         </div>
-
-        <button
-          type="button"
-          disabled={loading || saving}
-          onClick={() => setLocalRefresh((v) => v + 1)}
-        >
-          <RefreshCw size={15} className={loading ? 'animate-spin' : undefined} aria-hidden="true" />
-          <span>Actualiser</span>
-        </button>
-      </div>
+      )}
 
       {supplierNotice && (
         <FeedbackBanner tone="success" message={supplierNotice} onDismiss={() => setSupplierNotice('')} />
       )}
-      {saveError && <FeedbackBanner tone="error" message={saveError} />}
+      {saveError && (
+        <FeedbackBanner tone="error" message={saveError} onDismiss={() => setSaveError('')} />
+      )}
       {failed && (
         <FeedbackBanner
           tone="error"
@@ -285,90 +819,167 @@ export function SharedAccountsView({
       )}
 
       {loading ? (
-        <LoadingState label="Analyse des places par compte partagé…" />
-      ) : failed ? null : (
+        <LoadingState label="Analyse du répertoire des adresses et des places…" />
+      ) : failed ? null : sectionTab === 'profitability' ? (
+        <AccountProfitabilityPanel
+          profitability={profitability}
+          accountsByKey={accountsByKey}
+          onEditAccount={(account) => openEditForm(account)}
+          onMigrateAccount={(account) => setMigrationSource(account)}
+        />
+      ) : (
         <>
-          {filter !== 'unassigned' && (
-            visibleGroups.length > 0 ? (
+          {filter !== 'unassigned' &&
+            (visibleAccounts.length > 0 ? (
               <div className="jc-shared-account-list">
-                {visibleGroups.map((group) => {
-                  const occupiedWidth = Math.min(100, group.occupiedCount / group.capacity * 100);
-                  const reservedWidth = Math.min(100 - occupiedWidth, group.reservedCount / group.capacity * 100);
+                {visibleAccounts.map((account) => {
+                  const occupiedWidth = Math.min(100, (account.occupiedCount / account.capacity) * 100);
+                  const reservedWidth = Math.min(
+                    100 - occupiedWidth,
+                    (account.reservedCount / account.capacity) * 100
+                  );
+                  const hasMembers = account.members.length > 0;
                   return (
-                    <article key={group.key} className="jc-shared-account-block">
+                    <article
+                      key={account.key}
+                      className={`jc-shared-account-block${account.status === 'replace' ? ' is-replace' : ''}`}
+                    >
                       <header className="jc-shared-account-head">
                         <div className="jc-shared-account-id">
                           <div className="jc-shared-email-row">
                             <Mail size={15} aria-hidden="true" />
-                            <strong>{group.email}</strong>
+                            <strong>{account.email}</strong>
                             <button
                               type="button"
                               className="jc-shared-copy-btn"
-                              onClick={() => copyEmail(group.email)}
-                              aria-label={`Copier l’adresse ${group.email}`}
+                              onClick={() => copyEmail(account.email)}
+                              aria-label={`Copier l’adresse ${account.email}`}
                               title="Copier l’adresse e-mail"
                             >
-                              {copiedEmail === group.email ? (
+                              {copiedEmail === account.email ? (
                                 <Check size={13} aria-hidden="true" />
                               ) : (
                                 <Copy size={13} aria-hidden="true" />
                               )}
-                              <span>{copiedEmail === group.email ? 'Copié' : 'Copier'}</span>
+                              <span>{copiedEmail === account.email ? 'Copié' : 'Copier'}</span>
                             </button>
                           </div>
                           <p className="jc-shared-account-meta">
-                            <span>{group.serviceFamily}</span>
-                            {group.nextExpiry && (
+                            <span>{account.serviceFamily}</span>
+                            {account.monthlyCostXof !== null && (
                               <>
                                 <span aria-hidden="true">·</span>
-                                <span>Prochaine échéance client le {formatDate(group.nextExpiry)}</span>
+                                <span className="jc-mono-num">
+                                  {formatXof(account.monthlyCostXof)} / mois
+                                </span>
                               </>
                             )}
-                            {group.dueSoonCount > 0 && (
+                            {account.nextExpiry && (
                               <>
                                 <span aria-hidden="true">·</span>
-                                <span>{group.dueSoonCount} à renouveler sous 7 j</span>
+                                <span>Prochaine échéance client le {formatDate(account.nextExpiry)}</span>
+                              </>
+                            )}
+                            {account.dueSoonCount > 0 && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span>{account.dueSoonCount} à renouveler sous 7 j</span>
+                              </>
+                            )}
+                            {account.notes && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span>{account.notes}</span>
                               </>
                             )}
                           </p>
                         </div>
 
                         <div className="jc-shared-account-capacity">
-                          <StatusBadge tone={HEALTH_TONE[group.health]}>
-                            {group.interrupted ? 'Interrompu' : HEALTH_LABEL[group.health]}
-                          </StatusBadge>
+                          {account.status !== 'active' && (
+                            <StatusBadge tone={MAIL_STATUS_TONES[account.status]}>
+                              {MAIL_STATUS_LABELS[account.status]}
+                            </StatusBadge>
+                          )}
+                          {account.status !== 'retired' && (
+                            <StatusBadge tone={HEALTH_TONE[account.health]}>
+                              {account.interrupted ? 'Interrompu' : HEALTH_LABEL[account.health]}
+                            </StatusBadge>
+                          )}
                           <div className="jc-shared-ratio-block">
                             <strong className="jc-shared-ratio">
-                              {group.committedCount} / {group.capacity} place{group.capacity > 1 ? 's' : ''}
+                              {account.committedCount} / {account.capacity} place
+                              {account.capacity > 1 ? 's' : ''}
                             </strong>
-                            {group.health === 'overloaded' &&
-                              <span className="jc-shared-seats-left">{group.committedCount - group.capacity} en trop</span>}
+                            {account.health === 'overloaded' && (
+                              <span className="jc-shared-seats-left">
+                                {account.committedCount - account.capacity} en trop
+                              </span>
+                            )}
                           </div>
-                          <div
-                            className="jc-shared-cap-stepper"
-                            role="group"
-                            aria-label={`Capacité maximale pour ${group.serviceFamily} de ${group.email}`}
-                          >
-                            <button
-                              type="button"
-                              aria-label="Réduire la capacité maximale"
-                              disabled={saving || !group.members[0].account_key || group.capacity <= 1}
-                              onClick={() => void adjustCapacity(group.members[0], group.capacity - 1)}
+                          {hasMembers && (
+                            <div
+                              className="jc-shared-cap-stepper"
+                              role="group"
+                              aria-label={`Capacité maximale pour ${account.serviceFamily} de ${account.email}`}
                             >
-                              <Minus size={13} aria-hidden="true" />
-                            </button>
-                            <span title="Capacité maximale (places)">Max {group.capacity}</span>
-                            <button
-                              type="button"
-                              aria-label="Augmenter la capacité maximale"
-                              disabled={saving || !group.members[0].account_key || group.capacity >= 50}
-                              onClick={() => void adjustCapacity(group.members[0], group.capacity + 1)}
-                            >
-                              <Plus size={13} aria-hidden="true" />
-                            </button>
-                          </div>
+                              <button
+                                type="button"
+                                aria-label="Réduire la capacité maximale"
+                                disabled={saving || !account.members[0].account_key || account.capacity <= 1}
+                                onClick={() => void adjustCapacity(account.members[0], account.capacity - 1)}
+                              >
+                                <Minus size={13} aria-hidden="true" />
+                              </button>
+                              <span title="Capacité maximale (places)">Max {account.capacity}</span>
+                              <button
+                                type="button"
+                                aria-label="Augmenter la capacité maximale"
+                                disabled={saving || !account.members[0].account_key || account.capacity >= 50}
+                                onClick={() => void adjustCapacity(account.members[0], account.capacity + 1)}
+                              >
+                                <Plus size={13} aria-hidden="true" />
+                              </button>
+                            </div>
+                          )}
                         </div>
                       </header>
+
+                      <div className="jc-mail-card-actions manager-line">
+                        {hasMembers && (
+                          <button
+                            type="button"
+                            className={account.needsAttention ? 'jc-v2-primary' : undefined}
+                            disabled={saving}
+                            aria-label={`Remplacer et migrer ${account.email}`}
+                            onClick={() => setMigrationSource(account)}
+                          >
+                            <ArrowLeftRight size={14} aria-hidden="true" />
+                            <span>Remplacer / migrer ({account.members.length})</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={saving}
+                          aria-label={`Modifier ${account.email}`}
+                          onClick={() => openEditForm(account)}
+                        >
+                          <Pencil size={14} aria-hidden="true" />
+                          <span>Modifier</span>
+                        </button>
+                        {account.registryId && !hasMembers && (
+                          <button
+                            type="button"
+                            className="jc-v2-danger"
+                            disabled={saving}
+                            aria-label={`Supprimer ${account.email}`}
+                            onClick={() => requestDeleteAccount(account)}
+                          >
+                            <Trash2 size={14} aria-hidden="true" />
+                            <span>Supprimer</span>
+                          </button>
+                        )}
+                      </div>
 
                       <svg
                         className="jc-shared-progress-svg"
@@ -378,79 +989,182 @@ export function SharedAccountsView({
                       >
                         <rect x="0" y="0" width="100" height="6" rx="2" className="jc-shared-bar-bg" />
                         <rect x="0" y="0" width={occupiedWidth} height="6" className="jc-shared-bar-ok" />
-                        <rect x={occupiedWidth} y="0" width={reservedWidth} height="6" className="jc-shared-bar-warn" />
+                        <rect
+                          x={occupiedWidth}
+                          y="0"
+                          width={reservedWidth}
+                          height="6"
+                          className="jc-shared-bar-warn"
+                        />
                       </svg>
                       <div className="jc-places-summary">
-                        <span>{group.occupiedCount} occupée{group.occupiedCount === 1 ? '' : 's'}</span>
-                        <span>{group.reservedCount} réservée{group.reservedCount === 1 ? '' : 's'}</span>
-                        <span>{group.availableSeats} libre{group.availableSeats === 1 ? '' : 's'}</span>
+                        <span>
+                          {account.occupiedCount} occupée{account.occupiedCount === 1 ? '' : 's'}
+                        </span>
+                        <span>
+                          {account.reservedCount} réservée{account.reservedCount === 1 ? '' : 's'}
+                        </span>
+                        <span>
+                          {account.availableSeats} libre{account.availableSeats === 1 ? '' : 's'}
+                        </span>
                       </div>
-                      <SupplierExpiryEditor client={client} group={group} today={today} onSaved={(expires, renewed) => {
-                        setSupplierNotice('');
-                        if (expires && (renewed || group.gaps.length || group.supplierStart)) {
-                          setSupplierNotice(renewed ? 'Renouvellement fournisseur enregistré.' : 'Date fournisseur enregistrée.');
-                          setLocalRefresh(v => v + 1);
-                          return;
-                        }
-                        setRows(list => list.map(row => row.account_key === group.key
-                          ? { ...row, supplier_expires_on: expires, supplier_renewed_from: null,
-                              supplier_gaps: [], supplier_gap: false } : row));
-                      }} />
 
-                      <div className="jc-shared-members-wrap">
-                        <table className="jc-shared-members-table">
-                          <thead>
-                            <tr>
-                              <th>Client</th>
-                              <th>Formule</th>
-                              <th>Statut</th>
-                              <th className="is-num">Échéance</th>
-                              <th className="is-num">Action</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {group.members.map((member) => (
-                              <tr key={member.id}>
-                                <td>
-                                  <strong>{member.customer_name}</strong>
-                                  <small>{member.phone}</small>
-                                </td>
-                                <td>
-                                  {member.displayed_formula_label ||
-                                    member.formula_label ||
-                                    member.historical_label}
-                                </td>
-                                <td>
-                                  {member.status === 'due_soon' && hasLaterPeriod(member)
-                                    ? <StatusBadge tone="ok">Actif</StatusBadge>
-                                    : <StatusBadge tone={STATUS_TONE[member.status] ?? 'neutral'}>
-                                        {STATUS_LABELS[member.status] ?? member.status}
-                                      </StatusBadge>}
-                                </td>
-                                <td className="is-num">
-                                  {formatDate(seatEnd(member))}
-                                  {hasLaterPeriod(member) && <small>Renouvellement inclus</small>}
-                                  {exceedsSupplierValidity(seatEnd(member), group.supplierEnd) &&
-                                    <small className="jc-provider-overrun">Dépasse la validité</small>}
-                                  {member.supplier_gap &&
-                                    <small className="jc-provider-overrun">Interruption fournisseur</small>}
-                                </td>
-                                <td className="is-num">
-                                  <button
-                                    type="button"
-                                    className="jc-shared-open-btn"
-                                    aria-label={'Fiche de ' + member.customer_name}
-                                    onClick={() => onOpenSubscription(member.id)}
-                                  >
-                                    <Eye size={13} aria-hidden="true" />
-                                    <span>Fiche</span>
-                                  </button>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
+                      {(() => {
+                        const prof = profitability.byAccount.get(account.key);
+                        if (!prof) return null;
+                        return (
+                          <div className="jc-mail-profit-strip">
+                            <div className="jc-mail-profit-metrics">
+                              <span>
+                                Revenu est.{' '}
+                                <strong className="jc-mono-num">
+                                  {formatXof(prof.monthlyRevenueXof)} / mois
+                                </strong>
+                              </span>
+                              <span aria-hidden="true">·</span>
+                              <span>
+                                Coût{' '}
+                                <strong className="jc-mono-num">
+                                  {prof.monthlyCostXof !== null
+                                    ? `${formatXof(prof.monthlyCostXof)} / mois`
+                                    : 'Non saisi'}
+                                </strong>
+                              </span>
+                              {prof.netMarginXof !== null && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span>
+                                    Marge{' '}
+                                    <strong
+                                      className={`jc-mono-num ${
+                                        prof.netMarginXof > 0
+                                          ? 'is-ok'
+                                          : prof.netMarginXof < 0
+                                            ? 'is-danger'
+                                            : ''
+                                      }`}
+                                    >
+                                      {formatSignedXof(prof.netMarginXof)}
+                                      {prof.marginPercent !== null ? ` (${prof.marginPercent} %)` : ''}
+                                    </strong>
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                            <StatusBadge tone={PROFITABILITY_STATUS_TONES[prof.profitabilityStatus]}>
+                              {PROFITABILITY_STATUS_LABELS[prof.profitabilityStatus]}
+                            </StatusBadge>
+                          </div>
+                        );
+                      })()}
+
+                      {hasMembers ? (
+                        <>
+                          <SupplierExpiryEditor
+                            client={client}
+                            group={toSharedGroup(account)}
+                            today={today}
+                            onSaved={(expires, renewed) => {
+                              setSupplierNotice('');
+                              if (expires && (renewed || account.gaps.length || account.supplierStart)) {
+                                setSupplierNotice(
+                                  renewed
+                                    ? 'Renouvellement fournisseur enregistré.'
+                                    : 'Date fournisseur enregistrée.'
+                                );
+                                setLocalRefresh((v) => v + 1);
+                                return;
+                              }
+                              setRows((list) =>
+                                list.map((row) =>
+                                  row.account_key === account.key
+                                    ? {
+                                        ...row,
+                                        supplier_expires_on: expires,
+                                        supplier_renewed_from: null,
+                                        supplier_gaps: [],
+                                        supplier_gap: false,
+                                      }
+                                    : row
+                                )
+                              );
+                            }}
+                          />
+
+                          <div className="jc-shared-members-wrap">
+                            <table className="jc-shared-members-table">
+                              <thead>
+                                <tr>
+                                  <th>Client</th>
+                                  <th>Formule</th>
+                                  <th>Statut</th>
+                                  <th className="is-num">Échéance</th>
+                                  <th className="is-num">Action</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {account.members.map((member) => (
+                                  <tr key={member.id}>
+                                    <td>
+                                      <strong>{member.customer_name}</strong>
+                                      <small>{member.phone}</small>
+                                    </td>
+                                    <td>
+                                      {member.displayed_formula_label ||
+                                        member.formula_label ||
+                                        member.historical_label}
+                                    </td>
+                                    <td>
+                                      {member.status === 'due_soon' && hasLaterPeriod(member) ? (
+                                        <StatusBadge tone="ok">Actif</StatusBadge>
+                                      ) : (
+                                        <StatusBadge tone={STATUS_TONE[member.status] ?? 'neutral'}>
+                                          {STATUS_LABELS[member.status] ?? member.status}
+                                        </StatusBadge>
+                                      )}
+                                    </td>
+                                    <td className="is-num">
+                                      {formatDate(seatEnd(member))}
+                                      {hasLaterPeriod(member) && <small>Renouvellement inclus</small>}
+                                      {exceedsSupplierValidity(seatEnd(member), account.supplierEnd) && (
+                                        <small className="jc-provider-overrun">Dépasse la validité</small>
+                                      )}
+                                      {member.supplier_gap && (
+                                        <small className="jc-provider-overrun">
+                                          Interruption fournisseur
+                                        </small>
+                                      )}
+                                    </td>
+                                    <td className="is-num">
+                                      <button
+                                        type="button"
+                                        className="jc-shared-open-btn"
+                                        aria-label={'Fiche de ' + member.customer_name}
+                                        onClick={() => onOpenSubscription(member.id)}
+                                      >
+                                        <Eye size={13} aria-hidden="true" />
+                                        <span>Fiche</span>
+                                      </button>
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="jc-mail-reserve-footer">
+                          <span>
+                            Validité fournisseur :{' '}
+                            <strong className="jc-mono-num">{formatDate(account.supplierEnd)}</strong>
+                          </span>
+                          <small>
+                            {account.status === 'retired'
+                              ? 'Compte retiré — masqué du sélecteur lors de la création d’abonnements.'
+                              : 'Aucun client rattaché — disponible directement dans le sélecteur d’un nouvel abonnement ou pour une migration.'}
+                          </small>
+                        </div>
+                      )}
                     </article>
                   );
                 })}
@@ -459,19 +1173,18 @@ export function SharedAccountsView({
               <EmptyState
                 title={
                   query || filter !== 'all'
-                    ? filter === 'alerts' && !query ? 'Aucune alerte sur les comptes suivis.' : 'Aucun compte partagé ne correspond à ce filtre.'
-                    : 'Aucun compte partagé suivi pour le moment.'
+                    ? filter === 'alerts' && !query
+                      ? 'Aucune alerte sur les comptes suivis.'
+                      : 'Aucune adresse ne correspond à ce filtre.'
+                    : 'Aucune adresse e-mail suivie pour le moment.'
                 }
                 description={
                   query || filter !== 'all'
-                    ? filter === 'alerts' && !query
-                      ? 'Seuls les comptes avec une date renseignée permettent de vérifier la couverture fournisseur.'
-                      : 'Modifiez votre recherche ou affichez tous les comptes.'
-                    : 'Renseignez l’adresse e-mail attribuée sur vos abonnements pour suivre automatiquement le nombre de places occupées par compte.'
+                    ? 'Modifiez votre recherche ou affichez toutes les adresses.'
+                    : 'Ajoutez une adresse e-mail en réserve ou attribuez un e-mail sur un abonnement pour commencer le suivi.'
                 }
               />
-            )
-          )}
+            ))}
 
           {visibleUnassigned.length > 0 && (
             <section className="jc-shared-unassigned" aria-label="Abonnements sans adresse e-mail">
@@ -506,7 +1219,10 @@ export function SharedAccountsView({
                           <small>{item.phone}</small>
                         </td>
                         <td>
-                          {reminderLabel(item.historical_label, item.displayed_formula_label || item.formula_label)}
+                          {reminderLabel(
+                            item.historical_label,
+                            item.displayed_formula_label || item.formula_label
+                          )}
                         </td>
                         <td>
                           <StatusBadge tone={STATUS_TONE[item.status] ?? 'neutral'}>
@@ -535,6 +1251,28 @@ export function SharedAccountsView({
           )}
         </>
       )}
+
+      {migrationSource && (
+        <EmailAccountMigrationModal
+          client={client}
+          source={migrationSource}
+          allAccounts={inventory.accounts}
+          onClose={() => setMigrationSource(null)}
+          onMigrated={(targetEmail, count) => {
+            setSupplierNotice(
+              `${count} abonnement${count > 1 ? 's' : ''} migré${count > 1 ? 's' : ''} vers ${targetEmail}.`
+            );
+            setLocalRefresh((v) => v + 1);
+            onDataChanged?.();
+          }}
+        />
+      )}
+
+      <ConfirmDialog
+        request={confirmDelete}
+        busy={saving}
+        onClose={() => setConfirmDelete(null)}
+      />
     </div>
   );
 }

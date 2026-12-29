@@ -584,10 +584,7 @@ export function ManagerSubscriptionRegister({
                 onChange={(e) => change('first_name', e.target.value)}
               />
             </label>
-            <label>
-              Téléphone (facultatif)
-              <CustomerPhoneInput value={draft.phone} onChange={value => change('phone', value)} />
-            </label>
+            <CustomerPhoneInput label="Téléphone (facultatif)" value={draft.phone} onChange={value => change('phone', value)} />
             <label>
               Compte confié (facultatif)
               <input

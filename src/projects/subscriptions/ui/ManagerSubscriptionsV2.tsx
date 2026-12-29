@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { customerPhoneValue, customerSearchTerm } from '../../manager/domain/customerEdit';
 import { CustomerPhoneInput } from '../../manager/ui/CustomerPhoneInput';
@@ -18,6 +18,13 @@ import {
   List,
   Pencil,
   CalendarDays,
+  Copy,
+  UserCheck,
+  Filter,
+  Archive,
+  RotateCcw,
+  FastForward,
+  Inbox,
 } from 'lucide-react';
 import { CaptureImport, useCaptureReview } from './CaptureImport';
 import { DeviceReminders } from './DeviceReminders';
@@ -25,6 +32,31 @@ import { SupplierExpiryNotice } from './SupplierExpiry';
 import { SharedAccountsView } from './SharedAccountsView';
 import { DailyFollowUpsView } from './DailyFollowUpsView';
 import { RenewalsCalendarView } from './RenewalsCalendarView';
+import { DailyActionsInboxView } from './DailyActionsInboxView';
+import {
+  buildSharedAccountsSummary,
+  type SharedAccountSeatRow,
+} from '../domain/sharedAccounts';
+import {
+  mergeRegistryWithSharedGroups,
+  toSuggestibleAccountGroups,
+  type ManagedEmailAccount,
+} from '../domain/emailRegistry';
+import { readTrackingRows } from '../domain/subscriptionTracking';
+import {
+  buildExpressRenewalPlan,
+  formatExpressRenewalMessage,
+  suggestSharedAccountsForService,
+  type DailyInboxRow,
+  type ExpressRenewalRow,
+} from '../domain/quickWorkflows';
+import {
+  buildBulkWhatsAppDigest,
+  computePeriodProgress,
+  extractServiceFamilies,
+  extractServiceFamily,
+  selectActionableRows,
+} from '../domain/clientSubscriptionInsights';
 import { nextMonth, calendarFilename, reminderTitle, reminderDay, subscriptionCalendar } from '../domain/localManager';
 import {
   ConfirmDialog,
@@ -189,25 +221,39 @@ export function ManagerSubscriptionsV2({
   initialStatus = 'all',
   initialQuery = '',
   initialDetailId = null,
+  initialNewForCustomer = null,
+  dashboardEnabled,
   onStatusChange,
+  onOpenClient,
 }: {
   client: SupabaseClient;
   openFollowups?: boolean;
   initialStatus?: string;
   initialQuery?: string;
   initialDetailId?: string | null;
+  initialNewForCustomer?: { id: string; name: string; phone: string } | null;
+  dashboardEnabled?: boolean;
   onStatusChange?: (status: string) => void;
+  onOpenClient?: (customerId: string, customerName?: string) => void;
 }) {
   const [query, setQuery] = useState(initialQuery);
   const [status, setStatus] = useState(Object.hasOwn(labels, initialStatus) ? initialStatus : 'all');
+  const [serviceFilter, setServiceFilter] = useState('');
   const [sortKey, setSortKey] = useState<SubscriptionV2SortKey>('default');
-  const [viewMode, setViewMode] = useState<'list' | 'calendar' | 'followups' | 'accounts'>(openFollowups ? 'followups' : 'list');
+  const [viewMode, setViewMode] = useState<'today' | 'list' | 'calendar' | 'followups' | 'accounts'>(openFollowups ? 'followups' : 'list');
   useEffect(() => {
     onStatusChange?.(status);
   }, [status, onStatusChange]);
   const [page, setPage] = useState(0);
   const [rev, reload] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
+  const [pulseCounts, setPulseCounts] = useState<{
+    active: number;
+    due_soon: number;
+    expired: number;
+    pending_activation: number;
+  } | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [removalFailure, setRemovalFailure] = useState('');
@@ -218,7 +264,8 @@ export function ManagerSubscriptionsV2({
   };
   const [busy, setBusy] = useState(false);
   const [exportingCsv, setExportingCsv] = useState(false);
-  const [editorOpen, setEditorOpen] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(Boolean(initialNewForCustomer));
+  const [preselectedCustomer, setPreselectedCustomer] = useState<Customer | null>(initialNewForCustomer);
   const [customerFilter, setCustomerFilter] = useState<Customer | null>(null);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
 
@@ -278,10 +325,12 @@ export function ManagerSubscriptionsV2({
   const [detailError, setDetailError] = useState(false);
 
   const [lookup, setLookup] = useState('');
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [customer, setCustomer] = useState('');
+  const [customers, setCustomers] = useState<Customer[]>(() =>
+    initialNewForCustomer ? [initialNewForCustomer] : []
+  );
+  const [customer, setCustomer] = useState(initialNewForCustomer?.id ?? '');
   const [lookupError, setLookupError] = useState(false);
-  const [lookupBusy, setLookupBusy] = useState(true);
+  const [lookupBusy, setLookupBusy] = useState(!initialNewForCustomer);
   const [newCustomer, setNewCustomer] = useState(false);
   const [newName, setNewName] = useState('');
   const [newPhone, setNewPhone] = useState('');
@@ -298,6 +347,8 @@ export function ManagerSubscriptionsV2({
   const [formula, setFormula] = useState('');
   const [catalogError, setCatalogError] = useState(false);
   const [days, setDays] = useState<number | null>(null);
+  const [sharedAccountRows, setSharedAccountRows] = useState<SharedAccountSeatRow[]>([]);
+  const [managedEmailAccounts, setManagedEmailAccounts] = useState<ManagedEmailAccount[]>([]);
   const [reviewingCapture, setReviewingCapture] = useState(false);
   const [imported, setImported] = useState(false);
   const [manualEnd, setManualEnd] = useState<string | null>(null);
@@ -402,6 +453,45 @@ export function ManagerSubscriptionsV2({
 
   useEffect(() => {
     let live = true;
+    if (viewMode !== 'list') return;
+    void (async () => {
+      try {
+        const r = await client.rpc('jc_dashboard_v2');
+        if (
+          !r.error &&
+          r.data &&
+          r.data.counts &&
+          typeof r.data.counts.active === 'number' &&
+          live
+        ) {
+          setPulseCounts({
+            active: r.data.counts.active,
+            due_soon: r.data.counts.due_soon,
+            expired: r.data.counts.expired,
+            pending_activation: r.data.counts.pending_activation,
+          });
+        }
+      } catch {
+        // Non-blocking pulse metrics.
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [client, rev, viewMode]);
+
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [status, query, page, viewMode, customerFilter, serviceFilter]);
+
+  useEffect(() => {
+    let live = true;
+    if (preselectedCustomer && !lookup.trim()) {
+      setCustomers([preselectedCustomer]);
+      setLookupBusy(false);
+      setLookupError(false);
+      return;
+    }
     setCustomers([]);
     setLookupError(false);
     if (!editorOpen || newCustomer || renew) {
@@ -428,7 +518,7 @@ export function ManagerSubscriptionsV2({
       live = false;
       clearTimeout(timer);
     };
-  }, [client, lookup, rev, editorOpen, newCustomer, renew]);
+  }, [client, lookup, rev, editorOpen, newCustomer, renew, preselectedCustomer]);
 
   useEffect(() => {
     let live = true;
@@ -482,8 +572,9 @@ export function ManagerSubscriptionsV2({
   }, [client, detailId, detailPage, rev]);
 
   useEffect(() => {
-    if (!editorOpen && !editingOffer) return;
     let live = true;
+    const needsLoad = products.length === 0 || editorOpen || editingOffer;
+    if (!needsLoad) return;
     setCatalogLoading(true);
     setCatalogError(false);
     void (async () => {
@@ -529,6 +620,29 @@ export function ManagerSubscriptionsV2({
     };
   }, [client, editorOpen, editingOffer, renew]);
 
+  useEffect(() => {
+    if (!(editorOpen && !renew) && !editingAccount) return;
+    const controller = new AbortController();
+    void Promise.all([
+      readTrackingRows<SharedAccountSeatRow>(client, 'accounts', controller.signal),
+      Promise.resolve(client.rpc('jc_list_email_accounts_v2'))
+        .then((res) =>
+          res.error || !Array.isArray(res.data) ? [] : (res.data as ManagedEmailAccount[])
+        )
+        .catch(() => [] as ManagedEmailAccount[]),
+    ])
+      .then(([data, regList]) => {
+        if (!controller.signal.aborted) {
+          setSharedAccountRows(data.rows);
+          setManagedEmailAccounts(regList);
+        }
+      })
+      .catch(() => {
+        // Non-blocking suggestions.
+      });
+    return () => controller.abort();
+  }, [client, editorOpen, renew, editingAccount, rev]);
+
   let end = '';
   try {
     if (manualEnd !== null && !product && !renew) {
@@ -564,7 +678,9 @@ export function ManagerSubscriptionsV2({
   };
 
   const selectedPrice = prices.find((p) => p.product_id === product && p.duration === formula);
-  const selectedCustomerObj = customers.find((c) => c.id === customer);
+  const selectedCustomerObj =
+    (preselectedCustomer && preselectedCustomer.id === customer ? preselectedCustomer : null) ??
+    customers.find((c) => c.id === customer);
   const catalogueReady = !product || (!catalogLoading && !catalogError && !!selectedPrice);
 
   const phone = newCustomer ? customerPhoneValue(newPhone) : '';
@@ -614,6 +730,7 @@ export function ManagerSubscriptionsV2({
     customerRequest.current = null;
     setRenew(null);
     setAccount(emptyAccount);
+    setPreselectedCustomer(null);
     setCustomer('');
     setLookup('');
     setLabel('');
@@ -786,9 +903,9 @@ export function ManagerSubscriptionsV2({
   const requestArchive = (id: string, titleLabel: string) => {
     setConfirmRequest({
       title: 'Archiver cet abonnement',
-      message: `Archiver « ${titleLabel} » ? Cette fiche et ses périodes resteront consultables dans les archives. Le service chez le fournisseur reste inchangé.`,
+      message: `Archiver « ${titleLabel} » ? Cette fiche et ses périodes resteront consultables dans les archives et pourront être désarchivées à tout moment. Le service chez le fournisseur reste inchangé.`,
       confirmLabel: 'Archiver l’abonnement',
-      tone: 'danger',
+      tone: 'primary',
       onConfirm: () =>
         void run(async () => {
           const r = await client.rpc('jc_archive_subscription_v2', { p_id: id });
@@ -853,6 +970,100 @@ export function ManagerSubscriptionsV2({
     setStart(r.latest_ends_on > today() ? r.latest_ends_on : today());
   };
 
+  const requestExpressRenew = (r: ExpressRenewalRow) => {
+    const plan = buildExpressRenewalPlan(r, prices, result?.today ?? today());
+    if (!plan) {
+      setNotice('Reconduction express indisponible pour cette fiche. Utilisez le bouton Renouveler.');
+      return;
+    }
+    const newPeriodId = crypto.randomUUID();
+    setConfirmRequest({
+      title: `Reconduire à l’identique`,
+      message: formatExpressRenewalMessage(plan),
+      confirmLabel: 'Confirmer la reconduction',
+      tone: 'primary',
+      onConfirm: () =>
+        void run(async () => {
+          if (
+            plan.mode === 'catalogue' &&
+            plan.productId &&
+            plan.formulaLabel &&
+            plan.expectedPrice !== null
+          ) {
+            const q = await client.rpc('jc_save_catalogue_period_v2', {
+              p_id: plan.subscriptionId,
+              p_period: newPeriodId,
+              p_customer: plan.customerId,
+              p_product: plan.productId,
+              p_duration: plan.formulaLabel,
+              p_expected_price: plan.expectedPrice,
+              p_start: plan.start,
+              p_end: plan.end,
+              p_previous: plan.previousPeriodId,
+            });
+            if (q.error || q.data !== newPeriodId) throw q.error ?? Error();
+          } else {
+            const q = await client.rpc('jc_renew_manual_v2', {
+              p_subscription: plan.subscriptionId,
+              p_previous: plan.previousPeriodId,
+              p_period: newPeriodId,
+              p_start: plan.start,
+              p_end: plan.end,
+            });
+            if (q.error || q.data !== newPeriodId) throw q.error ?? Error();
+          }
+        }, `Abonnement reconduit : ${plan.customerName} (${plan.start} → ${plan.end}).`),
+    });
+  };
+
+  const handleInboxActivate = (row: DailyInboxRow) => {
+    const fromList = result?.rows.find((x) => x.id === row.id);
+    const periodId =
+      row.activation_state === 'pending' && row.period_id
+        ? row.period_id
+        : row.latest_activation_state === 'pending' && row.latest_period_id
+          ? row.latest_period_id
+          : fromList?.activation_state === 'pending' && fromList.period_id
+            ? fromList.period_id
+            : fromList?.latest_activation_state === 'pending' && fromList.latest_period_id
+              ? fromList.latest_period_id
+              : row.period_id ?? row.latest_period_id ?? fromList?.period_id ?? fromList?.latest_period_id;
+    if (!periodId) {
+      openSubscriptionDetail(row.id);
+      return;
+    }
+    requestActivatePeriod(periodId, `${row.customer_name} — ${row.historical_label}`);
+  };
+
+  const handleInboxExpressRenew = (row: DailyInboxRow) => {
+    const fromList = result?.rows.find((x) => x.id === row.id);
+    if (fromList) {
+      requestExpressRenew(fromList);
+      return;
+    }
+    if (row.latest_period_id && row.customer_id) {
+      requestExpressRenew({
+        id: row.id,
+        customer_id: row.customer_id,
+        customer_name: row.customer_name,
+        historical_label: row.historical_label,
+        product_id: row.product_id ?? null,
+        formula_label: row.formula_label ?? null,
+        latest_period_id: row.latest_period_id,
+        starts_on: row.starts_on ?? null,
+        latest_starts_on: row.latest_starts_on ?? null,
+        ends_on: row.ends_on ?? null,
+        latest_ends_on: row.latest_ends_on ?? row.ends_on ?? null,
+        latest_activation_state: row.latest_activation_state ?? 'activated',
+        latest_catalogue_price: row.latest_catalogue_price ?? null,
+        state: row.state ?? 'open',
+        source: row.source ?? 'manual',
+      });
+      return;
+    }
+    openSubscriptionDetail(row.id);
+  };
+
   const summaryClient = renew
     ? renew.customer_name
     : newCustomer
@@ -875,6 +1086,300 @@ export function ManagerSubscriptionsV2({
     { id: 'trash', label: 'Corbeille' },
   ];
 
+  const serviceFamilies = useMemo(
+    () => (result ? extractServiceFamilies(result.rows) : []),
+    [result]
+  );
+
+  const visibleRows = useMemo(() => {
+    if (!result) return [];
+    if (!serviceFilter) return result.rows;
+    return result.rows.filter((r) => extractServiceFamily(r.historical_label) === serviceFilter);
+  }, [result, serviceFilter]);
+
+  const toggleSelectRow = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const allVisibleSelected =
+    visibleRows.length > 0 && visibleRows.every((r) => selectedIds.has(r.id));
+
+  const toggleSelectAllVisible = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allVisibleSelected) {
+        for (const r of visibleRows) next.delete(r.id);
+      } else {
+        for (const r of visibleRows) next.add(r.id);
+      }
+      return next;
+    });
+  };
+
+  const currentToday = result?.today ?? today();
+  const bulkActivatable = useMemo(
+    () => selectActionableRows(visibleRows, selectedIds, 'activate', currentToday),
+    [visibleRows, selectedIds, currentToday]
+  );
+  const bulkTrashable = useMemo(
+    () => selectActionableRows(visibleRows, selectedIds, 'trash', currentToday),
+    [visibleRows, selectedIds, currentToday]
+  );
+  const bulkArchivable = useMemo(
+    () =>
+      visibleRows.filter(
+        (r) => selectedIds.has(r.id) && r.state !== 'archived' && r.state !== 'trash'
+      ),
+    [visibleRows, selectedIds]
+  );
+  const bulkUnarchivable = useMemo(
+    () => visibleRows.filter((r) => selectedIds.has(r.id) && r.state === 'archived'),
+    [visibleRows, selectedIds]
+  );
+  const bulkRestorable = useMemo(
+    () => visibleRows.filter((r) => selectedIds.has(r.id) && r.state === 'trash'),
+    [visibleRows, selectedIds]
+  );
+  const bulkWhatsappable = useMemo(
+    () => selectActionableRows(visibleRows, selectedIds, 'whatsapp', currentToday),
+    [visibleRows, selectedIds, currentToday]
+  );
+
+  const requestBulkActivate = () => {
+    if (!bulkActivatable.length) return;
+    setConfirmRequest({
+      title: `Activer ${bulkActivatable.length} abonnement${bulkActivatable.length > 1 ? 's' : ''}`,
+      message: `Confirmer que l’accès a bien été remis pour les ${bulkActivatable.length} abonnements sélectionnés en attente d’activation ?`,
+      confirmLabel: `Activer (${bulkActivatable.length})`,
+      tone: 'primary',
+      onConfirm: () =>
+        void run(async () => {
+          let done = 0;
+          for (const row of bulkActivatable) {
+            if (!row.period_id) continue;
+            const q = await client.rpc('jc_activate_period_v2', { p_period: row.period_id });
+            if (q.error || q.data !== row.period_id) throw Error();
+            done += 1;
+          }
+          setSelectedIds(new Set());
+          if (done === 0) throw Error();
+        }, `${bulkActivatable.length} activation${bulkActivatable.length > 1 ? 's' : ''} confirmée${bulkActivatable.length > 1 ? 's' : ''}.`),
+    });
+  };
+
+  const requestBulkTrash = () => {
+    if (!bulkTrashable.length) return;
+    setConfirmRequest({
+      title: `Mettre ${bulkTrashable.length} abonnement${bulkTrashable.length > 1 ? 's' : ''} à la corbeille`,
+      message: `Déplacer ${bulkTrashable.length} fiche${bulkTrashable.length > 1 ? 's' : ''} dans la corbeille ? Vous pourrez toujours les restaurer depuis l’onglet Corbeille.`,
+      confirmLabel: `Mettre à la corbeille (${bulkTrashable.length})`,
+      tone: 'danger',
+      onConfirm: () =>
+        void run(async () => {
+          for (const row of bulkTrashable) {
+            const { data, error } = await client.rpc('jc_manage_removal_v2', {
+              p_id: row.id,
+              p_period: null,
+              p_action: 'trash',
+              p_state: row.state,
+              p_revision: row.period_revision,
+              p_confirm: null,
+            });
+            if (error || data !== row.id) throw error ?? Error();
+          }
+          setSelectedIds(new Set());
+          setPage(0);
+        }, `${bulkTrashable.length} abonnement${bulkTrashable.length > 1 ? 's' : ''} déplacé${bulkTrashable.length > 1 ? 's' : ''} dans la corbeille.`, true),
+    });
+  };
+
+  const requestBulkArchive = () => {
+    if (!bulkArchivable.length) return;
+    setConfirmRequest({
+      title: `Archiver ${bulkArchivable.length} abonnement${bulkArchivable.length > 1 ? 's' : ''}`,
+      message: `Déplacer ${bulkArchivable.length} fiche${bulkArchivable.length > 1 ? 's' : ''} dans les archives ? Elles resteront consultables et restaurables à tout moment.`,
+      confirmLabel: `Archiver (${bulkArchivable.length})`,
+      tone: 'primary',
+      onConfirm: () =>
+        void run(async () => {
+          for (const row of bulkArchivable) {
+            const r = await client.rpc('jc_archive_subscription_v2', { p_id: row.id });
+            if (r.error || r.data !== row.id) throw r.error ?? Error();
+          }
+          setSelectedIds(new Set());
+          setPage(0);
+        }, `${bulkArchivable.length} abonnement${bulkArchivable.length > 1 ? 's' : ''} archivé${bulkArchivable.length > 1 ? 's' : ''}.`),
+    });
+  };
+
+  const requestBulkUnarchive = () => {
+    if (!bulkUnarchivable.length) return;
+    setConfirmRequest({
+      title: `Désarchiver ${bulkUnarchivable.length} abonnement${bulkUnarchivable.length > 1 ? 's' : ''}`,
+      message: `Réintégrer ${bulkUnarchivable.length} fiche${bulkUnarchivable.length > 1 ? 's' : ''} dans le registre courant ?`,
+      confirmLabel: `Désarchiver (${bulkUnarchivable.length})`,
+      tone: 'primary',
+      onConfirm: () =>
+        void run(async () => {
+          for (const row of bulkUnarchivable) {
+            const { data, error } = await client.rpc('jc_manage_removal_v2', {
+              p_id: row.id,
+              p_period: null,
+              p_action: 'unarchive',
+              p_state: row.state,
+              p_revision: row.period_revision,
+              p_confirm: null,
+            });
+            if (error || data !== row.id) throw error ?? Error();
+          }
+          setSelectedIds(new Set());
+          setPage(0);
+        }, `${bulkUnarchivable.length} abonnement${bulkUnarchivable.length > 1 ? 's' : ''} désarchivé${bulkUnarchivable.length > 1 ? 's' : ''}.`, true),
+    });
+  };
+
+  const requestBulkRestore = () => {
+    if (!bulkRestorable.length) return;
+    setConfirmRequest({
+      title: `Restaurer ${bulkRestorable.length} abonnement${bulkRestorable.length > 1 ? 's' : ''}`,
+      message: `Sortir ${bulkRestorable.length} fiche${bulkRestorable.length > 1 ? 's' : ''} de la corbeille ?`,
+      confirmLabel: `Restaurer (${bulkRestorable.length})`,
+      tone: 'primary',
+      onConfirm: () =>
+        void run(async () => {
+          for (const row of bulkRestorable) {
+            const { data, error } = await client.rpc('jc_manage_removal_v2', {
+              p_id: row.id,
+              p_period: null,
+              p_action: 'restore',
+              p_state: row.state,
+              p_revision: row.period_revision,
+              p_confirm: null,
+            });
+            if (error || data !== row.id) throw error ?? Error();
+          }
+          setSelectedIds(new Set());
+          setPage(0);
+        }, `${bulkRestorable.length} abonnement${bulkRestorable.length > 1 ? 's' : ''} restauré${bulkRestorable.length > 1 ? 's' : ''}.`, true),
+    });
+  };
+
+  const requestBulkPurge = () => {
+    if (!bulkRestorable.length) return;
+    setConfirmRequest({
+      title: `Supprimer définitivement ${bulkRestorable.length} abonnement${bulkRestorable.length > 1 ? 's' : ''}`,
+      message: `Effacer définitivement ${bulkRestorable.length} fiche${bulkRestorable.length > 1 ? 's' : ''} et toutes leurs périodes ? Cette action est irréversible.`,
+      confirmLabel: `Supprimer définitivement (${bulkRestorable.length})`,
+      confirmationWord: 'SUPPRIMER',
+      tone: 'danger',
+      onConfirm: () =>
+        void run(async () => {
+          for (const row of bulkRestorable) {
+            const { data, error } = await client.rpc('jc_manage_removal_v2', {
+              p_id: row.id,
+              p_period: null,
+              p_action: 'purge',
+              p_state: row.state,
+              p_revision: row.period_revision,
+              p_confirm: 'SUPPRIMER',
+            });
+            if (error || data !== row.id) throw error ?? Error();
+          }
+          setSelectedIds(new Set());
+          setPage(0);
+        }, `${bulkRestorable.length} abonnement${bulkRestorable.length > 1 ? 's' : ''} supprimé${bulkRestorable.length > 1 ? 's' : ''} définitivement.`, true),
+    });
+  };
+
+  const copyBulkWhatsApp = () => {
+    if (!bulkWhatsappable.length) return;
+    const digest = buildBulkWhatsAppDigest(bulkWhatsappable, currentToday);
+    if (navigator.clipboard?.writeText) {
+      void navigator.clipboard
+        .writeText(digest)
+        .then(() =>
+          setNotice(
+            `${bulkWhatsappable.length} message${bulkWhatsappable.length > 1 ? 's' : ''} WhatsApp copié${bulkWhatsappable.length > 1 ? 's' : ''} dans le presse-papiers.`
+          )
+        )
+        .catch(() => setNotice('Copie automatique bloquée par le navigateur.'));
+    }
+  };
+
+  const exportSelectedCsv = () => {
+    const chosen = visibleRows.filter((r) => selectedIds.has(r.id));
+    if (!chosen.length) return;
+    downloadCsvFile(
+      csvExportFilename('abonnements-selection', status),
+      buildSubscriptionsV2Csv(chosen)
+    );
+    setNotice(
+      `Export CSV de la sélection prêt (${chosen.length} abonnement${chosen.length > 1 ? 's' : ''}).`
+    );
+  };
+
+  const canRenewRow = (r: Row) =>
+    r.state === 'open' &&
+    (r.source === 'manual' || import.meta.env.VITE_MANAGER_V2_MIGRATION === 'true') &&
+    (r.latest_activation_state === 'activated' ||
+      (import.meta.env.VITE_MANAGER_V2_MIGRATION === 'true' &&
+        ['migration', 'legacy_local'].includes(r.source) &&
+        r.latest_activation_state === 'pending' &&
+        !!r.latest_ends_on &&
+        r.latest_ends_on <= currentToday));
+
+  const sharedAccountSummary = useMemo(
+    () => buildSharedAccountsSummary(sharedAccountRows, {}, currentToday),
+    [sharedAccountRows, currentToday]
+  );
+
+  const suggestibleAccountGroups = useMemo(() => {
+    const merged = mergeRegistryWithSharedGroups(
+      sharedAccountSummary,
+      managedEmailAccounts,
+      currentToday
+    );
+    return toSuggestibleAccountGroups(merged.accounts);
+  }, [sharedAccountSummary, managedEmailAccounts, currentToday]);
+
+  const selectedProductName = useMemo(
+    () => products.find((p) => p.id === product)?.name ?? '',
+    [products, product]
+  );
+
+  const editorAccountSuggestions = useMemo(
+    () =>
+      suggestSharedAccountsForService(suggestibleAccountGroups, {
+        serviceLabel: selectedProductName || label,
+        periodEnd: end || null,
+        today: currentToday,
+        currentEmail: account.email,
+      }),
+    [suggestibleAccountGroups, selectedProductName, label, end, currentToday, account.email]
+  );
+
+  const drawerCurrentPeriodEnd = detail?.periods.find(
+    (p) => p.activation_state !== 'cancelled'
+  )?.ends_on;
+
+  const drawerAccountSuggestions = useMemo(
+    () =>
+      editingAccount && detail
+        ? suggestSharedAccountsForService(suggestibleAccountGroups, {
+            serviceLabel: detail.label,
+            periodEnd: drawerCurrentPeriodEnd ?? null,
+            today: currentToday,
+            currentEmail: editingAccount.email,
+          })
+        : [],
+    [suggestibleAccountGroups, editingAccount, detail, drawerCurrentPeriodEnd, currentToday]
+  );
+
   // Keep the reminder tied to the displayed period, never to a page of history.
   const detailRow = result?.rows.find((row) => row.id === detail?.id);
   const detailReminder = detail && detailRow && result && detail.state === 'open' &&
@@ -894,22 +1399,26 @@ export function ManagerSubscriptionsV2({
       <div className="jc-v2-register-head">
         <div>
           <h2>
-            {viewMode === 'accounts'
-              ? 'Comptes partagés (places)'
-              : viewMode === 'calendar'
-                ? 'Calendrier des échéances'
-                : viewMode === 'followups'
-                  ? 'Relances WhatsApp du jour'
-                  : 'Registre des abonnements'}
+            {viewMode === 'today'
+              ? 'Actions du jour'
+              : viewMode === 'accounts'
+                ? 'Comptes partagés (places)'
+                : viewMode === 'calendar'
+                  ? 'Calendrier des échéances'
+                  : viewMode === 'followups'
+                    ? 'Relances WhatsApp du jour'
+                    : 'Registre des abonnements'}
           </h2>
           <p>
-            {viewMode === 'accounts'
-              ? 'Suivez les places et la validité de chaque compte par service et adresse e-mail.'
-              : viewMode === 'calendar'
-                ? 'Visualisez jour par jour les renouvellements prévus sur le mois et leur valeur catalogue estimée.'
-                : viewMode === 'followups'
-                  ? 'Vérifiez les débuts planifiés et les échéances. Vous choisissez quand contacter un client sur WhatsApp.'
-                  : 'Après votre échange sur WhatsApp, enregistrez la formule et les dates convenues.'}
+            {viewMode === 'today'
+              ? 'Traitez par priorité les accès à activer, les échéances urgentes et les comptes fournisseurs à surveiller.'
+              : viewMode === 'accounts'
+                ? 'Suivez les places et la validité de chaque compte par service et adresse e-mail.'
+                : viewMode === 'calendar'
+                  ? 'Visualisez jour par jour les renouvellements prévus sur le mois et leur valeur catalogue estimée.'
+                  : viewMode === 'followups'
+                    ? 'Vérifiez les débuts planifiés et les échéances. Vous choisissez quand contacter un client sur WhatsApp.'
+                    : 'Après votre échange sur WhatsApp, enregistrez la formule et les dates convenues.'}
           </p>
         </div>
         <div className="manager-line">
@@ -918,6 +1427,14 @@ export function ManagerSubscriptionsV2({
             role="group"
             aria-label="Affichage du registre des abonnements"
           >
+            <button
+              type="button"
+              aria-pressed={viewMode === 'today'}
+              onClick={() => setViewMode('today')}
+            >
+              <Inbox size={14} aria-hidden="true" />
+              <span>Actions du jour</span>
+            </button>
             <button
               type="button"
               aria-pressed={viewMode === 'list'}
@@ -1045,6 +1562,7 @@ export function ManagerSubscriptionsV2({
           {editorOpen && !renew && !imported && (
             <CaptureImport products={products} prices={prices} busy={busy || catalogLoading}
               onReview={setReviewingCapture} onApply={(data, match) => {
+                setPreselectedCustomer(null);
                 setNewName(data.name);
                 setNewPhone(data.phone);
                 setNewCustomer(false);
@@ -1121,13 +1639,29 @@ export function ManagerSubscriptionsV2({
                       onChange={(e) => setNewName(e.target.value)}
                     />
                   </label>
-                  <label>
-                    Téléphone (facultatif, format international)
-                    <CustomerPhoneInput value={newPhone} onChange={setNewPhone} disabled={busy} />
-                  </label>
+                  <CustomerPhoneInput label="Téléphone (facultatif, format international)" value={newPhone} onChange={setNewPhone} disabled={busy} />
                 </>
               ) : (
                 <>
+                  {preselectedCustomer && customer === preselectedCustomer.id && (
+                    <div className="jc-preselected-client-banner jc-form-span-full">
+                      <div>
+                        <strong>{preselectedCustomer.name}</strong>
+                        <span> · {preselectedCustomer.phone || 'Sans téléphone'}</span>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          setPreselectedCustomer(null);
+                          setCustomer('');
+                          setLookup('');
+                        }}
+                      >
+                        Changer de client
+                      </button>
+                    </div>
+                  )}
                   <label>
                     Rechercher un client
                     <input
@@ -1136,6 +1670,7 @@ export function ManagerSubscriptionsV2({
                       disabled={busy}
                       placeholder="Filtrer par nom…"
                       onChange={(e) => {
+                        setPreselectedCustomer(null);
                         setLookup(e.target.value);
                         setCustomer('');
                         setCustomers([]);
@@ -1161,6 +1696,22 @@ export function ManagerSubscriptionsV2({
                       ))}
                     </select>
                   </label>
+                  {!lookupBusy && !lookupError && customers.length > 0 && !preselectedCustomer && (
+                    <div className="jc-quick-client-picks jc-form-span-full" aria-label="Sélection rapide du client">
+                      {customers.slice(0, 5).map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          className="jc-preset-btn"
+                          aria-pressed={customer === c.id}
+                          disabled={busy}
+                          onClick={() => setCustomer(c.id)}
+                        >
+                          {c.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {lookupError && (
                     <p role="alert" className="jc-form-span-full">
                       Recherche client indisponible.{' '}
@@ -1179,8 +1730,6 @@ export function ManagerSubscriptionsV2({
                   )}
                 </>
               )}
-
-              <AccountFields value={account} onChange={setAccount} busy={busy} part="account" />
 
               <label>
                 Offre du catalogue (facultatif)
@@ -1255,6 +1804,20 @@ export function ManagerSubscriptionsV2({
                   </label>
                 </>
               )}
+
+              <AccountFields
+                value={account}
+                onChange={setAccount}
+                busy={busy}
+                part="account"
+                suggestions={editorAccountSuggestions}
+                suggestionsLabel={
+                  selectedProductName
+                    ? `Comptes partagés — ${selectedProductName}`
+                    : 'Comptes partagés existants'
+                }
+              />
+
               <AccountFields value={account} onChange={setAccount} busy={busy} part="notes" />
               {catalogError && (
                 <p role="status" className="jc-form-span-full">
@@ -1379,11 +1942,22 @@ export function ManagerSubscriptionsV2({
       )}
       {error && <FeedbackBanner tone="error" message={error} />}
 
-      {viewMode === 'accounts' ? (
+      {viewMode === 'today' ? (
+        <DailyActionsInboxView
+          client={client}
+          revision={rev}
+          busy={busy}
+          onActivateRow={handleInboxActivate}
+          onExpressRenewRow={handleInboxExpressRenew}
+          onOpenSubscription={(id) => openSubscriptionDetail(id)}
+          onOpenAccounts={() => setViewMode('accounts')}
+        />
+      ) : viewMode === 'accounts' ? (
         <SharedAccountsView
           client={client}
           revision={rev}
           onOpenSubscription={(id) => openSubscriptionDetail(id)}
+          onDataChanged={() => reload((v) => v + 1)}
         />
       ) : viewMode === 'calendar' ? (
         <RenewalsCalendarView
@@ -1416,7 +1990,54 @@ export function ManagerSubscriptionsV2({
             </div>
           )}
 
-          {import.meta.env.VITE_MANAGER_V2_DASHBOARD === 'true' && (
+          {pulseCounts && (
+            <div className="jc-shared-kpi-strip jc-sub-pulse-strip" role="region" aria-label="État rapide du registre">
+              {(
+                [
+                  { id: 'active', label: 'Actifs', value: pulseCounts.active, sub: 'En cours de validité', tone: '' },
+                  {
+                    id: 'due_soon',
+                    label: 'Sous 7 jours',
+                    value: pulseCounts.due_soon,
+                    sub: 'À renouveler bientôt',
+                    tone: pulseCounts.due_soon > 0 ? 'is-warn' : '',
+                  },
+                  {
+                    id: 'expired',
+                    label: 'Expirés',
+                    value: pulseCounts.expired,
+                    sub: 'Échéance dépassée',
+                    tone: pulseCounts.expired > 0 ? 'is-danger' : '',
+                  },
+                  {
+                    id: 'pending_activation',
+                    label: 'À activer',
+                    value: pulseCounts.pending_activation,
+                    sub: 'Remise d’accès attendue',
+                    tone: pulseCounts.pending_activation > 0 ? 'is-warn' : '',
+                  },
+                ] as const
+              ).map((kpi) => (
+                <button
+                  key={kpi.id}
+                  type="button"
+                  className={`jc-shared-kpi-cell jc-kpi-btn${status === kpi.id ? ' is-selected' : ''}`}
+                  onClick={() => {
+                    setStatus((cur) => (cur === kpi.id ? 'all' : kpi.id));
+                    setPage(0);
+                  }}
+                >
+                  <span className="jc-shared-kpi-label">{kpi.label}</span>
+                  <strong className={`jc-shared-kpi-value${kpi.tone ? ' ' + kpi.tone : ''}`}>
+                    {kpi.value}
+                  </strong>
+                  <small className="jc-shared-kpi-sub">{kpi.sub}</small>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {(dashboardEnabled ?? import.meta.env.VITE_MANAGER_V2_DASHBOARD === 'true') && (
             <DeviceReminders client={client} today={result?.today} compact visible={deadlines || status === 'planned'} />
           )}
 
@@ -1486,6 +2107,26 @@ export function ManagerSubscriptionsV2({
             ))}
           </select>
         </label>
+        {serviceFamilies.length > 1 && (
+          <label>
+            <span className="jc-inline-label">
+              <Filter size={14} aria-hidden="true" />
+              Service
+            </span>
+            <select
+              aria-label="Filtrer par service"
+              value={serviceFilter}
+              onChange={(e) => setServiceFilter(e.target.value)}
+            >
+              <option value="">Tous les services</option>
+              {serviceFamilies.map((fam) => (
+                <option key={fam} value={fam}>
+                  {fam}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label>
           <span className="jc-inline-label">
             <ArrowUpDown size={14} aria-hidden="true" />
@@ -1512,8 +2153,17 @@ export function ManagerSubscriptionsV2({
         </button>
       </div>
 
+      {status === 'archived' && (
+        <p className="jc-bin-description jc-archive-description">
+          Archives : abonnements conservés dans l’historique et restaurables à tout moment. Pour une
+          suppression définitive, placez d’abord l’abonnement dans la corbeille.
+        </p>
+      )}
       {status === 'trash' && (
-        <p className="jc-bin-description">Ouvrez une fiche pour restaurer ou supprimer définitivement ses éléments. La corbeille ne se vide pas automatiquement.</p>
+        <p className="jc-bin-description">
+          Corbeille : abonnements et périodes retirés en attente de restauration ou de suppression
+          définitive. La corbeille ne se vide pas automatiquement.
+        </p>
       )}
       {status === 'pending_activation' && (
         <p className="manager-footnote">
@@ -1528,7 +2178,9 @@ export function ManagerSubscriptionsV2({
         <>
           <div className="jc-results-meta">
             <p role="status" aria-live="polite">
-              <strong>{result.count}</strong> {result.count > 1 ? 'abonnements' : 'abonnement'} ·{' '}
+              <strong>{serviceFilter ? visibleRows.length : result.count}</strong>{' '}
+              {(serviceFilter ? visibleRows.length : result.count) > 1 ? 'abonnements' : 'abonnement'}
+              {serviceFilter ? ` (${serviceFilter})` : ''} ·{' '}
               {new Date(result.today + 'T00:00:00Z').toLocaleDateString('fr-FR', {
                 day: 'numeric',
                 month: 'long',
@@ -1536,11 +2188,114 @@ export function ManagerSubscriptionsV2({
                 timeZone: 'UTC',
               })}
             </p>
+            {serviceFilter && (
+              <button type="button" onClick={() => setServiceFilter('')}>
+                Tous les services
+              </button>
+            )}
           </div>
 
-          {result.rows.length > 0 ? (
+          {selectedIds.size > 0 && (
+            <div className="jc-bulk-bar" role="region" aria-label="Actions groupées sur la sélection">
+              <div className="jc-bulk-bar-count">
+                <strong>{selectedIds.size}</strong>{' '}
+                <span>{selectedIds.size > 1 ? 'abonnements sélectionnés' : 'abonnement sélectionné'}</span>
+              </div>
+              <div className="manager-line jc-bulk-bar-actions">
+                {bulkActivatable.length > 0 && (
+                  <button
+                    type="button"
+                    className="jc-v2-primary"
+                    disabled={busy}
+                    onClick={requestBulkActivate}
+                  >
+                    <CheckCircle2 size={14} aria-hidden="true" />
+                    <span>Activer ({bulkActivatable.length})</span>
+                  </button>
+                )}
+                {bulkWhatsappable.length > 0 && (
+                  <button type="button" disabled={busy} onClick={copyBulkWhatsApp}>
+                    <Copy size={14} aria-hidden="true" />
+                    <span>Copier relances ({bulkWhatsappable.length})</span>
+                  </button>
+                )}
+                <button type="button" disabled={busy} onClick={exportSelectedCsv}>
+                  <Download size={14} aria-hidden="true" />
+                  <span>Exporter CSV</span>
+                </button>
+                {status !== 'trash' && bulkArchivable.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={requestBulkArchive}
+                  >
+                    <Archive size={14} aria-hidden="true" />
+                    <span>Archiver ({bulkArchivable.length})</span>
+                  </button>
+                )}
+                {status === 'archived' && bulkUnarchivable.length > 0 && (
+                  <button
+                    type="button"
+                    className="jc-v2-primary"
+                    disabled={busy}
+                    onClick={requestBulkUnarchive}
+                  >
+                    <RotateCcw size={14} aria-hidden="true" />
+                    <span>Désarchiver ({bulkUnarchivable.length})</span>
+                  </button>
+                )}
+                {status !== 'trash' && bulkTrashable.length > 0 && (
+                  <button
+                    type="button"
+                    className="jc-v2-danger"
+                    disabled={busy}
+                    onClick={requestBulkTrash}
+                  >
+                    <Trash2 size={14} aria-hidden="true" />
+                    <span>Corbeille ({bulkTrashable.length})</span>
+                  </button>
+                )}
+                {status === 'trash' && bulkRestorable.length > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      className="jc-v2-primary"
+                      disabled={busy}
+                      onClick={requestBulkRestore}
+                    >
+                      <RotateCcw size={14} aria-hidden="true" />
+                      <span>Restaurer ({bulkRestorable.length})</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="jc-v2-danger-solid"
+                      disabled={busy}
+                      onClick={requestBulkPurge}
+                    >
+                      <Trash2 size={14} aria-hidden="true" />
+                      <span>Supprimer définitivement ({bulkRestorable.length})</span>
+                    </button>
+                  </>
+                )}
+                <button type="button" disabled={busy} onClick={() => setSelectedIds(new Set())}>
+                  <X size={14} aria-hidden="true" />
+                  <span>Désélectionner</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {visibleRows.length > 0 ? (
             <div className="jc-data-table jc-subscriptions-table">
-              <div className="jc-table-head jc-subs-cols" aria-hidden="true">
+              <div className="jc-table-head jc-subs-cols-v2">
+                <label className="jc-bulk-select-all">
+                  <input
+                    type="checkbox"
+                    checked={allVisibleSelected}
+                    aria-label="Tout sélectionner sur cette page"
+                    onChange={toggleSelectAllVisible}
+                  />
+                </label>
                 <span>Client &amp; offre</span>
                 <span>Statut</span>
                 <span>Validité</span>
@@ -1548,7 +2303,7 @@ export function ManagerSubscriptionsV2({
                 <span>Actions</span>
               </div>
               <div className="manager-list jc-table-body">
-                {result.rows.map((r) => {
+                {visibleRows.map((r) => {
                   const followUp = subscriptionFollowUp(r, result.today);
                   const waLink = followUp.canRemind
                     ? subscriptionWhatsAppLink(r.phone, r.customer_name, r.historical_label,
@@ -1560,28 +2315,36 @@ export function ManagerSubscriptionsV2({
                     r.activation_state === 'pending' &&
                     r.ends_on &&
                     r.ends_on > result.today;
-                  const canRenew =
-                    r.state === 'open' &&
-                    (r.source === 'manual' || (import.meta.env.VITE_MANAGER_V2_MIGRATION === 'true')) &&
-                    (r.latest_activation_state === 'activated' ||
-                      ((import.meta.env.VITE_MANAGER_V2_MIGRATION === 'true') &&
-                        ['migration', 'legacy_local'].includes(r.source) &&
-                        r.latest_activation_state === 'pending' &&
-                        !!r.latest_ends_on &&
-                        r.latest_ends_on <= result.today));
+                  const canRenew = canRenewRow(r);
+                  const isSelected = selectedIds.has(r.id);
+                  const progress = computePeriodProgress(
+                    r.starts_on,
+                    followUp.laterPeriod ? r.latest_ends_on : r.ends_on,
+                    result.today,
+                    followUp.laterPeriod ? 'active' : r.status
+                  );
 
                   return (
                     <article
-                      className={`jc-subscription-card jc-table-row jc-subs-cols${
+                      className={`jc-subscription-card jc-table-row jc-subs-cols-v2${
                         r.status === 'expired' || (r.status === 'due_soon' && !followUp.laterPeriod) ? ' is-attention' : ''
-                      }`}
+                      }${isSelected ? ' is-selected-row' : ''}`}
                       key={r.id}
                     >
+                      <div className="jc-cell-check">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          aria-label={`Sélectionner ${r.customer_name} — ${r.historical_label}`}
+                          onChange={() => toggleSelectRow(r.id)}
+                        />
+                      </div>
+
                       <div className="jc-cell-main">
                         <strong>
                           {r.customer_name} · {r.historical_label}
                         </strong>
-                        <span className="jc-cell-sub">
+                        <span className="jc-cell-sub jc-mono-num">
                           {r.phone || 'Téléphone non renseigné'}
                         </span>
                       </div>
@@ -1614,13 +2377,23 @@ export function ManagerSubscriptionsV2({
                         <dl className="jc-subscription-dates">
                           <div>
                             <dt>Début</dt>
-                            <dd>{r.starts_on ?? '—'}</dd>
+                            <dd className="jc-mono-num">{r.starts_on ?? '—'}</dd>
                           </div>
                           <div>
                             <dt>{followUp.laterPeriod ? 'Fin de la période en cours' : 'Fin de validité'}</dt>
-                            <dd>{r.ends_on ?? '—'}</dd>
+                            <dd className="jc-mono-num">{r.ends_on ?? '—'}</dd>
                           </div>
                         </dl>
+                        {progress && (
+                          <div className="jc-period-meter" aria-label={progress.label}>
+                            <div className="jc-period-track" aria-hidden="true">
+                              <span
+                                className={`jc-period-fill is-${progress.tone}`}
+                                style={{ width: `${progress.percentElapsed}%` }}
+                              />
+                            </div>
+                          </div>
+                        )}
                       </div>
 
                       <div className="jc-cell-meta">
@@ -1661,34 +2434,114 @@ export function ManagerSubscriptionsV2({
                         )}
 
                         {status !== 'trash' && canRenew && (
+                          <>
+                            {!followUp.laterPeriod && (
+                              <button
+                                type="button"
+                                className="jc-v2-primary"
+                                disabled={busy}
+                                aria-label={`Reconduire ${r.customer_name} — ${r.historical_label}`}
+                                onClick={() => requestExpressRenew(r)}
+                              >
+                                <FastForward size={14} aria-hidden="true" />
+                                <span>Reconduire</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={busy}
+                              aria-label={`Renouveler ${r.customer_name} — ${r.historical_label}`}
+                              onClick={() => prepare(r)}
+                            >
+                              <CalendarClock size={14} aria-hidden="true" />
+                              <span>{followUp.laterPeriod ? 'Prolonger encore' : 'Renouveler'}</span>
+                            </button>
+                          </>
+                        )}
+
+                        {status !== 'trash' && waLink && (
+                          <a
+                            className="jc-row-link-btn"
+                            href={waLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={
+                              followUp.canRemind
+                                ? `Relancer ${r.customer_name} sur WhatsApp`
+                                : `Contacter ${r.customer_name} sur WhatsApp`
+                            }
+                          >
+                            <MessageCircle size={14} aria-hidden="true" />
+                            <span>WhatsApp</span>
+                          </a>
+                        )}
+
+                        {status !== 'trash' && r.state !== 'trash' && r.state !== 'archived' && (
                           <button
                             type="button"
                             disabled={busy}
-                            onClick={() => prepare(r)}
+                            aria-label={`Archiver ${r.customer_name} — ${r.historical_label}`}
+                            onClick={() =>
+                              requestArchive(r.id, `${r.customer_name} · ${r.historical_label}`)
+                            }
                           >
-                            <CalendarClock size={14} aria-hidden="true" />
-                            <span>{followUp.laterPeriod ? 'Prolonger encore' : 'Renouveler'}</span>
+                            <Archive size={14} aria-hidden="true" />
+                            <span>Archiver</span>
                           </button>
                         )}
-
+                        {r.state === 'archived' && (
+                          <button
+                            type="button"
+                            disabled={busy || !result}
+                            aria-label={`Désarchiver ${r.customer_name} — ${r.historical_label}`}
+                            onClick={() =>
+                              requestRemoval('unarchive', r, r.customer_name + ' · ' + r.historical_label)
+                            }
+                          >
+                            <RotateCcw size={14} aria-hidden="true" />
+                            <span>Désarchiver</span>
+                          </button>
+                        )}
                         {status !== 'trash' && r.state !== 'trash' && (
                           <button
                             type="button"
                             className="jc-v2-danger"
                             disabled={busy}
+                            aria-label={`Mettre ${r.customer_name} — ${r.historical_label} à la corbeille`}
                             onClick={() =>
                               requestRemoval('trash', r, r.customer_name + ' · ' + r.historical_label)
                             }
                           >
                             <Trash2 size={14} aria-hidden="true" />
-                            <span>Supprimer l’abonnement</span>
+                            <span>Corbeille</span>
                           </button>
                         )}
                         {r.state === 'trash' && (
-                          <button type="button" disabled={busy || !result}
-                            onClick={() => requestRemoval('restore', r, r.customer_name + ' · ' + r.historical_label)}>
-                            Restaurer l’abonnement
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              disabled={busy || !result}
+                              aria-label={`Restaurer ${r.customer_name} — ${r.historical_label}`}
+                              onClick={() =>
+                                requestRemoval('restore', r, r.customer_name + ' · ' + r.historical_label)
+                              }
+                            >
+                              <RotateCcw size={14} aria-hidden="true" />
+                              <span>Restaurer</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="jc-v2-danger-solid"
+                              disabled={busy || !result}
+                              aria-label={`Supprimer définitivement ${r.customer_name} — ${r.historical_label}`}
+                              onClick={() =>
+                                requestRemoval('purge', r, r.customer_name + ' · ' + r.historical_label)
+                              }
+                            >
+                              <Trash2 size={14} aria-hidden="true" />
+                              <span>Supprimer définitivement</span>
+                            </button>
+                          </>
                         )}
                       </div>
                     </article>
@@ -1760,7 +2613,7 @@ export function ManagerSubscriptionsV2({
                   <div className="jc-bin-actions">
                     <button type="button" disabled={busy || !result}
                       onClick={() => requestRemoval('restore', detail, detail.customer.name + ' · ' + detail.label)}>Restaurer l’abonnement</button>
-                    <button type="button" className="jc-v2-danger" disabled={busy || !result}
+                    <button type="button" className="jc-v2-danger-solid" disabled={busy || !result}
                       onClick={() => requestRemoval('purge', detail, detail.customer.name + ' · ' + detail.label)}>Supprimer définitivement l’abonnement</button>
                   </div>
                 </DangerZone>
@@ -1860,7 +2713,13 @@ export function ManagerSubscriptionsV2({
                       p_old_email: detail.assigned_email, p_old_note: detail.note,
                     });
                   }}>
-                    <AccountFields value={editingAccount} onChange={setEditingAccount} busy={busy} />
+                    <AccountFields
+                      value={editingAccount}
+                      onChange={setEditingAccount}
+                      busy={busy}
+                      suggestions={drawerAccountSuggestions}
+                      suggestionsLabel={`Comptes partagés — ${detail.label}`}
+                    />
                     <SupplierExpiryNotice client={client} subscriptionId={detail.id} email={editingAccount.email}
                       start={detail.periods.find(p => p.activation_state !== 'cancelled')?.starts_on ?? ''}
                       end={detail.periods.find(p => p.activation_state !== 'cancelled')?.ends_on ?? ''} />
@@ -1928,6 +2787,44 @@ export function ManagerSubscriptionsV2({
                     <div className="jc-drawer-suboption-group">
                       <span className="jc-drawer-suboption-label">Client &amp; contact</span>
                       <div className="manager-line">
+                        {detailRow && canRenewRow(detailRow) && (
+                          <>
+                            <button
+                              type="button"
+                              className="jc-v2-primary"
+                              disabled={busy}
+                              aria-label={`Reconduire ${detailRow.customer_name} — ${detailRow.historical_label} depuis la fiche`}
+                              onClick={() => requestExpressRenew(detailRow)}
+                            >
+                              <FastForward size={14} aria-hidden="true" />
+                              <span>Reconduire à l’identique</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => {
+                                setDetailId(null);
+                                prepare(detailRow);
+                              }}
+                            >
+                              <CalendarClock size={14} aria-hidden="true" />
+                              <span>Renouveler (dates personnalisées)</span>
+                            </button>
+                          </>
+                        )}
+                        {onOpenClient && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              cancelEdit();
+                              setDetailId(null);
+                              onOpenClient(detail.customer.id, detail.customer.name);
+                            }}
+                          >
+                            <UserCheck size={14} aria-hidden="true" />
+                            <span>Ouvrir la fiche client</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => {
@@ -2002,7 +2899,7 @@ export function ManagerSubscriptionsV2({
                               setEditingPeriod(p.id);
                             }}>Modifier les dates et la durée</button>
                           )}
-                        {(import.meta.env.VITE_MANAGER_V2_DASHBOARD === 'true') &&
+                        {(dashboardEnabled ?? import.meta.env.VITE_MANAGER_V2_DASHBOARD === 'true') &&
                           detail.state === 'open' &&
                           detailPage === 0 && detail.periods.find(item => item.activation_state !== 'cancelled')?.id === p.id &&
                           p.activation_state === 'activated' &&
@@ -2103,22 +3000,25 @@ export function ManagerSubscriptionsV2({
 
               {!editingOffer && !editingAccount && !editingPeriod && detail.state !== 'trash' && (
                 <DangerZone
-                  title="Retirer l’abonnement"
-                  description="L’archivage conserve la fiche dans les archives. La suppression la place dans la corbeille. Ces actions concernent uniquement JC Manager."
+                  title="Archiver ou mettre à la corbeille"
+                  description="L’archivage conserve la fiche dans les archives (restaurable à tout moment). La corbeille permet ensuite une restauration ou une suppression définitive. Ces actions concernent uniquement JC Manager."
                 >
                   <div className="jc-bin-actions">
                   {detail.state !== 'archived' && <button
                     type="button"
-                    className="jc-v2-danger"
                     disabled={busy}
                     onClick={() =>
                       requestArchive(detail.id, `${detail.customer.name} · ${detail.label}`)
                     }
                   >
+                    <Archive size={14} aria-hidden="true" />
                     <span>Archiver cet abonnement</span>
                   </button>}
                   <button type="button" className="jc-v2-danger" disabled={busy || !result}
-                    onClick={() => requestRemoval('trash', detail, detail.customer.name + ' · ' + detail.label)}>Supprimer l’abonnement</button>
+                    onClick={() => requestRemoval('trash', detail, detail.customer.name + ' · ' + detail.label)}>
+                    <Trash2 size={14} aria-hidden="true" />
+                    <span>Mettre à la corbeille</span>
+                  </button>
                   </div>
                 </DangerZone>
               )}

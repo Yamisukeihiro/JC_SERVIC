@@ -26,7 +26,10 @@
       "manager-sale-classification.test.mjs",
       "customer-statistics.test.mjs",
       "manager-export-search.test.mjs",
-      "manager-sorting-pricing.test.mjs"
+      "manager-sorting-pricing.test.mjs",
+      "customer-removals.test.mjs",
+      "customer-merge.test.mjs",
+      "statistics-margin-filter.test.mjs"
     ]
   },
   "subscriptions": {
@@ -39,7 +42,11 @@
       "shared-accounts-promotion-impact.test.mjs",
       "daily-followups.test.mjs",
       "manager-push.test.mjs",
-      "calendar-audit-broadcast.test.mjs"
+      "calendar-audit-broadcast.test.mjs",
+      "client-subscription-insights.test.mjs",
+      "quick-workflows.test.mjs",
+      "email-registry.test.mjs",
+      "account-profitability.test.mjs"
     ]
   },
   "finance": {
@@ -78,7 +85,8 @@
       "promotions.test.mjs",
       "promotion-manager.test.mjs",
       "promotion-stats.test.mjs",
-      "discount-pricing.test.mjs"
+      "discount-pricing.test.mjs",
+      "promotion-lifecycle.test.mjs"
     ]
   }
 }

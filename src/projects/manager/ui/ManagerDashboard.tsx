@@ -21,12 +21,14 @@ export function ManagerDashboard({
   state,
   onRefresh,
   onSignOut,
+  onStartPreview,
   busy = false,
   embedded = false,
 }: {
   state: DashboardState;
   onRefresh?: () => void;
   onSignOut?: () => void;
+  onStartPreview?: () => void;
   busy?: boolean;
   embedded?: boolean;
 }) {
@@ -67,6 +69,11 @@ export function ManagerDashboard({
         <h1 className="manager-access-title">{title}</h1>
         <p className="manager-access-sub">{detail}</p>
         <div className="manager-line">
+          {state.kind === 'unconfigured' && onStartPreview && (
+            <button type="button" className="jc-v2-primary" onClick={onStartPreview}>
+              Ouvrir l’aperçu interactif
+            </button>
+          )}
           {state.kind === 'unconfigured' && (
             <a className="manager-return-store" href="/">
               Retour à la boutique

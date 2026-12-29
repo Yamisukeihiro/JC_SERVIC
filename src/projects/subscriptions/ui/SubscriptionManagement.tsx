@@ -2,32 +2,108 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { SupplierExpiryNotice } from './SupplierExpiry';
 import React, { useState } from 'react';
 import { nextMonth } from '../domain/localManager';
+import type { SharedAccountSuggestion } from '../domain/quickWorkflows';
 
 export type Account = { email: string; note: string };
 export const emptyAccount = { email: '', note: '' };
 
-export function AccountFields({ value, onChange, busy, part = 'all' }: {
+export function AccountFields({
+  value,
+  onChange,
+  busy,
+  part = 'all',
+  suggestions = [],
+  suggestionsLabel,
+}: {
   value: Account;
   onChange: (value: Account) => void;
   busy: boolean;
   part?: 'all' | 'account' | 'notes';
+  suggestions?: readonly SharedAccountSuggestion[];
+  suggestionsLabel?: string;
 }) {
   return (
     <>
-      {part !== 'notes' && <label className="jc-form-span-full">
-        Compte confié (facultatif)
-        <input type="email" placeholder="Adresse e-mail fournie au client"
-          pattern="[^@\s]+@[^@\s]+\.[^@\s]+" autoComplete="off" autoCapitalize="none"
-          spellCheck={false} maxLength={254} disabled={busy} value={value.email}
-          onChange={(e) => onChange({ ...value, email: e.target.value })} />
-      </label>}
-      {part !== 'account' && <><label className="jc-form-span-full">
-        Notes internes (facultatif)
-        <textarea rows={2} placeholder="Ex. Profil 2" autoComplete="off" maxLength={4000}
-          disabled={busy} value={value.note}
-          onChange={(e) => onChange({ ...value, note: e.target.value })} />
-      </label>
-      <small className="jc-form-span-full">Ne saisissez aucun mot de passe ni code de connexion.</small></>}
+      {part !== 'notes' && (
+        <div className="jc-form-span-full jc-account-field-wrap">
+          <label>
+            Compte confié (facultatif)
+            <input
+              type="email"
+              placeholder="Adresse e-mail fournie au client"
+              pattern="[^@\s]+@[^@\s]+\.[^@\s]+"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              maxLength={254}
+              disabled={busy}
+              value={value.email}
+              onChange={(e) => onChange({ ...value, email: e.target.value })}
+            />
+          </label>
+          {suggestions.length > 0 && (
+            <div
+              className="jc-account-picker"
+              role="region"
+              aria-label={suggestionsLabel || 'Comptes partagés disponibles'}
+            >
+              <div className="jc-account-picker-head">
+                <span>{suggestionsLabel || 'Comptes partagés existants'}</span>
+                <small>Cliquez pour attribuer</small>
+              </div>
+              <div className="jc-account-picker-list">
+                {suggestions.map((item) => {
+                  const selected =
+                    value.email.trim().toLowerCase() === item.email.trim().toLowerCase();
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      disabled={busy}
+                      className={`jc-account-option is-${item.statusTone}${selected ? ' is-selected' : ''}`}
+                      aria-pressed={selected}
+                      aria-label={`Attribuer le compte ${item.email} (${item.statusText})`}
+                      onClick={() => onChange({ ...value, email: item.email })}
+                    >
+                      <span className="jc-account-option-main">
+                        <strong>{item.email}</strong>
+                        <small>{item.validityText}</small>
+                      </span>
+                      <span className="jc-account-option-meta">
+                        <span className={`jc-account-option-seats is-${item.statusTone}`}>
+                          {item.statusText}
+                        </span>
+                        {item.recommended && (
+                          <span className="jc-account-option-rec">Recommandé</span>
+                        )}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+      {part !== 'account' && (
+        <>
+          <label className="jc-form-span-full">
+            Notes internes (facultatif)
+            <textarea
+              rows={2}
+              placeholder="Ex. Profil 2"
+              autoComplete="off"
+              maxLength={4000}
+              disabled={busy}
+              value={value.note}
+              onChange={(e) => onChange({ ...value, note: e.target.value })}
+            />
+          </label>
+          <small className="jc-form-span-full">
+            Ne saisissez aucun mot de passe ni code de connexion.
+          </small>
+        </>
+      )}
     </>
   );
 }

@@ -18,6 +18,7 @@ import {
   Tag,
   BarChart3,
   Search,
+  Mail,
 } from 'lucide-react';
 import { ManagerOperations, type ManagerModule } from './ManagerOperations';
 import type { StaffRole } from '../domain/dashboard';
@@ -25,12 +26,13 @@ import { ManagerV2Dashboard } from '../../subscriptions/ui/ManagerV2Dashboard';
 import { ManagerMigrationV2 } from '../../subscriptions/ui/ManagerMigrationV2';
 import { ManagerSubscriptionsV2 } from '../../subscriptions/ui/ManagerSubscriptionsV2';
 import { ManagerSubscriptionRegister } from '../../subscriptions/ui/ManagerSubscriptionRegister';
+import { SharedAccountsView } from '../../subscriptions/ui/SharedAccountsView';
 import { CustomerStatistics } from './CustomerStatistics';
 import { GlobalSearchPalette, type GlobalSearchAction } from './GlobalSearchPalette';
 import type { SearchNavShortcut } from '../domain/globalSearch';
 import { readStorage, writeStorage } from '../../../domain/storage';
 
-type View = 'overview' | ManagerModule | 'settings' | 'statistics';
+type View = 'overview' | ManagerModule | 'settings' | 'statistics' | 'mails';
 
 const desktopOnly: View[] = ['overview'];
 const mobileQuery = '(max-width: 768px)';
@@ -78,6 +80,15 @@ const MODULES: readonly ModuleDef[] = [
     subtitle: 'Suivez vos clients, leurs périodes actives, expirations et renouvellements.',
     group: 'clientele',
     icon: CalendarClock,
+  },
+  {
+    id: 'mails',
+    label: 'Comptes & mails',
+    shortLabel: 'Mails',
+    subtitle: 'Gérez votre parc d’adresses e-mail fournisseurs, comptes en réserve et migrations clients.',
+    group: 'clientele',
+    ownerOnly: true,
+    icon: Mail,
   },
   {
     id: 'statistics',
@@ -139,6 +150,7 @@ export function ManagerWorkspace({
   onRefresh,
   onSignOut,
   error,
+  previewMode = false,
 }: {
   client: SupabaseClient;
   role: StaffRole;
@@ -146,9 +158,13 @@ export function ManagerWorkspace({
   onRefresh: () => void;
   onSignOut: () => void;
   error: string;
+  previewMode?: boolean;
 }) {
+  const v2Enabled = Boolean(previewMode) || import.meta.env.VITE_MANAGER_V2 === 'true';
+  const v2Dashboard = Boolean(previewMode) || import.meta.env.VITE_MANAGER_V2_DASHBOARD === 'true';
   const visible = MODULES.filter((m) => (!m.ownerOnly || role === 'owner') &&
-    (m.id !== 'statistics' || import.meta.env.VITE_MANAGER_V2 === 'true'));
+    (m.id !== 'statistics' || v2Enabled) &&
+    (m.id !== 'mails' || v2Enabled));
   const readView = (): View => {
     if (window.location.hash === '#relances' && role === 'owner') return 'abonnements';
     const requested = visible.find((m) => m.id === window.location.hash.slice(1))?.id;
@@ -163,6 +179,11 @@ export function ManagerWorkspace({
   const [initialQuery, setInitialQuery] = useState('');
   const [initialClientId, setInitialClientId] = useState<string | null>(null);
   const [initialSubDetailId, setInitialSubDetailId] = useState<string | null>(null);
+  const [initialNewForCustomer, setInitialNewForCustomer] = useState<{
+    id: string;
+    name: string;
+    phone: string;
+  } | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [dueSelected, setDueSelected] = useState(false);
   const [v2Status, setV2Status] = useState('all');
@@ -172,8 +193,6 @@ export function ManagerWorkspace({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isDark, setIsDark] = useState<boolean>(readInitialDark);
 
-  const v2Enabled = import.meta.env.VITE_MANAGER_V2 === 'true';
-  const v2Dashboard = import.meta.env.VITE_MANAGER_V2_DASHBOARD === 'true';
   const unified = role === 'owner' && v2Enabled;
   const migrationEnabled = unified && import.meta.env.VITE_MANAGER_V2_MIGRATION === 'true';
 
@@ -197,6 +216,7 @@ export function ManagerWorkspace({
       setInitialFilter(window.location.hash === '#relances' ? 'followups' : '');
       setInitialClientId(null);
       setInitialSubDetailId(null);
+      setInitialNewForCustomer(null);
       setInitialQuery('');
       setImportOpen(false);
       setMobileMenuOpen(false);
@@ -337,7 +357,12 @@ export function ManagerWorkspace({
   const navigate = (
     v: View,
     filter = '',
-    options?: { query?: string; clientId?: string | null; subDetailId?: string | null }
+    options?: {
+      query?: string;
+      clientId?: string | null;
+      subDetailId?: string | null;
+      newForCustomer?: { id: string; name: string; phone: string } | null;
+    }
   ) => {
     if (!visible.some((module) => module.id === v)) return;
     if (location.hash !== '#' + v) history.pushState(null, '', '#' + v);
@@ -345,7 +370,8 @@ export function ManagerWorkspace({
     setInitialQuery(options?.query ?? '');
     setInitialClientId(options?.clientId ?? null);
     setInitialSubDetailId(options?.subDetailId ?? null);
-    if (options?.query || options?.clientId || options?.subDetailId) {
+    setInitialNewForCustomer(options?.newForCustomer ?? null);
+    if (options?.query || options?.clientId || options?.subDetailId || options?.newForCustomer) {
       resetFilter((n) => n + 1);
     } else if (v === 'abonnements') {
       // Reapply the shortcut even if a manual selection changed the original filter.
@@ -592,14 +618,18 @@ export function ManagerWorkspace({
             {!(
               unified &&
               ((view === 'overview' && v2Dashboard) ||
-                view === 'abonnements' || view === 'statistics')
+                view === 'abonnements' ||
+                view === 'statistics' ||
+                view === 'mails')
             ) && (
               <button
                 type="button"
                 className="manager-topbar-btn"
                 disabled={busy}
                 onClick={() => {
-                  if (view === 'overview' || view === 'catalogue') refreshOverview((n) => n + 1);
+                  if (view === 'overview' || view === 'catalogue' || view === 'mails') {
+                    refreshOverview((n) => n + 1);
+                  }
                   onRefresh();
                 }}
                 title="Actualiser les données"
@@ -695,15 +725,41 @@ export function ManagerWorkspace({
 
         {view === 'statistics' && unified && <CustomerStatistics client={client} />}
 
+        {view === 'mails' && unified && (
+          <section
+            className="manager-panel jc-register jc-v2-panel"
+            aria-label="Répertoire des comptes et adresses e-mail"
+          >
+            <SharedAccountsView
+              client={client}
+              revision={revision}
+              onOpenSubscription={(id) => navigate('abonnements', '', { subDetailId: id })}
+              onDataChanged={() => refreshOverview((v) => v + 1)}
+            />
+          </section>
+        )}
+
         {view === 'abonnements' && unified && (
           <ManagerSubscriptionsV2
-            key={'canonical-v2:' + initialFilter + ':' + filterRevision}
+            key={
+              'canonical-v2:' +
+              initialFilter +
+              ':' +
+              filterRevision +
+              ':' +
+              (initialNewForCustomer?.id ?? '')
+            }
             onStatusChange={setV2Status}
             client={client}
             openFollowups={initialFilter === 'followups'}
             initialStatus={initialFilter.startsWith('v2-') ? initialFilter.slice(3) : 'all'}
             initialQuery={initialQuery}
             initialDetailId={initialSubDetailId}
+            initialNewForCustomer={initialNewForCustomer}
+            dashboardEnabled={v2Dashboard}
+            onOpenClient={(customerId, customerName) =>
+              navigate('clients', '', { query: customerName ?? '', clientId: customerId })
+            }
           />
         )}
 
@@ -826,6 +882,7 @@ export function ManagerWorkspace({
         {view !== 'overview' &&
           view !== 'settings' &&
           view !== 'statistics' &&
+          view !== 'mails' &&
           (view !== 'abonnements' || !unified) && (
             <div className="manager-module-body">
               {view === 'abonnements' && role === 'owner' && (
@@ -847,6 +904,22 @@ export function ManagerWorkspace({
                 role={role}
                 tab={view}
                 catalogueRevision={revision}
+                v2Enabled={v2Enabled}
+                onCreateSubscriptionForClient={
+                  unified
+                    ? (customer) =>
+                        navigate('abonnements', '', { newForCustomer: customer })
+                    : undefined
+                }
+                onOpenSubscription={
+                  unified
+                    ? (subscriptionId, customerName) =>
+                        navigate('abonnements', '', {
+                          query: customerName ?? '',
+                          subDetailId: subscriptionId,
+                        })
+                    : undefined
+                }
                 onOpenPromotions={() => navigate('promotions')}
                 onChanged={onRefresh}
                 onDenied={onSignOut}

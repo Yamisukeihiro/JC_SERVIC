@@ -206,7 +206,19 @@ async function picture(browser, lines, dark, format) {
         await button(edit,'Enregistrer').click();
         await page.getByText('Coordonnées du client enregistrées.').waitFor();
         assert.equal(writes[4].p_phone,'+123456789012345');
-        console.log('Téléphone espacé · ajout client, abonnement, modification et WhatsApp OK');
+        await button(page,'Fermer la fiche').click();
+        await button(page,'Nouveau client').click();
+        await page.getByPlaceholder('Ex. Ouédraogo',{exact:true}).fill('Autre contact');
+        await tel.fill('70 00 00 03');
+        const shortcut=button(page,'Enregistrer + abonnement');
+        assert.ok(await shortcut.isDisabled());
+        await button(page,'Ajouter l’indicatif +226').click();
+        assert.equal(await tel.inputValue(),'+226 70 00 00 03');
+        await shortcut.click();
+        await form.locator('.jc-preselected-client-banner').getByText('Autre contact').waitFor();
+        assert.equal(writes[5].p_phone,'+22670000003');
+        assert.equal(await form.locator('#jc-v2-customer').inputValue(),writes[5].p_id);
+        console.log('Téléphone espacé · ajout client, abonnement, indicatif +226, modification et WhatsApp OK');
       }
       assert.deepEqual(requests,[]);
       assert.deepEqual(errors,[]);

@@ -262,6 +262,8 @@ jobs:
             [src/projects/catalogue/domain/discountPricing.ts]=6d457b1bf6497b10d770983b72ed41764c12265d
             [src/projects/catalogue/domain/groupedPriceDraft.ts]=4c521b2e45c3bfffc22c6348507aea8c1325898f
             [src/projects/catalogue/domain/promotionCustomPrices.ts]=d20c7e1846a2c857980d504d330935049b27dee2
+            # Module déjà intégré sur main (6e3ce79), vérifié par les tests de cycle de vie.
+            [src/projects/catalogue/domain/promotionLifecycle.ts]=07fde3338239a40968ffa903ff9320c505e818c4
             [src/projects/catalogue/domain/promotionImpact.ts]=2491380e420265c451c28cbfbc1ae7c86e58277a
             [src/projects/catalogue/ui/ManagerDiscountPricing.tsx]=af149105767d4cd186869b5478217f806bb0abc6
             [src/projects/catalogue/ui/ManagerGroupedPriceDrafts.tsx]=f669be510e0d2849967fc345ddfa8332364eb606

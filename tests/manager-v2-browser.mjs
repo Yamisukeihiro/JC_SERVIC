@@ -158,7 +158,7 @@ try{
  await accountRow.getByText('Max 4',{exact:true}).waitFor();
  await accountRow.getByRole('button',{name:'Modifier la date'}).waitFor();
  await switchView('Liste');
- await card.getByRole('button',{name:'Renouveler',exact:true}).click();
+ await card.getByRole('button',{name:'Renouveler '+name+' — Service P0C CI',exact:true}).click();
  await panel.locator('#jc-v2-form .jc-provider-warning').getByText(/avant la fin de l’abonnement/).waitFor();
  await panel.getByRole('button',{name:'Créer la nouvelle période',exact:true}).click();
  await panel.getByRole('button',{name:'Créer la nouvelle période',exact:true}).waitFor({state:'hidden'});
@@ -251,8 +251,8 @@ try{
  await catalogCard.waitFor();
  assert.doesNotMatch(await catalogCard.textContent(),/FCFA|Règlement|Tarif de référence/i);
  await navigateModule(page,'Statistiques');
- const stats=page.getByRole('region',{name:'Statistiques mensuelles des clients'});
- await stats.getByText('Clients du mois',{exact:true}).waitFor();
+ const stats=page.getByRole('region',{name:'Statistiques mensuelles des ventes, services et clients'});
+ await stats.getByText(/^Clients · /).waitFor();
  const month=String(new Date().getUTCMonth()+1).padStart(2,'0');
  assert.equal(await stats.getByRole('combobox',{name:'Mois',exact:true}).inputValue(),month);
  for(const width of [320,390,768,1440]) {
@@ -279,14 +279,14 @@ try{
  await page.setViewportSize({width:390,height:844});
  await panel.getByLabel('Rechercher un abonnement').fill(name);
  await catalogCard.waitFor();
- await catalogCard.getByRole('button',{name:'Supprimer l’abonnement',exact:true}).click();
+ await catalogCard.getByRole('button',{name:new RegExp('^Mettre '+name+' — Netflix.* à la corbeille$')}).click();
  await confirmDialog(page,'Annuler');
  assert.equal(await catalogCard.isVisible(),true,'Cancellation must retain subscription');
- await catalogCard.getByRole('button',{name:'Supprimer l’abonnement',exact:true}).click();
+ await catalogCard.getByRole('button',{name:new RegExp('^Mettre '+name+' — Netflix.* à la corbeille$')}).click();
  await confirmDialog(page,'Mettre à la corbeille');
  await catalogCard.waitFor({state:'hidden'});
  await panel.getByLabel('Statut de l’abonnement').selectOption('trash');
- await exactButton(catalogCard,'Restaurer l’abonnement').click();
+ await catalogCard.getByRole('button',{name:new RegExp('^Restaurer '+name+' — Netflix')}).click();
  await confirmDialog(page,'Confirmer la restauration');
  await catalogCard.waitFor({state:'hidden'});
  await panel.getByLabel('Statut de l’abonnement').selectOption('all');
@@ -297,7 +297,7 @@ try{
  await panel.getByLabel('Statut de l’abonnement').selectOption('archived');
  await catalogCard.waitFor();
  assert.match(await catalogCard.textContent(),/Archivés/);
- await exactButton(catalogCard,'Supprimer l’abonnement').click();
+ await catalogCard.getByRole('button',{name:new RegExp('^Mettre '+name+' — Netflix.* à la corbeille$')}).click();
  await confirmDialog(page,'Mettre à la corbeille');
  await catalogCard.waitFor({state:'hidden'});
  await panel.getByLabel('Statut de l’abonnement').selectOption('trash');
@@ -311,20 +311,20 @@ try{
  await panel.getByLabel('Statut de l’abonnement').selectOption('all');
  const manualCard=card.filter({hasText:'Service P0C CI'});
  await manualCard.waitFor();
- await manualCard.getByRole('button',{name:'Supprimer l’abonnement',exact:true}).click();
+ await exactButton(manualCard,'Mettre '+name+' — Service P0C CI à la corbeille').click();
  await confirmDialog(page,'Mettre à la corbeille');
  await manualCard.waitFor({state:'hidden'});
  await navigateModule(page,'Clients');
  const clientCard=page.locator('.manager-list article').filter({hasText:name});
  await clientCard.waitFor();
- await clientCard.getByRole('button',{name:'Supprimer le client',exact:true}).click();
+ await exactButton(clientCard,'Archiver '+name).click();
  await confirmDialog(page,'Archiver le client');
  await clientCard.waitFor({state:'hidden'});
  await page.getByRole('button',{name:'Clients archivés',exact:true}).click();
  await clientCard.waitFor();
  await page.setViewportSize({width:1440,height:900});
- await clientCard.getByRole('button',{name:'Restaurer le client',exact:true}).click();
- await confirmDialog(page,'Restaurer le client');
+ await exactButton(clientCard,'Désarchiver '+name).click();
+ await confirmDialog(page,'Désarchiver le client');
  await clientCard.waitFor({state:'hidden'});
  await page.getByRole('button',{name:'Clients courants',exact:true}).click();
  await clientCard.waitFor();
@@ -407,7 +407,8 @@ try{
  // Promotions E2E: use the published synthetic product, never production or a real payment.
  await page.getByRole('button',{name:'Ouvrir tous les modules',exact:true}).click();
  const mobileModules=page.getByRole('dialog',{name:'Tous les modules JC Manager',exact:true});
- assert.deepEqual(await mobileModules.getByRole('group').evaluateAll(groups=>groups.map(g=>g.getAttribute('aria-label'))),['Pilotage','Gestion commerciale','Administration']);
+ assert.deepEqual(await mobileModules.getByRole('group').evaluateAll(groups=>groups.map(g=>g.getAttribute('aria-label'))),['Pilotage','Gestion clientèle','Gestion commerciale','Administration']);
+ assert.deepEqual(await mobileModules.getByRole('group',{name:'Gestion clientèle',exact:true}).getByRole('button').allTextContents(),['Comptes & mails']);
  assert.deepEqual(await mobileModules.getByRole('group',{name:'Pilotage',exact:true}).getByRole('button').allTextContents(),['Statistiques']);
  for(const label of ['Vue d’ensemble','Priorités','Commandes','Règlements','Finance']) assert.equal(await mobileModules.getByRole('button',{name:label,exact:true}).count(),0);
  await mobileModules.getByRole('group',{name:'Gestion commerciale',exact:true}).getByRole('button',{name:'Promotions',exact:true}).click();
