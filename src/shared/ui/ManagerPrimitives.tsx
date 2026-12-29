@@ -300,6 +300,7 @@ export type ConfirmRequest = {
   message: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  confirmationWord?: string;
   tone?: 'danger' | 'primary';
   onConfirm: () => void | Promise<void>;
 };
@@ -314,8 +315,11 @@ export function ConfirmDialog({
   onClose: () => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const [entry, setEntry] = React.useState('');
+  const confirmed = !request?.confirmationWord || entry === request.confirmationWord;
 
   useEffect(() => {
+    setEntry('');
     const el = dialogRef.current;
     if (!el) return;
     if (request && !el.open) {
@@ -326,7 +330,7 @@ export function ConfirmDialog({
   }, [request]);
 
   const handleConfirm = async () => {
-    if (!request || busy) return;
+    if (!request || busy || !confirmed) return;
     const action = request.onConfirm;
     onClose();
     await action();
@@ -359,14 +363,21 @@ export function ConfirmDialog({
           <p id="jc-confirm-desc" className="jc-confirm-desc">
             {request.message}
           </p>
+          {request.confirmationWord && (
+            <label className="jc-confirm-word">
+              Tapez {request.confirmationWord} pour confirmer
+              <input autoFocus type="text" autoComplete="off" disabled={busy} value={entry}
+                onChange={e => setEntry(e.target.value)} />
+            </label>
+          )}
           <div className="jc-confirm-actions">
             <button type="button" disabled={busy} onClick={onClose}>
               {request.cancelLabel ?? 'Annuler'}
             </button>
             <button
               type="button"
-              autoFocus
-              disabled={busy}
+              autoFocus={!request.confirmationWord}
+              disabled={busy || !confirmed}
               className={request.tone === 'danger' ? 'jc-v2-danger-solid' : 'jc-v2-primary'}
               onClick={() => void handleConfirm()}
             >

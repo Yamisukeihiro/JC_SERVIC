@@ -100,6 +100,7 @@ export function SharedAccountsView({
   const [filter, setFilter] = useState<AccountsFilter>('all');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const [supplierNotice, setSupplierNotice] = useState('');
   const [copiedEmail, setCopiedEmail] = useState('');
 
   useEffect(() => {
@@ -272,6 +273,9 @@ export function SharedAccountsView({
         </button>
       </div>
 
+      {supplierNotice && (
+        <FeedbackBanner tone="success" message={supplierNotice} onDismiss={() => setSupplierNotice('')} />
+      )}
       {saveError && <FeedbackBanner tone="error" message={saveError} />}
       {failed && (
         <FeedbackBanner
@@ -331,7 +335,7 @@ export function SharedAccountsView({
 
                         <div className="jc-shared-account-capacity">
                           <StatusBadge tone={HEALTH_TONE[group.health]}>
-                            {HEALTH_LABEL[group.health]}
+                            {group.interrupted ? 'Interrompu' : HEALTH_LABEL[group.health]}
                           </StatusBadge>
                           <div className="jc-shared-ratio-block">
                             <strong className="jc-shared-ratio">
@@ -381,9 +385,16 @@ export function SharedAccountsView({
                         <span>{group.reservedCount} réservée{group.reservedCount === 1 ? '' : 's'}</span>
                         <span>{group.availableSeats} libre{group.availableSeats === 1 ? '' : 's'}</span>
                       </div>
-                      <SupplierExpiryEditor client={client} group={group} onSaved={expires => {
+                      <SupplierExpiryEditor client={client} group={group} today={today} onSaved={(expires, renewed) => {
+                        setSupplierNotice('');
+                        if (expires && (renewed || group.gaps.length || group.supplierStart)) {
+                          setSupplierNotice(renewed ? 'Renouvellement fournisseur enregistré.' : 'Date fournisseur enregistrée.');
+                          setLocalRefresh(v => v + 1);
+                          return;
+                        }
                         setRows(list => list.map(row => row.account_key === group.key
-                          ? { ...row, supplier_expires_on: expires } : row));
+                          ? { ...row, supplier_expires_on: expires, supplier_renewed_from: null,
+                              supplier_gaps: [], supplier_gap: false } : row));
                       }} />
 
                       <div className="jc-shared-members-wrap">
@@ -421,6 +432,8 @@ export function SharedAccountsView({
                                   {hasLaterPeriod(member) && <small>Renouvellement inclus</small>}
                                   {exceedsSupplierValidity(seatEnd(member), group.supplierEnd) &&
                                     <small className="jc-provider-overrun">Dépasse la validité</small>}
+                                  {member.supplier_gap &&
+                                    <small className="jc-provider-overrun">Interruption fournisseur</small>}
                                 </td>
                                 <td className="is-num">
                                   <button

@@ -5,14 +5,20 @@ const assert = require('node:assert/strict');
 
 const origin = 'http://127.0.0.1:4173';
 (async () => {
-  const browser = await chromium.launch({channel: 'chrome', headless: true});
+  // Use a disposable regular profile. Chromium's off-the-record notification
+  // storage is not the persistent backend used by the installed application.
+  const context = await chromium.launchPersistentContext('', {
+    channel: 'chrome', headless: true, args: ['--disable-features=NativeNotifications'],
+  });
   try {
-    const context = await browser.newContext();
     await context.grantPermissions(['notifications'], {origin});
     await context.route('**/*', route =>
       new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
-    const observer = await context.newPage();
-    await observer.goto(origin + '/favicon.svg');
+    const observer = context.pages()[0] ?? await context.newPage();
+    // The observer must be a live document on the same origin, outside /manager/.
+    await observer.route(origin + '/notification-check', route =>
+      route.fulfill({contentType: 'text/html', body: '<!doctype html><title>Observer</title>'}));
+    await observer.goto(origin + '/notification-check');
     const cdp = await context.newCDPSession(observer);
     const ids = new Map();
     const errors = [];
@@ -31,8 +37,18 @@ const origin = 'http://127.0.0.1:4173';
       return registration.scope;
     });
     assert.equal(scope, origin + '/manager/');
+    // 'ready' may resolve while clients.claim() is still activating. Wait for
+    // this page to be controlled before closing the only scoped window.
+    await manager.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated',
+      null, {timeout: 15000});
     await manager.close();
     assert.ok(context.pages().every(page => !page.url().startsWith(scope)));
+    await observer.bringToFront();
+    const before = await observer.evaluate(async () => {
+      const reg = await navigator.serviceWorker.getRegistration('/manager/');
+      return [reg?.active?.state, Notification.permission, (await reg.getNotifications()).length];
+    });
+    assert.deepEqual(before, ['activated', 'granted', 0]);
     const registrationId = ids.get(scope);
     assert.ok(registrationId);
     await cdp.send('ServiceWorker.deliverPushMessage', {origin, registrationId, data: 'private-test-only'});
@@ -53,6 +69,6 @@ const origin = 'http://127.0.0.1:4173';
     assert.ok(context.pages().every(page => !page.url().startsWith(scope)));
     console.log('JC Manager fermé : notification privée vérifiée dans Chrome sur événement simulé.');
   } finally {
-    await browser.close();
+    await context.close();
   }
 })().catch(error => {console.error(error);process.exitCode = 1;});
