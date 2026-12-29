@@ -325,6 +325,7 @@ export interface CsvPricingColumns {
   coveredValue: number;
   startedCount: number;
   avgTicket: number | null;
+  annualSales?: number;
   normalizedCoveredValue?: number;
   supplierCost?: number;
   netMargin?: number | null;
@@ -337,6 +338,8 @@ export function buildStatisticsCsv(
   pricingByMonth?: ReadonlyMap<string, CsvPricingColumns>
 ): string {
   const includePricing = Boolean(pricingByMonth && pricingByMonth.size > 0);
+  const includeRevenue = includePricing &&
+    Array.from(pricingByMonth!.values()).some((p) => p.normalizedCoveredValue !== undefined || p.hasSupplierCost);
   const includeMargin =
     includePricing &&
     Array.from(pricingByMonth!.values()).some((p) => Boolean(p.hasSupplierCost));
@@ -356,9 +359,9 @@ export function buildStatisticsCsv(
           'Abonnements tarifés',
         ]
       : []),
+    ...(includeRevenue ? ['Dont ventes annuelles (FCFA)', 'Revenu mensuel récurrent (FCFA)'] : []),
     ...(includeMargin
       ? [
-          'Revenu mensuel lissé (FCFA)',
           'Coût fournisseurs / mois (FCFA)',
           'Marge nette estimée (FCFA)',
         ]
@@ -369,6 +372,7 @@ export function buildStatisticsCsv(
   let totalStartedValue = 0;
   let totalCoveredValue = 0;
   let totalStartedCount = 0;
+  let totalAnnualSales = 0;
   let totalNormalizedRevenue = 0;
   let totalSupplierCost = 0;
   let totalNetMargin = 0;
@@ -381,8 +385,9 @@ export function buildStatisticsCsv(
       totalStartedValue += p.startedValue;
       totalCoveredValue += p.coveredValue;
       totalStartedCount += p.startedCount;
+      totalAnnualSales += p.annualSales ?? 0;
+      totalNormalizedRevenue += p.normalizedCoveredValue ?? 0;
       if (includeMargin) {
-        totalNormalizedRevenue += p.normalizedCoveredValue ?? 0;
         totalSupplierCost += p.supplierCost ?? 0;
         totalNetMargin += p.netMargin ?? 0;
       }
@@ -402,9 +407,11 @@ export function buildStatisticsCsv(
             p ? p.startedCount : 0,
           ]
         : []),
+      ...(includeRevenue
+        ? [Math.round(p?.annualSales ?? 0), Math.round(p?.normalizedCoveredValue ?? 0)]
+        : []),
       ...(includeMargin
         ? [
-            p ? Math.round(p.normalizedCoveredValue ?? 0) : 0,
             p ? Math.round(p.supplierCost ?? 0) : 0,
             p && p.netMargin !== null && p.netMargin !== undefined ? Math.round(p.netMargin) : '',
           ]
@@ -438,9 +445,9 @@ export function buildStatisticsCsv(
             totalStartedCount,
           ]
         : []),
+      ...(includeRevenue ? [Math.round(totalAnnualSales), Math.round(totalNormalizedRevenue)] : []),
       ...(includeMargin
         ? [
-            Math.round(totalNormalizedRevenue),
             Math.round(totalSupplierCost),
             Math.round(totalNetMargin),
           ]

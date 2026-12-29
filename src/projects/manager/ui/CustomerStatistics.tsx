@@ -668,6 +668,8 @@ export function CustomerStatistics({
                       {formatInt(selectedPricing.month.startedCount)} abonnement
                       {selectedPricing.month.startedCount > 1 ? 's' : ''} démarré
                       {selectedPricing.month.startedCount > 1 ? 's' : ''}
+                      {selectedPricing.month.annualSales > 0 &&
+                        ` · dont ${formatFcfa(selectedPricing.month.annualSales)} en offres annuelles`}
                     </small>
                   </>
                 ) : (
@@ -718,7 +720,7 @@ export function CustomerStatistics({
                         selectedPricing.month.marginPercent !== null
                           ? `${formatDecimal(selectedPricing.month.marginPercent)} % de marge · `
                           : ''
-                      }Revenu ${formatCompactFcfa(selectedPricing.month.normalizedCoveredValue)} F/mois`
+                      }Revenu récurrent ${formatCompactFcfa(selectedPricing.month.normalizedCoveredValue)} F/mois`
                     : pricingReady
                       ? supplierCostSummary.costedAccountCount === 0
                         ? 'Ajoutez vos coûts dans Comptes & mails'
@@ -764,7 +766,7 @@ export function CustomerStatistics({
                       <>
                         <span className="jc-legend-item">
                           <i className="jc-swatch is-forest" aria-hidden="true" />
-                          {annualPricing.hasSupplierCost ? 'Bénéfice mensuel' : 'Revenu mensuel'}
+                          {annualPricing.hasSupplierCost ? 'Bénéfice mensuel' : 'Revenu mensuel récurrent'}
                         </span>
                         {annualPricing.hasSupplierCost && (
                           <span className="jc-legend-item">
@@ -839,8 +841,8 @@ export function CustomerStatistics({
                 <div>
                   <h3>Performance par service</h3>
                   <p className="jc-section-sub">
-                    Abonnés actifs, ventes {year}, revenu mensuel et bénéfice net — cliquez sur un
-                    service pour filtrer la page.
+                    Les offres annuelles comptent une seule fois dans les ventes du mois de début.
+                    Elles ne génèrent aucun revenu mensuel récurrent.
                   </p>
                 </div>
               </div>
@@ -896,7 +898,9 @@ export function CustomerStatistics({
                               {row.yearSalesXof > 0 ? formatFcfa(row.yearSalesXof) : '—'}
                             </td>
                             <td className="is-num">
-                              {row.monthlyRevenueXof > 0 ? formatFcfa(row.monthlyRevenueXof) : '—'}
+                              {row.monthlyRevenueXof > 0 || row.annualActiveCount > 0
+                                ? formatFcfa(row.monthlyRevenueXof)
+                                : '—'}
                             </td>
                             <td className="is-num">
                               {row.costedAccounts > 0 ? formatFcfa(row.monthlyCostXof) : '—'}

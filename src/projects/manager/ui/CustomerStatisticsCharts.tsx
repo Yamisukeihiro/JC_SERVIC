@@ -868,7 +868,7 @@ export function NetMarginColumnChart({
         aria-label={
           hasCosts
             ? `Graphique de marge nette mensuelle ${year} en FCFA`
-            : `Graphique du revenu mensuel lissé ${year} en FCFA`
+            : `Graphique du revenu mensuel récurrent ${year} en FCFA`
         }
       >
         {allTicks.map((tick) => {
@@ -1115,7 +1115,7 @@ export function RevenueTrendChart({
         const x = xPos(idx);
         const mNum = Number(m.month.slice(5, 7));
         const isSelected = m.month === selectedId;
-        const primaryVal = m.normalizedCoveredValue > 0 ? m.normalizedCoveredValue : m.startedValue;
+        const primaryVal = m.normalizedCoveredValue;
         const primaryY = yPos(primaryVal);
         return (
           <g key={m.month} className="jc-trend-hit" onClick={() => onSelectMonth(mNum)}>
@@ -1305,7 +1305,7 @@ export function DurationBreakdownChart({
             </svg>
             <div className="jc-quarter-bar-sub">
               <span>
-                Équiv. mensuel : {formatInt(row.monthlyEquivalentValue)} FCFA / mois
+                Revenu récurrent de {formatInt(row.monthlyEquivalentValue)} FCFA / mois
               </span>
               {row.avgPrice !== null && (
                 <span>Tarif moyen : {formatInt(row.avgPrice)} FCFA</span>

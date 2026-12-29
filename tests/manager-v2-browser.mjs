@@ -250,9 +250,24 @@ try{
  const catalogCard=panel.locator('article.jc-subscription-card').filter({hasText:name}).filter({hasText:'Netflix'});
  await catalogCard.waitFor();
  assert.doesNotMatch(await catalogCard.textContent(),/FCFA|Règlement|Tarif de référence/i);
+ // Annual offer in the disposable catalogue. Keep a separate customer for archive tests.
+ const annualClient=randomUUID(),annualPeriod=randomUUID();
+ assert.ifError((await owner.rpc('jc_create_customer_v2',{p_id:annualClient,p_name:'Test annuel '+annualClient.slice(0,8),p_phone:null})).error);
+ assert.ifError((await owner.rpc('jc_create_subscription_v2',{
+  p_id:randomUUID(),p_period:annualPeriod,p_customer:annualClient,p_label:null,
+  p_start:start,p_end:new Date(Date.parse(start)+365*86400000).toISOString().slice(0,10),
+  p_product:'snapchat-annual',p_duration:'1 an (365 jours)',p_expected_price:7000,p_email:null,p_note:null
+ })).error);
+ assert.ifError((await owner.rpc('jc_activate_period_v2',{p_period:annualPeriod})).error);
  await navigateModule(page,'Statistiques');
  const stats=page.getByRole('region',{name:'Statistiques mensuelles des ventes, services et clients'});
  await stats.getByText(/^Clients · /).waitFor();
+ const annualRow=stats.locator('tbody tr').filter({has:page.getByRole('button',{name:/^Snapchat\+.*annuel/i})});
+ await annualRow.waitFor();
+ const annualFigures=(await annualRow.locator('td').allTextContents()).map(value=>value.replace(/\s/g,''));
+ assert.deepEqual(annualFigures.slice(1,4),['1','7000FCFA','0FCFA']);
+ await stats.getByText(/dont 7\s?000 FCFA en offres annuelles/).waitFor();
+ console.log('Snapchat+ annuel · 1 actif, vente unique de 7 000 FCFA et revenu récurrent de 0 FCFA.');
  const month=String(new Date().getUTCMonth()+1).padStart(2,'0');
  assert.equal(await stats.getByRole('combobox',{name:'Mois',exact:true}).inputValue(),month);
  for(const width of [320,390,768,1440]) {
