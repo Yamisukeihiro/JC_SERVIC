@@ -17,6 +17,7 @@ import {
   Pencil,
   CalendarDays,
 } from 'lucide-react';
+import { CaptureImport, useCaptureReview } from './CaptureImport';
 import { DeviceReminders } from './DeviceReminders';
 import { SupplierExpiryNotice } from './SupplierExpiry';
 import { SharedAccountsView } from './SharedAccountsView';
@@ -295,6 +296,9 @@ export function ManagerSubscriptionsV2({
   const [formula, setFormula] = useState('');
   const [catalogError, setCatalogError] = useState(false);
   const [days, setDays] = useState<number | null>(null);
+  const [reviewingCapture, setReviewingCapture] = useState(false);
+  const [imported, setImported] = useState(false);
+  const [manualEnd, setManualEnd] = useState<string | null>(null);
 
   const lock = useRef(false);
   const request = useRef<{ signature: string; id: string; period: string } | null>(null);
@@ -525,11 +529,14 @@ export function ManagerSubscriptionsV2({
 
   let end = '';
   try {
-    if (days !== null) {
+    if (manualEnd !== null && !product && !renew) {
+      if (start && manualEnd > start && manualEnd <= nextMonth(start, 24)) end = manualEnd;
+    } else if (days !== null) {
       const d = new Date(start + 'T00:00:00Z');
       if (d.toISOString().slice(0, 10) !== start) throw Error();
       d.setUTCDate(d.getUTCDate() + days);
       end = d.toISOString().slice(0, 10);
+      if (imported && end > nextMonth(start, 24)) end = '';
     } else {
       end = nextMonth(start, months);
     }
@@ -558,6 +565,19 @@ export function ManagerSubscriptionsV2({
   const selectedCustomerObj = customers.find((c) => c.id === customer);
   const catalogueReady = !product || (!catalogLoading && !catalogError && !!selectedPrice);
 
+  const capture = useCaptureReview(client, imported, busy, {
+    customer: newCustomer ? '' : customer,
+    name: newCustomer ? newName : '',
+    phone: newCustomer ? newPhone : '',
+    product, label, start, end,
+  }, (id, query) => {
+    setNewCustomer(false);
+    setLookup(query);
+    setCustomer(id);
+  });
+  const captureReady = !reviewingCapture && capture.validated &&
+    (!imported || newCustomer || (!lookupBusy && !lookupError && !!selectedCustomerObj));
+
   const run = async (action: () => Promise<void>, success = 'Opération enregistrée.', removal = false) => {
     if (lock.current || !result) return;
     lock.current = true;
@@ -579,6 +599,9 @@ export function ManagerSubscriptionsV2({
   };
 
   const reset = () => {
+    setReviewingCapture(false);
+    setImported(false);
+    setManualEnd(null);
     setProduct('');
     setFormula('');
     setDays(null);
@@ -599,6 +622,7 @@ export function ManagerSubscriptionsV2({
   const save = (e: React.FormEvent) => {
     e.preventDefault();
     if (
+      !captureReady ||
       !end ||
       !catalogueReady ||
       (!renew && (!(newCustomer ? newName.trim() : customer) || !label.trim()))
@@ -835,7 +859,7 @@ export function ManagerSubscriptionsV2({
       ? `${renew.historical_label} (${formula})`
       : renew.historical_label
     : label.trim() || 'À renseigner';
-  const summaryDuration = days !== null ? `${days} jours` : `${months} mois`;
+  const summaryDuration = manualEnd !== null && !product ? "Dates choisies" : imported && !months && !days ? "À préciser" : days !== null ? `${days} jours` : `${months} mois`;
 
   const deadlines = status === 'due_soon' || status === 'expired';
   const quickStatusTabs: { id: string; label: string }[] = [
@@ -1014,6 +1038,31 @@ export function ManagerSubscriptionsV2({
             </button>
           </div>
 
+          {editorOpen && !renew && !imported && (
+            <CaptureImport products={products} prices={prices} busy={busy || catalogLoading}
+              onReview={setReviewingCapture} onApply={(data, match) => {
+                setNewName(data.name);
+                setNewPhone(data.phone);
+                setNewCustomer(false);
+                setLookup(data.phone || data.name);
+                setCustomer('');
+                setProduct(match?.product.id || '');
+                setFormula('');
+                setDays(null);
+                setLabel(data.label);
+                setStart(data.start);
+                setMonths(data.months ?? 0);
+                if (match) chooseFormula(match.price.duration, match.product.id);
+                else if (data.end || (data.days && data.expectedEnd)) {
+                  setManualEnd(data.invalidRange ? '' : data.end || data.expectedEnd);
+                } else if (data.days) setDays(data.days);
+                setImported(true);
+              }} />
+          )}
+          {!reviewingCapture && <>
+          {imported && <p className="jc-form-span-full" role="status">
+            Fiche préremplie. Sélectionnez le client trouvé ou cochez « Nouveau client » pour compléter ses coordonnées.
+          </p>}
           {renew ? (
             <div className="jc-form-grid">
               <p className="jc-form-span-full">
@@ -1145,6 +1194,7 @@ export function ManagerSubscriptionsV2({
                   disabled={busy || catalogError}
                   onChange={(e) => {
                     setProduct(e.target.value);
+                    setManualEnd(null);
                     setFormula('');
                     setLabel('');
                     setDays(null);
@@ -1231,7 +1281,14 @@ export function ManagerSubscriptionsV2({
               />
             </label>
 
-            {days !== null ? (
+            {manualEnd !== null && !product ? (
+              <label>
+                Fin de validité (non incluse)
+                <input type="date" required value={manualEnd} disabled={busy}
+                  onChange={e => setManualEnd(e.target.value)} />
+                {start && manualEnd && !end && <small role="alert">Choisissez une fin après le début et dans les 24 mois.</small>}
+              </label>
+            ) : days !== null ? (
               <div className="jc-readonly-field">
                 <span>Durée fixe</span>
                 <strong>{days} jours</strong>
@@ -1244,7 +1301,7 @@ export function ManagerSubscriptionsV2({
                   required
                   min={1}
                   max={24}
-                  value={months}
+                  value={imported && !months ? '' : months}
                   disabled={busy || !!product}
                   onChange={(e) => setMonths(Number(e.target.value))}
                 />
@@ -1252,7 +1309,12 @@ export function ManagerSubscriptionsV2({
             )}
           </div>
 
-          {!product && days === null && (
+          {imported && !product && <button type="button" className="manager-secondary-action" disabled={busy}
+            onClick={() => {
+              setDays(null);
+              setManualEnd(manualEnd === null ? end : null);
+            }}>{manualEnd === null ? 'Choisir la date de fin' : 'Choisir une durée en mois'}</button>}
+          {!product && days === null && manualEnd === null && (
             <div className="jc-preset-row" aria-label="Durées rapides">
               {DURATION_PRESETS.map((m) => (
                 <button
@@ -1284,12 +1346,14 @@ export function ManagerSubscriptionsV2({
             note="Après avoir remis l’accès au client, cliquez sur « Activer » pour le confirmer dans Manager."
           />
 
+          {capture.review}
           <div className="manager-line">
             <button
               type="submit"
               className="jc-v2-primary"
               disabled={
                 busy ||
+                !captureReady ||
                 !result ||
                 !end ||
                 !catalogueReady ||
@@ -1302,6 +1366,7 @@ export function ManagerSubscriptionsV2({
               Annuler
             </button>
           </div>
+          </>}
         </form>
       </div>
 

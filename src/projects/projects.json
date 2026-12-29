@@ -35,6 +35,7 @@
       "local-manager.test.mjs",
       "renewal.test.mjs",
       "subscription-lifecycle.test.mjs",
+      "subscription-capture.test.mjs",
       "shared-accounts-promotion-impact.test.mjs",
       "daily-followups.test.mjs",
       "manager-push.test.mjs",
