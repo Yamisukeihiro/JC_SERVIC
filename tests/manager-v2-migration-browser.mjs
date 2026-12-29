@@ -98,10 +98,11 @@ try {
   await register.getByLabel('Rechercher un abonnement').fill(name);
   const card=register.locator('article.jc-subscription-card').filter({hasText:name});
   await card.getByText('Expire dans 2 jours',{exact:true}).waitFor();
-  await card.getByRole('button',{name:'Renouveler',exact:true}).click();
+  const renew=card.getByRole('button',{name:'Renouveler '+name+' — Service migration CI',exact:true});
+  await renew.click();
   await register.getByRole('button',{name:'Créer la nouvelle période'}).click();
   await card.getByText('Période prévue',{exact:true}).waitFor();
-  assert.equal(await card.getByRole('button',{name:'Renouveler',exact:true}).count(),0);
+  assert.equal(await renew.count(),0);
   await card.getByRole('button',{name:'Consulter la fiche'}).click();
   await register.getByRole('heading',{name:'Historique des périodes (3)',exact:true}).waitFor();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal overflow at '+width);
