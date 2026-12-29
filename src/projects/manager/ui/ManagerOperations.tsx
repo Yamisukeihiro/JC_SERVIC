@@ -2,6 +2,8 @@ import React, { useEffect, useState, useRef } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Plus, X, RefreshCw, MessageCircle, Eye, Archive, RotateCcw, Search, Download, ArrowUpDown } from 'lucide-react';
 import type { StaffRole } from '../domain/dashboard';
+import { customerPhoneValue, customerSearchTerm } from '../domain/customerEdit';
+import { CustomerPhoneInput } from './CustomerPhoneInput';
 import { ManagerRecordDetail } from './ManagerRecordDetail';
 import { CustomerAuditPanel } from './CustomerAuditPanel';
 import { searchPattern, PAGE_SIZE, subscriptionStatus } from '../domain/operationHelpers';
@@ -139,6 +141,7 @@ export function ManagerOperations({
   const [page, setPage] = useState(0);
   const [query, setQuery] = useState(initialQuery);
   const [searchField, setSearchField] = useState('name');
+  const searchValue = searchField === 'phone' ? customerSearchTerm(query) : query;
   const [clientSort, setClientSort] = useState<ClientSortKey>('recent');
   const [subSort, setSubSort] = useState<LegacySubscriptionSortKey>('expiry_asc');
   const [filter, setFilter] = useState(initialFilter ?? '');
@@ -194,7 +197,7 @@ export function ManagerOperations({
     if (tab === 'clients' && query.trim()) {
       customersQuery = customersQuery.ilike(
         searchField === 'phone' ? 'phone' : 'name',
-        searchPattern(query)
+        searchPattern(searchValue)
       );
     }
 
@@ -220,7 +223,7 @@ export function ManagerOperations({
           : searchField === 'product'
             ? 'jc_order_items.product_name'
             : 'jc_order_items.jc_orders.jc_customers.name';
-      subscriptionQuery = subscriptionQuery.ilike(field, searchPattern(query));
+      subscriptionQuery = subscriptionQuery.ilike(field, searchPattern(searchValue));
     }
     if (tab === 'abonnements' && filter === 'planned')
       subscriptionQuery = subscriptionQuery.gt('starts_on', today);
@@ -400,13 +403,14 @@ export function ManagerOperations({
 
   const createCustomer = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || [name.trim(), firstName.trim()].filter(Boolean).join(' ').length > 100) {
+    const number = customerPhoneValue(phone, true);
+    if (number === null || !name.trim() || [name.trim(), firstName.trim()].filter(Boolean).join(' ').length > 100) {
       return;
     }
     void run(async () => {
       await submitOperation('customer', {
         name: [name.trim(), firstName.trim()].filter(Boolean).join(' '),
-        phone: phone.trim(),
+        phone: number,
       });
       setName('');
       setFirstName('');
@@ -456,7 +460,7 @@ export function ManagerOperations({
             q = archivedClients ? q.not('archived_at', 'is', null) : q.is('archived_at', null);
           }
           if (query.trim()) {
-            q = q.ilike(searchField === 'phone' ? 'phone' : 'name', searchPattern(query));
+            q = q.ilike(searchField === 'phone' ? 'phone' : 'name', searchPattern(searchValue));
           }
           const res = await q;
           if (res.error || !res.data) throw Error();
@@ -498,7 +502,7 @@ export function ManagerOperations({
               : searchField === 'product'
                 ? 'jc_order_items.product_name'
                 : 'jc_order_items.jc_orders.jc_customers.name';
-          q = q.ilike(field, searchPattern(query));
+          q = q.ilike(field, searchPattern(searchValue));
         }
         if (filter === 'planned') q = q.gt('starts_on', todayStr);
         if (filter === 'due') {
@@ -796,14 +800,7 @@ export function ManagerOperations({
                   </label>
                   <label className="jc-form-span-full">
                     Téléphone international
-                    <input
-                      type="tel"
-                      required
-                      pattern="\+[1-9][0-9]{7,14}"
-                      placeholder="+226…"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                    />
+                    <CustomerPhoneInput value={phone} onChange={setPhone} required />
                   </label>
                 </div>
                 <div className="manager-line">

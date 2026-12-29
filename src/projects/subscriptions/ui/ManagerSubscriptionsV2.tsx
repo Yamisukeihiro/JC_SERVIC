@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { customerPhoneValue, customerSearchTerm } from '../../manager/domain/customerEdit';
+import { CustomerPhoneInput } from '../../manager/ui/CustomerPhoneInput';
 import {
   Plus,
   RefreshCw,
@@ -334,7 +336,7 @@ export function ManagerSubscriptionsV2({
         try {
           await owner();
           const r = await client.rpc('jc_list_subscriptions_v2', {
-            p_query: query,
+            p_query: customerSearchTerm(query),
             p_status: status,
             p_offset: sortKey === 'default' ? page * 30 : 0,
             p_customer: customerFilter?.id ?? null,
@@ -358,7 +360,7 @@ export function ManagerSubscriptionsV2({
               const extras = await Promise.all(
                 offsets.map((off) =>
                   client.rpc('jc_list_subscriptions_v2', {
-                    p_query: query,
+                    p_query: customerSearchTerm(query),
                     p_status: status,
                     p_offset: off,
                     p_customer: customerFilter?.id ?? null,
@@ -411,7 +413,7 @@ export function ManagerSubscriptionsV2({
       void (async () => {
         try {
           await owner();
-          const r = await client.rpc('jc_find_customers_v2', { p_query: lookup.trim() });
+          const r = await client.rpc('jc_find_customers_v2', { p_query: customerSearchTerm(lookup) });
           if (r.error || !Array.isArray(r.data)) throw Error();
           await owner();
           if (live) setCustomers(r.data);
@@ -565,10 +567,11 @@ export function ManagerSubscriptionsV2({
   const selectedCustomerObj = customers.find((c) => c.id === customer);
   const catalogueReady = !product || (!catalogLoading && !catalogError && !!selectedPrice);
 
+  const phone = newCustomer ? customerPhoneValue(newPhone) : '';
   const capture = useCaptureReview(client, imported, busy, {
     customer: newCustomer ? '' : customer,
     name: newCustomer ? newName : '',
-    phone: newCustomer ? newPhone : '',
+    phone: phone ?? '',
     product, label, start, end,
   }, (id, query) => {
     setNewCustomer(false);
@@ -623,6 +626,7 @@ export function ManagerSubscriptionsV2({
     e.preventDefault();
     if (
       !captureReady ||
+      phone === null ||
       !end ||
       !catalogueReady ||
       (!renew && (!(newCustomer ? newName.trim() : customer) || !label.trim()))
@@ -632,7 +636,7 @@ export function ManagerSubscriptionsV2({
     void run(async () => {
       let selected = renew?.customer_id ?? customer;
       if (!renew && newCustomer) {
-        const sig = JSON.stringify([newName.trim(), newPhone.trim()]);
+        const sig = JSON.stringify([newName.trim(), phone]);
         if (customerRequest.current?.signature !== sig) {
           customerRequest.current = { signature: sig, id: crypto.randomUUID() };
         }
@@ -640,7 +644,7 @@ export function ManagerSubscriptionsV2({
         const x = await client.rpc('jc_create_customer_v2', {
           p_id: cr.id,
           p_name: newName.trim(),
-          p_phone: newPhone.trim() || null,
+          p_phone: phone || null,
         });
         if (x.error || x.data !== cr.id) throw Error();
         selected = cr.id;
@@ -962,7 +966,7 @@ export function ManagerSubscriptionsV2({
                   let offset = 0;
                   while (collected.length < maxRows) {
                     const r = await client.rpc('jc_list_subscriptions_v2', {
-                      p_query: query,
+                      p_query: customerSearchTerm(query),
                       p_status: status,
                       p_offset: offset,
                       p_customer: customerFilter?.id ?? null,
@@ -1119,14 +1123,7 @@ export function ManagerSubscriptionsV2({
                   </label>
                   <label>
                     Téléphone (facultatif, format international)
-                    <input
-                      type="tel"
-                      value={newPhone}
-                      maxLength={16}
-                      disabled={busy}
-                      onChange={(e) => setNewPhone(e.target.value)}
-                      placeholder="+226…"
-                    />
+                    <CustomerPhoneInput value={newPhone} onChange={setNewPhone} disabled={busy} />
                   </label>
                 </>
               ) : (

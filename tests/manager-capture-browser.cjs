@@ -49,6 +49,7 @@ async function picture(browser, lines, dark, format) {
       const page=await browser.newPage({viewport:{width,height:900},serviceWorkers:'block'});
       page.setDefaultTimeout(12000);
       const errors=[], writes=[], requests=[], resources=[], queries=[];
+      const contacts=[];
       page.on('pageerror',e=>errors.push(e.message));
       await page.context().route('**/*',async route=>{
         const request=route.request(),url=new URL(request.url());
@@ -70,7 +71,17 @@ async function picture(browser, lines, dark, format) {
         if(request.method()==='OPTIONS')return route.fulfill({headers,status:204});
         const rpc=url.pathname.split('/').pop(),body=request.postData()?request.postDataJSON():{};
         let json=replies[rpc]??[];
-        if(rpc==='jc_find_customers_v2'){
+        if(rpc==='jc_create_customer_v2' || rpc==='jc_update_customer_v2'){
+          writes.push(body);
+          json=body.p_id;
+        }else if(rpc==='jc_submit_operation'){
+          writes.push(body);
+          contacts.push({...body.p_payload,id:'test-client',archived_at:null});
+          json={};
+        }else if(rpc==='jc_customers'){
+          json=url.searchParams.has('id') ? contacts[0] : contacts;
+          headers['content-range']='0-0/'+contacts.length;
+        }else if(rpc==='jc_find_customers_v2'){
           queries.push(body.p_query);
           json=[customer];
         }else if(rpc==='jc_list_subscriptions_v2' && body.p_customer){
@@ -138,6 +149,8 @@ async function picture(browser, lines, dark, format) {
       assert.ok(await save.isDisabled());
       await form.getByLabel('Nouveau client',{exact:true}).check();
       assert.equal(await form.getByLabel('Nom du client').inputValue(),customer.name);
+      const phone=form.locator('input[type="tel"]');
+      await phone.fill('+226 70  00\u00a000\u202f00');
       await button(form,'Utiliser Awa Test +22670000000').click();
       await form.getByText(/Doublon possible/).waitFor();
       await checkOverflow();
@@ -157,6 +170,44 @@ async function picture(browser, lines, dark, format) {
       assert.equal(writes[0].p_expected_price,3000);
       assert.equal(writes[0].p_note,'');
       assert.equal(writes[0].p_email,'');
+      if(width===390){
+        await button(panel,'Nouvel abonnement').click();
+        await form.getByLabel('Nouveau client',{exact:true}).check();
+        await form.getByLabel('Nom du client').fill('Client Test');
+        await form.getByLabel('Service ou formule',{exact:true}).fill('Offre Test');
+        await phone.fill('+226 70 00 00 00 12345');
+        assert.ok(!(await phone.evaluate(el=>el.checkValidity())));
+        await save.click();
+        assert.equal(writes.length,1);
+        const spaced=' +226  70 00\u00a000\u202f01 ';
+        await phone.fill(spaced);
+        assert.equal(await phone.inputValue(),spaced);
+        await save.click();
+        await form.waitFor({state:'hidden'});
+        assert.equal(writes[1].p_phone,'+22670000001');
+        assert.equal(writes[2].p_customer,writes[1].p_id);
+
+        await button(page.getByRole('navigation',{name:'Navigation rapide mobile'}),'Clients').click();
+        await button(page,'Nouveau client').click();
+        await page.getByPlaceholder('Ex. Ouédraogo',{exact:true}).fill('Test Contact');
+        const tel=page.getByLabel('Téléphone international',{exact:true});
+        await tel.fill('  ');
+        assert.ok(!(await tel.evaluate(el=>el.checkValidity())));
+        await tel.fill('+226 70 00 00 02');
+        await button(page,'Enregistrer le client').click();
+        const card=page.locator('.jc-table-row').filter({hasText:'Test Contact'});
+        await card.getByText('+22670000002',{exact:true}).waitFor();
+        assert.equal(writes[3].p_payload.phone,'+22670000002');
+        assert.equal(await card.locator('a[href^="https://wa.me/"]').getAttribute('href'),'https://wa.me/22670000002');
+        await button(card,'Consulter la fiche').click();
+        await button(page,'Modifier les coordonnées').click();
+        const edit=page.locator('.jc-client-edit-form');
+        await edit.getByLabel('Téléphone international').fill('+1 23 45 67 89 01 23 45');
+        await button(edit,'Enregistrer').click();
+        await page.getByText('Coordonnées du client enregistrées.').waitFor();
+        assert.equal(writes[4].p_phone,'+123456789012345');
+        console.log('Téléphone espacé · ajout client, abonnement, modification et WhatsApp OK');
+      }
       assert.deepEqual(requests,[]);
       assert.deepEqual(errors,[]);
       await page.close();
