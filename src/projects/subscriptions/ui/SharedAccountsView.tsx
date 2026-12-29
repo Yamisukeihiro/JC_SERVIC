@@ -100,6 +100,7 @@ export function SharedAccountsView({
   const [filter, setFilter] = useState<AccountsFilter>('all');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const [supplierNotice, setSupplierNotice] = useState('');
   const [copiedEmail, setCopiedEmail] = useState('');
 
   useEffect(() => {
@@ -272,6 +273,9 @@ export function SharedAccountsView({
         </button>
       </div>
 
+      {supplierNotice && (
+        <FeedbackBanner tone="success" message={supplierNotice} onDismiss={() => setSupplierNotice('')} />
+      )}
       {saveError && <FeedbackBanner tone="error" message={saveError} />}
       {failed && (
         <FeedbackBanner
@@ -382,12 +386,15 @@ export function SharedAccountsView({
                         <span>{group.availableSeats} libre{group.availableSeats === 1 ? '' : 's'}</span>
                       </div>
                       <SupplierExpiryEditor client={client} group={group} today={today} onSaved={(expires, renewed) => {
-                        if (renewed || group.gaps.length || group.supplierStart) {
+                        setSupplierNotice('');
+                        if (expires && (renewed || group.gaps.length || group.supplierStart)) {
+                          setSupplierNotice(renewed ? 'Renouvellement fournisseur enregistré.' : 'Date fournisseur enregistrée.');
                           setLocalRefresh(v => v + 1);
                           return;
                         }
                         setRows(list => list.map(row => row.account_key === group.key
-                          ? { ...row, supplier_expires_on: expires } : row));
+                          ? { ...row, supplier_expires_on: expires, supplier_renewed_from: null,
+                              supplier_gaps: [], supplier_gap: false } : row));
                       }} />
 
                       <div className="jc-shared-members-wrap">
