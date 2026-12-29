@@ -541,7 +541,7 @@ begin
           'supplier_gap',case when v.coverage_gaps is null or isempty(v.coverage_gaps) then false else exists(
              select 1 from jc_private.subscription_periods_v2 ap where ap.subscription_id=s.id
                and ap.activation_state<>'cancelled' and ap.ends_on>(page->>'today')::date
-               and v.coverage_gaps && daterange(greatest(ap.starts_on,(page->>'today')::date),ap.ends_on,'[)')
+               and v.coverage_gaps && (daterange(ap.starts_on,ap.ends_on,'[)') * daterange((page->>'today')::date,null,'[)'))
           ) end)
       when p_view='followups' then jsonb_build_object('handled_today',contact.period_id is not null)
       else '{}'::jsonb end order by r.ord

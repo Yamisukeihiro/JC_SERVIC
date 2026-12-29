@@ -87,7 +87,7 @@ export function SupplierExpiryEditor({group, client, today, onSaved}: {
             value={start} onChange={e => { setStart(e.target.value); calculate(e.target.value, months); }} />
         </label>
         <label>Durée du renouvellement
-          <select disabled={saving} value={months} onChange={e => {
+          <select aria-label="Durée du renouvellement" disabled={saving} value={months} onChange={e => {
             setMonths(e.target.value);
             calculate(start, e.target.value);
           }}>

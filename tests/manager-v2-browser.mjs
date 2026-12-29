@@ -172,7 +172,7 @@ try{
  const renewalStart=accountRow.getByLabel('Début du renouvellement',{exact:true});
  const renewalEnd=accountRow.getByLabel('Fin du renouvellement (non incluse)',{exact:true});
  assert.equal(await renewalStart.inputValue(),correctedEnd);
- await accountRow.getByLabel('Durée du renouvellement',{exact:true}).selectOption('3');
+ await accountRow.getByRole('combobox',{name:'Durée du renouvellement',exact:true}).selectOption('3');
  const quickEnd=await renewalEnd.inputValue();
  assert.ok(quickEnd>correctedEnd);
  await renewalEnd.fill(correctedEnd);

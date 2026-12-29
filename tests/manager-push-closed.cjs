@@ -31,6 +31,10 @@ const origin = 'http://127.0.0.1:4173';
       return registration.scope;
     });
     assert.equal(scope, origin + '/manager/');
+    // 'ready' may resolve while clients.claim() is still activating. Wait for
+    // this page to be controlled before closing the only scoped window.
+    await manager.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated',
+      null, {timeout: 15000});
     await manager.close();
     assert.ok(context.pages().every(page => !page.url().startsWith(scope)));
     const registrationId = ids.get(scope);
