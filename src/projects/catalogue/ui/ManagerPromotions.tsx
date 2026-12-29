@@ -10,6 +10,7 @@ import {
   Power,
   PowerOff,
   RefreshCw,
+  RotateCcw,
   Search,
   Sparkles,
   Tag,
@@ -42,6 +43,14 @@ import {
   type FormulaOption,
   type PromotionPricingMode,
 } from '../domain/promotionCustomPrices';
+import {
+  PROMOTION_PURGE_CONFIRMATION,
+  buildPromotionRelaunchDraft,
+  canDeletePromotionPermanently,
+  canRelaunchPromotion,
+  promotionDeleteError,
+  promotionDeletePrompt,
+} from '../domain/promotionLifecycle';
 import {
   ConfirmDialog,
   EmptyState,
@@ -120,6 +129,8 @@ export function ManagerPromotions({
 }) {
   const [rows, setRows] = useState<SavedPromotion[]>([]);
   const [draft, setDraft] = useState<SavedPromotion | null>(null);
+  const [relaunching, setRelaunching] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'scheduled' | 'expired' | 'disabled'>('all');
   const [pricingMode, setPricingMode] = useState<PromotionPricingMode>('target_price');
   const [customPrices, setCustomPrices] = useState<Record<string, string>>({});
   const [bulkPriceInput, setBulkPriceInput] = useState('');
@@ -204,6 +215,7 @@ export function ManagerPromotions({
 
   const openCreate = () => {
     setDraft(fresh());
+    setRelaunching(false);
     setPricingMode('target_price');
     setCustomPrices({});
     setBulkPriceInput('');
@@ -222,6 +234,7 @@ export function ManagerPromotions({
       discount: { ...p.discount },
       targets: p.targets.map((t) => ({ ...t })),
     });
+    setRelaunching(false);
     setPricingMode(p.discount.kind === 'percent' ? 'percent' : 'fixed');
     setCustomPrices(prefillCustomPricesFromDraft(p));
     setBulkPriceInput('');
@@ -232,6 +245,80 @@ export function ManagerPromotions({
     setHistory(null);
     pending.current = null;
     pendingBatch.current = null;
+  };
+
+  const openRelaunch = (p: SavedPromotion) => {
+    const relaunched = buildPromotionRelaunchDraft(p, Date.now());
+    setDraft(relaunched);
+    setRelaunching(true);
+    setPricingMode(p.discount.kind === 'percent' ? 'percent' : 'fixed');
+    setCustomPrices(prefillCustomPricesFromDraft(relaunched));
+    setBulkPriceInput('');
+    setBulkNote('');
+    setDurationFilter('all');
+    setSearch('');
+    setMessage('');
+    setHistory(null);
+    pending.current = null;
+    pendingBatch.current = null;
+  };
+
+  const requestDeletePromotion = (p: SavedPromotion) => {
+    const check = canDeletePromotionPermanently(p, now);
+    if (!check.allowed) {
+      setMessageTone('warning');
+      setMessage(
+        check.reason ??
+          'Désactivez d’abord cette campagne avant de la supprimer définitivement.'
+      );
+      return;
+    }
+    const prompt = promotionDeletePrompt(p.name);
+    setConfirmRequest({
+      title: prompt.title,
+      message: prompt.message,
+      confirmLabel: prompt.confirmLabel,
+      confirmationWord: prompt.confirmationWord,
+      tone: prompt.tone,
+      onConfirm: async () => {
+        if (lock.current || !loaded) return;
+        lock.current = true;
+        setBusy(true);
+        setMessage('');
+        try {
+          const r = await client.rpc('jc_delete_promotion_v33', {
+            p_id: p.id,
+            p_expected_version: p.version,
+            p_confirm: PROMOTION_PURGE_CONFIRMATION,
+          });
+          if (r.error) {
+            setMessageTone('error');
+            setMessage(promotionDeleteError(r.error.code, r.error.message));
+            return;
+          }
+          if (r.data !== p.id) throw Error();
+          setRows((old) => old.filter((x) => x.id !== p.id));
+          if (historyId === p.id) {
+            setHistory(null);
+            setHistoryId('');
+          }
+          if (draft?.id === p.id) {
+            setDraft(null);
+            setRelaunching(false);
+          }
+          setNow(Date.now());
+          publishStoreSync('promotions', p.name);
+          setMessageTone('success');
+          setMessage(prompt.success);
+        } catch {
+          setMessageTone('error');
+          setMessage('Suppression définitive non confirmée. Rechargez la liste avant de réessayer.');
+        } finally {
+          lock.current = false;
+          setBusy(false);
+        }
+      },
+    });
   };
 
   const switchPricingMode = (nextMode: PromotionPricingMode) => {
@@ -372,6 +459,7 @@ export function ManagerPromotions({
       if (saved.id !== p.id || saved.version !== p.version + 1) throw Error();
       setRows((old) => [saved, ...old.filter((x) => x.id !== saved.id)]);
       setDraft(null);
+      setRelaunching(false);
       setHistory(null);
       pending.current = null;
       const savedNow = Date.now();
@@ -488,6 +576,7 @@ export function ManagerPromotions({
       const savedIds = new Set(savedRows.map((x) => x.id));
       setRows((old) => [...savedRows, ...old.filter((x) => !savedIds.has(x.id))]);
       setDraft(null);
+      setRelaunching(false);
       setHistory(null);
       pendingBatch.current = null;
       const savedNow = Date.now();
@@ -592,6 +681,11 @@ export function ManagerPromotions({
   const validSaveAndActivate = canSaveDraft(true);
   const campaignBatchCount = pricingMode === 'target_price' ? customPlan?.campaigns.length ?? 0 : 1;
 
+  const displayedRows = useMemo(() => {
+    if (statusFilter === 'all') return rows;
+    return rows.filter((p) => promotionStatus(p, now) === statusFilter);
+  }, [rows, statusFilter, now]);
+
   return (
     <section className="manager-panel jc-promotions-panel" aria-label="Gestion des promotions">
       <div className="jc-sub-panel-head">
@@ -626,25 +720,88 @@ export function ManagerPromotions({
       )}
 
       {loaded && (
-        <div className="manager-grid jc-promo-kpis">
-          {(['active', 'scheduled', 'expired', 'disabled'] as const).map((s) => (
-            <div className="manager-card" key={s}>
-              <p>{statuses[s]}</p>
-              <strong>{rows.filter((p) => promotionStatus(p, now) === s).length}</strong>
-            </div>
-          ))}
-        </div>
+        <>
+          <div className="jc-shared-kpi-strip jc-promo-kpi-strip" role="region" aria-label="Synthèse des promotions">
+            {(
+              [
+                { id: 'active', label: 'Actives', sub: 'En cours sur JC Store', tone: '' },
+                { id: 'scheduled', label: 'Programmées', sub: 'Début planifié', tone: '' },
+                { id: 'expired', label: 'Expirées', sub: 'Relançables ou purgeables', tone: 'is-warn' },
+                { id: 'disabled', label: 'Désactivées', sub: 'Hors ligne', tone: '' },
+              ] as const
+            ).map((kpi) => {
+              const countForStatus = rows.filter((p) => promotionStatus(p, now) === kpi.id).length;
+              return (
+                <button
+                  key={kpi.id}
+                  type="button"
+                  className={`jc-shared-kpi-cell jc-kpi-btn${statusFilter === kpi.id ? ' is-selected' : ''}`}
+                  onClick={() => setStatusFilter((cur) => (cur === kpi.id ? 'all' : kpi.id))}
+                >
+                  <span className="jc-shared-kpi-label">{kpi.label}</span>
+                  <strong
+                    className={`jc-shared-kpi-value${kpi.tone && countForStatus > 0 ? ' ' + kpi.tone : ''}`}
+                  >
+                    {countForStatus}
+                  </strong>
+                  <small className="jc-shared-kpi-sub">{kpi.sub}</small>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="jc-quick-filters" role="group" aria-label="Filtrer les campagnes par statut">
+            {(
+              [
+                ['all', `Toutes (${rows.length})`],
+                ['active', 'Actives'],
+                ['scheduled', 'Programmées'],
+                ['expired', 'Expirées'],
+                ['disabled', 'Désactivées'],
+              ] as const
+            ).map(([filterId, filterLabel]) => (
+              <button
+                key={filterId}
+                type="button"
+                className="jc-quick-filter-btn"
+                aria-pressed={statusFilter === filterId}
+                onClick={() => setStatusFilter(filterId)}
+              >
+                {filterLabel}
+              </button>
+            ))}
+          </div>
+        </>
       )}
 
       {draft && (
         <ManagerDrawer
-          ariaLabel={draft.version ? 'Modifier la campagne' : 'Nouvelle campagne'}
-          title={draft.version ? 'Modifier la campagne' : 'Nouvelle campagne'}
-          subtitle={draft.name.trim() || undefined}
+          ariaLabel={
+            relaunching
+              ? 'Relancer la campagne'
+              : draft.version
+                ? 'Modifier la campagne'
+                : 'Nouvelle campagne'
+          }
+          title={
+            relaunching
+              ? 'Relancer la campagne'
+              : draft.version
+                ? 'Modifier la campagne'
+                : 'Nouvelle campagne'
+          }
+          subtitle={
+            relaunching
+              ? `${draft.name.trim() || 'Campagne'} · Nouvelles dates proposées`
+              : draft.name.trim() || undefined
+          }
           closeLabel="Fermer l’éditeur de campagne"
           canCloseOnEscape={!confirmRequest && !busy}
           onClose={() => {
-            if (!busy) setDraft(null);
+            if (!busy) {
+              setDraft(null);
+              setRelaunching(false);
+            }
           }}
         >
         <form
@@ -654,6 +811,12 @@ export function ManagerPromotions({
             if (validSave) handleSubmitForm();
           }}
         >
+          {relaunching && (
+            <p className="jc-bin-description jc-archive-description">
+              Nouvelle période pré-remplie à partir de maintenant. Ajustez la durée si besoin puis
+              validez pour relancer immédiatement cette promotion sur JC Store.
+            </p>
+          )}
 
           <div className="jc-form-grid">
             <label>
@@ -1090,9 +1253,11 @@ export function ManagerPromotions({
               className="jc-v2-primary"
               disabled={busy || !loaded || !validSave}
             >
-              {campaignBatchCount > 1
-                ? `Enregistrer les ${campaignBatchCount} lots`
-                : 'Enregistrer la campagne'}
+              {relaunching
+                ? 'Relancer et activer'
+                : campaignBatchCount > 1
+                  ? `Enregistrer les ${campaignBatchCount} lots`
+                  : 'Enregistrer la campagne'}
             </button>
             {!draft.enabled && (
               <button
@@ -1114,6 +1279,7 @@ export function ManagerPromotions({
               disabled={busy}
               onClick={() => {
                 setDraft(null);
+                setRelaunching(false);
               }}
             >
               Annuler
@@ -1125,16 +1291,36 @@ export function ManagerPromotions({
 
       {loaded && (
         <div className="jc-promo-campaigns">
-          <h3>Campagnes ({rows.length})</h3>
-          {!rows.length ? (
+          <h3>
+            Campagnes ({displayedRows.length}
+            {statusFilter !== 'all' ? ` / ${rows.length}` : ''})
+          </h3>
+          {!displayedRows.length ? (
             <EmptyState
-              title="Aucune campagne enregistrée."
-              description="Créez une promotion pour saisir un montant promotionnel ou appliquer une remise sur les services de votre choix."
+              title={
+                statusFilter !== 'all'
+                  ? 'Aucune campagne dans ce statut.'
+                  : 'Aucune campagne enregistrée.'
+              }
+              description={
+                statusFilter !== 'all'
+                  ? 'Affichez toutes les campagnes ou choisissez un autre statut.'
+                  : 'Créez une promotion pour saisir un montant promotionnel ou appliquer une remise sur les services de votre choix.'
+              }
+              action={
+                statusFilter !== 'all' ? (
+                  <button type="button" onClick={() => setStatusFilter('all')}>
+                    Voir toutes les campagnes
+                  </button>
+                ) : undefined
+              }
             />
           ) : (
             <div className="manager-list">
-              {rows.map((p) => {
+              {displayedRows.map((p) => {
                 const status = promotionStatus(p, now);
+                const isExpired = canRelaunchPromotion(p, now);
+                const canPurge = canDeletePromotionPermanently(p, now).allowed;
                 return (
                   <article className="jc-promo-card" key={p.id}>
                     <div className="jc-promo-card-head">
@@ -1150,15 +1336,27 @@ export function ManagerPromotions({
                         : `−${formatFCFA(p.discount.value)}`}{' '}
                       · {p.targets.length} formule(s)
                     </span>
-                    <span>
+                    <span className="jc-mono-num">
                       {dateLabel(p.startsAt)} → {dateLabel(p.endsAt)}
                     </span>
                     <div className="manager-line">
+                      {isExpired && (
+                        <button
+                          type="button"
+                          className="jc-v2-primary"
+                          disabled={busy}
+                          aria-label={`Relancer ${p.name}`}
+                          onClick={() => openRelaunch(p)}
+                        >
+                          <RotateCcw size={14} aria-hidden="true" />
+                          <span>Relancer</span>
+                        </button>
+                      )}
                       <button type="button" disabled={busy} onClick={() => edit(p)}>
                         <Pencil size={14} aria-hidden="true" />
                         <span>Modifier</span>
                       </button>
-                      {!p.enabled && (
+                      {!isExpired && !p.enabled && (
                         <button
                           type="button"
                           className="jc-v2-primary"
@@ -1166,11 +1364,7 @@ export function ManagerPromotions({
                           onClick={() => {
                             const expired = Date.parse(p.endsAt) <= now;
                             if (expired) {
-                              setMessageTone('warning');
-                              setMessage(
-                                `La période de « ${p.name} » est expirée. Modifiez sa date de fin avant de l’activer.`
-                              );
-                              edit({ ...p, enabled: true });
+                              openRelaunch(p);
                               return;
                             }
                             const check = checkCampaignPrices({ ...p, enabled: true }, formulas);
@@ -1197,7 +1391,7 @@ export function ManagerPromotions({
                           <span>Activer</span>
                         </button>
                       )}
-                      {p.enabled && (
+                      {!isExpired && p.enabled && (
                         <button
                           type="button"
                           className="jc-v2-danger"
@@ -1214,6 +1408,18 @@ export function ManagerPromotions({
                         >
                           <PowerOff size={14} aria-hidden="true" />
                           <span>Désactiver</span>
+                        </button>
+                      )}
+                      {canPurge && (
+                        <button
+                          type="button"
+                          className="jc-v2-danger-solid"
+                          disabled={busy}
+                          aria-label={`Supprimer définitivement ${p.name}`}
+                          onClick={() => requestDeletePromotion(p)}
+                        >
+                          <Trash2 size={14} aria-hidden="true" />
+                          <span>Supprimer définitivement</span>
                         </button>
                       )}
                       <details>

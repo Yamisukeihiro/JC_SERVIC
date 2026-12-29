@@ -3,6 +3,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {stopDeviceOnLogout} from '../../subscriptions/domain/pushReminders';
 import {createManagerClient} from '../domain/client';
+import {createPreviewManagerClient} from '../domain/previewClient';
 import {ManagerDashboard} from './ManagerDashboard';
 import {ManagerWorkspace} from './ManagerWorkspace';
 import {canAccessDashboard} from '../domain/dashboard';
@@ -13,6 +14,11 @@ import type {Invite} from '../domain/invitation';
 type Screen='login'|'ready'|'denied'|'loading'|'recovery';
 export default function ManagerApp({initialInvite=null}:{initialInvite?:Invite|null}){
  const [client]=useState(()=>createManagerClient(!initialInvite));
+ const [previewClient,setPreviewClient]=useState<SupabaseClient|null>(()=>{
+  if(!import.meta.env.DEV||typeof window==='undefined')return null;
+  const params=new URLSearchParams(window.location.search);
+  return params.get('autostart')==='1'?createPreviewManagerClient():null;
+ });
  const [invite,setInvite]=useState(initialInvite);
  const [screen,setScreen]=useState<Screen>(initialInvite?'login':'loading');
  const [error,setError]=useState('');
@@ -50,7 +56,28 @@ export default function ManagerApp({initialInvite=null}:{initialInvite?:Invite|n
  const requestRecovery=(e:React.FormEvent)=>{e.preventDefault();if(!client)return;void run(async token=>{try{await client.auth.resetPasswordForEmail(email.trim(),{redirectTo:window.location.origin+'/manager/'})}catch{}if(token===epoch.current)setRecoveryMessage('Si cette adresse peut recevoir un lien de récupération, consultez sa boîte de réception. Vérifiez aussi les courriers indésirables.');})};
  const refresh=()=>{if(!client||screen!=='ready')return;void run(async token=>{try{await authorize(client,token)}catch{if(token===epoch.current){setRole(null);setScreen('denied')}throw Error('Refresh failed')}})};
  useEffect(()=>{if(!client||screen!=='ready')return;const check=()=>{if(document.visibilityState==='visible'&&!busyRef.current)refresh()};const interval=window.setInterval(check,60000);document.addEventListener('visibilitychange',check);return()=>{window.clearInterval(interval);document.removeEventListener('visibilitychange',check)}},[client,screen,role]);
- if(!client)return <ManagerDashboard state={{kind:'unconfigured'}}/>;
+ if(import.meta.env.DEV&&previewClient){
+  return (
+   <ManagerWorkspace
+    key="preview-owner"
+    client={previewClient}
+    role="owner"
+    busy={false}
+    previewMode={true}
+    onRefresh={()=>{}}
+    onSignOut={()=>setPreviewClient(null)}
+    error=""
+   />
+  );
+ }
+ if(!client){
+  return (
+   <ManagerDashboard
+    state={{kind:'unconfigured'}}
+    onStartPreview={import.meta.env.DEV?()=>setPreviewClient(createPreviewManagerClient()):undefined}
+   />
+  );
+ }
  if(invite)return <ManagerInvitation client={client} invite={invite} onComplete={()=>{
   setInvite(null);clear();setRecoveryMessage('recovery' in invite&&invite.recovery?'Mot de passe modifié. Reconnectez-vous avec votre nouveau mot de passe.':'Mot de passe enregistré. Connectez-vous avec votre adresse e-mail et votre mot de passe. Votre compte doit être habilité par l’administrateur.');
  }}/>;
@@ -140,6 +167,15 @@ export default function ManagerApp({initialInvite=null}:{initialInvite?:Invite|n
             >
               Mot de passe oublié ?
             </button>
+            {import.meta.env.DEV && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setPreviewClient(createPreviewManagerClient())}
+              >
+                Ouvrir l’aperçu interactif
+              </button>
+            )}
           </div>
         )}
 

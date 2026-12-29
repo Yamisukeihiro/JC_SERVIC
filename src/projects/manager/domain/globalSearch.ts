@@ -5,7 +5,7 @@ export interface SearchNavShortcut {
   label: string;
   subtitle: string;
   keywords: readonly string[];
-  view: 'overview' | 'clients' | 'abonnements' | 'statistics' | 'catalogue' | 'promotions' | 'settings';
+  view: 'overview' | 'clients' | 'abonnements' | 'mails' | 'statistics' | 'catalogue' | 'promotions' | 'settings';
   filter?: string;
 }
 

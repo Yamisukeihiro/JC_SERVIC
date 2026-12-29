@@ -9,7 +9,12 @@ import {
   Pencil,
   Check,
   X,
+  Plus,
+  Copy,
+  ArrowUpRight,
+  Trash2,
 } from 'lucide-react';
+import type { CustomerRemovalAction } from '../domain/customerRemovals';
 import { subscriptionStatus } from '../domain/operationHelpers';
 import type { StaffRole } from '../domain/dashboard';
 import {
@@ -23,12 +28,15 @@ import {
 } from '../../../shared/ui/ManagerPrimitives';
 import { clientWhatsAppLink, subscriptionWhatsAppLink } from '../domain/phase4Helpers';
 import { validateCustomerEdit } from '../domain/customerEdit';
+import { computePeriodProgress } from '../../subscriptions/domain/clientSubscriptionInsights';
 
 type CustomerSub = {
   id: string;
+  v2Id?: string;
   label: string;
   starts_on: string | null;
   ends_on: string | null;
+  rawStatus: string;
   statusLabel: string;
   tone: StatusTone;
   source: string;
@@ -49,24 +57,52 @@ export function ManagerRecordDetail({
   client,
   role,
   id,
+  v2Enabled,
   onClose,
   onArchiveClient,
+  onCustomerAction,
   onCustomerUpdated,
+  onNewSubscription,
+  onOpenSubscription,
 }: {
   client: SupabaseClient;
   role: StaffRole;
   id: string;
+  v2Enabled?: boolean;
   onClose: () => void;
   onArchiveClient?: (c: {
     id: string;
     name: string;
     phone: string;
     archived_at?: string | null;
+    trashed_at?: string | null;
+    trash_from?: string | null;
   }) => void;
+  onCustomerAction?: (
+    c: {
+      id: string;
+      name: string;
+      phone: string;
+      archived_at?: string | null;
+      trashed_at?: string | null;
+      trash_from?: string | null;
+    },
+    action: CustomerRemovalAction
+  ) => void;
   onCustomerUpdated?: () => void;
+  onNewSubscription?: (customer: { id: string; name: string; phone: string }) => void;
+  onOpenSubscription?: (subscriptionId: string, customerName?: string) => void;
 }) {
   const [state, setState] = useState<{
-    customer?: { id: string; name: string; phone: string; archived_at?: string | null };
+    today: string;
+    customer?: {
+      id: string;
+      name: string;
+      phone: string;
+      archived_at?: string | null;
+      trashed_at?: string | null;
+      trash_from?: string | null;
+    };
     clientSubscriptions?: CustomerSub[];
   } | null>(null);
   const [error, setError] = useState(false);
@@ -74,11 +110,12 @@ export function ManagerRecordDetail({
   const [editName, setEditName] = useState('');
   const [editPhone, setEditPhone] = useState('');
   const [saving, setSaving] = useState(false);
+  const [copiedPhone, setCopiedPhone] = useState(false);
   const [editNotice, setEditNotice] = useState<{ tone: 'success' | 'error'; message: string } | null>(
     null
   );
 
-  const v2Owner = role === 'owner' && import.meta.env.VITE_MANAGER_V2 === 'true';
+  const v2Owner = role === 'owner' && (v2Enabled ?? import.meta.env.VITE_MANAGER_V2 === 'true');
 
   useEffect(() => {
     let active = true;
@@ -90,12 +127,29 @@ export function ManagerRecordDetail({
         const a = await client.rpc('jc_my_role');
         if (a.error || a.data !== role) throw Error();
 
-        const [c, storeSubRes, v2SubRes] = await Promise.all([
-          client
+        const loadCustomer = async () => {
+          const primary = await client
             .from('jc_customers')
-            .select(v2Owner ? 'id,name,phone,archived_at' : 'id,name,phone')
+            .select(v2Owner ? 'id,name,phone,archived_at,trashed_at,trash_from' : 'id,name,phone')
             .eq('id', id)
-            .single(),
+            .single();
+          if (
+            primary.error &&
+            v2Owner &&
+            (String(primary.error.code ?? '') === '42703' ||
+              String(primary.error.message ?? '').toLowerCase().includes('trashed_at'))
+          ) {
+            return client
+              .from('jc_customers')
+              .select('id,name,phone,archived_at')
+              .eq('id', id)
+              .single();
+          }
+          return primary;
+        };
+
+        const [c, storeSubRes, v2SubRes] = await Promise.all([
+          loadCustomer(),
           client
             .from('jc_subscriptions')
             .select(
@@ -118,7 +172,9 @@ export function ManagerRecordDetail({
         if (check.error || check.data !== role) throw Error();
 
         if (c.error || !c.data || storeSubRes.error || v2SubRes.error) throw Error();
-        const todayIso = new Date().toISOString().slice(0, 10);
+        const todayIso =
+          (v2SubRes.data && typeof v2SubRes.data.today === 'string' && v2SubRes.data.today) ||
+          new Date().toISOString().slice(0, 10);
         const subs: CustomerSub[] = [];
 
         if (!v2SubRes.error && v2SubRes.data && Array.isArray(v2SubRes.data.rows)) {
@@ -136,9 +192,11 @@ export function ManagerRecordDetail({
             };
             subs.push({
               id: 'v2-' + row.id,
+              v2Id: row.id,
               label: row.historical_label,
               starts_on: row.starts_on,
               ends_on: row.ends_on,
+              rawStatus: row.status,
               statusLabel: mapped.label,
               tone: mapped.tone,
               source: 'Registre actuel',
@@ -173,6 +231,14 @@ export function ManagerRecordDetail({
               label: `${joined?.product_name ?? 'Abonnement'} · ${joined?.duration ?? ''}`,
               starts_on: row.starts_on,
               ends_on: row.expires_on,
+              rawStatus:
+                st === 'Actif'
+                  ? 'active'
+                  : st === 'À renouveler'
+                    ? 'due_soon'
+                    : st === 'Expiré'
+                      ? 'expired'
+                      : 'planned',
               statusLabel: st,
               tone,
               source: 'Boutique',
@@ -182,6 +248,7 @@ export function ManagerRecordDetail({
 
         if (active) {
           setState({
+            today: todayIso,
             customer: c.data as unknown as {
               id: string;
               name: string;
@@ -202,6 +269,14 @@ export function ManagerRecordDetail({
   }, [client, role, id, v2Owner]);
 
   const waClient = state?.customer ? clientWhatsAppLink(state.customer.phone) : null;
+
+  const copyPhone = () => {
+    if (!state?.customer?.phone || !navigator.clipboard?.writeText) return;
+    void navigator.clipboard.writeText(state.customer.phone).then(() => {
+      setCopiedPhone(true);
+      window.setTimeout(() => setCopiedPhone(false), 1800);
+    });
+  };
 
   const openEdit = () => {
     if (!state?.customer) return;
@@ -267,6 +342,21 @@ export function ManagerRecordDetail({
       setSaving(false);
     }
   };
+
+  const subs = state?.clientSubscriptions ?? [];
+  const activeSubCount = subs.filter(
+    (s) => s.rawStatus === 'active' || s.rawStatus === 'due_soon' || s.rawStatus === 'planned'
+  ).length;
+  const attentionSubCount = subs.filter(
+    (s) =>
+      s.rawStatus === 'due_soon' ||
+      s.rawStatus === 'expired' ||
+      s.rawStatus === 'pending_activation'
+  ).length;
+  const nearestEnd = subs
+    .map((s) => s.ends_on)
+    .filter((d): d is string => Boolean(d && /^\d{4}-\d{2}-\d{2}$/.test(d)))
+    .sort()[0] ?? null;
 
   return (
     <ManagerDrawer
@@ -344,10 +434,37 @@ export function ManagerRecordDetail({
               </form>
             ) : (
               <>
-                <p className="jc-drawer-phone">
-                  {state.customer.phone || 'Téléphone non renseigné'}
-                </p>
+                <div className="jc-drawer-phone">
+                  <span className="jc-mono-num">
+                    {state.customer.phone || 'Téléphone non renseigné'}
+                  </span>
+                  {state.customer.phone && (
+                    <button
+                      type="button"
+                      className="jc-inline-copy-btn"
+                      onClick={copyPhone}
+                      aria-label={`Copier le numéro ${state.customer.phone}`}
+                    >
+                      {copiedPhone ? (
+                        <Check size={13} aria-hidden="true" />
+                      ) : (
+                        <Copy size={13} aria-hidden="true" />
+                      )}
+                      <span>{copiedPhone ? 'Copié' : 'Copier'}</span>
+                    </button>
+                  )}
+                </div>
                 <div className="manager-line">
+                  {v2Owner && !state.customer.archived_at && onNewSubscription && (
+                    <button
+                      type="button"
+                      className="jc-v2-primary"
+                      onClick={() => onNewSubscription(state.customer!)}
+                    >
+                      <Plus size={14} aria-hidden="true" />
+                      <span>Nouvel abonnement</span>
+                    </button>
+                  )}
                   {v2Owner && !state.customer.archived_at && (
                     <button type="button" onClick={openEdit}>
                       <Pencil size={14} aria-hidden="true" />
@@ -371,19 +488,45 @@ export function ManagerRecordDetail({
             )}
           </div>
 
+          <div className="jc-drawer-kpis" aria-label="Synthèse abonnements du client">
+            <div>
+              <span>Accès actifs / prévus</span>
+              <strong>{activeSubCount}</strong>
+            </div>
+            <div>
+              <span>À traiter</span>
+              <strong>{attentionSubCount}</strong>
+            </div>
+            <div>
+              <span>Prochaine échéance</span>
+              <strong className="jc-mono-num">{nearestEnd ?? '—'}</strong>
+            </div>
+            <div>
+              <span>Total abonnements</span>
+              <strong>{subs.length}</strong>
+            </div>
+          </div>
+
           <div>
             <h4 className="jc-drawer-subhead">
               <CalendarClock size={15} aria-hidden="true" />
-              <span>Abonnements actifs et expirés ({state.clientSubscriptions?.length ?? 0})</span>
+              <span>Abonnements actifs et expirés ({subs.length})</span>
             </h4>
-            {state.clientSubscriptions && state.clientSubscriptions.length > 0 ? (
+            {subs.length > 0 ? (
               <div className="manager-list">
-                {state.clientSubscriptions.map((sub) => {
+                {subs.map((sub) => {
                   const waSub = subscriptionWhatsAppLink(
                     state.customer?.phone,
                     state.customer?.name ?? '',
                     sub.label,
-                    sub.ends_on
+                    sub.ends_on,
+                    state.today
+                  );
+                  const progress = computePeriodProgress(
+                    sub.starts_on,
+                    sub.ends_on,
+                    state.today,
+                    sub.rawStatus
                   );
                   return (
                     <article key={sub.id}>
@@ -391,52 +534,158 @@ export function ManagerRecordDetail({
                         <strong>{sub.label}</strong>
                         <StatusBadge tone={sub.tone}>{sub.statusLabel}</StatusBadge>
                       </div>
-                      <span>
+                      <span className="jc-mono-num">
                         {sub.starts_on ?? '—'} → {sub.ends_on ?? '—'} · {sub.source}
                       </span>
-                      {waSub && (
-                        <a
-                          className="manager-action-link"
-                          href={waSub}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          <MessageCircle size={14} aria-hidden="true" />
-                          <span>Rappel WhatsApp</span>
-                        </a>
+                      {progress && (
+                        <div className="jc-period-meter" aria-label={progress.label}>
+                          <div className="jc-period-track" aria-hidden="true">
+                            <span
+                              className={`jc-period-fill is-${progress.tone}`}
+                              style={{ width: `${progress.percentElapsed}%` }}
+                            />
+                          </div>
+                          <small className={`jc-period-meter-label is-${progress.tone}`}>
+                            {progress.label}
+                          </small>
+                        </div>
                       )}
+                      <div className="manager-line">
+                        {sub.v2Id && onOpenSubscription && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenSubscription(sub.v2Id!, state.customer?.name)}
+                          >
+                            <span>Gérer l’abonnement</span>
+                            <ArrowUpRight size={14} aria-hidden="true" />
+                          </button>
+                        )}
+                        {waSub && (
+                          <a
+                            className="manager-action-link"
+                            href={waSub}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <MessageCircle size={14} aria-hidden="true" />
+                            <span>Rappel WhatsApp</span>
+                          </a>
+                        )}
+                      </div>
                     </article>
                   );
                 })}
               </div>
             ) : (
-              <EmptyState title="Aucun abonnement associé à ce client." />
+              <EmptyState
+                title="Aucun abonnement associé à ce client."
+                description={
+                  v2Owner && !state.customer.archived_at && !state.customer.trashed_at && onNewSubscription
+                    ? 'Créez son premier abonnement directement depuis cette fiche.'
+                    : undefined
+                }
+                action={
+                  v2Owner && !state.customer.archived_at && !state.customer.trashed_at && onNewSubscription ? (
+                    <button
+                      type="button"
+                      className="jc-v2-primary"
+                      onClick={() => onNewSubscription(state.customer!)}
+                    >
+                      <Plus size={14} aria-hidden="true" />
+                      <span>Créer un abonnement</span>
+                    </button>
+                  ) : undefined
+                }
+              />
             )}
           </div>
 
-          {v2Owner && onArchiveClient && (
+          {v2Owner && (onCustomerAction || onArchiveClient) && (
             <DangerZone
-              title={state.customer.archived_at ? 'Restauration du client' : 'Archivage du client'}
+              title={
+                state.customer.trashed_at
+                  ? 'Client dans la corbeille'
+                  : state.customer.archived_at
+                    ? 'Client archivé'
+                    : 'Archiver ou mettre à la corbeille'
+              }
               description={
-                state.customer.archived_at
-                  ? 'Réintègre ce client dans la liste courante des clients.'
-                  : 'Retire ce client de la liste courante. Les clients liés à des commandes Store ou à des abonnements ouverts ne peuvent pas être archivés.'
+                state.customer.trashed_at
+                  ? 'Restaurez cette fiche ou supprimez-la définitivement (irréversible, impossible si des abonnements ou commandes Store sont liés).'
+                  : state.customer.archived_at
+                    ? 'Cette fiche est conservée dans les archives. Vous pouvez la désarchiver ou la placer dans la corbeille.'
+                    : 'L’archivage conserve la fiche dans l’historique. La corbeille permet ensuite une restauration ou une suppression définitive.'
               }
             >
-              <button
-                type="button"
-                className={state.customer.archived_at ? '' : 'jc-v2-danger'}
-                onClick={() => onArchiveClient(state.customer!)}
-              >
-                {state.customer.archived_at ? (
-                  <RotateCcw size={14} aria-hidden="true" />
+              <div className="jc-bin-actions">
+                {state.customer.trashed_at ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => onCustomerAction?.(state.customer!, 'restore')}
+                    >
+                      <RotateCcw size={14} aria-hidden="true" />
+                      <span>Restaurer le client</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="jc-v2-danger-solid"
+                      onClick={() => onCustomerAction?.(state.customer!, 'purge')}
+                    >
+                      <Trash2 size={14} aria-hidden="true" />
+                      <span>Supprimer définitivement le client</span>
+                    </button>
+                  </>
+                ) : state.customer.archived_at ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onCustomerAction
+                          ? onCustomerAction(state.customer!, 'unarchive')
+                          : onArchiveClient?.(state.customer!)
+                      }
+                    >
+                      <RotateCcw size={14} aria-hidden="true" />
+                      <span>Désarchiver le client</span>
+                    </button>
+                    {onCustomerAction && (
+                      <button
+                        type="button"
+                        className="jc-v2-danger"
+                        onClick={() => onCustomerAction(state.customer!, 'trash')}
+                      >
+                        <Trash2 size={14} aria-hidden="true" />
+                        <span>Mettre à la corbeille</span>
+                      </button>
+                    )}
+                  </>
                 ) : (
-                  <Archive size={14} aria-hidden="true" />
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onCustomerAction
+                          ? onCustomerAction(state.customer!, 'archive')
+                          : onArchiveClient?.(state.customer!)
+                      }
+                    >
+                      <Archive size={14} aria-hidden="true" />
+                      <span>Archiver le client</span>
+                    </button>
+                    {onCustomerAction && (
+                      <button
+                        type="button"
+                        className="jc-v2-danger"
+                        onClick={() => onCustomerAction(state.customer!, 'trash')}
+                      >
+                        <Trash2 size={14} aria-hidden="true" />
+                        <span>Mettre à la corbeille</span>
+                      </button>
+                    )}
+                  </>
                 )}
-                <span>
-                  {state.customer.archived_at ? 'Restaurer le client' : 'Supprimer le client'}
-                </span>
-              </button>
+              </div>
             </DangerZone>
           )}
         </div>

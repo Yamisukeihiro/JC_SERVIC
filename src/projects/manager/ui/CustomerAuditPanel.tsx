@@ -5,22 +5,32 @@ import {
   Archive,
   CheckCircle2,
   Eye,
+  GitMerge,
   PhoneOff,
   RefreshCw,
   ShieldCheck,
   Users,
 } from 'lucide-react';
 import {
+  ConfirmDialog,
   EmptyState,
   FeedbackBanner,
   LoadingState,
   StatusBadge,
+  type ConfirmRequest,
 } from '../../../shared/ui/ManagerPrimitives';
 import {
   auditCustomers,
   type AuditCustomerInput,
   type AuditSubscriptionInput,
+  type AuditedCustomerEntry,
+  type DuplicateCustomerGroup,
 } from '../domain/customerAudit';
+import {
+  buildCustomerMergePlan,
+  customerMergeError,
+  pickRecommendedPrimaryCustomer,
+} from '../domain/customerMerge';
 
 type AuditFilter = 'all' | 'duplicates' | 'missing_phone' | 'duplicate_offers';
 
@@ -36,11 +46,13 @@ export function CustomerAuditPanel({
   revision,
   onOpenClient,
   onArchiveClient,
+  onMerged,
 }: {
   client: SupabaseClient;
   revision: number;
   onOpenClient: (customerId: string) => void;
   onArchiveClient?: (customer: AuditArchiveTarget) => void;
+  onMerged?: () => void;
 }) {
   const [customers, setCustomers] = useState<AuditCustomerInput[]>([]);
   const [subscriptions, setSubscriptions] = useState<AuditSubscriptionInput[]>([]);
@@ -48,6 +60,10 @@ export function CustomerAuditPanel({
   const [error, setError] = useState('');
   const [reloadTick, setReloadTick] = useState(0);
   const [filter, setFilter] = useState<AuditFilter>('all');
+  const [merging, setMerging] = useState(false);
+  const [mergeNotice, setMergeNotice] = useState('');
+  const [mergeError, setMergeError] = useState('');
+  const [confirmMerge, setConfirmMerge] = useState<ConfirmRequest | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -128,6 +144,50 @@ export function CustomerAuditPanel({
   const showMissingPhone = filter === 'all' || filter === 'missing_phone';
   const showDuplicateOffers = filter === 'all' || filter === 'duplicate_offers';
 
+  const requestMergeInto = (
+    primary: AuditedCustomerEntry,
+    group: DuplicateCustomerGroup
+  ) => {
+    const plan = buildCustomerMergePlan(primary, group.customers);
+    if (!plan) return;
+    setMergeNotice('');
+    setMergeError('');
+    setConfirmMerge({
+      title: plan.title,
+      message: plan.message,
+      confirmLabel: plan.confirmLabel,
+      tone: 'primary',
+      onConfirm: () => {
+        setMerging(true);
+        setMergeError('');
+        void (async () => {
+          try {
+            const access = await client.rpc('jc_my_role');
+            if (access.error || access.data !== 'owner') {
+              throw { code: '42501', message: 'Owner role required' };
+            }
+            const res = await client.rpc('jc_merge_customers_v2', {
+              p_primary_id: plan.primary.id,
+              p_duplicate_ids: plan.duplicateIds,
+              p_resolved_phone: plan.resolvedPhone || null,
+            });
+            if (res.error || res.data !== plan.primary.id) {
+              throw res.error ?? new Error('Merge failed');
+            }
+            setMergeNotice(plan.successMessage);
+            setReloadTick((v) => v + 1);
+            onMerged?.();
+          } catch (err) {
+            const e = err as { code?: string; message?: string };
+            setMergeError(customerMergeError(e?.code, e?.message));
+          } finally {
+            setMerging(false);
+          }
+        })();
+      },
+    });
+  };
+
   if (loading && customers.length === 0) {
     return <LoadingState label="Analyse des fiches clients et abonnements courants…" rows={4} />;
   }
@@ -135,6 +195,20 @@ export function CustomerAuditPanel({
   return (
     <div className="jc-audit-panel">
       {error && <FeedbackBanner tone="error" message={error} onDismiss={() => setError('')} />}
+      {mergeError && (
+        <FeedbackBanner
+          tone="error"
+          message={mergeError}
+          onDismiss={() => setMergeError('')}
+        />
+      )}
+      {mergeNotice && (
+        <FeedbackBanner
+          tone="success"
+          message={mergeNotice}
+          onDismiss={() => setMergeNotice('')}
+        />
+      )}
 
       <div className="jc-calendar-kpi-strip" role="region" aria-label="Synthèse du contrôle clients">
         <div className="jc-calendar-kpi-cell">
@@ -219,7 +293,7 @@ export function CustomerAuditPanel({
                   <h3>Doublons clients potentiels ({report.duplicateGroups.length})</h3>
                 </div>
                 <small>
-                  Vérifiez les abonnements courants avant d’archiver la fiche en trop.
+                  Choisissez la fiche principale à conserver pour regrouper les abonnements en un clic.
                 </small>
               </div>
               {report.duplicateGroups.length === 0 ? (
@@ -229,64 +303,90 @@ export function CustomerAuditPanel({
                 </p>
               ) : (
                 <div className="jc-audit-groups">
-                  {report.duplicateGroups.map((group) => (
-                    <article key={group.key} className="jc-audit-group">
-                      <div className="jc-audit-group-head">
-                        <div className="jc-audit-group-title">
-                          <strong>{group.matchValue}</strong>
-                          <StatusBadge tone={group.reason === 'same_phone' ? 'danger' : 'warn'}>
-                            {group.reasonLabel}
-                          </StatusBadge>
-                        </div>
-                        <span className="jc-v2-muted">{group.customers.length} fiches</span>
-                      </div>
-                      <div className="jc-audit-member-list">
-                        {group.customers.map((member) => (
-                          <div key={member.id} className="jc-audit-member-row">
-                            <div className="jc-audit-member-info">
-                              <strong>{member.name}</strong>
-                              <span className="jc-audit-member-meta">
-                                {member.phone || 'Téléphone non renseigné'} ·{' '}
-                                {member.activeSubscriptions} actif
-                                {member.activeSubscriptions > 1 ? 's' : ''}
-                                {member.totalCurrentSubscriptions > member.activeSubscriptions
-                                  ? ` (${member.totalCurrentSubscriptions} courant${
-                                      member.totalCurrentSubscriptions > 1 ? 's' : ''
-                                    })`
-                                  : ''}
-                              </span>
-                            </div>
-                            <div className="manager-line">
-                              <button
-                                type="button"
-                                onClick={() => onOpenClient(member.id)}
-                              >
-                                <Eye size={14} aria-hidden="true" />
-                                <span>Consulter la fiche</span>
-                              </button>
-                              {onArchiveClient && member.totalCurrentSubscriptions === 0 && (
-                                <button
-                                  type="button"
-                                  className="jc-v2-danger"
-                                  onClick={() =>
-                                    onArchiveClient({
-                                      id: member.id,
-                                      name: member.name,
-                                      phone: member.phone,
-                                      archived_at: null,
-                                    })
-                                  }
-                                >
-                                  <Archive size={14} aria-hidden="true" />
-                                  <span>Archiver ce doublon</span>
-                                </button>
-                              )}
-                            </div>
+                  {report.duplicateGroups.map((group) => {
+                    const recommended = pickRecommendedPrimaryCustomer(group.customers);
+                    return (
+                      <article key={group.key} className="jc-audit-group">
+                        <div className="jc-audit-group-head">
+                          <div className="jc-audit-group-title">
+                            <strong>{group.matchValue}</strong>
+                            <StatusBadge tone={group.reason === 'same_phone' ? 'danger' : 'warn'}>
+                              {group.reasonLabel}
+                            </StatusBadge>
                           </div>
-                        ))}
-                      </div>
-                    </article>
-                  ))}
+                          <span className="jc-v2-muted">{group.customers.length} fiches</span>
+                        </div>
+                        <div className="jc-audit-member-list">
+                          {group.customers.map((member) => {
+                            const isRecommended = recommended?.id === member.id;
+                            return (
+                              <div
+                                key={member.id}
+                                className={`jc-audit-member-row${isRecommended ? ' is-recommended' : ''}`}
+                              >
+                                <div className="jc-audit-member-info">
+                                  <div className="jc-audit-member-name">
+                                    <strong>{member.name}</strong>
+                                    {isRecommended && (
+                                      <span className="jc-audit-rec-tag">Recommandée</span>
+                                    )}
+                                  </div>
+                                  <span className="jc-audit-member-meta">
+                                    {member.phone || 'Téléphone non renseigné'} ·{' '}
+                                    {member.activeSubscriptions} actif
+                                    {member.activeSubscriptions > 1 ? 's' : ''}
+                                    {member.totalCurrentSubscriptions > member.activeSubscriptions
+                                      ? ` (${member.totalCurrentSubscriptions} courant${
+                                          member.totalCurrentSubscriptions > 1 ? 's' : ''
+                                        })`
+                                      : ''}
+                                  </span>
+                                </div>
+                                <div className="manager-line">
+                                  <button
+                                    type="button"
+                                    className={isRecommended ? 'jc-v2-primary' : undefined}
+                                    disabled={merging}
+                                    aria-label={`Conserver et fusionner vers ${member.name}`}
+                                    onClick={() => requestMergeInto(member, group)}
+                                  >
+                                    <GitMerge size={14} aria-hidden="true" />
+                                    <span>Conserver &amp; fusionner ici</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={merging}
+                                    onClick={() => onOpenClient(member.id)}
+                                  >
+                                    <Eye size={14} aria-hidden="true" />
+                                    <span>Consulter la fiche</span>
+                                  </button>
+                                  {onArchiveClient && member.totalCurrentSubscriptions === 0 && (
+                                    <button
+                                      type="button"
+                                      className="jc-v2-danger"
+                                      disabled={merging}
+                                      onClick={() =>
+                                        onArchiveClient({
+                                          id: member.id,
+                                          name: member.name,
+                                          phone: member.phone,
+                                          archived_at: null,
+                                        })
+                                      }
+                                    >
+                                      <Archive size={14} aria-hidden="true" />
+                                      <span>Archiver ce doublon</span>
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </article>
+                    );
+                  })}
                 </div>
               )}
             </section>
@@ -399,6 +499,12 @@ export function CustomerAuditPanel({
           )}
         </div>
       )}
+
+      <ConfirmDialog
+        request={confirmMerge}
+        busy={merging}
+        onClose={() => setConfirmMerge(null)}
+      />
     </div>
   );
 }

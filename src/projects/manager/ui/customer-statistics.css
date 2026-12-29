@@ -639,14 +639,26 @@
 }
 
 .jc-stats-metric-seg button[aria-pressed="true"],
-.jc-stats-toggle-btn[aria-pressed="true"] {
+.jc-stats-metric-seg button[aria-pressed="true"]:hover,
+.jc-stats-toggle-btn[aria-pressed="true"],
+.jc-stats-toggle-btn[aria-pressed="true"]:hover,
+.manager-app .jc-stats-metric-seg button[aria-pressed="true"],
+.manager-app .jc-stats-metric-seg button[aria-pressed="true"]:hover,
+.manager-app .jc-stats-toggle-btn[aria-pressed="true"],
+.manager-app .jc-stats-toggle-btn[aria-pressed="true"]:hover {
   background: var(--jc-forest);
   color: #ffffff;
   border-color: var(--jc-forest);
 }
 
 [data-theme="dark"] .jc-stats-metric-seg button[aria-pressed="true"],
-[data-theme="dark"] .jc-stats-toggle-btn[aria-pressed="true"] {
+[data-theme="dark"] .jc-stats-metric-seg button[aria-pressed="true"]:hover,
+[data-theme="dark"] .jc-stats-toggle-btn[aria-pressed="true"],
+[data-theme="dark"] .jc-stats-toggle-btn[aria-pressed="true"]:hover,
+[data-theme="dark"] .manager-app .jc-stats-metric-seg button[aria-pressed="true"],
+[data-theme="dark"] .manager-app .jc-stats-metric-seg button[aria-pressed="true"]:hover,
+[data-theme="dark"] .manager-app .jc-stats-toggle-btn[aria-pressed="true"],
+[data-theme="dark"] .manager-app .jc-stats-toggle-btn[aria-pressed="true"]:hover {
   background: var(--jc-sage-accent);
   color: var(--jc-forest-deep);
   border-color: var(--jc-sage-accent);
@@ -760,19 +772,23 @@
 /* Interactive month quick-select strip below vertical chart */
 .jc-month-pill-strip {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
   gap: 6px;
 }
 
-.jc-month-chip {
-  display: grid;
-  justify-items: center;
+.jc-month-chip,
+.manager-app .jc-month-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   gap: 2px;
-  min-height: 44px;
+  min-height: 46px;
   padding: 6px 4px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-card);
   border-radius: var(--jc-radius-sm);
+  white-space: nowrap;
 }
 
 .jc-month-chip span {
@@ -780,16 +796,19 @@
   font-weight: 600;
   color: var(--text-muted);
   text-transform: capitalize;
+  white-space: nowrap;
 }
 
 .jc-month-chip strong {
   font-family: var(--font-mono);
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
   color: var(--text-main);
+  white-space: nowrap;
 }
 
-.jc-month-chip[aria-pressed="true"] {
+.jc-month-chip[aria-pressed="true"],
+.manager-app .jc-month-chip[aria-pressed="true"] {
   border-color: var(--jc-amber);
   background: var(--jc-amber-soft);
 }
@@ -1108,24 +1127,30 @@
 
 .jc-momentum-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
   gap: 8px;
   padding-top: 12px;
   border-top: 1px solid var(--border-subtle);
 }
 
-.jc-momentum-cell {
-  display: grid;
-  justify-items: start;
+.jc-momentum-cell,
+.manager-app .jc-momentum-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
   gap: 3px;
   padding: 10px 12px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--jc-radius-sm);
   background: var(--bg-card);
   text-align: left;
+  min-width: 0;
+  overflow: hidden;
 }
 
-.jc-momentum-cell[aria-pressed="true"] {
+.jc-momentum-cell[aria-pressed="true"],
+.manager-app .jc-momentum-cell[aria-pressed="true"] {
   border-color: var(--jc-amber);
   background: var(--jc-amber-soft);
 }
@@ -1256,17 +1281,21 @@
   background: var(--jc-amber-soft);
 }
 
-.jc-table-month-btn {
+.jc-table-month-btn,
+.manager-app .jc-table-month-btn {
   min-height: 0;
   padding: 0;
   border: 0;
+  border-radius: 0;
   background: transparent;
+  box-shadow: none;
   font-weight: 700;
   text-transform: capitalize;
   color: var(--text-main);
 }
 
-.jc-table-month-btn:hover {
+.jc-table-month-btn:hover,
+.manager-app .jc-table-month-btn:hover {
   background: transparent;
   border-color: transparent;
 }
@@ -1409,3 +1438,228 @@
   .jc-model-switcher button svg { display: none; }
   .jc-customer-stats { overflow-wrap: anywhere; }
 }
+
+/* ==========================================================================
+   Service Filter, Supplier Costs & Net Margin, Duration Breakdown
+   ========================================================================== */
+
+.jc-stats-service-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.jc-stats-service-filter select {
+  min-height: 40px;
+  max-width: 240px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--jc-radius-sm);
+  background: var(--bg-card);
+  color: var(--text-main);
+  padding: 6px 12px;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.jc-stats-service-reset {
+  min-height: 36px;
+  padding: 5px 10px;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.jc-stats-filter-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 10px 14px;
+  border-radius: var(--jc-radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.jc-stats-filter-banner strong {
+  color: var(--text-main);
+}
+
+.jc-bar-fill-danger {
+  fill: var(--jc-danger-fg);
+}
+
+.jc-vbar-value.is-neg {
+  fill: var(--jc-danger-fg);
+}
+
+.jc-month-chip strong.is-ok,
+.jc-finance-strip strong.is-ok,
+.jc-ledger-strip strong.is-ok,
+.jc-trend-readout strong.is-ok,
+.jc-stats-table .is-ok,
+.jc-key-figures dd.is-ok {
+  color: var(--jc-ok-fg);
+}
+
+.jc-month-chip strong.is-danger,
+.jc-finance-strip strong.is-danger,
+.jc-ledger-strip strong.is-danger,
+.jc-trend-readout strong.is-danger,
+.jc-stats-table .is-danger,
+.jc-key-figures dd.is-danger {
+  color: var(--jc-danger-fg);
+}
+
+.jc-swatch.is-danger {
+  background: var(--jc-danger-fg);
+}
+
+.jc-service-bar-trigger,
+.manager-app .jc-service-bar-trigger {
+  display: inline-flex;
+  align-items: baseline;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.jc-service-bar-trigger:hover,
+.manager-app .jc-service-bar-trigger:hover {
+  background: transparent;
+  border-color: transparent;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.jc-quarter-bar-item.is-service-selected .jc-service-bar-trigger strong {
+  color: var(--jc-forest);
+}
+
+[data-theme="dark"] .jc-quarter-bar-item.is-service-selected .jc-service-bar-trigger strong {
+  color: var(--jc-sage-accent);
+}
+
+.jc-duration-block {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 24px 32px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.jc-duration-main h3,
+.jc-duration-side h3 {
+  margin: 0 0 12px;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+@media (max-width: 1020px) {
+  .jc-duration-block {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .jc-month-pill-strip {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .jc-stats-service-filter {
+    width: 100%;
+  }
+
+  .jc-stats-service-filter select {
+    flex: 1 1 180px;
+    max-width: 100%;
+  }
+}
+
+/* Unified single-page Statistics layout */
+.jc-stats-unified {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  min-width: 0;
+}
+
+.jc-stats-unified > *,
+.jc-section-block,
+.jc-section-block > *,
+.jc-clients-loyalty-split > * {
+  min-width: 0;
+}
+
+.jc-stats-table-wrap {
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+
+.jc-section-divided {
+  padding-top: 20px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.jc-section-sub {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.jc-service-row-btn {
+  text-transform: none;
+}
+
+.jc-clients-loyalty-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 24px 32px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-subtle);
+  min-width: 0;
+}
+
+.jc-top-clients-panel h3,
+.jc-loyalty-panel h3 {
+  margin: 0 0 12px;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.jc-top-client-name {
+  display: grid;
+  gap: 2px;
+}
+
+.jc-top-client-sub {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.jc-top-client-services {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.jc-stats-table tbody tr.jc-row-static {
+  cursor: default;
+}
+
+@media (max-width: 1020px) {
+  .jc-clients-loyalty-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+
