@@ -154,9 +154,11 @@ export function computeAccountProfitability(
     let monthlyRevenueXof = 0;
     let pricedSeats = 0;
     let unpricedSeats = 0;
+    let annualSeats = 0;
 
     for (const member of account.members) {
-      const rev = resolveSeatMonthlyRevenueXof(member, cataloguePrices);
+      const { annual, monthlyRevenue: rev } = resolvePeriodPricing(member, cataloguePrices);
+      if (annual) annualSeats += 1;
       if (rev !== null) {
         monthlyRevenueXof += rev;
         pricedSeats += 1;
@@ -172,10 +174,8 @@ export function computeAccountProfitability(
     let monthlyCostXof: number | null;
     let costSource: 'account' | 'service' | 'none';
     if (serviceCostEntry?.billingMode === 'per_subscriber') {
-      monthlyCostXof =
-        account.committedCount > 0
-          ? serviceCostEntry.monthlyCostXof * account.committedCount
-          : 0;
+      // Annual licences keep their seat, but their purchase is recorded once in the sales month.
+      monthlyCostXof = serviceCostEntry.monthlyCostXof * Math.max(0, account.committedCount - annualSeats);
       costSource = 'service';
     } else {
       const effectiveCost = resolveEffectiveAccountMonthlyCost(
@@ -371,6 +371,7 @@ export function computeAccountProfitability(
       {
         serviceFamily: string;
         committedSeats: number;
+        recurringSeats: number;
         monthlyRevenueXof: number;
         unpricedSeats: number;
       }
@@ -380,14 +381,16 @@ export function computeAccountProfitability(
       const fullLabel = subscriptionServiceLabel(seat);
       const serviceFamily = extractServiceCostFamily(fullLabel) || 'Service personnalisé';
       const familyKey = normalizeMatchText(serviceFamily) || 'service';
-      const rev = resolveSeatMonthlyRevenueXof(seat, cataloguePrices);
+      const { annual, monthlyRevenue: rev } = resolvePeriodPricing(seat, cataloguePrices);
       const group = directByFamily.get(familyKey) ?? {
         serviceFamily,
         committedSeats: 0,
+        recurringSeats: 0,
         monthlyRevenueXof: 0,
         unpricedSeats: 0,
       };
       group.committedSeats += 1;
+      if (!annual) group.recurringSeats += 1;
       if (rev !== null) {
         group.monthlyRevenueXof += rev;
       } else {
@@ -407,7 +410,7 @@ export function computeAccountProfitability(
         existing.committedSeats += group.committedSeats;
         existing.monthlyRevenueXof += group.monthlyRevenueXof;
         if (svcEntry?.billingMode === 'per_subscriber') {
-          const addedCost = svcEntry.monthlyCostXof * group.committedSeats;
+          const addedCost = svcEntry.monthlyCostXof * group.recurringSeats;
           existing.monthlyCostXof += addedCost;
           existing.billingMode = 'per_subscriber';
           existing.unitSupplierCostXof = svcEntry.monthlyCostXof;
@@ -421,7 +424,7 @@ export function computeAccountProfitability(
         if (svcEntry) {
           monthlyCostXof =
             svcEntry.billingMode === 'per_subscriber'
-              ? svcEntry.monthlyCostXof * group.committedSeats
+              ? svcEntry.monthlyCostXof * group.recurringSeats
               : svcEntry.monthlyCostXof;
           costedCount = 1;
           directCostTotal += monthlyCostXof;

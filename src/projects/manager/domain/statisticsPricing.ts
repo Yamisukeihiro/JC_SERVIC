@@ -42,6 +42,9 @@ export interface EmailAccountCostRef {
 
 export interface SupplierCostSummary {
   totalMonthlyCostXof: number;
+  // Fixed account fees stay monthly. Subscriber fees follow the dates of each period.
+  fixedMonthlyCostXof?: number;
+  subscriberRates?: ReadonlyMap<string, number>;
   costedAccountCount: number;
   missingCostAccountCount: number;
   totalLiveAccounts: number;
@@ -57,6 +60,7 @@ export interface MonthlyPricingPoint {
   coveredCount: number;
   avgTicket: number | null;
   supplierCost: number;
+  annualSupplierCost: number;
   netMargin: number | null;
   marginPercent: number | null;
   hasSupplierCost: boolean;
@@ -189,7 +193,8 @@ export function computeSupplierMonthlyCost(
   emailAccounts: readonly EmailAccountCostRef[],
   selectedService = 'all',
   serviceDefaultCosts?: ServiceSupplierCostMap | null,
-  subscriptions?: readonly PricedSubscriptionRow[]
+  subscriptions: readonly PricedSubscriptionRow[] = [],
+  cataloguePrices: readonly CataloguePriceRef[] = []
 ): SupplierCostSummary {
   let totalMonthlyCostXof = 0;
   let costedAccountCount = 0;
@@ -197,26 +202,8 @@ export function computeSupplierMonthlyCost(
   let totalLiveAccounts = 0;
   const accountedFamilies = new Set<string>();
 
-  const activeByFamily = new Map<string, { family: string; count: number }>();
-  if (subscriptions && subscriptions.length > 0) {
-    for (const sub of subscriptions) {
-      if (sub.status !== 'active' && sub.status !== 'due_soon') continue;
-      const label = subscriptionServiceLabel(sub);
-      if (
-        selectedService &&
-        selectedService !== 'all' &&
-        !matchesServiceFamily(label, selectedService)
-      ) {
-        continue;
-      }
-      const family = extractServiceFamily(label);
-      const norm = normalizeMatchText(family);
-      if (!norm) continue;
-      const prev = activeByFamily.get(norm);
-      if (prev) prev.count += 1;
-      else activeByFamily.set(norm, { family, count: 1 });
-    }
-  }
+  const subscriberRates = new Map<string, number>();
+  let recurringSubscriberCost = 0;
 
   for (const acc of emailAccounts) {
     if (acc.status === 'retired') continue;
@@ -248,25 +235,32 @@ export function computeSupplierMonthlyCost(
     }
   }
 
-  // Account for services configured in per_subscriber mode (with or without email accounts)
-  // and services without email accounts that have a flat per_account monthly supplier cost.
-  if (serviceDefaultCosts && activeByFamily.size > 0) {
-    for (const [norm, { family, count }] of activeByFamily.entries()) {
-      const svcEntry = resolveServiceSupplierCostEntry(serviceDefaultCosts, family);
-      if (!svcEntry) continue;
-      if (svcEntry.billingMode === 'per_subscriber') {
-        totalMonthlyCostXof += svcEntry.monthlyCostXof * count;
-        costedAccountCount += 1;
-      } else if (!accountedFamilies.has(norm)) {
-        totalMonthlyCostXof += svcEntry.monthlyCostXof;
-        costedAccountCount += 1;
+  for (const sub of subscriptions) {
+    if (sub.status === 'cancelled' || sub.status === 'draft') continue;
+    const family = extractServiceFamily(subscriptionServiceLabel(sub));
+    if (!matchesServiceFamily(family, selectedService)) continue;
+    const entry = resolveServiceSupplierCostEntry(serviceDefaultCosts, family);
+    if (!entry) continue;
+    const norm = normalizeMatchText(family);
+    const active = sub.status === 'active' || sub.status === 'due_soon';
+    if (entry.billingMode === 'per_subscriber') {
+      // Keep the tariff for past sales even when a subscription has expired.
+      subscriberRates.set(norm, entry.monthlyCostXof);
+      if (active && !resolvePeriodPricing(sub, cataloguePrices).annual) {
+        recurringSubscriberCost += entry.monthlyCostXof;
       }
+    } else if (active && !accountedFamilies.has(norm)) {
+      accountedFamilies.add(norm);
+      totalMonthlyCostXof += entry.monthlyCostXof;
+      costedAccountCount += 1;
     }
   }
 
   return {
-    totalMonthlyCostXof,
-    costedAccountCount,
+    totalMonthlyCostXof: totalMonthlyCostXof + recurringSubscriberCost,
+    fixedMonthlyCostXof: totalMonthlyCostXof,
+    subscriberRates,
+    costedAccountCount: costedAccountCount + subscriberRates.size,
     missingCostAccountCount,
     totalLiveAccounts,
   };
@@ -351,24 +345,21 @@ export function buildMonthlyPricingSeries(
 ): MonthlyPricingPoint[] {
   const activeOrHistorical = subscriptions
     .filter((sub) => sub.status !== 'cancelled' && sub.status !== 'draft')
-    .flatMap((sub) => {
-      const { price, annual, monthlyRevenue } = resolvePeriodPricing(sub, cataloguePrices);
-      if (price === null || monthlyRevenue === null) return [];
-      return [{
-        price,
-        annual,
-        monthlyRevenue,
-        startsOn: sub.starts_on,
-        endsOn: sub.ends_on ?? sub.latest_ends_on,
-      }];
-    });
+    .map((sub) => ({
+      ...resolvePeriodPricing(sub, cataloguePrices),
+      subscriberCost: supplierCostSummary?.subscriberRates?.get(
+        normalizeMatchText(extractServiceFamily(subscriptionServiceLabel(sub)))
+      ),
+      startsOn: sub.starts_on,
+      endsOn: sub.ends_on ?? sub.latest_ends_on,
+    }));
 
   const hasSupplierCost = Boolean(
     supplierCostSummary && supplierCostSummary.costedAccountCount > 0
   );
-  const monthlySupplierCost = hasSupplierCost
-    ? Math.max(0, Math.round(supplierCostSummary!.totalMonthlyCostXof))
-    : 0;
+  const fixedMonthlyCost = Math.max(0, Math.round(
+    supplierCostSummary?.fixedMonthlyCostXof ?? supplierCostSummary?.totalMonthlyCostXof ?? 0
+  ));
 
   return yearMonths.map((m) => {
     const monthStart = `${m.month}-01`;
@@ -382,19 +373,28 @@ export function buildMonthlyPricingSeries(
     let normalizedCoveredValue = 0;
     let coveredCount = 0;
 
+    let annualSupplierCost = 0;
+    let recurringSupplierCost = 0;
+    let hasSubscriberActivity = false;
     for (const item of activeOrHistorical) {
-      if (item.startsOn && item.startsOn.startsWith(m.month)) {
+      const started = item.startsOn?.startsWith(m.month);
+      const covered = item.startsOn && item.endsOn && item.startsOn < monthEnd && item.endsOn > monthStart;
+      if (item.subscriberCost !== undefined && (started || covered)) {
+        hasSubscriberActivity = true;
+        if (item.annual) {
+          if (started) annualSupplierCost += item.subscriberCost;
+        } else {
+          recurringSupplierCost += item.subscriberCost;
+        }
+      }
+      if (item.price === null || item.monthlyRevenue === null) continue;
+      if (started) {
         startedValue += item.price;
         if (item.annual) annualSales += item.price;
         startedCount += 1;
       }
 
-      if (
-        item.startsOn &&
-        item.endsOn &&
-        item.startsOn < monthEnd &&
-        item.endsOn > monthStart
-      ) {
+      if (covered) {
         coveredCount += 1;
         // La couverture continue après la vente. Seuls les forfaits courts alimentent le revenu récurrent.
         if (!item.annual) {
@@ -412,9 +412,11 @@ export function buildMonthlyPricingSeries(
       avgTicket = coveredValue / recurringCount;
     }
 
-    const hasMonthActivity = startedCount > 0 || coveredCount > 0;
+    const hasMonthActivity = startedCount > 0 || coveredCount > 0 || hasSubscriberActivity;
     const monthHasSupplierCost = hasSupplierCost && hasMonthActivity;
-    const monthSupplierCost = monthHasSupplierCost ? monthlySupplierCost : 0;
+    const monthSupplierCost = monthHasSupplierCost
+      ? fixedMonthlyCost + recurringSupplierCost + annualSupplierCost
+      : 0;
     const revenue = normalizedCoveredValue + annualSales;
     const netMargin = monthHasSupplierCost ? revenue - monthSupplierCost : null;
     const marginPercent =
@@ -432,6 +434,7 @@ export function buildMonthlyPricingSeries(
       coveredCount,
       avgTicket,
       supplierCost: monthSupplierCost,
+      annualSupplierCost,
       netMargin,
       marginPercent,
       hasSupplierCost: monthHasSupplierCost,
@@ -844,7 +847,7 @@ export function computeServicePerformanceTable(
 
     if (sub.status === 'active' || sub.status === 'due_soon') {
       entry.activeCount += 1;
-      if (annual && price !== null) entry.annualActiveCount += 1;
+      if (annual) entry.annualActiveCount += 1;
       entry.monthlyRevenueXof += monthlyRevenue ?? 0;
     }
     if (sub.status === 'due_soon') {
@@ -883,7 +886,7 @@ export function computeServicePerformanceTable(
   }
 
   // Apply configured per-service supplier costs:
-  // - per_subscriber: monthlyCost = unitCost * activeCount (works for any service, with or without email accounts)
+  // - per_subscriber: annual purchases belong only to the starting month in the series
   // - per_account: monthlyCost = flat unitCost when the service has active subscribers and no email accounts
   if (serviceDefaultCosts) {
     for (const entry of byNorm.values()) {
@@ -893,7 +896,7 @@ export function computeServicePerformanceTable(
       entry.unitSupplierCostXof = svcEntry.monthlyCostXof;
       if (svcEntry.billingMode === 'per_subscriber') {
         if (entry.activeCount > 0) {
-          entry.monthlyCostXof = svcEntry.monthlyCostXof * entry.activeCount;
+          entry.monthlyCostXof = svcEntry.monthlyCostXof * (entry.activeCount - entry.annualActiveCount);
           entry.costedAccounts = Math.max(1, entry.activeCount);
           entry.perSubscriberCosted = true;
         }
@@ -930,6 +933,8 @@ export function computeServicePerformanceTable(
       if (monthlyProfitXof !== null && monthlyProfitXof < 0) {
         alertKind = 'deficit';
         alertLabel = freeSeats > 0 ? `Déficitaire · ${freeSeats} libre${freeSeats > 1 ? 's' : ''}` : 'Déficitaire';
+      } else if (entry.perSubscriberCosted && entry.annualActiveCount === entry.activeCount) {
+        alertLabel = 'Achat au démarrage';
       } else if (entry.activeCount === 0 && entry.totalAccounts === 0) {
         alertKind = 'idle';
         alertLabel = 'Inactif';

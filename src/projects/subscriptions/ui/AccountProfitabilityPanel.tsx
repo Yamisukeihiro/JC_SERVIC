@@ -351,8 +351,9 @@ export function AccountProfitabilityPanel({
       </section>
 
       <p className="jc-results-hint">
-        Les formules de 3 et 6 mois sont ramenées au mois. Les offres annuelles comptent
-        uniquement dans les ventes du mois de début. Les coûts mensuels saisis restent déduits.
+        Les formules de 3 et 6 mois sont ramenées au mois. Pour les offres annuelles, la vente
+        et l’achat par abonné comptent uniquement le mois du démarrage dans Statistiques.
+        Les frais mensuels par compte restent déduits.
       </p>
     </div>
   );

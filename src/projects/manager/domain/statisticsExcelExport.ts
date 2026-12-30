@@ -93,9 +93,9 @@ export function buildStatisticsExcelSheets(
       {
         kind: 'data',
         cells: [
-          'Coût fournisseurs / mois',
-          input.pricingReady && input.supplierCostSummary.costedAccountCount > 0
-            ? { value: Math.round(input.supplierCostSummary.totalMonthlyCostXof), format: 'fcfa' }
+          'Coûts fournisseurs du mois',
+          sp && input.supplierCostSummary.costedAccountCount > 0
+            ? { value: Math.round(sp.month.supplierCost), format: 'fcfa' }
             : 'Non saisi',
           input.pricingReady
             ? `${input.supplierCostSummary.costedAccountCount} source${input.supplierCostSummary.costedAccountCount > 1 ? 's' : ''} renseignée${input.supplierCostSummary.costedAccountCount > 1 ? 's' : ''}`
@@ -424,7 +424,6 @@ export function buildPeriodClientsExcelSheets(
   rows: readonly PeriodClientRow[],
   periodLabel: string
 ): ExcelSheetSpec[] {
-  const totalAmount = rows.reduce((sum, r) => sum + (r.amountXof ?? 0), 0);
   const totalSales = rows.reduce((sum, r) => sum + (r.saleXof ?? 0), 0);
   const uniqueClients = new Set(rows.map((r) => r.customerKey)).size;
 
@@ -440,7 +439,7 @@ export function buildPeriodClientsExcelSheets(
         'Statut',
         'Début',
         'Fin',
-        'Prix catalogue (FCFA)',
+        'Prix catalogue indicatif (FCFA)',
         'Vente sur la période (FCFA)',
       ],
     },
@@ -470,7 +469,7 @@ export function buildPeriodClientsExcelSheets(
         '',
         '',
         '',
-        { value: Math.round(totalAmount), format: 'fcfa' },
+        '',
         { value: Math.round(totalSales), format: 'fcfa' },
       ],
     },

@@ -631,7 +631,7 @@ export function SharedAccountsView({
     if (!storeDefaults(next)) return;
     setServiceCostDrafts((prev) => ({ ...prev, [serviceKey]: String(Math.round(parsed)) }));
     setServiceModeDrafts((prev) => ({ ...prev, [serviceKey]: mode }));
-    const modeSuffix = mode === 'per_subscriber' ? '/ abonné / mois' : '/ compte / mois';
+    const modeSuffix = mode === 'per_subscriber' ? '/ abonné' : '/ compte / mois';
     setSupplierNotice(
       `Coût d’achat de ${serviceFamily} fixé à ${formatXof(Math.round(parsed))} ${modeSuffix} (comptabilisé dans Rentabilité et Statistiques).`
     );
@@ -659,7 +659,7 @@ export function SharedAccountsView({
     setCustomServiceName('');
     setCustomServiceCost('');
     const modeSuffix =
-      customServiceMode === 'per_subscriber' ? '/ abonné / mois' : '/ compte / mois';
+      customServiceMode === 'per_subscriber' ? '/ abonné' : '/ compte / mois';
     setSupplierNotice(
       `Offre ${name} ajoutée à ${formatXof(Math.round(parsed))} ${modeSuffix} (marges recalculées automatiquement).`
     );
@@ -999,7 +999,7 @@ export function SharedAccountsView({
                 <span>Coûts fournisseurs par service</span>
               </h3>
               <p>
-                Choisissez un coût par compte ou par abonné actif. Les réglages restent dans ce navigateur. « Appliquer » remplace le coût des comptes du service.
+                Pour une offre annuelle, saisissez le coût total par abonné. Il compte une seule fois au démarrage. Les coûts par compte restent mensuels. Les réglages restent dans ce navigateur. « Appliquer » remplace le coût des comptes du service.
               </p>
             </div>
             <button type="button" onClick={() => setServiceCostsOpen(false)}>
@@ -1023,7 +1023,7 @@ export function SharedAccountsView({
               onChange={(e) => setCustomServiceMode(e.target.value as ServiceCostBillingMode)}
             >
               <option value="per_subscriber">Par abonné</option>
-              <option value="per_account">Par compte / forfait</option>
+              <option value="per_account">Par compte / mois</option>
             </select>
             <div className="jc-service-cost-input-wrap">
               <input
@@ -1092,7 +1092,7 @@ export function SharedAccountsView({
                         }
                       }}
                     >
-                      <option value="per_account">Par compte / forfait</option>
+                      <option value="per_account">Par compte / mois</option>
                       <option value="per_subscriber">Par abonné</option>
                     </select>
                     <div className="jc-service-cost-input-wrap">
@@ -1102,7 +1102,7 @@ export function SharedAccountsView({
                         step={1}
                         max={50000000}
                         disabled={saving}
-                        aria-label={`Coût mensuel fournisseur pour ${item.serviceFamily}`}
+                        aria-label={`${mode === 'per_subscriber' ? 'Coût par abonné' : 'Coût mensuel fournisseur'} pour ${item.serviceFamily}`}
                         placeholder={mode === 'per_subscriber' ? 'Ex. 1500' : 'Ex. 12000'}
                         value={draft}
                         onChange={(e) =>
