@@ -25,7 +25,8 @@ function ReminderDays({title, days, change}: {title: string; days: number[]; cha
 
 export function PushReminders({client, active, onActive}: Props) {
   const supported = supportsPush();
-  const [opened, setOpened] = useState(false);
+  const opened = useRef(false);
+  const deferred = useRef(false);
   const [days, setDays] = useState([3, 1, 0]);
   const [startDays, setStartDays] = useState([1, 0]);
   const [supplierDays, setSupplierDays] = useState<number[]>([]);
@@ -41,13 +42,18 @@ export function PushReminders({client, active, onActive}: Props) {
   useEffect(() => {
     if (!supported) return;
     let live = true;
+    deferred.current = false;
     setLoading(true);
     setKey(null);
     setMessage('');
     void (async () => {
       try {
         const sub = await deviceSubscription();
-        if (!sub && !opened) return;
+        if (!live) return;
+        if (!sub && !opened.current) {
+          deferred.current = true;
+          return;
+        }
         const settings = await deviceRequest(client, 'status', sub);
         if (!live) return;
         subscription.current = sub;
@@ -68,7 +74,16 @@ export function PushReminders({client, active, onActive}: Props) {
       }
     })();
     return () => { live = false; };
-  }, [client, supported, revision, onActive, opened]);
+  }, [client, supported, revision, onActive]);
+
+  function openSettings() {
+    opened.current = true;
+    // A registered device already loads its schedule on mount. Do not reload over edits.
+    if (deferred.current) {
+      deferred.current = false;
+      retry(n => n + 1);
+    }
+  }
 
   async function run(action: 'save' | 'test' | 'remove') {
     if (busy) return;
@@ -104,7 +119,7 @@ export function PushReminders({client, active, onActive}: Props) {
     }
   }
 
-  return <details className="jc-push-settings" onToggle={e => { if (e.currentTarget.open) setOpened(true); }}>
+  return <details className="jc-push-settings" onToggle={e => { if (e.currentTarget.open) openSettings(); }}>
     <summary>Rappels automatiques{active ? ' · activés' : ''}</summary>
     <p>Une alerte groupée par jour si un rappel est prévu, même si JC Manager est fermé. Les noms, les offres et les adresses e-mail restent privés.</p>
     {!supported && <p>Les notifications en arrière-plan ne sont pas disponibles ici. Sur iPhone, ouvrez JC Manager depuis l’écran d’accueil. Le calendrier reste disponible.</p>}

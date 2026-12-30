@@ -151,6 +151,8 @@ const replies={
      await page.getByRole('navigation',{name:'Navigation rapide mobile'}).getByRole('button',{name:'Échéances',exact:true}).click();
      await page.getByText('Alertes de cet appareil',{exact:true}).click();
    }
+   await box.locator('summary').filter({hasText:'activés'}).waitFor();
+   const loadedSchedules=actions.filter(a=>a==='status').length;
    await box.locator('summary').click();
    await btn('Désactiver les rappels automatiques').waitFor();
    await btn('Enregistrer les horaires').waitFor();
@@ -158,7 +160,11 @@ const replies={
    assert.ok(!await starts.getByLabel('Le jour même').isChecked());
    assert.ok(await ends.getByLabel('Le jour même').isChecked());
    assert.ok(await suppliers.getByLabel('3 jours avant').isChecked());
+   assert.equal(await box.getByRole('checkbox').count(),12);
    for(const checkbox of await box.getByRole('checkbox').all())await checkbox.uncheck();
+   assert.equal(actions.filter(a=>a==='status').length,loadedSchedules,'reopening must not reload over edits');
+   assert.equal(await box.locator('input:checked').count(),0);
+   await box.getByRole('button',{name:'Enregistrer les horaires',exact:true,disabled:true}).waitFor();
    assert.ok(await btn('Enregistrer les horaires').isDisabled());
    await suppliers.getByLabel('La veille').check();
    await btn('Enregistrer les horaires').click();
