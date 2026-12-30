@@ -164,6 +164,14 @@ try{
  await panel.getByRole('button',{name:'Créer la nouvelle période',exact:true}).waitFor({state:'hidden'});
  await card.waitFor();
  await switchView('Comptes partagés');
+ // Le récapitulatif fournisseur reste visible même quand les clients sont masqués.
+ await accountRow.getByText(/Un abonnement dépasse cette date/).waitFor();
+ assert.equal(await accountRow.locator('.jc-shared-members-table').count(),0);
+ await accountRow.getByRole('button',{name:'Afficher les clients de corrige@example.invalid',exact:true}).click();
+ await accountRow.getByText('Dépasse la validité',{exact:true}).waitFor();
+ await accountRow.getByRole('button',{name:'Masquer les clients de corrige@example.invalid',exact:true}).click();
+ await accountRow.getByText(/Un abonnement dépasse cette date/).waitFor();
+ await accountRow.getByRole('button',{name:'Afficher les clients de corrige@example.invalid',exact:true}).click();
  await accountRow.getByText('Dépasse la validité',{exact:true}).waitFor();
  await accountRow.getByText('1 occupée',{exact:true}).waitFor();
  await accountRow.getByText('0 réservées',{exact:true}).waitFor();

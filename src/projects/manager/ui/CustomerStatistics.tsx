@@ -46,7 +46,7 @@ import {
   readServiceSupplierCosts,
   SERVICE_SUPPLIER_COSTS_STORAGE_KEY,
   type ServiceSupplierCostMap,
-} from '../../../shared/domain/serviceSupplierCosts';
+} from '../../subscriptions/domain/serviceSupplierCosts';
 import { StatusBadge, type StatusTone } from '../../../shared/ui/ManagerPrimitives';
 import {
   MiniSparkArea,
@@ -175,18 +175,20 @@ function DeltaInline({
 export function CustomerStatistics({
   client,
   compact = false,
+  initialMonth,
   onOpen,
 }: {
   client: SupabaseClient;
   compact?: boolean;
+  initialMonth?: string;
   onOpen?: () => void;
 }) {
   const now = new Date();
   const currentYear = now.getUTCFullYear();
   const currentMonth = now.getUTCMonth() + 1;
 
-  const [year, setYear] = useState(currentYear);
-  const [month, setMonth] = useState(currentMonth);
+  const [year, setYear] = useState(() => initialMonth ? Number(initialMonth.slice(0, 4)) : currentYear);
+  const [month, setMonth] = useState(() => initialMonth ? Number(initialMonth.slice(5, 7)) : currentMonth);
   const [metric, setMetric] = useState<ChartMetricKey>('startedValue');
   const [selectedService, setSelectedService] = useState<string>('all');
 
@@ -199,13 +201,15 @@ export function CustomerStatistics({
     readServiceSupplierCosts()
   );
   const [pricingReady, setPricingReady] = useState(false);
+  const [registryFailed, setRegistryFailed] = useState(false);
+  const usableServiceCosts = registryFailed ? null : serviceDefaultCosts;
   const [failed, setFailed] = useState(false);
   const [revision, refresh] = useState(0);
 
   // Period clients explorer state (1 month / multi-month / full year)
   const [periodPreset, setPeriodPreset] = useState<PeriodRangePreset>('single');
-  const [rangeStartMonth, setRangeStartMonth] = useState<number>(Math.max(1, currentMonth - 2));
-  const [rangeEndMonth, setRangeEndMonth] = useState<number>(currentMonth);
+  const [rangeStartMonth, setRangeStartMonth] = useState<number>(Math.max(1, month - 2));
+  const [rangeEndMonth, setRangeEndMonth] = useState<number>(month);
   const [periodMatchMode, setPeriodMatchMode] = useState<PeriodClientMatchMode>('covered');
   const [periodClientsOpen, setPeriodClientsOpen] = useState(false);
   const [periodSearch, setPeriodSearch] = useState('');
@@ -233,6 +237,7 @@ export function CustomerStatistics({
     setSnapshot(null);
     setPrevYearSnapshot(null);
     setPricingReady(false);
+    setRegistryFailed(false);
     setFailed(false);
 
     void (async () => {
@@ -340,10 +345,10 @@ export function CustomerStatistics({
           : Promise.resolve(client.rpc('jc_list_email_accounts_v2'))
               .then((res) =>
                 res.error || !Array.isArray(res.data)
-                  ? ([] as EmailAccountCostRef[])
+                  ? null
                   : (res.data as EmailAccountCostRef[])
               )
-              .catch(() => [] as EmailAccountCostRef[]);
+              .catch(() => null);
 
         const [catPrices, subs, emails] = await Promise.all([
           cataloguePromise,
@@ -354,7 +359,8 @@ export function CustomerStatistics({
 
         setCataloguePrices(catPrices);
         setPricedSubscriptions(subs);
-        setEmailAccounts(emails);
+        setRegistryFailed(emails === null);
+        setEmailAccounts(emails ?? []);
         setPricingReady(true);
       } catch {
         if (live) setPricingReady(true);
@@ -386,10 +392,10 @@ export function CustomerStatistics({
       computeSupplierMonthlyCost(
         emailAccounts,
         isServiceFiltered ? selectedService : 'all',
-        serviceDefaultCosts,
+        usableServiceCosts,
         activeSubscriptions
       ),
-    [emailAccounts, isServiceFiltered, selectedService, serviceDefaultCosts, activeSubscriptions]
+    [emailAccounts, isServiceFiltered, selectedService, usableServiceCosts, activeSubscriptions]
   );
 
   const allEffectiveSnapshotMonths = useMemo(() => {
@@ -470,9 +476,9 @@ export function CustomerStatistics({
         emailAccounts,
         cataloguePrices,
         year,
-        serviceDefaultCosts
+        usableServiceCosts
       ),
-    [pricedSubscriptions, emailAccounts, cataloguePrices, year, serviceDefaultCosts]
+    [pricedSubscriptions, emailAccounts, cataloguePrices, year, usableServiceCosts]
   );
 
   const topCustomers = useMemo(
@@ -541,8 +547,8 @@ export function CustomerStatistics({
     [filteredPeriodClients]
   );
 
-  const periodTotalAmountXof = useMemo(
-    () => filteredPeriodClients.reduce((sum, r) => sum + (r.amountXof ?? 0), 0),
+  const periodSalesXof = useMemo(
+    () => filteredPeriodClients.reduce((sum, r) => sum + (r.saleXof ?? 0), 0),
     [filteredPeriodClients]
   );
 
@@ -847,6 +853,15 @@ export function CustomerStatistics({
           </div>
         )}
 
+        {registryFailed && !failed && (
+          <div role="alert" className="jc-stats-alert">
+            <span>Répertoire indisponible. Les coûts, places et marges ne peuvent pas être vérifiés.</span>
+            <button type="button" onClick={() => refresh((n) => n + 1)}>
+              Réessayer
+            </button>
+          </div>
+        )}
+
         {!snapshot && !failed && (
           <div className="jc-stats-skeleton" role="status" aria-label="Chargement des statistiques">
             <div className="jc-skel-hero" />
@@ -876,6 +891,8 @@ export function CustomerStatistics({
                       {formatInt(selectedPricing.month.startedCount)} abonnement
                       {selectedPricing.month.startedCount > 1 ? 's' : ''} démarré
                       {selectedPricing.month.startedCount > 1 ? 's' : ''}
+                      {selectedPricing.month.annualSales > 0 &&
+                        ` · dont ${formatFcfa(selectedPricing.month.annualSales)} en offres annuelles`}
                     </small>
                   </>
                 ) : (
@@ -889,7 +906,7 @@ export function CustomerStatistics({
                   {pricingReady
                     ? supplierCostSummary.costedAccountCount > 0
                       ? formatFcfa(supplierCostSummary.totalMonthlyCostXof)
-                      : 'Non saisi'
+                      : registryFailed ? 'Indisponible' : 'Non saisi'
                     : '—'}
                 </strong>
                 <small>
@@ -902,7 +919,7 @@ export function CustomerStatistics({
                             ? ` · ${supplierCostSummary.missingCostAccountCount} sans coût`
                             : ''
                         }${Object.keys(serviceDefaultCosts).length > 0 ? ' · tarifs services inclus' : ''}`
-                      : 'À fixer dans Comptes & mails'
+                      : registryFailed ? 'Répertoire indisponible' : 'À fixer dans Comptes & mails'
                     : 'Calcul en cours…'}
                 </small>
               </div>
@@ -926,10 +943,10 @@ export function CustomerStatistics({
                         selectedPricing.month.marginPercent !== null
                           ? `${formatDecimal(selectedPricing.month.marginPercent)} % de marge · `
                           : ''
-                      }Revenu ${formatCompactFcfa(selectedPricing.month.normalizedCoveredValue)} F/mois`
+                      }Revenu récurrent ${formatCompactFcfa(selectedPricing.month.normalizedCoveredValue)} F/mois`
                     : pricingReady
                       ? supplierCostSummary.costedAccountCount === 0
-                        ? 'Fixez vos coûts dans Comptes & mails'
+                        ? registryFailed ? 'Coûts indisponibles' : 'Fixez vos coûts dans Comptes & mails'
                         : 'Aucune activité sur ce mois'
                       : 'Calcul en cours…'}
                 </small>
@@ -981,7 +998,7 @@ export function CustomerStatistics({
                       <>
                         <span className="jc-legend-item">
                           <i className="jc-swatch is-forest" aria-hidden="true" />
-                          {annualPricing.hasSupplierCost ? 'Bénéfice mensuel' : 'Revenu mensuel'}
+                          {annualPricing.hasSupplierCost ? 'Bénéfice mensuel' : 'Revenu mensuel récurrent'}
                         </span>
                         {annualPricing.hasSupplierCost && (
                           <span className="jc-legend-item">
@@ -1056,8 +1073,8 @@ export function CustomerStatistics({
                 <div>
                   <h3>Performance par service</h3>
                   <p className="jc-section-sub">
-                    Abonnés actifs, places disponibles, bénéfice net et alertes — cliquez sur un
-                    service pour filtrer la page.
+                    Cliquez sur un service pour filtrer la page. Les offres annuelles sont comptées
+                    une seule fois à la vente. Elles ne génèrent aucun revenu mensuel récurrent.
                   </p>
                 </div>
                 {(serviceTable.deficitServiceCount > 0 || serviceTable.totalFreeSeats > 0) && (
@@ -1094,9 +1111,9 @@ export function CustomerStatistics({
                       <tr>
                         <th>Service</th>
                         <th className="is-num">Actifs</th>
-                        <th className="is-num">Places</th>
                         <th className="is-num">Ventes ({year})</th>
                         <th className="is-num">Revenu / mois</th>
+                        <th className="is-num">Places</th>
                         <th className="is-num">Coût / mois</th>
                         <th className="is-num">Bénéfice / mois</th>
                         <th>Alerte</th>
@@ -1137,6 +1154,14 @@ export function CustomerStatistics({
                               <strong>{formatInt(row.activeCount)}</strong>
                             </td>
                             <td className="is-num">
+                              {row.yearSalesXof > 0 ? formatFcfa(row.yearSalesXof) : '—'}
+                            </td>
+                            <td className="is-num">
+                              {row.monthlyRevenueXof > 0 || row.annualActiveCount > 0
+                                ? formatFcfa(row.monthlyRevenueXof)
+                                : '—'}
+                            </td>
+                            <td className="is-num">
                               {row.totalCapacity > 0 ? (
                                 <div className="jc-cell-stack">
                                   <span>
@@ -1152,12 +1177,6 @@ export function CustomerStatistics({
                               ) : (
                                 '—'
                               )}
-                            </td>
-                            <td className="is-num">
-                              {row.yearSalesXof > 0 ? formatFcfa(row.yearSalesXof) : '—'}
-                            </td>
-                            <td className="is-num">
-                              {row.monthlyRevenueXof > 0 ? formatFcfa(row.monthlyRevenueXof) : '—'}
                             </td>
                             <td className="is-num">
                               {row.costedAccounts > 0 ? (
@@ -1200,17 +1219,17 @@ export function CustomerStatistics({
                         <th>Total</th>
                         <th className="is-num">{formatInt(serviceTable.totals.activeCount)}</th>
                         <th className="is-num">
+                          {formatFcfa(serviceTable.totals.yearSalesXof)}
+                        </th>
+                        <th className="is-num">
+                          {formatFcfa(serviceTable.totals.monthlyRevenueXof)}
+                        </th>
+                        <th className="is-num">
                           {serviceTable.totals.totalCapacity > 0
                             ? `${formatInt(serviceTable.totals.activeCount)} / ${formatInt(
                                 serviceTable.totals.totalCapacity
                               )}`
                             : '—'}
-                        </th>
-                        <th className="is-num">
-                          {formatFcfa(serviceTable.totals.yearSalesXof)}
-                        </th>
-                        <th className="is-num">
-                          {formatFcfa(serviceTable.totals.monthlyRevenueXof)}
                         </th>
                         <th className="is-num">
                           {serviceTable.totals.costedAccounts > 0
@@ -1300,6 +1319,10 @@ export function CustomerStatistics({
                     <dd>{pricingReady ? formatFcfa(annualPricing.totalStartedValue) : '—'}</dd>
                   </div>
                   <div>
+                    <dt>Valeur catalogue des abonnements actifs aujourd’hui</dt>
+                    <dd>{pricingReady ? formatFcfa(portfolio.activeValue) : '—'}</dd>
+                  </div>
+                  <div>
                     <dt>Clients cumulés ({year})</dt>
                     <dd>{formatInt(annual.totalCustomerMonths)}</dd>
                   </div>
@@ -1362,7 +1385,7 @@ export function CustomerStatistics({
                     {periodUniqueClientsCount > 1 ? 's' : ''} ·{' '}
                     {formatInt(filteredPeriodClients.length)} abonnement
                     {filteredPeriodClients.length > 1 ? 's' : ''}
-                    {periodTotalAmountXof > 0 ? ` · ${formatFcfa(periodTotalAmountXof)}` : ''}
+                    {filteredPeriodClients.length > 0 ? ` · Ventes de la période ${formatFcfa(periodSalesXof)}` : ''}
                   </p>
                 </div>
 
@@ -1508,7 +1531,7 @@ export function CustomerStatistics({
                             <th>Service &amp; formule</th>
                             <th>Période</th>
                             <th>Statut</th>
-                            <th className="is-num">Montant</th>
+                            <th className="is-num">Prix catalogue</th>
                           </tr>
                         </thead>
                         <tbody>
