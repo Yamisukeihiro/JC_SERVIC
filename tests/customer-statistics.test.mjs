@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { customerActivityWindow, expiryBuckets } from '../src/projects/manager/domain/subscriptionDashboard.ts';
 import {
   buildStatisticsCsv,
   compareYears,
@@ -136,4 +137,36 @@ test('computeNiceAxisTicks, computeMonthlyRatesSeries, and computeDonutBreakdown
   const emptyDonut = computeDonutBreakdown({ customers: 0, new_customers: 0, renewed: 0 }, 44);
   assert.equal(emptyDonut.total, 0);
   assert.equal(emptyDonut.renewedLength, 0);
+});
+
+test('dashboard uses six calendar months and keeps the most recent December at the year boundary', () => {
+  const row = (month, customers) => ({month, customers, renewed:2, new_customers:1, covered:17});
+  const current = {year:2027, months:[row('2026-12',9), row('2027-01',12)]};
+  const prior = {year:2026, months:['07','08','09','10','11','12'].map((m,i) => row('2026-'+m, i+1))};
+  const series = customerActivityWindow('2027-01-15',current,prior);
+  assert.deepEqual(series.map(p=>p.month), ['2026-08','2026-09','2026-10','2026-11','2026-12','2027-01']);
+  assert.deepEqual(series.map(p=>p.data.customers), [2,3,4,5,9,12]);
+  assert.equal(series[5].change.diff,3);
+  assert.equal(series[0].change.diff,1);
+  assert.equal(series[5].data.renewed,2);
+  assert.equal(series[5].data.covered,17);
+});
+
+test('missing history stays unavailable rather than turning into zero customers', () => {
+  const series = customerActivityWindow('2026-04-20',SAMPLE_2026,null);
+  assert.equal(series[0].month,'2025-11');
+  assert.equal(series[0].data,null);
+  assert.equal(series[1].change.diff,null);
+  assert.equal(series[5].data.customers,0);
+  assert.equal(series[5].change.diff,-30);
+  assert.equal(series[5].data.covered,12);
+});
+
+test('dashboard counts each upcoming expiry once and rejects inconsistent cumulative totals', () => {
+  const upcoming={within_one_day:2,within_three_days:5,within_seven_days:12};
+  assert.deepEqual(expiryBuckets(upcoming,12).map(b=>b.value),[2,3,7]);
+  assert.deepEqual(expiryBuckets({...upcoming,within_three_days:2},12).map(b=>b.value),[2,0,10]);
+  assert.equal(expiryBuckets(upcoming,11),null);
+  assert.equal(expiryBuckets({...upcoming,within_one_day:6},12),null);
+  assert.equal(expiryBuckets({...upcoming,within_three_days:-1},12),null);
 });
