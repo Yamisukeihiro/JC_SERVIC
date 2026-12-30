@@ -1,11 +1,19 @@
+export type ServiceCostBillingMode = 'per_account' | 'per_subscriber';
+
 export interface ServiceSupplierCostEntry {
   serviceFamily: string;
   monthlyCostXof: number;
+  billingMode?: ServiceCostBillingMode;
 }
 
 export type ServiceSupplierCostMap = Record<string, ServiceSupplierCostEntry>;
 
 export const SERVICE_SUPPLIER_COSTS_STORAGE_KEY = 'jc_service_supplier_costs_v1';
+export const SERVICE_SUPPLIER_COSTS_EVENT = 'jc:service-supplier-costs-changed';
+
+export function normalizeBillingMode(value: unknown): ServiceCostBillingMode {
+  return value === 'per_subscriber' ? 'per_subscriber' : 'per_account';
+}
 
 export function extractServiceCostFamily(label: string): string {
   const cleaned = label.trim();
@@ -47,7 +55,11 @@ export function readServiceSupplierCosts(
     const result: ServiceSupplierCostMap = {};
     for (const value of Object.values(parsed as Record<string, unknown>)) {
       if (!value || typeof value !== 'object') continue;
-      const item = value as { serviceFamily?: unknown; monthlyCostXof?: unknown };
+      const item = value as {
+        serviceFamily?: unknown;
+        monthlyCostXof?: unknown;
+        billingMode?: unknown;
+      };
       if (typeof item.serviceFamily !== 'string') continue;
       const cost = Number(item.monthlyCostXof);
       const key = normalizeServiceCostKey(item.serviceFamily);
@@ -55,6 +67,7 @@ export function readServiceSupplierCosts(
       result[key] = {
         serviceFamily: extractServiceCostFamily(item.serviceFamily),
         monthlyCostXof: Math.round(cost),
+        billingMode: normalizeBillingMode(item.billingMode),
       };
     }
     return result;
@@ -71,6 +84,9 @@ export function writeServiceSupplierCosts(
   if (!store) return;
   try {
     store.setItem(SERVICE_SUPPLIER_COSTS_STORAGE_KEY, JSON.stringify(entries));
+    if (storage === undefined && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(SERVICE_SUPPLIER_COSTS_EVENT));
+    }
   } catch {
     // Ignore quota or privacy mode errors
   }
@@ -79,17 +95,25 @@ export function writeServiceSupplierCosts(
 export function upsertServiceSupplierCost(
   current: ServiceSupplierCostMap,
   serviceFamily: string,
-  monthlyCostXof: number
+  monthlyCostXof: number,
+  billingMode?: ServiceCostBillingMode
 ): ServiceSupplierCostMap {
   const key = normalizeServiceCostKey(serviceFamily);
   if (!key || !Number.isFinite(monthlyCostXof) || monthlyCostXof < 0) {
     return { ...current };
   }
+  const existing = current[key];
+  const resolvedMode = billingMode
+    ? normalizeBillingMode(billingMode)
+    : existing?.billingMode
+      ? normalizeBillingMode(existing.billingMode)
+      : 'per_account';
   return {
     ...current,
     [key]: {
       serviceFamily: extractServiceCostFamily(serviceFamily),
       monthlyCostXof: Math.round(monthlyCostXof),
+      billingMode: resolvedMode,
     },
   };
 }
@@ -105,18 +129,30 @@ export function removeServiceSupplierCost(
   return next;
 }
 
-export function resolveServiceSupplierCost(
+export function resolveServiceSupplierCostEntry(
   costs: ServiceSupplierCostMap | null | undefined,
   serviceFamily: string
-): number | null {
+): { serviceFamily: string; monthlyCostXof: number; billingMode: ServiceCostBillingMode } | null {
   if (!costs) return null;
   const key = normalizeServiceCostKey(serviceFamily);
   if (!key) return null;
   const direct = costs[key];
   if (direct && Number.isFinite(direct.monthlyCostXof) && direct.monthlyCostXof >= 0) {
-    return Math.round(direct.monthlyCostXof);
+    return {
+      serviceFamily: direct.serviceFamily,
+      monthlyCostXof: Math.round(direct.monthlyCostXof),
+      billingMode: normalizeBillingMode(direct.billingMode),
+    };
   }
   return null;
+}
+
+export function resolveServiceSupplierCost(
+  costs: ServiceSupplierCostMap | null | undefined,
+  serviceFamily: string
+): number | null {
+  const entry = resolveServiceSupplierCostEntry(costs, serviceFamily);
+  return entry ? entry.monthlyCostXof : null;
 }
 
 export function resolveEffectiveAccountMonthlyCost(
@@ -127,9 +163,9 @@ export function resolveEffectiveAccountMonthlyCost(
   if (typeof accountCostXof === 'number' && Number.isFinite(accountCostXof) && accountCostXof >= 0) {
     return { costXof: Math.round(accountCostXof), source: 'account' };
   }
-  const fallback = resolveServiceSupplierCost(serviceCosts, serviceFamily);
-  if (fallback !== null) {
-    return { costXof: fallback, source: 'service' };
+  const entry = resolveServiceSupplierCostEntry(serviceCosts, serviceFamily);
+  if (entry && entry.billingMode === 'per_account') {
+    return { costXof: entry.monthlyCostXof, source: 'service' };
   }
   return { costXof: null, source: 'none' };
 }

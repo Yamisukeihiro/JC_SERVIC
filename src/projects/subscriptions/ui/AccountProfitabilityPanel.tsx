@@ -49,11 +49,11 @@ export function AccountProfitabilityPanel({
   onOpenServiceCosts?: () => void;
   onToggleExcludedMail?: (email: string, serviceFamily: string) => void;
 }) {
-  if (profitability.accounts.length === 0) {
+  if (profitability.accounts.length === 0 && profitability.byService.length === 0) {
     return (
       <EmptyState
         title="Aucune donnée de rentabilité disponible."
-        description="Ajoutez des adresses e-mail avec leur coût mensuel fournisseur ou rattachez des abonnements actifs pour analyser vos marges."
+        description="Ajoutez des adresses e-mail avec leur coût mensuel fournisseur ou fixez un coût par service pour analyser vos marges."
       />
     );
   }
@@ -161,9 +161,16 @@ export function AccountProfitabilityPanel({
                 <tr key={row.serviceFamily}>
                   <td>
                     <strong>{row.serviceFamily}</strong>
-                    {(row.reserveCount > 0 || row.missingCostCount > 0) && (
+                    {(row.isDirectService ||
+                      row.reserveCount > 0 ||
+                      row.missingCostCount > 0 ||
+                      row.billingMode === 'per_subscriber') && (
                       <small>
                         {[
+                          row.isDirectService ? 'Sans mail' : '',
+                          row.billingMode === 'per_subscriber' && row.unitSupplierCostXof !== null && row.unitSupplierCostXof !== undefined
+                            ? `${formatXof(row.unitSupplierCostXof)} / abonné`
+                            : '',
                           row.reserveCount > 0
                             ? `${row.reserveCount} en réserve`
                             : '',
@@ -177,10 +184,12 @@ export function AccountProfitabilityPanel({
                     )}
                   </td>
                   <td className="is-num jc-mono-num" data-label="Comptes">
-                    {row.accountCount}
+                    {row.accountCount > 0 ? row.accountCount : 'Sans mail'}
                   </td>
                   <td className="is-num jc-mono-num" data-label="Remplissage">
-                    {row.committedSeats}/{row.totalCapacity} ({row.occupancyPercent} %)
+                    {row.totalCapacity > 0
+                      ? `${row.committedSeats}/${row.totalCapacity} (${row.occupancyPercent} %)`
+                      : `${row.committedSeats} abonné${row.committedSeats > 1 ? 's' : ''}`}
                   </td>
                   <td className="is-num jc-mono-num" data-label="Revenu / mois">
                     {formatXof(row.monthlyRevenueXof)}

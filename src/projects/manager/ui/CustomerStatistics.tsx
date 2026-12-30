@@ -9,12 +9,16 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Coins,
   Copy,
   Download,
   Minus,
+  Pencil,
+  Plus,
   RefreshCw,
   Search,
   SlidersHorizontal,
+  Trash2,
   Users,
   X,
 } from 'lucide-react';
@@ -51,9 +55,17 @@ import {
 } from '../domain/statisticsExcelExport';
 import { downloadExcelWorkbook } from '../../../shared/domain/excelWorkbook';
 import {
+  extractServiceCostFamily,
+  normalizeServiceCostKey,
   readServiceSupplierCosts,
+  removeServiceSupplierCost,
   resolveEffectiveAccountMonthlyCost,
+  resolveServiceSupplierCostEntry,
+  SERVICE_SUPPLIER_COSTS_EVENT,
   SERVICE_SUPPLIER_COSTS_STORAGE_KEY,
+  upsertServiceSupplierCost,
+  writeServiceSupplierCosts,
+  type ServiceCostBillingMode,
   type ServiceSupplierCostMap,
 } from '../../../shared/domain/serviceSupplierCosts';
 import {
@@ -300,6 +312,20 @@ export function CustomerStatistics({
   const [periodSearch, setPeriodSearch] = useState('');
   const periodClientsRef = useRef<HTMLDivElement | null>(null);
 
+  // Inline per-service purchase cost editor inside Statistiques -> Services
+  const [serviceCostsOpen, setServiceCostsOpen] = useState(false);
+  const [focusedCostServiceKey, setFocusedCostServiceKey] = useState<string | null>(null);
+  const [serviceCostDrafts, setServiceCostDrafts] = useState<Record<string, string>>({});
+  const [serviceModeDrafts, setServiceModeDrafts] = useState<
+    Record<string, ServiceCostBillingMode>
+  >({});
+  const [customCostName, setCustomCostName] = useState('');
+  const [customCostAmount, setCustomCostAmount] = useState('');
+  const [customCostMode, setCustomCostMode] =
+    useState<ServiceCostBillingMode>('per_subscriber');
+  const [costNotice, setCostNotice] = useState('');
+  const serviceCostsRef = useRef<HTMLElement | null>(null);
+
   // Keep per-service default supplier costs & mail exclusions synchronized with Comptes & mails
   useEffect(() => {
     setServiceDefaultCosts(readServiceSupplierCosts());
@@ -313,16 +339,19 @@ export function CustomerStatistics({
       }
     };
     const onCustomExcluded = () => setExcludedMailKeys(readExcludedMailKeys());
+    const onCustomCosts = () => setServiceDefaultCosts(readServiceSupplierCosts());
     const onFocus = () => {
       setServiceDefaultCosts(readServiceSupplierCosts());
       setExcludedMailKeys(readExcludedMailKeys());
     };
     window.addEventListener('storage', syncStorage);
     window.addEventListener(EXCLUDED_MAIL_ACCOUNTING_EVENT, onCustomExcluded);
+    window.addEventListener(SERVICE_SUPPLIER_COSTS_EVENT, onCustomCosts);
     window.addEventListener('focus', onFocus);
     return () => {
       window.removeEventListener('storage', syncStorage);
       window.removeEventListener(EXCLUDED_MAIL_ACCOUNTING_EVENT, onCustomExcluded);
+      window.removeEventListener(SERVICE_SUPPLIER_COSTS_EVENT, onCustomCosts);
       window.removeEventListener('focus', onFocus);
     };
   }, [revision]);
@@ -331,6 +360,117 @@ export function CustomerStatistics({
     const key = mailAccountingKey(email, serviceFamily);
     if (!key) return;
     setExcludedMailKeys(toggleExcludedMailKey(key));
+  };
+
+  const openServiceCostEditor = (serviceFamily?: string) => {
+    setMobileOptionsOpen(false);
+    setStatsTab('services');
+    setServiceCostsOpen(true);
+    const key = serviceFamily ? normalizeServiceCostKey(serviceFamily) : null;
+    setFocusedCostServiceKey(key);
+    window.requestAnimationFrame(() => {
+      serviceCostsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  };
+
+  const getStatsCostDraftValue = (serviceKey: string, serviceFamily: string): string => {
+    if (serviceKey in serviceCostDrafts) return serviceCostDrafts[serviceKey];
+    const existing = resolveServiceSupplierCostEntry(serviceDefaultCosts, serviceFamily);
+    return existing ? String(existing.monthlyCostXof) : '';
+  };
+
+  const getStatsCostDraftMode = (
+    serviceKey: string,
+    serviceFamily: string,
+    totalAccounts: number
+  ): ServiceCostBillingMode => {
+    if (serviceKey in serviceModeDrafts) return serviceModeDrafts[serviceKey];
+    const existing = resolveServiceSupplierCostEntry(serviceDefaultCosts, serviceFamily);
+    if (existing) return existing.billingMode;
+    return totalAccounts === 0 ? 'per_subscriber' : 'per_account';
+  };
+
+  const handleSaveStatsServiceCost = (
+    serviceFamily: string,
+    serviceKey: string,
+    totalAccounts: number,
+    overrideMode?: ServiceCostBillingMode
+  ) => {
+    const raw = getStatsCostDraftValue(serviceKey, serviceFamily).trim();
+    const mode = overrideMode ?? getStatsCostDraftMode(serviceKey, serviceFamily, totalAccounts);
+    if (!raw) {
+      const next = removeServiceSupplierCost(serviceDefaultCosts, serviceFamily);
+      setServiceDefaultCosts(next);
+      writeServiceSupplierCosts(next);
+      setServiceCostDrafts((prev) => {
+        const copy = { ...prev };
+        delete copy[serviceKey];
+        return copy;
+      });
+      setServiceModeDrafts((prev) => {
+        const copy = { ...prev };
+        delete copy[serviceKey];
+        return copy;
+      });
+      setCostNotice(`Coût retiré pour ${serviceFamily}.`);
+      return;
+    }
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      setCostNotice(`Montant invalide pour ${serviceFamily}.`);
+      return;
+    }
+    const next = upsertServiceSupplierCost(serviceDefaultCosts, serviceFamily, parsed, mode);
+    setServiceDefaultCosts(next);
+    writeServiceSupplierCosts(next);
+    setServiceCostDrafts((prev) => ({ ...prev, [serviceKey]: String(Math.round(parsed)) }));
+    setServiceModeDrafts((prev) => ({ ...prev, [serviceKey]: mode }));
+    const modeLabel = mode === 'per_subscriber' ? '/ abonné / mois' : '/ compte / mois';
+    setCostNotice(
+      `Coût de ${serviceFamily} enregistré (${formatFcfa(Math.round(parsed))} ${modeLabel}). Marges mises à jour.`
+    );
+  };
+
+  const handleClearStatsServiceCost = (serviceFamily: string, serviceKey: string) => {
+    const next = removeServiceSupplierCost(serviceDefaultCosts, serviceFamily);
+    setServiceDefaultCosts(next);
+    writeServiceSupplierCosts(next);
+    setServiceCostDrafts((prev) => {
+      const copy = { ...prev };
+      delete copy[serviceKey];
+      return copy;
+    });
+    setServiceModeDrafts((prev) => {
+      const copy = { ...prev };
+      delete copy[serviceKey];
+      return copy;
+    });
+    setCostNotice(`Coût retiré pour ${serviceFamily}.`);
+  };
+
+  const handleAddCustomStatsCost = (e: React.FormEvent) => {
+    e.preventDefault();
+    const family = extractServiceCostFamily(customCostName);
+    const parsed = Number(customCostAmount.trim());
+    if (!family) {
+      setCostNotice('Indiquez le nom du service (ex. Snapchat L).');
+      return;
+    }
+    if (!customCostAmount.trim() || !Number.isFinite(parsed) || parsed < 0) {
+      setCostNotice(`Saisissez un montant valide en FCFA pour ${family}.`);
+      return;
+    }
+    const key = normalizeServiceCostKey(family);
+    const next = upsertServiceSupplierCost(serviceDefaultCosts, family, parsed, customCostMode);
+    setServiceDefaultCosts(next);
+    writeServiceSupplierCosts(next);
+    setServiceCostDrafts((prev) => ({ ...prev, [key]: String(Math.round(parsed)) }));
+    setServiceModeDrafts((prev) => ({ ...prev, [key]: customCostMode }));
+    setFocusedCostServiceKey(key);
+    setCustomCostName('');
+    setCustomCostAmount('');
+    const modeLabel = customCostMode === 'per_subscriber' ? '/ abonné / mois' : '/ compte / mois';
+    setCostNotice(`Coût de ${family} enregistré (${formatFcfa(Math.round(parsed))} ${modeLabel}).`);
   };
 
   const handleClearExcludedMails = () => {
@@ -1304,7 +1444,15 @@ export function CustomerStatistics({
                                 ? ` · ${supplierCostSummary.missingCostAccountCount} sans coût`
                                 : ''
                             }${Object.keys(serviceDefaultCosts).length > 0 ? ' · tarifs services inclus' : ''}`
-                          : 'À fixer dans Comptes & mails'
+                          : (
+                              <button
+                                type="button"
+                                className="jc-kpi-inline-link"
+                                onClick={() => openServiceCostEditor()}
+                              >
+                                Définir les coûts d’achat →
+                              </button>
+                            )
                         : 'Calcul en cours…'}
                     </small>
                   </div>
@@ -1331,7 +1479,15 @@ export function CustomerStatistics({
                           }Revenu ${formatCompactFcfa(selectedPricing.month.normalizedCoveredValue)} F/mois`
                         : pricingReady
                           ? supplierCostSummary.costedAccountCount === 0
-                            ? 'Fixez vos coûts dans Comptes & mails'
+                            ? (
+                                <button
+                                  type="button"
+                                  className="jc-kpi-inline-link"
+                                  onClick={() => openServiceCostEditor()}
+                                >
+                                  Saisir les coûts d’achat →
+                                </button>
+                              )
                             : 'Aucune activité sur ce mois'
                           : 'Calcul en cours…'}
                     </small>
@@ -1547,34 +1703,295 @@ export function CustomerStatistics({
                 <div className="jc-section-block">
                   <div className="jc-section-head">
                     <div>
-                  <h3>Performance par service</h3>
-                  <p className="jc-section-sub">
-                    Abonnés actifs, places disponibles, bénéfice net et alertes — cliquez sur un
-                    service pour filtrer la page.
-                  </p>
-                </div>
-                {(serviceTable.deficitServiceCount > 0 || serviceTable.totalFreeSeats > 0) && (
-                  <div className="jc-service-alert-summary" role="status">
-                    {serviceTable.deficitServiceCount > 0 && (
-                      <span className="is-danger">
-                        {formatInt(serviceTable.deficitServiceCount)} service
-                        {serviceTable.deficitServiceCount > 1 ? 's' : ''} déficitaire
-                        {serviceTable.deficitServiceCount > 1 ? 's' : ''}
-                      </span>
-                    )}
-                    {serviceTable.deficitServiceCount > 0 && serviceTable.totalFreeSeats > 0 && (
-                      <span aria-hidden="true">·</span>
-                    )}
-                    {serviceTable.totalFreeSeats > 0 && (
-                      <span>
-                        {formatInt(serviceTable.totalFreeSeats)} place
-                        {serviceTable.totalFreeSeats > 1 ? 's' : ''} libre
-                        {serviceTable.totalFreeSeats > 1 ? 's' : ''} à remplir
-                      </span>
-                    )}
+                      <h3>Performance par service</h3>
+                      <p className="jc-section-sub">
+                        Abonnés actifs, coûts d’achat, bénéfice net et marges — fixez un coût par
+                        compte ou par abonné pour chaque offre.
+                      </p>
+                    </div>
+                    <div className="jc-section-head-actions">
+                      <button
+                        type="button"
+                        className="jc-stats-cost-toggle-btn"
+                        aria-expanded={serviceCostsOpen}
+                        onClick={() => {
+                          setServiceCostsOpen((open) => !open);
+                          setFocusedCostServiceKey(null);
+                        }}
+                      >
+                        <Coins size={14} aria-hidden="true" />
+                        <span>
+                          {serviceCostsOpen
+                            ? 'Fermer coûts'
+                            : Object.keys(serviceDefaultCosts).length > 0
+                              ? `Coûts d’achat (${Object.keys(serviceDefaultCosts).length})`
+                              : 'Coûts d’achat'}
+                        </span>
+                      </button>
+                      {(serviceTable.deficitServiceCount > 0 || serviceTable.totalFreeSeats > 0) && (
+                        <div className="jc-service-alert-summary" role="status">
+                          {serviceTable.deficitServiceCount > 0 && (
+                            <span className="is-danger">
+                              {formatInt(serviceTable.deficitServiceCount)} service
+                              {serviceTable.deficitServiceCount > 1 ? 's' : ''} déficitaire
+                              {serviceTable.deficitServiceCount > 1 ? 's' : ''}
+                            </span>
+                          )}
+                          {serviceTable.deficitServiceCount > 0 && serviceTable.totalFreeSeats > 0 && (
+                            <span aria-hidden="true">·</span>
+                          )}
+                          {serviceTable.totalFreeSeats > 0 && (
+                            <span>
+                              {formatInt(serviceTable.totalFreeSeats)} place
+                              {serviceTable.totalFreeSeats > 1 ? 's' : ''} libre
+                              {serviceTable.totalFreeSeats > 1 ? 's' : ''} à remplir
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                )}
-              </div>
+
+                  {serviceCostsOpen && (
+                    <section
+                      ref={serviceCostsRef}
+                      className="jc-service-costs-panel"
+                      aria-label="Coûts d’achat par service"
+                    >
+                      <div className="jc-service-costs-head">
+                        <div>
+                          <h3>
+                            <Coins size={15} aria-hidden="true" />
+                            <span>Coûts d’achat par service</span>
+                          </h3>
+                          <p>
+                            Choisissez <strong>Par abonné</strong> (ex. Snapchat L, licences individuelles) ou{' '}
+                            <strong>Par compte / forfait</strong> (ex. Netflix, Amazon, Spotify). Le calcul des marges est synchronisé avec Comptes &amp; mails.
+                          </p>
+                        </div>
+                        <button type="button" onClick={() => setServiceCostsOpen(false)}>
+                          <X size={14} aria-hidden="true" />
+                          <span>Fermer</span>
+                        </button>
+                      </div>
+
+                      {costNotice && (
+                        <p className="jc-service-cost-notice" role="status">
+                          {costNotice}
+                        </p>
+                      )}
+
+                      <form className="jc-service-cost-add-bar" onSubmit={handleAddCustomStatsCost}>
+                        <input
+                          type="text"
+                          aria-label="Nom d’une autre offre"
+                          placeholder="Autre offre (ex. Snapchat L)"
+                          value={customCostName}
+                          onChange={(e) => setCustomCostName(e.target.value)}
+                        />
+                        <select
+                          className="jc-service-cost-mode"
+                          aria-label="Mode de calcul pour la nouvelle offre"
+                          value={customCostMode}
+                          onChange={(e) =>
+                            setCustomCostMode(e.target.value as ServiceCostBillingMode)
+                          }
+                        >
+                          <option value="per_subscriber">Par abonné</option>
+                          <option value="per_account">Par compte / forfait</option>
+                        </select>
+                        <div className="jc-service-cost-input-wrap">
+                          <input
+                            type="number"
+                            min={0}
+                            step={100}
+                            aria-label="Coût d’achat de la nouvelle offre"
+                            placeholder="Ex. 1500"
+                            value={customCostAmount}
+                            onChange={(e) => setCustomCostAmount(e.target.value)}
+                          />
+                          <span className="jc-service-cost-unit">
+                            {customCostMode === 'per_subscriber' ? 'F/abonné' : 'F/mois'}
+                          </span>
+                        </div>
+                        <button type="submit" className="jc-v2-primary">
+                          <Plus size={14} aria-hidden="true" />
+                          <span>Ajouter</span>
+                        </button>
+                      </form>
+
+                      <div className="jc-service-costs-list">
+                        {(() => {
+                          const byKey = new Map<
+                            string,
+                            {
+                              key: string;
+                              serviceFamily: string;
+                              activeCount: number;
+                              totalAccounts: number;
+                            }
+                          >();
+                          for (const r of serviceTable.rows) {
+                            const key = normalizeServiceCostKey(r.service);
+                            if (!key) continue;
+                            byKey.set(key, {
+                              key,
+                              serviceFamily: r.service,
+                              activeCount: r.activeCount,
+                              totalAccounts: r.totalAccounts,
+                            });
+                          }
+                          for (const p of cataloguePrices) {
+                            const fam = extractServiceCostFamily(p.productName);
+                            const key = normalizeServiceCostKey(fam);
+                            if (key && !byKey.has(key)) {
+                              byKey.set(key, {
+                                key,
+                                serviceFamily: fam,
+                                activeCount: 0,
+                                totalAccounts: 0,
+                              });
+                            }
+                          }
+                          for (const saved of Object.values(serviceDefaultCosts)) {
+                            const key = normalizeServiceCostKey(saved.serviceFamily);
+                            if (key && !byKey.has(key)) {
+                              byKey.set(key, {
+                                key,
+                                serviceFamily: saved.serviceFamily,
+                                activeCount: 0,
+                                totalAccounts: 0,
+                              });
+                            }
+                          }
+                          const items = Array.from(byKey.values()).sort(
+                            (a, b) =>
+                              (b.key === focusedCostServiceKey ? 1 : 0) -
+                                (a.key === focusedCostServiceKey ? 1 : 0) ||
+                              b.activeCount - a.activeCount ||
+                              a.serviceFamily.localeCompare(b.serviceFamily, 'fr')
+                          );
+                          return items.map((item) => {
+                            const savedEntry = resolveServiceSupplierCostEntry(
+                              serviceDefaultCosts,
+                              item.serviceFamily
+                            );
+                            const draft = getStatsCostDraftValue(item.key, item.serviceFamily);
+                            const mode = getStatsCostDraftMode(
+                              item.key,
+                              item.serviceFamily,
+                              item.totalAccounts
+                            );
+                            const isHighlighted = focusedCostServiceKey === item.key;
+                            return (
+                              <div
+                                key={item.key}
+                                className={`jc-service-cost-row${isHighlighted ? ' is-highlighted' : ''}`}
+                              >
+                                <div className="jc-service-cost-info">
+                                  <strong>{item.serviceFamily}</strong>
+                                  <small>
+                                    {item.totalAccounts > 0
+                                      ? `${item.totalAccounts} compte${item.totalAccounts > 1 ? 's' : ''} mail`
+                                      : 'Sans adresse mail'}
+                                    {item.activeCount > 0
+                                      ? ` · ${item.activeCount} actif${item.activeCount > 1 ? 's' : ''}`
+                                      : ''}
+                                    {savedEntry !== null
+                                      ? ` · Fixé : ${formatFcfa(savedEntry.monthlyCostXof)} ${
+                                          savedEntry.billingMode === 'per_subscriber'
+                                            ? '/ abonné'
+                                            : '/ mois'
+                                        }`
+                                      : ''}
+                                  </small>
+                                </div>
+                                <div className="jc-service-cost-controls">
+                                  <select
+                                    className="jc-service-cost-mode"
+                                    aria-label={`Mode de calcul pour ${item.serviceFamily}`}
+                                    value={mode}
+                                    onChange={(e) => {
+                                      const nextMode = e.target.value as ServiceCostBillingMode;
+                                      setServiceModeDrafts((prev) => ({
+                                        ...prev,
+                                        [item.key]: nextMode,
+                                      }));
+                                      if (savedEntry !== null && draft.trim()) {
+                                        handleSaveStatsServiceCost(
+                                          item.serviceFamily,
+                                          item.key,
+                                          item.totalAccounts,
+                                          nextMode
+                                        );
+                                      }
+                                    }}
+                                  >
+                                    <option value="per_account">Par compte / forfait</option>
+                                    <option value="per_subscriber">Par abonné</option>
+                                  </select>
+                                  <div className="jc-service-cost-input-wrap">
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      step={100}
+                                      aria-label={`Coût d’achat pour ${item.serviceFamily}`}
+                                      placeholder={mode === 'per_subscriber' ? 'Ex. 1500' : 'Ex. 12000'}
+                                      value={draft}
+                                      onChange={(e) =>
+                                        setServiceCostDrafts((prev) => ({
+                                          ...prev,
+                                          [item.key]: e.target.value,
+                                        }))
+                                      }
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter') {
+                                          e.preventDefault();
+                                          handleSaveStatsServiceCost(
+                                            item.serviceFamily,
+                                            item.key,
+                                            item.totalAccounts
+                                          );
+                                        }
+                                      }}
+                                    />
+                                    <span className="jc-service-cost-unit">
+                                      {mode === 'per_subscriber' ? 'F/abonné' : 'F/mois'}
+                                    </span>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    className="jc-v2-primary"
+                                    onClick={() =>
+                                      handleSaveStatsServiceCost(
+                                        item.serviceFamily,
+                                        item.key,
+                                        item.totalAccounts
+                                      )
+                                    }
+                                  >
+                                    Fixer
+                                  </button>
+                                  {savedEntry !== null && (
+                                    <button
+                                      type="button"
+                                      className="jc-v2-danger"
+                                      aria-label={`Effacer le coût de ${item.serviceFamily}`}
+                                      onClick={() =>
+                                        handleClearStatsServiceCost(item.serviceFamily, item.key)
+                                      }
+                                    >
+                                      <Trash2 size={13} aria-hidden="true" />
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          });
+                        })()}
+                      </div>
+                    </section>
+                  )}
 
               {serviceTable.rows.length === 0 ? (
                 <p className="jc-stats-muted-note">
@@ -1655,14 +2072,43 @@ export function CustomerStatistics({
                             <td className="is-num">
                               {row.costedAccounts > 0 ? (
                                 <div className="jc-cell-stack">
-                                  <span>{formatFcfa(row.monthlyCostXof)}</span>
-                                  {(row.costSource === 'service_default' ||
-                                    row.costSource === 'mixed') && (
+                                  <span className="jc-cost-cell-inline">
+                                    <span>{formatFcfa(row.monthlyCostXof)}</span>
+                                    <button
+                                      type="button"
+                                      className="jc-inline-cost-icon-btn"
+                                      aria-label={`Modifier le coût d’achat de ${row.service}`}
+                                      title={`Modifier le coût d’achat de ${row.service}`}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        openServiceCostEditor(row.service);
+                                      }}
+                                    >
+                                      <Pencil size={11} aria-hidden="true" />
+                                    </button>
+                                  </span>
+                                  {row.costSource === 'per_subscriber' &&
+                                  row.unitSupplierCostXof !== null &&
+                                  row.unitSupplierCostXof !== undefined ? (
+                                    <small className="jc-cell-sub">
+                                      {formatCompactFcfa(row.unitSupplierCostXof)} F × {formatInt(row.activeCount)}
+                                    </small>
+                                  ) : (row.costSource === 'service_default' ||
+                                      row.costSource === 'mixed') ? (
                                     <small className="jc-cell-sub">tarif service</small>
-                                  )}
+                                  ) : null}
                                 </div>
                               ) : (
-                                '—'
+                                <button
+                                  type="button"
+                                  className="jc-inline-cost-btn"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openServiceCostEditor(row.service);
+                                  }}
+                                >
+                                  Fixer coût
+                                </button>
                               )}
                             </td>
                             <td className="is-num">
@@ -2112,6 +2558,15 @@ export function CustomerStatistics({
               >
                 <Download size={16} aria-hidden="true" />
                 <span>Exporter en Excel (.xlsx)</span>
+              </button>
+              <button type="button" onClick={() => openServiceCostEditor()}>
+                <Coins size={16} aria-hidden="true" />
+                <span>
+                  Coûts d’achat par service
+                  {Object.keys(serviceDefaultCosts).length > 0
+                    ? ` (${Object.keys(serviceDefaultCosts).length})`
+                    : ''}
+                </span>
               </button>
               {accountingMailItems.length > 0 && (
                 <button type="button" onClick={jumpToMailExclusions}>

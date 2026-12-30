@@ -2,6 +2,8 @@ import type { UnifiedEmailAccount } from './emailRegistry.ts';
 import type { SharedAccountSeatRow } from './sharedAccounts.ts';
 import {
   resolveEffectiveAccountMonthlyCost,
+  resolveServiceSupplierCostEntry,
+  type ServiceCostBillingMode,
   type ServiceSupplierCostMap,
 } from '../../../shared/domain/serviceSupplierCosts.ts';
 import { isMailAccountExcluded } from '../../../shared/domain/excludedMailAccounting.ts';
@@ -60,6 +62,9 @@ export interface ServiceProfitabilityRow {
   netMarginXof: number | null;
   marginPercent: number | null;
   deficitAccountCount: number;
+  billingMode?: ServiceCostBillingMode;
+  unitSupplierCostXof?: number | null;
+  isDirectService?: boolean;
 }
 
 export interface PortfolioProfitabilitySummary {
@@ -211,7 +216,8 @@ export function computeAccountProfitability(
   accounts: readonly UnifiedEmailAccount[],
   cataloguePrices: readonly AccountCataloguePrice[] = [],
   serviceDefaultCosts?: ServiceSupplierCostMap | null,
-  excludedMailKeys?: ReadonlySet<string> | null
+  excludedMailKeys?: ReadonlySet<string> | null,
+  unassignedSeats?: readonly SharedAccountSeatRow[] | null
 ): PortfolioProfitabilitySummary {
   const liveAccounts = accounts.filter((a) => a.status !== 'retired');
 
@@ -247,12 +253,27 @@ export function computeAccountProfitability(
       }
     }
 
-    const effectiveCost = resolveEffectiveAccountMonthlyCost(
-      account.monthlyCostXof,
-      account.serviceFamily,
-      serviceDefaultCosts
+    const serviceCostEntry = resolveServiceSupplierCostEntry(
+      serviceDefaultCosts,
+      account.serviceFamily
     );
-    const monthlyCostXof = effectiveCost.costXof;
+    let monthlyCostXof: number | null;
+    let costSource: 'account' | 'service' | 'none';
+    if (serviceCostEntry?.billingMode === 'per_subscriber') {
+      monthlyCostXof =
+        account.committedCount > 0
+          ? serviceCostEntry.monthlyCostXof * account.committedCount
+          : 0;
+      costSource = 'service';
+    } else {
+      const effectiveCost = resolveEffectiveAccountMonthlyCost(
+        account.monthlyCostXof,
+        account.serviceFamily,
+        serviceDefaultCosts
+      );
+      monthlyCostXof = effectiveCost.costXof;
+      costSource = effectiveCost.source;
+    }
     const avgMonthlySeatPriceXof =
       pricedSeats > 0
         ? Math.round(monthlyRevenueXof / pricedSeats)
@@ -321,7 +342,7 @@ export function computeAccountProfitability(
       unpricedSeats,
       monthlyRevenueXof,
       monthlyCostXof,
-      costSource: effectiveCost.source,
+      costSource,
       netMarginXof,
       marginPercent,
       avgMonthlySeatPriceXof,
@@ -374,6 +395,9 @@ export function computeAccountProfitability(
       costedAccountCount: number;
       missingCostCount: number;
       deficitAccountCount: number;
+      billingMode?: ServiceCostBillingMode;
+      unitSupplierCostXof?: number | null;
+      isDirectService?: boolean;
     }
   >();
 
@@ -381,6 +405,7 @@ export function computeAccountProfitability(
     const prof = byAccount.get(account.key)!;
     if (prof.excludedFromAccounting) continue;
     const familyKey = normalizeMatchText(account.serviceFamily) || 'service';
+    const svcEntry = resolveServiceSupplierCostEntry(serviceDefaultCosts, account.serviceFamily);
     const entry = serviceMap.get(familyKey) ?? {
       serviceFamily: account.serviceFamily,
       accountCount: 0,
@@ -393,6 +418,9 @@ export function computeAccountProfitability(
       costedAccountCount: 0,
       missingCostCount: 0,
       deficitAccountCount: 0,
+      billingMode: svcEntry?.billingMode,
+      unitSupplierCostXof: svcEntry?.monthlyCostXof ?? null,
+      isDirectService: false,
     };
 
     entry.accountCount += 1;
@@ -412,6 +440,108 @@ export function computeAccountProfitability(
     }
 
     serviceMap.set(familyKey, entry);
+  }
+
+  // Merge active/committed subscriptions that do NOT use a shared email account
+  // (e.g. Snapchat L, Snapchat+, individual licenses, direct activations)
+  let directRevenueTotal = 0;
+  let directCostTotal = 0;
+  let directCostedServices = 0;
+  let directMissingCostServices = 0;
+  let directProfitableServices = 0;
+  let directBreakevenServices = 0;
+  let directDeficitServices = 0;
+  let directUnpricedSeats = 0;
+
+  if (unassignedSeats && unassignedSeats.length > 0) {
+    const directByFamily = new Map<
+      string,
+      {
+        serviceFamily: string;
+        committedSeats: number;
+        monthlyRevenueXof: number;
+        unpricedSeats: number;
+      }
+    >();
+
+    for (const seat of unassignedSeats) {
+      const fullLabel =
+        seat.displayed_formula_label || seat.formula_label || seat.historical_label || '';
+      const serviceFamily = extractFamily(fullLabel) || 'Service personnalisé';
+      const familyKey = normalizeMatchText(serviceFamily) || 'service';
+      const rev = resolveSeatMonthlyRevenueXof(seat, cataloguePrices);
+      const group = directByFamily.get(familyKey) ?? {
+        serviceFamily,
+        committedSeats: 0,
+        monthlyRevenueXof: 0,
+        unpricedSeats: 0,
+      };
+      group.committedSeats += 1;
+      if (rev !== null) {
+        group.monthlyRevenueXof += rev;
+      } else {
+        group.unpricedSeats += 1;
+      }
+      directByFamily.set(familyKey, group);
+    }
+
+    for (const [familyKey, group] of directByFamily.entries()) {
+      directUnpricedSeats += group.unpricedSeats;
+      directRevenueTotal += group.monthlyRevenueXof;
+      const svcEntry = resolveServiceSupplierCostEntry(serviceDefaultCosts, group.serviceFamily);
+      const existing = serviceMap.get(familyKey);
+
+      if (existing) {
+        existing.occupiedSeats += group.committedSeats;
+        existing.committedSeats += group.committedSeats;
+        existing.monthlyRevenueXof += group.monthlyRevenueXof;
+        if (svcEntry?.billingMode === 'per_subscriber') {
+          const addedCost = svcEntry.monthlyCostXof * group.committedSeats;
+          existing.monthlyCostXof += addedCost;
+          existing.billingMode = 'per_subscriber';
+          existing.unitSupplierCostXof = svcEntry.monthlyCostXof;
+          if (existing.costedAccountCount === 0) existing.costedAccountCount = 1;
+          directCostTotal += addedCost;
+        }
+      } else {
+        let monthlyCostXof = 0;
+        let costedCount = 0;
+        let missingCount = 0;
+        if (svcEntry) {
+          monthlyCostXof =
+            svcEntry.billingMode === 'per_subscriber'
+              ? svcEntry.monthlyCostXof * group.committedSeats
+              : svcEntry.monthlyCostXof;
+          costedCount = 1;
+          directCostTotal += monthlyCostXof;
+          directCostedServices += 1;
+          const margin = group.monthlyRevenueXof - monthlyCostXof;
+          if (margin > 0) directProfitableServices += 1;
+          else if (margin === 0) directBreakevenServices += 1;
+          else directDeficitServices += 1;
+        } else {
+          missingCount = 1;
+          directMissingCostServices += 1;
+        }
+
+        serviceMap.set(familyKey, {
+          serviceFamily: group.serviceFamily,
+          accountCount: 0,
+          reserveCount: 0,
+          occupiedSeats: group.committedSeats,
+          committedSeats: group.committedSeats,
+          totalCapacity: 0,
+          monthlyRevenueXof: group.monthlyRevenueXof,
+          monthlyCostXof,
+          costedAccountCount: costedCount,
+          missingCostCount: missingCount,
+          deficitAccountCount: costedCount > 0 && group.monthlyRevenueXof - monthlyCostXof < 0 ? 1 : 0,
+          billingMode: svcEntry?.billingMode,
+          unitSupplierCostXof: svcEntry?.monthlyCostXof ?? null,
+          isDirectService: true,
+        });
+      }
+    }
   }
 
   const byService: ServiceProfitabilityRow[] = Array.from(serviceMap.values())
@@ -440,13 +570,14 @@ export function computeAccountProfitability(
   const includedResults = accountResults.filter((a) => !a.excludedFromAccounting);
   const excludedAccountCount = accountResults.length - includedResults.length;
 
-  const totalMonthlyRevenueXof = includedResults.reduce((sum, a) => sum + a.monthlyRevenueXof, 0);
-  const totalMonthlyCostXof = includedResults.reduce(
-    (sum, a) => sum + (a.monthlyCostXof ?? 0),
-    0
-  );
-  const costedAccountCount = includedResults.filter((a) => a.monthlyCostXof !== null).length;
-  const missingCostCount = includedResults.filter((a) => a.monthlyCostXof === null).length;
+  const totalMonthlyRevenueXof =
+    includedResults.reduce((sum, a) => sum + a.monthlyRevenueXof, 0) + directRevenueTotal;
+  const totalMonthlyCostXof =
+    includedResults.reduce((sum, a) => sum + (a.monthlyCostXof ?? 0), 0) + directCostTotal;
+  const costedAccountCount =
+    includedResults.filter((a) => a.monthlyCostXof !== null).length + directCostedServices;
+  const missingCostCount =
+    includedResults.filter((a) => a.monthlyCostXof === null).length + directMissingCostServices;
   const totalNetMarginXof =
     costedAccountCount > 0 ? totalMonthlyRevenueXof - totalMonthlyCostXof : null;
   const globalMarginPercent =
@@ -461,11 +592,19 @@ export function computeAccountProfitability(
     globalMarginPercent,
     costedAccountCount,
     missingCostCount,
-    profitableCount: includedResults.filter((a) => a.profitabilityStatus === 'profitable').length,
-    breakevenCount: includedResults.filter((a) => a.profitabilityStatus === 'breakeven').length,
-    deficitCount: includedResults.filter((a) => a.profitabilityStatus === 'loss').length,
-    underfilledCount: includedResults.filter((a) => a.underfilled).length,
-    unpricedSeatCount: includedResults.reduce((sum, a) => sum + a.unpricedSeats, 0),
+    profitableCount:
+      includedResults.filter((a) => a.profitabilityStatus === 'profitable').length +
+      directProfitableServices,
+    breakevenCount:
+      includedResults.filter((a) => a.profitabilityStatus === 'breakeven').length +
+      directBreakevenServices,
+    deficitCount:
+      includedResults.filter((a) => a.profitabilityStatus === 'loss').length +
+      directDeficitServices,
+    underfilledCount:
+      includedResults.filter((a) => a.underfilled).length + directDeficitServices,
+    unpricedSeatCount:
+      includedResults.reduce((sum, a) => sum + a.unpricedSeats, 0) + directUnpricedSeats,
     excludedAccountCount,
     accounts: accountResults,
     byAccount,
