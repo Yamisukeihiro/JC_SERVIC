@@ -1,4 +1,4 @@
-import { readPlannedStarts, type PlannedStart } from '../domain/pushReminders';
+import { readPlannedStarts, readSupplierReminders, type PlannedStart, type SupplierReminder } from '../domain/pushReminders';
 import { readTrackingRows } from '../domain/subscriptionTracking';
 import React, { useEffect, useMemo, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -33,6 +33,7 @@ interface DailyFollowUpsViewProps {
   client: SupabaseClient;
   revision: number;
   onOpenSubscription: (id: string) => void;
+  onOpenSupplier: (accountKey: string) => void;
 }
 
 const TEMPLATE_TOKENS = ['{prenom}', '{nom}', '{service}', '{echeance}', '{date}'] as const;
@@ -56,10 +57,13 @@ export function DailyFollowUpsView({
   client,
   revision,
   onOpenSubscription,
+  onOpenSupplier,
 }: DailyFollowUpsViewProps) {
   const [rows, setRows] = useState<FollowUpSubscriptionInput[]>([]);
   const [starts, setStarts] = useState<PlannedStart[]>([]);
   const [startsUnavailable, setStartsUnavailable] = useState(false);
+  const [suppliers, setSuppliers] = useState<SupplierReminder[]>([]);
+  const [suppliersUnavailable, setSuppliersUnavailable] = useState(false);
   const [today, setToday] = useState(() => new Date().toISOString().slice(0, 10));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -96,6 +100,13 @@ export function DailyFollowUpsView({
     setRows([]);
     setStarts([]);
     setStartsUnavailable(false);
+    setSuppliers([]);
+    setSuppliersUnavailable(false);
+    void readSupplierReminders(client, controller.signal).then(items => {
+      if (!controller.signal.aborted) setSuppliers(items);
+    }).catch(() => {
+      if (!controller.signal.aborted) setSuppliersUnavailable(true);
+    });
     void readPlannedStarts(client, controller.signal).then(items => {
       if (!controller.signal.aborted) setStarts(items);
     }).catch(() => {
@@ -229,6 +240,37 @@ export function DailyFollowUpsView({
                 </div>
                 <button type="button" className="jc-followup-open-btn" onClick={() => onOpenSubscription(row.id)}>
                   <Eye size={14} aria-hidden="true" /> Fiche
+                </button>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {suppliersUnavailable && (
+        <FeedbackBanner tone="warning" message="Rappels fournisseurs indisponibles. Actualisez pour réessayer." />
+      )}
+      {suppliers.length > 0 && (
+        <section className="jc-planned-starts" aria-label="Échéances fournisseurs">
+          <h3>Échéances fournisseurs ({suppliers.length})</h3>
+          <div className="jc-followup-queue">
+            {suppliers.map(item => (
+              <article key={item.account_key} className="jc-followup-row">
+                <div className="jc-followup-main">
+                  <strong>{item.service_family} · {item.email}</strong>
+                  <span>
+                    {item.days_left === 0 ? 'Expiré aujourd’hui' : item.days_left === 1 ? 'Expire demain' : `Expire dans ${item.days_left} jours`}
+                    {' · '}{formatShortFrenchDate(item.expires_on)}
+                  </span>
+                  <small>
+                    {item.committed_count === 0 ? 'Aucun abonnement associé' :
+                      item.committed_count === 1 ? '1 abonnement associé' : `${item.committed_count} abonnements associés`}
+                  </small>
+                </div>
+                <button type="button" className="jc-followup-open-btn"
+                  aria-label={`Gérer ${item.service_family} sur ${item.email}`}
+                  onClick={() => onOpenSupplier(item.account_key)}>
+                  <Eye size={14} aria-hidden="true" /> Gérer le compte
                 </button>
               </article>
             ))}

@@ -240,6 +240,7 @@ export function ManagerSubscriptionsV2({
   const [status, setStatus] = useState(Object.hasOwn(labels, initialStatus) ? initialStatus : 'all');
   const [serviceFilter, setServiceFilter] = useState('');
   const [sortKey, setSortKey] = useState<SubscriptionV2SortKey>('default');
+  const [supplierReminderKey, setSupplierReminderKey] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'today' | 'list' | 'calendar' | 'followups' | 'accounts'>(openFollowups ? 'followups' : 'list');
   useEffect(() => {
     onStatusChange?.(status);
@@ -1417,7 +1418,7 @@ export function ManagerSubscriptionsV2({
                 : viewMode === 'calendar'
                   ? 'Visualisez jour par jour les renouvellements prévus sur le mois et leur valeur catalogue estimée.'
                   : viewMode === 'followups'
-                    ? 'Vérifiez les débuts planifiés et les échéances. Vous choisissez quand contacter un client sur WhatsApp.'
+                    ? 'Vérifiez vos rappels et les échéances fournisseurs. Vous choisissez quand contacter un client sur WhatsApp.'
                     : 'Après votre échange sur WhatsApp, enregistrez la formule et les dates convenues.'}
           </p>
         </div>
@@ -1462,7 +1463,7 @@ export function ManagerSubscriptionsV2({
             <button
               type="button"
               aria-pressed={viewMode === 'accounts'}
-              onClick={() => setViewMode('accounts')}
+              onClick={() => { setSupplierReminderKey(null); setViewMode('accounts'); }}
             >
               <Users size={14} aria-hidden="true" />
               <span>Comptes partagés</span>
@@ -1950,11 +1951,14 @@ export function ManagerSubscriptionsV2({
           onActivateRow={handleInboxActivate}
           onExpressRenewRow={handleInboxExpressRenew}
           onOpenSubscription={(id) => openSubscriptionDetail(id)}
-          onOpenAccounts={() => setViewMode('accounts')}
+          onOpenAccounts={() => { setSupplierReminderKey(null); setViewMode('accounts'); }}
         />
       ) : viewMode === 'accounts' ? (
         <SharedAccountsView
           client={client}
+          reminderKey={supplierReminderKey}
+          onClearReminder={() => setSupplierReminderKey(null)}
+          onBackToReminders={() => { setSupplierReminderKey(null); setViewMode('followups'); }}
           revision={rev}
           onOpenSubscription={(id) => openSubscriptionDetail(id)}
           onDataChanged={() => reload((v) => v + 1)}
@@ -1968,6 +1972,7 @@ export function ManagerSubscriptionsV2({
       ) : viewMode === 'followups' ? (
         <DailyFollowUpsView
           client={client}
+          onOpenSupplier={(key) => { setSupplierReminderKey(key); setViewMode('accounts'); }}
           revision={rev}
           onOpenSubscription={(id) => openSubscriptionDetail(id)}
         />

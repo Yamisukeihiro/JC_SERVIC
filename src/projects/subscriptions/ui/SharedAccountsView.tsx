@@ -163,11 +163,17 @@ export function SharedAccountsView({
   revision,
   onOpenSubscription,
   onDataChanged,
+  reminderKey,
+  onClearReminder,
+  onBackToReminders,
 }: {
   client: SupabaseClient;
   revision: number;
   onOpenSubscription: (subscriptionId: string) => void;
   onDataChanged?: () => void;
+  reminderKey?: string | null;
+  onClearReminder?: () => void;
+  onBackToReminders?: () => void;
 }) {
   const [rows, setRows] = useState<SharedAccountSeatRow[]>([]);
   const [registry, setRegistry] = useState<ManagedEmailAccount[]>([]);
@@ -281,6 +287,7 @@ export function SharedAccountsView({
   const normalizedQuery = normalizeSearchText(query);
 
   const visibleAccounts = useMemo(() => {
+    if (reminderKey) return inventory.accounts.filter(a => a.key === reminderKey && a.status !== 'retired');
     if (filter === 'unassigned') return [];
     return inventory.accounts.filter((account) => {
       if (filter === 'retired') {
@@ -317,10 +324,10 @@ export function SharedAccountsView({
           normalizeSearchText(m.note).includes(normalizedQuery)
       );
     });
-  }, [inventory.accounts, profitability.byAccount, filter, normalizedQuery]);
+  }, [inventory.accounts, profitability.byAccount, filter, normalizedQuery, reminderKey]);
 
   const visibleUnassigned = useMemo(() => {
-    if (filter !== 'all' && filter !== 'unassigned') return [];
+    if (reminderKey || (filter !== 'all' && filter !== 'unassigned')) return [];
     return summary.unassigned.filter((item) => {
       if (!normalizedQuery) return true;
       return (
@@ -332,7 +339,7 @@ export function SharedAccountsView({
         normalizeSearchText(item.note).includes(normalizedQuery)
       );
     });
-  }, [summary.unassigned, filter, normalizedQuery]);
+  }, [summary.unassigned, filter, normalizedQuery, reminderKey]);
 
   const openCreateForm = () => {
     setForm(EMPTY_FORM);
@@ -508,6 +515,15 @@ export function SharedAccountsView({
 
   return (
     <div className="jc-shared-accounts">
+      {reminderKey ? (
+        <div className="manager-line">
+          <button type="button" disabled={saving} onClick={onBackToReminders}>Retour aux rappels</button>
+          <button type="button" disabled={saving} onClick={onClearReminder}>Tous les comptes</button>
+          <button type="button" disabled={loading || saving} onClick={() => setLocalRefresh(v => v + 1)}>
+            Actualiser
+          </button>
+        </div>
+      ) : (
       <div className="jc-mail-section-bar">
         <div className="jc-sub-view-switch" role="group" aria-label="Mode d’affichage des comptes et mails">
           <button
@@ -549,8 +565,9 @@ export function SharedAccountsView({
           </button>
         </div>
       </div>
+      )}
 
-      {sectionTab === 'fleet' && (
+      {!reminderKey && sectionTab === 'fleet' && (
         <>
           <div className="jc-shared-kpi-strip" role="group" aria-label="Synthèse du répertoire des mails">
             <button
@@ -767,7 +784,7 @@ export function SharedAccountsView({
         </div>
       )}
 
-      {sectionTab === 'fleet' && (
+      {!reminderKey && sectionTab === 'fleet' && (
         <div className="jc-shared-filter-seg" role="group" aria-label="Filtrer les adresses e-mail">
           <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
             Toutes ({inventory.totalAccounts})
@@ -1173,6 +1190,8 @@ export function SharedAccountsView({
                   );
                 })}
               </div>
+            ) : reminderKey ? (
+              <EmptyState title="Ce compte n’est plus disponible." description="Revenez aux rappels pour vérifier les échéances à jour." />
             ) : (
               <EmptyState
                 title={

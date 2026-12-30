@@ -18,7 +18,9 @@ const replies={
    const page=await browser.newPage({viewport:{width,height:900}});
    page.setDefaultTimeout(8000);
    const errors=[], actions=[];
-   let settings={active:false,start_days:null,key:'B'+'A'.repeat(86),days:null,hour:null};
+   const supplier={account_key:'partage@example.invalid::netflix',email:'partage@example.invalid',
+     service_family:'Netflix',expires_on:'2026-12-31',days_left:3,committed_count:0};
+   let settings={active:false,start_days:null,supplier_days:null,key:'B'+'A'.repeat(86),days:null,hour:null};
    page.on('pageerror',e=>errors.push(e.message));
    await page.addInitScript(()=>{
      window.testDevice={sub:null,answer:'denied',permission:'default',requests:0};
@@ -55,11 +57,17 @@ const replies={
          historical_label:'Offre exemple',starts_on:'2026-12-29',ends_on:'2027-01-29',period_id:'period',
        }]}});
      }
-     if(key==='jc_push_device_v2'){
+     if(key==='jc_list_email_accounts_v2')return route.fulfill({headers,json:[
+       {...supplier,id:'a',status:'reserve',supplier_expires_on:supplier.expires_on,capacity:5,monthly_cost_xof:null,notes:''},
+       {...supplier,id:'b',account_key:'partage@example.invalid::spotify',service_family:'Spotify',status:'reserve',
+         supplier_expires_on:'2027-02-01',capacity:6,monthly_cost_xof:null,notes:''},
+     ]});
+     if(key==='jc_push_device_v2'||key==='jc_push_device_v3'){
        const body=req.postDataJSON(); actions.push(body.p_action);
+       if(body.p_action==='suppliers')return route.fulfill({headers,json:settings.active&&settings.supplier_days?.includes(3)?[supplier]:[]});
        if(body.p_action==='starts')return route.fulfill({headers,json:settings.active&&settings.start_days?.includes(1)
          ? [{subscription_id:'scheduled',period_id:'period',starts_on:'2026-12-29',activation_state:'pending'}]:[]});
-       if(body.p_action==='save')settings={...settings,active:true,hour:body.p_hour,days:body.p_days,start_days:body.p_start_days};
+       if(body.p_action==='save')settings={...settings,active:true,hour:body.p_hour,days:body.p_days,start_days:body.p_start_days,supplier_days:body.p_supplier_days};
        if(body.p_action==='remove')settings={...settings,active:false};
        return route.fulfill({headers,json:settings});
      }
@@ -80,6 +88,9 @@ const replies={
    await enable.waitFor();
    const starts=box.getByRole('group',{name:'Début planifié',exact:true});
    const ends=box.getByRole('group',{name:'Expiration',exact:true});
+   const suppliers=box.getByRole('group',{name:'Expiration fournisseur',exact:true});
+   assert.equal(await suppliers.getByRole('checkbox').count(),4);
+   assert.equal(await suppliers.locator('input:checked').count(),0);
    for(const group of [starts,ends]){
      assert.ok(await group.getByLabel('Le jour même').isChecked());
      assert.ok(await group.getByLabel('La veille').isChecked());
@@ -99,15 +110,18 @@ const replies={
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'overflow '+width);
    await enable.click();
    await btn('Tester sur cet appareil').waitFor();
+   assert.deepEqual(settings.supplier_days,[]);
    assert.deepEqual(settings.start_days,[7,1]);assert.deepEqual(settings.days,[]);assert.equal(settings.hour,13);
    assert.equal(await page.locator('.jc-opening-alerts').count(),0);
    await btn('Tester sur cet appareil').click();
    await box.getByText(/Essai demandé/).waitFor();
    await ends.getByLabel('Le jour même').check();
+   await suppliers.getByLabel('3 jours avant').check();
    await box.getByRole('combobox').selectOption('9');
    await btn('Enregistrer les horaires').click();
    await box.getByText('Horaires enregistrés.').waitFor();
    assert.equal(settings.hour,9);
+   assert.deepEqual(settings.supplier_days,[3]);
    assert.deepEqual(settings.days,[0]);assert.deepEqual(settings.start_days,[7,1]);
    await page.evaluate(()=>{location.hash='#relances';});
    const planned=page.getByRole('region',{name:'Débuts planifiés'});
@@ -116,28 +130,58 @@ const replies={
    await planned.getByRole('button',{name:'Fiche',exact:true}).waitFor();
    assert.equal(await planned.getByRole('link').count(),0);
    assert.equal(await page.locator('.jc-followup-wa-btn').count(),0);
+   const alerts=page.getByRole('region',{name:'Échéances fournisseurs'});
+   await alerts.getByText('Netflix · partage@example.invalid').waitFor();
+   await alerts.getByText(/Expire dans 3 jours/).waitFor();
+   assert.equal(await alerts.getByRole('link').count(),0);
+   assert.ok(!page.url().includes('partage'));
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'planned overflow '+width);
+   await alerts.getByRole('button',{name:'Gérer Netflix sur partage@example.invalid'}).click();
+   const accounts=page.locator('.jc-shared-account-list');
+   await accounts.getByRole('button',{name:'Modifier partage@example.invalid',exact:true}).waitFor();
+   assert.equal(await accounts.locator('article').count(),1);
+   assert.ok(!(await accounts.innerText()).includes('Spotify'));
+   assert.ok(!page.url().includes('partage'));
+   await page.getByRole('button',{name:'Retour aux rappels'}).click();
+   await alerts.waitFor();
+   await planned.waitFor();
    await page.evaluate(()=>{location.hash='#overview';});
    await planned.waitFor({state:'detached'});
    if(width<=768){
      await page.getByRole('navigation',{name:'Navigation rapide mobile'}).getByRole('button',{name:'Échéances',exact:true}).click();
      await page.getByText('Alertes de cet appareil',{exact:true}).click();
    }
+   await box.locator('summary').filter({hasText:'activés'}).waitFor();
+   const loadedSchedules=actions.filter(a=>a==='status').length;
    await box.locator('summary').click();
    await btn('Désactiver les rappels automatiques').waitFor();
    await btn('Enregistrer les horaires').waitFor();
    assert.ok(await starts.getByLabel('La veille').isChecked());
    assert.ok(!await starts.getByLabel('Le jour même').isChecked());
    assert.ok(await ends.getByLabel('Le jour même').isChecked());
+   assert.ok(await suppliers.getByLabel('3 jours avant').isChecked());
+   assert.equal(await box.getByRole('checkbox').count(),12);
+   for(const checkbox of await box.getByRole('checkbox').all())await checkbox.uncheck();
+   assert.equal(actions.filter(a=>a==='status').length,loadedSchedules,'reopening must not reload over edits');
+   assert.equal(await box.locator('input:checked').count(),0);
+   await box.getByRole('button',{name:'Enregistrer les horaires',exact:true,disabled:true}).waitFor();
+   assert.ok(await btn('Enregistrer les horaires').isDisabled());
+   await suppliers.getByLabel('La veille').check();
+   await btn('Enregistrer les horaires').click();
+   await box.getByText('Horaires enregistrés.').waitFor();
+   assert.deepEqual(settings.supplier_days,[1]);
+   assert.deepEqual(settings.days,[]);assert.deepEqual(settings.start_days,[]);
    await btn('Désactiver les rappels automatiques').click();
    await enable.waitFor();
    assert.ok(await page.evaluate(()=>!window.testDevice.sub));
-   assert.deepEqual(actions.filter(a=>a!=='status'),['save','test','save','starts','remove']);
+   assert.deepEqual(actions.filter(a=>a!=='status'&&a!=='suppliers'),['save','test','save','starts','starts','save','remove']);
+   assert.equal(actions.filter(a=>a==='suppliers').length,2);
+   assert.equal(await suppliers.locator('input:checked').count(),0);
    await page.evaluate(()=>{location.hash='#relances';});
    await page.getByRole('heading',{name:'Relances WhatsApp du jour'}).waitFor();
    assert.deepEqual(errors,[]);
    await page.close();
-   console.log('Push opt-in, both schedules, planned start, test, removal and destination verified at '+width+'px.');
+   console.log('Push opt-in, three schedules, planned start, supplier link, test and opt-out verified at '+width+'px.');
   }
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

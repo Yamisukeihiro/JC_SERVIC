@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {randomUUID} from 'node:crypto';
+import {deviceRequest} from '../src/projects/subscriptions/domain/pushReminders.ts';
 import {deliver, readTicket, validEndpoint} from '../supabase/functions/jc-manager-reminders/delivery.mjs';
 
 const path = 'https://fcm.googleapis.com/fcm/send/' + 'test-only'.repeat(5);
@@ -48,4 +49,21 @@ test('Le service worker affiche un message neutre puis ouvre les relances',async
   assert.equal(handlers.fetch,undefined);
   await event('notificationclick',{notification:{close(){closed=true;}}});
   assert.ok(closed);assert.deepEqual(urls,['https://example.invalid/manager/#relances']);
+});
+
+test('Supplier-only preferences work without implicitly enabling a customer reminder', async () => {
+  let params;
+  const device={endpoint:path};
+  const data={active:true,hour:8,key:'B'+'A'.repeat(86),days:[],start_days:[],supplier_days:[7,1]};
+  const client={async rpc(name,body){
+    assert.equal(name,'jc_push_device_v3');
+    params=body;
+    return {data,error:null};
+  }};
+  const saved=await deviceRequest(client,'save',device,[],8,[],[7,1]);
+  assert.deepEqual(params,{p_action:'save',p_endpoint:path,p_days:[],p_hour:8,p_start_days:[],p_supplier_days:[7,1]});
+  assert.deepEqual(saved.supplier_days,[7,1]);
+  for(const invalid of [null,[],[7,7],[2],[0,3,1,7,0],['1']]){
+    await assert.rejects(deviceRequest({rpc:async()=>({data:{...data,supplier_days:invalid}})},'status',device),/invalid/);
+  }
 });
