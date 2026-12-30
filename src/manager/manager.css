@@ -8196,3 +8196,60 @@ button.manager-priority-tile:hover:not(:disabled) {
 
 
 
+
+/* Import privé d’une seule fiche, dans le formulaire de création. */
+.jc-phone-field { display: grid; min-width: 0; gap: 5px; align-content: start; }
+.jc-phone-field .jc-phone-input-row { min-width: 0; }
+.manager-app .jc-phone-field .jc-prefix-btn { min-height: 44px; }
+.manager-app #jc-v2-form:has(.jc-capture, .jc-capture-review) > * {
+  min-width: 0;
+}
+.jc-capture, .jc-capture-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+  padding: 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--jc-radius-md);
+  overflow-wrap: anywhere;
+}
+.manager-app #jc-v2-form:has(.jc-capture, .jc-capture-review) .jc-form-header {
+  margin-bottom: 0;
+}
+.manager-app #jc-v2-form :is(.jc-capture, .jc-capture-review) button {
+  min-height: 44px;
+  white-space: normal;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 9px 12px;
+}
+.jc-capture dl {
+  display: grid;
+  gap: 0 16px;
+  margin: 0;
+}
+.manager-panel .jc-capture dl > div { padding: 9px 0; min-width: 0; }
+@media (min-width: 540px) {
+  .jc-capture dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .manager-panel .jc-capture dl > div { display: block; }
+  .manager-panel .jc-capture dd { text-align: left; }
+}
+@media (min-width: 940px) {
+  .jc-capture dl { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.jc-capture dt { color: var(--text-muted); font-size: 13px; }
+.jc-capture dd { font-size: 15px; margin: 2px 0 0; font-weight: 650; }
+.jc-capture small, .jc-capture-review small { line-height: 1.5; }
+.manager-app #jc-v2-form .jc-capture-warning {
+  margin: 0;
+  color: var(--jc-warn-fg);
+  background: var(--jc-warn-bg);
+  border: 1px solid var(--jc-warn-border);
+  border-radius: var(--jc-radius-sm);
+  padding: 10px;
+}
+.manager-app #jc-v2-form .jc-capture-review input[type="checkbox"] { flex-shrink: 0; }

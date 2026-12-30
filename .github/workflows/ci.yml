@@ -238,6 +238,7 @@ jobs:
           node tests/manager-v2-browser.mjs
           node tests/manager-v2-migration-browser.mjs
           JC_PUSH_TEST_PORT=4175 node tests/manager-push-browser.cjs
+          node tests/manager-capture-browser.cjs
 
   release-gate:
     name: P4 — Porte de recette générale
@@ -261,6 +262,8 @@ jobs:
             [src/projects/catalogue/domain/discountPricing.ts]=6d457b1bf6497b10d770983b72ed41764c12265d
             [src/projects/catalogue/domain/groupedPriceDraft.ts]=4c521b2e45c3bfffc22c6348507aea8c1325898f
             [src/projects/catalogue/domain/promotionCustomPrices.ts]=d20c7e1846a2c857980d504d330935049b27dee2
+            # Module déjà intégré sur main (6e3ce79), vérifié par les tests de cycle de vie.
+            [src/projects/catalogue/domain/promotionLifecycle.ts]=07fde3338239a40968ffa903ff9320c505e818c4
             [src/projects/catalogue/domain/promotionImpact.ts]=2491380e420265c451c28cbfbc1ae7c86e58277a
             [src/projects/catalogue/ui/ManagerDiscountPricing.tsx]=af149105767d4cd186869b5478217f806bb0abc6
             [src/projects/catalogue/ui/ManagerGroupedPriceDrafts.tsx]=f669be510e0d2849967fc345ddfa8332364eb606
@@ -286,10 +289,10 @@ jobs:
               src/domain/releaseReadiness.ts) test "$(git rev-parse HEAD:src/domain/releaseReadiness.ts)" = 7e1f9aa8a4c052b6c6096a28c9605ba6a160f2a7 ;;
               src/domain/publicCatalogue.ts) test "$(git rev-parse HEAD:src/domain/publicCatalogue.ts)" = 5351fd2e814ad66c3bffc9ee62006a95b7ab5227 ;;
               src/projects/store/domain/cart.ts) test "$(git rev-parse HEAD:src/projects/store/domain/cart.ts)" = c1ef3816069a00badeada8bf6c3b9b86688faa35 ;;
-              # Correctif Vite 8.3.8 uniquement. Toute autre modification des
+              # Vite 8.3.8 et OCR local V6.3. Toute autre modification des
               # dépendances exige une nouvelle vérification de ces deux fichiers.
-              package.json) test "$(git rev-parse HEAD:package.json)" = f24691577b740b770f2b963f508be490183e8101 ;;
-              package-lock.json) test "$(git rev-parse HEAD:package-lock.json)" = c84cda225437e11f91d07ec0c7acf77a387b9067 ;;
+              package.json) test "$(git rev-parse HEAD:package.json)" = e76222e79e265fab1349d249301adc4e65074e1b ;;
+              package-lock.json) test "$(git rev-parse HEAD:package-lock.json)" = 236740cc470a6eadfc8323f3652cb94e5b497e40 ;;
               vercel.json|vite.config.ts|src/main.tsx|manager/local/index.html|src/manager/localEntry.tsx|src/manager/LocalManager.tsx|src/projects/subscriptions/ui/LocalManager.tsx|Public/manager/manifest.webmanifest|Public/manager/icon.svg|Public/manager/local/*|scripts/generate-manager-pwa.mjs) ;;
               .github/workflows/ci.yml|docs/*|tests/*|src/manager/manager.css|src/projects/manager/*|src/projects/subscriptions/*|src/projects/projects.json|src/projects/catalogue/domain/historicalCatalogue.ts|src/projects/catalogue/domain/promotions.ts|src/projects/catalogue/domain/promotionManager.ts|src/projects/catalogue/domain/promotionStats.ts|src/projects/catalogue/ui/ManagerPromotions.tsx|src/projects/catalogue/ui/ManagerHistoricalOfferEditor.tsx|src/projects/store/ui/HeroSection.tsx|src/projects/store/ui/HeroCarousel.tsx|src/projects/store/ui/PacksSection.tsx|scripts/generate-store-pages.mjs|src/domain/catalogue.ts|src/domain/catalogueSearch.ts|src/domain/publicOffer.ts|src/projects/catalogue/ui/ManagerCatalogueAdditions.tsx|src/projects/catalogue/ui/ManagerCatalogueWorkspace.tsx|src/projects/catalogue/ui/ManagerOfferPublication.tsx|src/projects/payments/domain/useDirectCheckout.ts|src/projects/payments/ui/ManagerPaymentLinks.tsx|src/projects/store/context/AppContext.tsx|src/projects/store/domain/dynamicCatalogue.ts|src/projects/store/domain/publicPromotions.ts|src/projects/store/domain/storeCatalogue.ts|src/projects/store/ui/CartDrawer.tsx|src/projects/store/ui/CatalogueSection.tsx|src/projects/store/ui/CompareCatalogue.tsx|src/projects/store/ui/ServiceDetailModal.tsx|src/shared/ui/ServiceIcons.tsx|src/types/index.ts|supabase/tests/payment-links.sql|supabase/migrations/*_manager_v2_*.sql|supabase/migrations/20261211163722_manager_owner_bootstrap_hardening.sql) ;;
               src/projects/store/ui/Navbar.tsx|src/projects/store/ui/PromotionsSection.tsx|src/projects/store/ui/OrderSteps.tsx|src/projects/store/ui/FAQSection.tsx|src/projects/store/ui/ContactSection.tsx|src/projects/store/ui/Footer.tsx|src/projects/store/ui/MobileBottomBar.tsx|src/projects/store/ui/Toast.tsx|src/projects/finance/ui/ManagerFinance.tsx|src/projects/finance/ui/ManagerProfitability.tsx|src/projects/finance/ui/ManagerSupplierCosts.tsx|src/projects/payments/ui/PaymentPage.tsx|src/projects/catalogue/ui/ManagerCatalogue.tsx|src/projects/catalogue/ui/ManagerPriceDrafts.tsx|src/projects/catalogue/ui/ManagerCatalogueCandidates.tsx|src/projects/automation/ui/ManagerAutomation.tsx|src/projects/store/App.tsx|src/shared/ui/ManagerPrimitives.tsx|src/shared/ui/SiteLogo.tsx|src/styles/tokens.css|src/index.css|src/editorial.css|index.html|manager/index.html|Public/store-pages.css) ;;

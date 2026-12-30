@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { customerPhoneValue, customerSearchTerm, validateCustomerEdit } from '../src/projects/manager/domain/customerEdit.ts';
 import assert from 'node:assert/strict';
 import {
   financePeriodRange,
@@ -23,6 +24,30 @@ test('financePeriodRange produces valid <=366d intervals for all presets', () =>
   }
 
   assert.throws(() => financePeriodRange('month', '2026-02-30'));
+});
+
+test('Numéros internationaux espacés, collés ou issus du carnet de contacts', () => {
+  for (const raw of ['+22670000000', ' +226 70 00 00 00 ', '+226\u00a070  00\u202f00\u200900', '00 226 70 00 00 00']) {
+    assert.equal(customerPhoneValue(raw, true), '+22670000000');
+    assert.equal(customerPhoneValue(raw), '+22670000000');
+    assert.equal(customerSearchTerm(raw), '+22670000000');
+    assert.deepEqual(validateCustomerEdit('Awa Test', raw), {ok:true, name:'Awa Test', phone:'+22670000000'});
+    assert.equal(clientWhatsAppLink(customerPhoneValue(raw)), 'https://wa.me/22670000000');
+  }
+  assert.equal(customerSearchTerm('70 00 00 00'), '70000000');
+  assert.equal(customerSearchTerm('Awa Test'), 'Awa Test');
+  assert.equal(customerSearchTerm('Netflix 3 mois'), 'Netflix 3 mois');
+  assert.equal(customerPhoneValue('+33 6 12 34 56 78'), '+33612345678');
+  assert.equal(customerPhoneValue('+1 23 45 67 89 01 23 45'), '+123456789012345');
+});
+
+test('Téléphone vide selon le formulaire et rejet des valeurs invalides sans troncature', () => {
+  assert.equal(customerPhoneValue('   '), '');
+  assert.equal(customerPhoneValue('   ',true), null);
+  for (const raw of ['++226 70 00 00 00','+0 12 34 56 78','+226 70','+226 70 xx 00 00','+123 45 67 89 01 23 45 6','---']) {
+    assert.equal(customerPhoneValue(raw), null);
+    assert.equal(validateCustomerEdit('Awa Test', raw).ok, false);
+  }
 });
 
 test('WhatsApp links enforce E.164 international phone numbers and omit secrets', () => {

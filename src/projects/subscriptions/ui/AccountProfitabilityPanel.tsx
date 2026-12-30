@@ -69,7 +69,7 @@ export function AccountProfitabilityPanel({
           <small className="jc-shared-kpi-sub">
             {profitability.unpricedSeatCount > 0
               ? `${profitability.unpricedSeatCount} place${profitability.unpricedSeatCount > 1 ? 's' : ''} hors catalogue`
-              : 'Formules ramenées au mois'}
+              : 'Hors offres annuelles'}
           </small>
         </div>
 
@@ -306,7 +306,8 @@ export function AccountProfitabilityPanel({
       </section>
 
       <p className="jc-results-hint">
-        Estimations basées sur les tarifs catalogue de vos abonnements en cours (les formules de 3 à 12 mois sont ramenées au mois) comparées aux coûts mensuels saisis sur chaque adresse e-mail.
+        Les formules de 3 et 6 mois sont ramenées au mois. Les offres annuelles comptent
+        uniquement dans les ventes du mois de début. Les coûts mensuels saisis restent déduits.
       </p>
     </div>
   );

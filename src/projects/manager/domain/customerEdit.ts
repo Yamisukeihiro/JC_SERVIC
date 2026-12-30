@@ -13,6 +13,22 @@ export function normalizeCustomerPhoneInput(raw: string): string {
   return cleaned;
 }
 
+export const customerPhoneExample = '+226 70 00 00 00';
+
+// Garder la saisie lisible et contrôler le nombre de chiffres après normalisation.
+// null signale une valeur invalide, '' un champ facultatif réellement vide.
+export function customerPhoneValue(raw: string, required = false): string | null {
+  if (!raw?.trim()) return required ? null : '';
+  const phone = normalizeCustomerPhoneInput(raw);
+  return INTL_PHONE_RE.test(phone) ? phone : null;
+}
+
+// Les recherches globales servent aussi pour les noms et les offres.
+export function customerSearchTerm(raw: string): string {
+  const query = raw.trim();
+  return /^\+?[\d\s]+$/.test(query) ? normalizeCustomerPhoneInput(query) : query;
+}
+
 export function validateCustomerEdit(
   rawName: string,
   rawPhone: string
@@ -28,11 +44,11 @@ export function validateCustomerEdit(
     return { ok: false, error: 'Le nom ne peut pas dépasser 100 caractères.' };
   }
 
-  const phone = normalizeCustomerPhoneInput(rawPhone);
-  if (phone !== '' && !INTL_PHONE_RE.test(phone)) {
+  const phone = customerPhoneValue(rawPhone);
+  if (phone === null) {
     return {
       ok: false,
-      error: 'Utilisez le format international (ex. +22670123456) ou laissez vide.',
+      error: `Utilisez le format international (ex. ${customerPhoneExample}) ou laissez vide.`,
     };
   }
 

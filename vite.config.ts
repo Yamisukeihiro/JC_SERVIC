@@ -48,11 +48,42 @@ function serveStaticStorePages(): Plugin {
   };
 }
 
+// Chargé uniquement à la demande. Les noms stables sont requis par le moteur OCR.
+function managerOcrAssets(): Plugin {
+  const root = fileURLToPath(new URL('./node_modules/', import.meta.url));
+  const prefix = '/manager/ocr/v7/';
+  const files = new Map([
+    ['worker.min.js', 'tesseract.js/dist/worker.min.js'],
+    ['worker.min.js.LICENSE.txt', 'tesseract.js/dist/worker.min.js.LICENSE.txt'],
+    ['tesseract-core-lstm.wasm.js', 'tesseract.js-core/tesseract-core-lstm.wasm.js'],
+    ['fra.traineddata.gz', '@tesseract.js-data/fra/4.0.0_best_int/fra.traineddata.gz'],
+    ['LICENSE.txt', 'tesseract.js-core/LICENSE'],
+  ]);
+  return {
+    name: 'jc-manager-ocr',
+    buildStart() {
+      if (this.meta.watchMode) return;
+      for (const [name, path] of files) {
+        this.emitFile({ type: 'asset', fileName: prefix.slice(1) + name, source: readFileSync(resolve(root, path)) });
+      }
+    },
+    configureServer(server) {
+      server.middlewares.use(prefix, (req, res, next) => {
+        const name = req.url?.slice(1) ?? '';
+        const path = files.get(name);
+        if (!path || req.method !== 'GET') return next();
+        res.setHeader('Content-Type', name.endsWith('.js') ? 'text/javascript' : name.endsWith('.gz') ? 'application/gzip' : 'text/plain');
+        res.end(readFileSync(resolve(root, path)));
+      });
+    },
+  };
+}
+
 export default defineConfig(() => {
   return {
     publicDir: 'Public',
     build: {manifest:true,rolldownOptions: {input: ['index.html', 'manager/index.html']}},
-    plugins: [serveStaticStorePages(), react(), tailwindcss()],
+    plugins: [serveStaticStorePages(), managerOcrAssets(), react(), tailwindcss()],
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('.', import.meta.url)),

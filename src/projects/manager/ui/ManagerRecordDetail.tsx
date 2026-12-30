@@ -27,6 +27,7 @@ import {
   type StatusTone,
 } from '../../../shared/ui/ManagerPrimitives';
 import { clientWhatsAppLink, subscriptionWhatsAppLink } from '../domain/phase4Helpers';
+import { CustomerPhoneInput } from './CustomerPhoneInput';
 import { validateCustomerEdit } from '../domain/customerEdit';
 import { computePeriodProgress } from '../../subscriptions/domain/clientSubscriptionInsights';
 
@@ -403,17 +404,7 @@ export function ManagerRecordDetail({
                     onChange={(e) => setEditName(e.target.value)}
                   />
                 </label>
-                <label>
-                  Téléphone international
-                  <input
-                    type="tel"
-                    maxLength={20}
-                    value={editPhone}
-                    disabled={saving}
-                    placeholder="+22670123456"
-                    onChange={(e) => setEditPhone(e.target.value)}
-                  />
-                </label>
+                <CustomerPhoneInput label="Téléphone international" value={editPhone} onChange={setEditPhone} disabled={saving} />
                 <div className="manager-line">
                   <button type="submit" className="jc-v2-primary" disabled={saving}>
                     <Check size={14} aria-hidden="true" />

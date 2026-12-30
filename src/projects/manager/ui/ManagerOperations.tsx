@@ -8,6 +8,8 @@ import {
   type CustomerLifecycleView,
   type CustomerRemovalAction,
 } from '../domain/customerRemovals';
+import { customerPhoneValue, customerSearchTerm } from '../domain/customerEdit';
+import { CustomerPhoneInput } from './CustomerPhoneInput';
 import { ManagerRecordDetail } from './ManagerRecordDetail';
 import { CustomerAuditPanel } from './CustomerAuditPanel';
 import { searchPattern, PAGE_SIZE, subscriptionStatus } from '../domain/operationHelpers';
@@ -171,6 +173,7 @@ export function ManagerOperations({
   const [query, setQuery] = useState(initialQuery);
   const [searchDraft, setSearchDraft] = useState(initialQuery);
   const [searchField, setSearchField] = useState('name');
+  const searchValue = searchField === 'phone' ? customerSearchTerm(query) : query;
   const [clientSort, setClientSort] = useState<ClientSortKey>('recent');
   const [subSort, setSubSort] = useState<LegacySubscriptionSortKey>('expiry_asc');
   const [filter, setFilter] = useState(initialFilter ?? '');
@@ -189,6 +192,7 @@ export function ManagerOperations({
   const [name, setName] = useState('');
   const [firstName, setFirstName] = useState('');
   const [phone, setPhone] = useState('');
+  const cleanPhone = customerPhoneValue(phone, true);
   const mounted = useRef(true);
   const writing = useRef(false);
   const pendingRequest = useRef<PendingOperation | null>(null);
@@ -242,7 +246,7 @@ export function ManagerOperations({
         }
       }
       if (tab === 'clients' && query.trim()) {
-        q = q.ilike(searchField === 'phone' ? 'phone' : 'name', searchPattern(query));
+        q = q.ilike(searchField === 'phone' ? 'phone' : 'name', searchPattern(searchValue));
       }
       return q;
     };
@@ -285,7 +289,7 @@ export function ManagerOperations({
           : searchField === 'product'
             ? 'jc_order_items.product_name'
             : 'jc_order_items.jc_orders.jc_customers.name';
-      subscriptionQuery = subscriptionQuery.ilike(field, searchPattern(query));
+      subscriptionQuery = subscriptionQuery.ilike(field, searchPattern(searchValue));
     }
     if (tab === 'abonnements' && filter === 'planned')
       subscriptionQuery = subscriptionQuery.gt('starts_on', today);
@@ -540,8 +544,7 @@ export function ManagerOperations({
   const createCustomer = (e: React.FormEvent, openSubAfter = false) => {
     e.preventDefault();
     const fullName = [name.trim(), firstName.trim()].filter(Boolean).join(' ');
-    const cleanPhone = phone.trim();
-    if (!name.trim() || fullName.length > 100) {
+    if (cleanPhone === null || !name.trim() || fullName.length > 100) {
       return;
     }
     void run(async () => {
@@ -619,7 +622,7 @@ export function ManagerOperations({
             }
           }
           if (query.trim()) {
-            q = q.ilike(searchField === 'phone' ? 'phone' : 'name', searchPattern(query));
+            q = q.ilike(searchField === 'phone' ? 'phone' : 'name', searchPattern(searchValue));
           }
           let res: {
             data: unknown[] | null;
@@ -645,7 +648,7 @@ export function ManagerOperations({
             if (query.trim()) {
               fallbackQ = fallbackQ.ilike(
                 searchField === 'phone' ? 'phone' : 'name',
-                searchPattern(query)
+                searchPattern(searchValue)
               );
             }
             res = await fallbackQ;
@@ -692,7 +695,7 @@ export function ManagerOperations({
               : searchField === 'product'
                 ? 'jc_order_items.product_name'
                 : 'jc_order_items.jc_orders.jc_customers.name';
-          q = q.ilike(field, searchPattern(query));
+          q = q.ilike(field, searchPattern(searchValue));
         }
         if (filter === 'planned') q = q.gt('starts_on', todayStr);
         if (filter === 'due') {
@@ -1108,28 +1111,8 @@ export function ManagerOperations({
                       onChange={(e) => setFirstName(e.target.value)}
                     />
                   </label>
-                  <label className="jc-form-span-full">
-                    Téléphone international
-                    <div className="jc-phone-input-row">
-                      <input
-                        type="tel"
-                        required
-                        pattern="\+[1-9][0-9]{7,14}"
-                        placeholder="+22670123456"
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                      />
-                      {!phone.startsWith('+') && (
-                        <button
-                          type="button"
-                          className="jc-prefix-btn"
-                          onClick={() => setPhone((p) => '+226' + p.replace(/^0+/, ''))}
-                        >
-                          +226
-                        </button>
-                      )}
-                    </div>
-                  </label>
+                  <CustomerPhoneInput label="Téléphone international" fullWidth
+                    value={phone} onChange={setPhone} required />
                 </div>
                 <div className="manager-line">
                   <button
@@ -1146,7 +1129,7 @@ export function ManagerOperations({
                       type="button"
                       disabled={
                         !name.trim() ||
-                        !/^\+[1-9][0-9]{7,14}$/.test(phone.trim()) ||
+                        cleanPhone === null ||
                         [name.trim(), firstName.trim()].filter(Boolean).join(' ').length > 100
                       }
                       onClick={(e) => createCustomer(e as unknown as React.FormEvent, true)}

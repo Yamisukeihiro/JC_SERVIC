@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { customerPhoneValue, customerSearchTerm } from '../../manager/domain/customerEdit';
+import { CustomerPhoneInput } from '../../manager/ui/CustomerPhoneInput';
 import {
   CalendarClock,
   Plus,
@@ -129,7 +131,7 @@ export function ManagerSubscriptionRegister({
           try {
             await authorize();
             const q = await client.rpc('jc_subscription_register', {
-              p_query: query,
+              p_query: customerSearchTerm(query),
               p_filter: filter,
               p_offset: page * 30,
             });
@@ -241,8 +243,10 @@ export function ManagerSubscriptionRegister({
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
+    const phone = customerPhoneValue(draft.phone);
     if (
       lock.current ||
+      phone === null ||
       (transferId && !transferConfirmed) ||
       !expiry ||
       !draft.last_name.trim() ||
@@ -255,7 +259,7 @@ export function ManagerSubscriptionRegister({
     setMessage('');
     try {
       await authorize();
-      const signature = JSON.stringify(draft);
+      const signature = JSON.stringify({ ...draft, phone });
       if (request.current?.signature !== signature) {
         request.current = { id: editing?.id ?? (transferId || crypto.randomUUID()), signature };
       }
@@ -263,7 +267,7 @@ export function ManagerSubscriptionRegister({
         p_id: request.current.id,
         p_last: draft.last_name,
         p_first: draft.first_name,
-        p_phone: draft.phone,
+        p_phone: phone,
         p_email: draft.assigned_email,
         p_service: draft.service,
         p_start: draft.starts_on,
@@ -386,7 +390,7 @@ export function ManagerSubscriptionRegister({
                   let todayStr = result.today;
                   while (collected.length < 3000) {
                     const q = await client.rpc('jc_subscription_register', {
-                      p_query: query,
+                      p_query: customerSearchTerm(query),
                       p_filter: filter,
                       p_offset: offset,
                     });
@@ -580,16 +584,7 @@ export function ManagerSubscriptionRegister({
                 onChange={(e) => change('first_name', e.target.value)}
               />
             </label>
-            <label>
-              Téléphone (facultatif)
-              <input
-                type="tel"
-                pattern="\+[1-9][0-9]{7,14}"
-                placeholder="+226…"
-                value={draft.phone}
-                onChange={(e) => change('phone', e.target.value)}
-              />
-            </label>
+            <CustomerPhoneInput label="Téléphone (facultatif)" value={draft.phone} onChange={value => change('phone', value)} />
             <label>
               Compte confié (facultatif)
               <input
