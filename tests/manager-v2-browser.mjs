@@ -424,7 +424,7 @@ try{
  const mobileModules=page.getByRole('dialog',{name:'Tous les modules JC Manager',exact:true});
  assert.deepEqual(await mobileModules.getByRole('group').evaluateAll(groups=>groups.map(g=>g.getAttribute('aria-label'))),['Pilotage','Gestion clientèle','Gestion commerciale','Administration']);
  assert.deepEqual(await mobileModules.getByRole('group',{name:'Gestion clientèle',exact:true}).getByRole('button').allTextContents(),['Comptes & mails']);
- assert.deepEqual(await mobileModules.getByRole('group',{name:'Pilotage',exact:true}).getByRole('button').allTextContents(),['Statistiques']);
+ assert.deepEqual(await mobileModules.getByRole('group',{name:'Pilotage',exact:true}).getByRole('button').allTextContents(),['Bilan des abonnements','Statistiques']);
  for(const label of ['Vue d’ensemble','Priorités','Commandes','Règlements','Finance']) assert.equal(await mobileModules.getByRole('button',{name:label,exact:true}).count(),0);
  await mobileModules.getByRole('group',{name:'Gestion commerciale',exact:true}).getByRole('button',{name:'Promotions',exact:true}).click();
  assert.equal(new URL(page.url()).hash,'#promotions');
@@ -482,6 +482,11 @@ try{
  await navigateModule(page,'Abonnements');
  await openEditor.click();
  await panel.getByLabel('Offre du catalogue (facultatif)',{exact:true}).locator('option').filter({hasText:newOffer}).waitFor({state:'attached'});
+ // Le catalogue arrive avant les recherches différées du registre et des clients.
+ // Vérifier les deux résultats avant de retirer les routes de test.
+ await panel.locator('.jc-results-meta').waitFor({state:'attached'});
+ await select.locator('option:not([value=""])').first().waitFor({state:'attached'});
+ assert.ok(await select.isEnabled(),'La liste des clients doit être prête dans le dernier formulaire');
  console.log('Catalogue: internal offer creation and subscription selection passed.');
  console.log('P3: section separation and focused editor at 320/390/768/1440px');
  assert.deepEqual(errors,[]);

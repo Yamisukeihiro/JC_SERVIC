@@ -34,7 +34,6 @@ import { readStorage, writeStorage } from '../../../domain/storage';
 
 type View = 'overview' | ManagerModule | 'settings' | 'statistics' | 'mails';
 
-const desktopOnly: View[] = ['overview'];
 const mobileQuery = '(max-width: 768px)';
 
 type NavGroupId = 'pilotage' | 'clientele' | 'commercial' | 'admin';
@@ -165,11 +164,12 @@ export function ManagerWorkspace({
   const visible = MODULES.filter((m) => (!m.ownerOnly || role === 'owner') &&
     (m.id !== 'statistics' || v2Enabled) &&
     (m.id !== 'mails' || v2Enabled));
+  const canOpenOverview = role === 'owner' && v2Enabled && v2Dashboard;
   const readView = (): View => {
     if (window.location.hash === '#relances' && role === 'owner') return 'abonnements';
     const requested = visible.find((m) => m.id === window.location.hash.slice(1))?.id;
     const mobile = window.matchMedia(mobileQuery).matches;
-    return mobile && (!requested || desktopOnly.includes(requested))
+    return mobile && (!requested || (requested === 'overview' && !canOpenOverview))
       ? 'abonnements'
       : (requested ?? 'overview');
   };
@@ -177,6 +177,7 @@ export function ManagerWorkspace({
   const [view, setView] = useState<View>(readView);
   const [initialFilter, setInitialFilter] = useState(() => window.location.hash === '#relances' ? 'followups' : '');
   const [initialQuery, setInitialQuery] = useState('');
+  const [statisticsMonth, setStatisticsMonth] = useState<string>();
   const [initialClientId, setInitialClientId] = useState<string | null>(null);
   const [initialSubDetailId, setInitialSubDetailId] = useState<string | null>(null);
   const [initialNewForCustomer, setInitialNewForCustomer] = useState<{
@@ -218,6 +219,7 @@ export function ManagerWorkspace({
       setInitialSubDetailId(null);
       setInitialNewForCustomer(null);
       setInitialQuery('');
+      setStatisticsMonth(undefined);
       setImportOpen(false);
       setMobileMenuOpen(false);
       setView(readView());
@@ -334,7 +336,7 @@ export function ManagerWorkspace({
   }, [role, view, client, unified, v2Dashboard, revision]);
 
   useEffect(() => {
-    if (!desktopOnly.includes(view)) return;
+    if (view !== 'overview') return;
     const mobile = window.matchMedia(mobileQuery);
     const switchToSubscriptions = () => {
       if (!mobile.matches) return;
@@ -345,9 +347,9 @@ export function ManagerWorkspace({
       setView('abonnements');
     };
     mobile.addEventListener('change', switchToSubscriptions);
-    switchToSubscriptions();
+    if (!canOpenOverview) switchToSubscriptions();
     return () => mobile.removeEventListener('change', switchToSubscriptions);
-  }, [view]);
+  }, [view, canOpenOverview]);
 
   const current = visible.find((m) => m.id === view) ?? visible[0];
   const currentGroupLabel =
@@ -359,6 +361,7 @@ export function ManagerWorkspace({
     filter = '',
     options?: {
       query?: string;
+      month?: string;
       clientId?: string | null;
       subDetailId?: string | null;
       newForCustomer?: { id: string; name: string; phone: string } | null;
@@ -368,6 +371,7 @@ export function ManagerWorkspace({
     if (location.hash !== '#' + v) history.pushState(null, '', '#' + v);
     setInitialFilter(filter);
     setInitialQuery(options?.query ?? '');
+    setStatisticsMonth(options?.month);
     setInitialClientId(options?.clientId ?? null);
     setInitialSubDetailId(options?.subDetailId ?? null);
     setInitialNewForCustomer(options?.newForCustomer ?? null);
@@ -453,10 +457,10 @@ export function ManagerWorkspace({
   const mobileDueActive =
     view === 'abonnements' && (unified ? ['due_soon', 'expired'].includes(v2Status) : dueSelected);
 
-  const extraGroups = NAV_GROUPS.map((group) => ({
+  const extraGroups = (mobile: boolean) => NAV_GROUPS.map((group) => ({
     ...group,
     items: visible.filter(
-      (m) => m.group === group.id && !['overview', ...mobilePrimaryIds].includes(m.id)
+      (m) => m.group === group.id && !mobilePrimaryIds.includes(m.id) && (m.id !== 'overview' || (mobile && canOpenOverview))
     ),
   })).filter((group) => group.items.length > 0);
 
@@ -535,7 +539,7 @@ export function ManagerWorkspace({
           </div>
           <details className="manager-extra" open>
             <summary>Plus</summary>
-            {extraGroups.map((group) => (
+            {extraGroups(false).map((group) => (
               <div
                 key={group.id}
                 className="manager-nav-group"
@@ -717,13 +721,14 @@ export function ManagerWorkspace({
                 client={client}
                 revision={revision}
                 onFilter={(s) => navigate('abonnements', 'v2-' + s)}
+                onOpenStatistics={(month) => navigate('statistics', '', { month })}
               />
             )}
-            {unified && <CustomerStatistics client={client} compact onOpen={() => navigate('statistics')} />}
+            {unified && !v2Dashboard && <CustomerStatistics client={client} compact onOpen={() => navigate('statistics')} />}
           </>
         )}
 
-        {view === 'statistics' && unified && <CustomerStatistics client={client} />}
+        {view === 'statistics' && unified && <CustomerStatistics client={client} initialMonth={statisticsMonth} />}
 
         {view === 'mails' && unified && (
           <section
@@ -1007,7 +1012,7 @@ export function ManagerWorkspace({
             </div>
 
             <div className="manager-mobile-sheet-body">
-              {extraGroups.map((group) => (
+              {extraGroups(true).map((group) => (
                 <div
                   key={group.id}
                   className="manager-mobile-sheet-group"
@@ -1026,7 +1031,7 @@ export function ManagerWorkspace({
                           onClick={() => navigate(id)}
                         >
                           <Icon size={17} aria-hidden="true" />
-                          <span>{label}</span>
+                          <span>{id === 'overview' ? 'Bilan des abonnements' : label}</span>
                           {badge && (
                             <span
                               aria-hidden="true"

@@ -177,6 +177,21 @@ try {
   await dashboard.getByRole('heading',{name:'Rappels à traiter'}).waitFor();
   const activeCard=dashboard.locator('article.manager-card').filter({hasText:'Échéances sous 7 jours'});
   assert.equal(await activeCard.locator('strong').textContent(),stats.data.counts.due_soon.toLocaleString('fr-FR'));
+  const totals=dashboard.getByRole('button',{name:/Abonnements actifs/});
+  assert.equal(await totals.locator('strong').textContent(),stats.data.counts.active.toLocaleString('fr-FR'));
+  await dashboard.getByText('Répartition des échéances sur 7 jours').click();
+  const buckets=await dashboard.locator('.jc-v2-urgency-card strong').allTextContents();
+  const upcoming=stats.data.upcoming;
+  assert.deepEqual(buckets,[upcoming.within_one_day,upcoming.within_three_days-upcoming.within_one_day,
+    upcoming.within_seven_days-upcoming.within_three_days].map(n=>n.toLocaleString('fr-FR')));
+  const graph=dashboard.getByRole('group',{name:'Choisir un mois du bilan'});
+  await graph.waitFor();
+  assert.equal(await graph.getByRole('button').count(),6);
+  const monthly=await owner.rpc('jc_customer_statistics_v2',{p_year:Number(stats.data.today.slice(0,4))});
+  assert.ifError(monthly.error);
+  const current=monthly.data.months.at(-1);
+  assert.deepEqual(await dashboard.locator('.jc-activity-readout dd').allTextContents(),
+    [current.new_customers,current.renewed,current.covered].map(n=>n.toLocaleString('fr-FR')));
 
   assert.equal(await page.evaluate(()=>window.__jcNotice.calls.length),0);
   await dashboard.getByRole('button',{name:'Activer les alertes de cet appareil'}).click();
@@ -219,6 +234,26 @@ try {
   await page.setViewportSize({width:768,height:900});
   await page.getByRole('heading',{name:'Abonnements',exact:true,level:1}).waitFor();
   assert.equal(new URL(page.url()).hash,'#abonnements');
+  await navigateModule(page,'Bilan des abonnements');
+  await graph.waitFor();
+  for(const w of [320,390,768]){
+   await page.setViewportSize({width:w,height:900});
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Bilan à '+w);
+   assert.ok(await graph.getByRole('button').evaluateAll(buttons=>buttons.every(b=>b.offsetWidth>=44&&b.offsetHeight>=44)));
+  }
+  await graph.getByRole('button').nth(4).click();
+  await dashboard.getByRole('button',{name:'Voir les statistiques',exact:true}).click();
+  const selectedMonth=monthly.data.months.at(-2).month;
+  const selectMonth=page.getByRole('combobox',{name:'Mois',exact:true});
+  await selectMonth.waitFor();
+  assert.equal(await selectMonth.inputValue(),selectedMonth.slice(5));
+  assert.equal(await page.getByRole('combobox',{name:'Année',exact:true}).inputValue(),selectedMonth.slice(0,4));
+  await navigateModule(page,'Bilan des abonnements');
+  await dashboard.getByRole('button',{name:/Débuts planifiés/}).click();
+  const statusFilter=register.getByRole('combobox',{name:'Statut de l’abonnement',exact:true});
+  await statusFilter.waitFor();
+  assert.equal(await statusFilter.inputValue(),'planned');
+  console.log('Bilan V6.4 · accès, échéances, six mois et filtre des débuts planifiés validés.');
   console.log('Dashboard and reminder filters validated at '+width+'px');
   assert.deepEqual(errors,[]);
   console.log('P0-D local import and renewal validated at '+width+'px');

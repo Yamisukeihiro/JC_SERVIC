@@ -109,18 +109,20 @@ function DeltaInline({
 export function CustomerStatistics({
   client,
   compact = false,
+  initialMonth,
   onOpen,
 }: {
   client: SupabaseClient;
   compact?: boolean;
+  initialMonth?: string;
   onOpen?: () => void;
 }) {
   const now = new Date();
   const currentYear = now.getUTCFullYear();
   const currentMonth = now.getUTCMonth() + 1;
 
-  const [year, setYear] = useState(currentYear);
-  const [month, setMonth] = useState(currentMonth);
+  const [year, setYear] = useState(() => initialMonth ? Number(initialMonth.slice(0, 4)) : currentYear);
+  const [month, setMonth] = useState(() => initialMonth ? Number(initialMonth.slice(5, 7)) : currentMonth);
   const [metric, setMetric] = useState<ChartMetricKey>('startedValue');
   const [selectedService, setSelectedService] = useState<string>('all');
 
@@ -1019,6 +1021,10 @@ export function CustomerStatistics({
                   <div>
                     <dt>Ventes cumulées ({year})</dt>
                     <dd>{pricingReady ? formatFcfa(annualPricing.totalStartedValue) : '—'}</dd>
+                  </div>
+                  <div>
+                    <dt>Valeur catalogue des abonnements actifs aujourd’hui</dt>
+                    <dd>{pricingReady ? formatFcfa(portfolio.activeValue) : '—'}</dd>
                   </div>
                   <div>
                     <dt>Clients cumulés ({year})</dt>

@@ -3,6 +3,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { RefreshCw, ArrowUpRight, CalendarClock } from 'lucide-react';
 
 import { DeviceReminders } from './DeviceReminders';
+import { CustomerActivity } from '../../manager/ui/CustomerActivity';
+import { expiryBuckets, type Upcoming } from '../../manager/domain/subscriptionDashboard';
+import './subscription-dashboard.css';
 
 type Counts = {
   total: number;
@@ -13,12 +16,6 @@ type Counts = {
   pending_activation: number;
   planned: number;
   other: number;
-};
-
-type Upcoming = {
-  within_one_day: number;
-  within_three_days: number;
-  within_seven_days: number;
 };
 
 type Snapshot = {
@@ -71,10 +68,12 @@ const valid = (x: unknown): x is Snapshot => {
 export function ManagerV2Dashboard({
   client,
   onFilter,
+  onOpenStatistics,
   revision = 0,
 }: {
   client: SupabaseClient;
   onFilter: (status: string) => void;
+  onOpenStatistics: (month: string) => void;
   revision?: number;
 }) {
   const [data, setData] = useState<Snapshot | null>(null);
@@ -115,6 +114,8 @@ export function ManagerV2Dashboard({
     };
   }, [client, rev, revision]);
 
+  const buckets = data ? expiryBuckets(data.upcoming, data.counts.due_soon) : null;
+
   return (
     <section
       className="manager-panel jc-v2-panel jc-v2-dashboard"
@@ -125,7 +126,7 @@ export function ManagerV2Dashboard({
           <h2>Suivi des accès</h2>
           <p className="jc-v2-dash-subtitle">
             {data
-              ? `Situation au ${formatFrenchDate(data.today)} · Registre des abonnements.`
+              ? `Situation au ${formatFrenchDate(data.today)}`
               : 'Seules les fiches du registre actuel sont incluses.'}
           </p>
         </div>
@@ -151,6 +152,12 @@ export function ManagerV2Dashboard({
           <div className="jc-v2-kpi-grid">
             {[
               {
+                label: 'Abonnements actifs',
+                value: data.counts.active,
+                status: 'active',
+                tone: 'ok',
+              },
+              {
                 label: 'Échéances sous 7 jours',
                 value: data.counts.due_soon,
                 status: 'due_soon',
@@ -168,6 +175,12 @@ export function ManagerV2Dashboard({
                 status: 'pending_activation',
                 tone: data.counts.pending_activation > 0 ? 'info' : 'neutral',
               },
+              {
+                label: 'Débuts planifiés',
+                value: data.counts.planned,
+                status: 'planned',
+                tone: 'neutral',
+              },
             ].map((m) => (
               <article key={m.status} className={`manager-card jc-v2-kpi-card is-${m.tone}`}>
                 <button
@@ -182,6 +195,33 @@ export function ManagerV2Dashboard({
               </article>
             ))}
           </div>
+
+          <p className="jc-v2-summary-meta">
+            Les abonnements qui expirent sous 7 jours sont inclus dans les actifs.
+          </p>
+          {data.counts.due_soon > 0 && (
+            <details className="jc-v2-urgency-details">
+              <summary>Répartition des échéances sur 7 jours</summary>
+              {buckets ? (
+                <div className="jc-v2-urgency-row">
+                  {buckets.map((bucket) => (
+                    <article key={bucket.label} className="jc-v2-urgency-card">
+                      <span>{bucket.label}</span>
+                      <strong>{format(bucket.value)}</strong>
+                    </article>
+                  ))}
+                </div>
+              ) : <p>Répartition indisponible. Actualisez les indicateurs.</p>}
+            </details>
+          )}
+
+          <CustomerActivity
+            key={data.today.slice(0, 7)}
+            client={client}
+            today={data.today}
+            revision={rev + revision}
+            onOpen={onOpenStatistics}
+          />
 
           <div className="jc-v2-reminders-box">
             <div className="jc-v2-reminders-head">
@@ -206,36 +246,6 @@ export function ManagerV2Dashboard({
 
             <DeviceReminders client={client} today={data.today}
               hasDue={data.counts.due_soon + data.counts.expired > 0} />
-
-            <details className="jc-v2-urgency-details">
-              <summary>Détail des échéances (1, 3 et 7 jours)</summary>
-              <p>Les seuils sont cumulatifs : ne pas additionner les trois compteurs.</p>
-              <div className="jc-v2-urgency-row">
-                {[
-                  {
-                    label: 'Sous 1 jour',
-                    value: data.upcoming.within_one_day,
-                    tone: data.upcoming.within_one_day > 0 ? 'danger' : 'neutral',
-                  },
-                  {
-                    label: 'Sous 3 jours',
-                    value: data.upcoming.within_three_days,
-                    tone: data.upcoming.within_three_days > 0 ? 'warn' : 'neutral',
-                  },
-                  {
-                    label: 'Sous 7 jours',
-                    value: data.upcoming.within_seven_days,
-                    tone: data.upcoming.within_seven_days > 0 ? 'info' : 'neutral',
-                  },
-                ].map((u) => (
-                  <article key={u.label} className={`jc-v2-urgency-card is-${u.tone}`}>
-                    <span>{u.label}</span>
-                    <strong>{format(u.value)}</strong>
-                    <small>abonnement(s)</small>
-                  </article>
-                ))}
-              </div>
-            </details>
           </div>
         </>
       )}
