@@ -595,16 +595,16 @@ test('Snapchat+ annual sale counts once across 13 calendar months, including in 
   assert.ok(lines.slice(1).every(line => line[recurring] === '0' && line.length === headers.length));
 });
 
-test('the annual sale stays separate from coverage and inherited monthly service costs', () => {
+test('annual coverage does not cancel an explicitly monthly supplier account', () => {
   const service = 'Snapchat+ Exclusif (annuel)';
-  const defaults = upsertServiceSupplierCost({}, service, 500);
+  const accounts = [{ service_family: service, status: 'active', monthly_cost_xof: 500 }];
   const subs = [snapchatAnnual];
-  const costs = computeSupplierMonthlyCost([], service, defaults, subs);
+  const costs = computeSupplierMonthlyCost(accounts, service, {}, subs);
   assert.equal(costs.totalMonthlyCostXof, 500);
-  const table = computeServicePerformanceTable(subs, [], [], 2026, defaults);
+  const table = computeServicePerformanceTable(subs, accounts, [], 2026);
   assert.equal(table.rows.length, 1);
   assert.equal(table.rows[0].service, service);
-  assert.equal(table.rows[0].costSource, 'service_default');
+  assert.equal(table.rows[0].costSource, 'accounts');
   assert.equal(table.rows[0].monthlyRevenueXof, 0);
   assert.equal(table.rows[0].monthlyProfitXof, -500);
   const jan = listPeriodClients(subs, [], '2026-01', '2026-01', 'covered');
@@ -616,16 +616,69 @@ test('the annual sale stays separate from coverage and inherited monthly service
   assert.ok(buildPeriodClientsCsv(feb, 'Février').endsWith(';12000;0'));
   const sheet = buildPeriodClientsExcelSheets(feb, 'Février')[0];
   assert.deepEqual(sheet.rows[1].cells.slice(-2).map(c => c.value), [12000, 0]);
-  assert.deepEqual(sheet.rows.at(-1).cells.slice(-2).map(c => c.value), [12000, 0]);
-  const perSubscriber = upsertServiceSupplierCost({}, service, 300, 'per_subscriber');
-  const seats = [snapchatAnnual, {...snapchatAnnual, id:'annual2',customer_id:'c2'}];
-  const direct = computeAccountProfitability([], [], perSubscriber, new Set(), seats);
-  assert.equal(direct.totalMonthlyRevenueXof, 0);
-  assert.equal(direct.totalMonthlyCostXof, 600);
-  assert.equal(computeSupplierMonthlyCost([], service, perSubscriber, seats).totalMonthlyCostXof, 600);
+  assert.deepEqual(sheet.rows.at(-1).cells.slice(-2), ['', {value: 0, format: 'fcfa'}]);
   assert.equal(listPeriodClients(subs, [], '2026-02', '2026-02', 'started').length, 0);
   const series = buildMonthlyPricingSeries([{month:'2026-01'}, {month:'2026-02'}], subs, [], costs);
   assert.deepEqual(series.map(m => m.netMargin), [11500, -500]);
+});
+
+test('annual subscriber purchases occur once per start, including at year boundaries and renewals', () => {
+  const service = 'Snapchat+ Exclusif (annuel)';
+  const defaults = upsertServiceSupplierCost({}, service, 5000, 'per_subscriber');
+  const first = { ...snapchatAnnual, catalogue_price: 8000, starts_on: '2026-12-07', ends_on: '2027-12-07' };
+  const second = { ...first, id: 'second', status: 'due_soon' };
+  const renewal = { ...first, id: 'renewal', starts_on: first.ends_on, ends_on: '2028-12-07' };
+  const subs = [first, second, renewal, { ...first, id: 'void', status: 'cancelled' }];
+  const costs = computeSupplierMonthlyCost([], service, defaults, subs);
+  const months = Array.from({ length: 14 }, (_, i) => ({
+    month: new Date(Date.UTC(2026, 11 + i, 1)).toISOString().slice(0, 7),
+  }));
+  const series = buildMonthlyPricingSeries(months, subs, [], costs);
+  const amounts = p => [p.startedValue, p.normalizedCoveredValue, p.supplierCost, p.netMargin];
+  assert.deepEqual(amounts(series[0]), [16000, 0, 10000, 6000]);
+  for (const p of series.slice(1, 12)) assert.deepEqual(amounts(p), [0, 0, 0, 0]);
+  assert.deepEqual(amounts(series[12]), [8000, 0, 5000, 3000]);
+  assert.deepEqual(amounts(series[13]), [0, 0, 0, 0]);
+  assert.equal(costs.totalMonthlyCostXof, 0);
+  const year = computeAnnualPricingSummary(series.slice(1, 13), costs);
+  assert.equal(year.totalAnnualSupplierCost, 5000);
+  assert.equal(year.totalNetMargin, 3000);
+  const table = computeServicePerformanceTable(subs, [], [], 2026, defaults);
+  assert.equal(table.totals.yearSalesXof, 16000);
+  assert.equal(table.totals.monthlyCostXof, 0);
+  assert.equal(table.totals.monthlyProfitXof, 0);
+  assert.equal(table.deficitServiceCount, 0);
+  const direct = computeAccountProfitability([], [], defaults, new Set(), [first, second]);
+  assert.equal(direct.totalMonthlyRevenueXof, 0);
+  assert.equal(direct.totalMonthlyCostXof, 0);
+  assert.equal(direct.totalNetMarginXof, 0);
+});
+
+test('only recurring subscribers incur recurring seat charges, even within one service or account', () => {
+  const service = 'Snapchat+';
+  const defaults = upsertServiceSupplierCost({}, service, 700, 'per_subscriber');
+  const annual = { ...snapchatAnnual, historical_label: service + ' — 1 an' };
+  const monthly = { ...annual, id: 'month', historical_label: service + ' — 1 mois', product_id: 'snapchat',
+    displayed_formula_label: '1 mois', catalogue_price: 1700, starts_on: '2026-02-01', ends_on: '2026-03-01' };
+  const subs = [annual, monthly];
+  const costs = computeSupplierMonthlyCost([], service, defaults, subs);
+  assert.equal(costs.totalMonthlyCostXof, 700);
+  const months = ['2026-01', '2026-02', '2026-03'].map(month => ({ month }));
+  const series = buildMonthlyPricingSeries(months, subs, [], costs);
+  assert.deepEqual(series.map(p => p.supplierCost), [700, 700, 0]);
+  assert.deepEqual(series.map(p => p.netMargin), [11300, 1000, 0]);
+  const serviceRow = computeServicePerformanceTable(subs, [], [], 2026, defaults).rows[0];
+  assert.equal(serviceRow.activeCount, 2);
+  assert.equal(serviceRow.annualActiveCount, 1);
+  assert.equal(serviceRow.monthlyProfitXof, 1000);
+  const account = { key:'a', email:'test@example.invalid', status:'active', serviceFamily:service,
+    capacity:3, committedCount:2, occupiedCount:2, members:subs, monthlyCostXof:null };
+  for (const summary of [computeAccountProfitability([account], [], defaults),
+    computeAccountProfitability([], [], defaults, null, subs)]) {
+    assert.equal(summary.totalMonthlyCostXof, 700);
+    assert.equal(summary.totalNetMarginXof, 1000);
+    assert.equal(summary.byService[0].committedSeats, 2);
+  }
 });
 
 test('annual dates, labels and catalogue rates never inflate monthly figures or borrow a monthly price', () => {

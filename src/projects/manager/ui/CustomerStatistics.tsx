@@ -310,7 +310,7 @@ export function CustomerStatistics({
   const [periodPreset, setPeriodPreset] = useState<PeriodRangePreset>('single');
   const [rangeStartMonth, setRangeStartMonth] = useState<number>(Math.max(1, initMonth - 2));
   const [rangeEndMonth, setRangeEndMonth] = useState<number>(initMonth);
-  const [periodMatchMode, setPeriodMatchMode] = useState<PeriodClientMatchMode>('covered');
+  const [periodMatchMode, setPeriodMatchMode] = useState<PeriodClientMatchMode>('started');
   const [periodClientsOpen, setPeriodClientsOpen] = useState(false);
   const [periodSearch, setPeriodSearch] = useState('');
   const periodClientsRef = useRef<HTMLDivElement | null>(null);
@@ -435,7 +435,7 @@ export function CustomerStatistics({
     if (!storeDefaults(next)) return;
     setServiceCostDrafts((prev) => ({ ...prev, [serviceKey]: String(Math.round(parsed)) }));
     setServiceModeDrafts((prev) => ({ ...prev, [serviceKey]: mode }));
-    const modeLabel = mode === 'per_subscriber' ? '/ abonné / mois' : '/ compte / mois';
+    const modeLabel = mode === 'per_subscriber' ? '/ abonné' : '/ compte / mois';
     setCostNotice(
       `Coût de ${serviceFamily} enregistré (${formatFcfa(Math.round(parsed))} ${modeLabel}). Marges mises à jour.`
     );
@@ -477,7 +477,7 @@ export function CustomerStatistics({
     setFocusedCostServiceKey(key);
     setCustomCostName('');
     setCustomCostAmount('');
-    const modeLabel = customCostMode === 'per_subscriber' ? '/ abonné / mois' : '/ compte / mois';
+    const modeLabel = customCostMode === 'per_subscriber' ? '/ abonné' : '/ compte / mois';
     setCostNotice(`Coût de ${family} enregistré (${formatFcfa(Math.round(parsed))} ${modeLabel}).`);
   };
 
@@ -757,7 +757,8 @@ export function CustomerStatistics({
         includedEmailAccounts,
         isServiceFiltered ? selectedService : 'all',
         usableCosts,
-        activeSubscriptions
+        activeSubscriptions,
+        cataloguePrices
       ),
     [
       includedEmailAccounts,
@@ -765,6 +766,7 @@ export function CustomerStatistics({
       selectedService,
       usableCosts,
       activeSubscriptions,
+      cataloguePrices,
     ]
   );
 
@@ -971,7 +973,9 @@ export function CustomerStatistics({
 
   const copyMonthlySummary = async () => {
     if (!analysis) return;
-    const topService = serviceTable.rows[0] ?? null;
+    const topService = isServiceFiltered
+      ? serviceTable.rows.find((row) => row.service === selectedService)
+      : serviceTable.rows[0];
     const text = formatMonthlyStatsSummary({
       monthLabel: monthName(selectedId),
       year,
@@ -979,8 +983,8 @@ export function CustomerStatistics({
       salesXof: pricingReady && selectedPricing ? selectedPricing.month.startedValue : null,
       startedCount: pricingReady && selectedPricing ? selectedPricing.month.startedCount : null,
       supplierCostXof:
-        pricingReady && supplierCostSummary.costedAccountCount > 0
-          ? supplierCostSummary.totalMonthlyCostXof
+        pricingReady && selectedPricing && supplierCostSummary.costedAccountCount > 0
+          ? selectedPricing.month.supplierCost
           : null,
       hasSupplierCost: pricingReady && supplierCostSummary.costedAccountCount > 0,
       netMarginXof:
@@ -1447,11 +1451,11 @@ export function CustomerStatistics({
                   </div>
 
                   <div>
-                    <span>Coût fournisseurs / mois</span>
+                    <span>Coûts fournisseurs · {monthName(selectedId, true)}</span>
                     <strong>
                       {pricingReady
                         ? supplierCostSummary.costedAccountCount > 0
-                          ? formatFcfa(supplierCostSummary.totalMonthlyCostXof)
+                          ? formatFcfa(selectedPricing?.month.supplierCost ?? 0)
                           : 'Non saisi'
                         : '—'}
                     </strong>
@@ -1464,7 +1468,9 @@ export function CustomerStatistics({
                               supplierCostSummary.missingCostAccountCount > 0
                                 ? ` · ${supplierCostSummary.missingCostAccountCount} sans coût`
                                 : ''
-                            }${Object.keys(serviceDefaultCosts).length > 0 ? ' · tarifs services inclus' : ''}`
+                            }${selectedPricing?.month.annualSupplierCost
+                              ? ` · dont ${formatFcfa(selectedPricing.month.annualSupplierCost)} d’achats annuels`
+                              : ''}`
                           : (
                               <button
                                 type="button"
@@ -1726,8 +1732,8 @@ export function CustomerStatistics({
                     <div>
                       <h3>Performance par service</h3>
                       <p className="jc-section-sub">
-                        Les ventes annuelles comptent une seule fois au démarrage. Elles ne génèrent
-                        aucun revenu mensuel récurrent. Les coûts d’achat se règlent par compte ou par abonné sur ce navigateur.
+                        Pour une offre annuelle, la vente et l’achat par abonné comptent une seule fois
+                        au démarrage. Les colonnes mensuelles indiquent les montants récurrents.
                       </p>
                     </div>
                     <div className="jc-section-head-actions">
@@ -1786,8 +1792,8 @@ export function CustomerStatistics({
                             <span>Coûts d’achat par service</span>
                           </h3>
                           <p>
-                            Choisissez <strong>Par abonné</strong> (ex. Snapchat L, licences individuelles) ou{' '}
-                            <strong>Par compte / forfait</strong> (ex. Netflix, Amazon, Spotify). Le calcul des marges est synchronisé avec Comptes &amp; mails.
+                            Pour Snapchat+ annuel, choisissez <strong>Par abonné</strong> et saisissez le coût pour l’année entière.
+                            Le tarif <strong>Par compte / mois</strong> reste mensuel. Ces réglages sont propres à ce navigateur.
                           </p>
                         </div>
                         <button type="button" onClick={() => setServiceCostsOpen(false)}>
@@ -1819,7 +1825,7 @@ export function CustomerStatistics({
                           }
                         >
                           <option value="per_subscriber">Par abonné</option>
-                          <option value="per_account">Par compte / forfait</option>
+                          <option value="per_account">Par compte / mois</option>
                         </select>
                         <div className="jc-service-cost-input-wrap">
                           <input
@@ -1948,7 +1954,7 @@ export function CustomerStatistics({
                                       }
                                     }}
                                   >
-                                    <option value="per_account">Par compte / forfait</option>
+                                    <option value="per_account">Par compte / mois</option>
                                     <option value="per_subscriber">Par abonné</option>
                                   </select>
                                   <div className="jc-service-cost-input-wrap">
@@ -2114,7 +2120,9 @@ export function CustomerStatistics({
                                   row.unitSupplierCostXof !== null &&
                                   row.unitSupplierCostXof !== undefined ? (
                                     <small className="jc-cell-sub">
-                                      {formatCompactFcfa(row.unitSupplierCostXof)} F × {formatInt(row.activeCount)}
+                                      {row.annualActiveCount === row.activeCount
+                                        ? 'Achat unique'
+                                        : `${formatCompactFcfa(row.unitSupplierCostXof)} F × ${formatInt(row.activeCount - row.annualActiveCount)}`}
                                     </small>
                                   ) : (row.costSource === 'service_default' ||
                                       row.costSource === 'mixed') ? (
@@ -2282,7 +2290,7 @@ export function CustomerStatistics({
                             <th>Client</th>
                             <th>Services</th>
                             <th className="is-num">Actifs</th>
-                            <th className="is-num">Valeur</th>
+                            <th className="is-num">Valeur cumulée</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -2336,7 +2344,7 @@ export function CustomerStatistics({
                     {periodUniqueClientsCount > 1 ? 's' : ''} ·{' '}
                     {formatInt(filteredPeriodClients.length)} abonnement
                     {filteredPeriodClients.length > 1 ? 's' : ''}
-                    {filteredPeriodClients.length > 0 ? ` · Ventes de la période ${formatFcfa(periodSalesXof)}` : ''}
+                    {` · Ventes de la période ${formatFcfa(periodSalesXof)}`}
                   </p>
                 </div>
 
@@ -2450,8 +2458,8 @@ export function CustomerStatistics({
                     value={periodMatchMode}
                     onChange={(e) => setPeriodMatchMode(e.target.value as PeriodClientMatchMode)}
                   >
-                    <option value="covered">Actifs sur la période</option>
                     <option value="started">Démarrés sur la période</option>
+                    <option value="covered">Actifs sur la période</option>
                   </select>
                 </label>
               </div>
@@ -2482,7 +2490,7 @@ export function CustomerStatistics({
                             <th>Service &amp; formule</th>
                             <th>Période</th>
                             <th>Statut</th>
-                            <th className="is-num">Prix catalogue</th>
+                            <th className="is-num">Vente sur la période</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -2516,7 +2524,7 @@ export function CustomerStatistics({
                               </td>
                               <td className="is-num">
                                 <strong>
-                                  {row.amountXof !== null ? formatFcfa(row.amountXof) : '—'}
+                                  {row.saleXof !== null ? formatFcfa(row.saleXof) : '—'}
                                 </strong>
                               </td>
                             </tr>

@@ -282,7 +282,19 @@ try{
  await annualRow.waitFor();
  const annualFigures=(await annualRow.locator('td').allTextContents()).map(value=>value.replace(/\s/g,''));
  assert.deepEqual([annualFigures[1],annualFigures[3],annualFigures[4]],['1','7000FCFA','0FCFA']);
- console.log('Snapchat+ annuel · 1 actif, vente unique de 7 000 FCFA et revenu récurrent de 0 FCFA.');
+ await annualRow.getByRole('button',{name:'Fixer coût',exact:true}).click();
+ const annualEditor=stats.locator('.jc-service-cost-row').filter({hasText:/Snapchat\+.*annuel/i});
+ assert.equal(await annualEditor.getByRole('combobox').inputValue(),'per_subscriber');
+ await annualEditor.getByRole('spinbutton').fill('5000');
+ await annualEditor.getByRole('button',{name:'Fixer',exact:true}).click();
+ await annualRow.getByText('Achat unique',{exact:true}).waitFor();
+ const recurring=(await annualRow.locator('td').allTextContents()).map(value=>value.replace(/\s/g,''));
+ assert.deepEqual(recurring.slice(4,7),['0FCFA','0FCFAAchatunique','0FCFA']);
+ await annualRow.getByRole('button',{name:/^Snapchat\+.*annuel/i}).click();
+ await stats.getByRole('tab',{name:'Synthèse'}).click();
+ const amounts=await stats.locator('.jc-finance-strip > div > strong').allTextContents();
+ assert.deepEqual(amounts.slice(0,3).map(v=>v.replace(/\s/g,'')),['7000FCFA','5000FCFA','+2000FCFA']);
+ console.log('Snapchat+ annuel · vente 7 000, achat 5 000, bénéfice 2 000 au démarrage, aucun montant récurrent.');
  const month=String(new Date().getUTCMonth()+1).padStart(2,'0');
  assert.equal(await stats.getByRole('combobox',{name:'Mois',exact:true}).inputValue(),month);
  for(const width of [320,390,768,1440]) {
