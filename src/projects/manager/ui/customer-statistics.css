@@ -1662,4 +1662,219 @@
   }
 }
 
+/* Service alerts & seat capacity */
+.jc-service-alert-summary {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.jc-service-alert-summary .is-danger {
+  color: var(--jc-danger-fg);
+}
+
+.jc-stats-table tbody tr.jc-row-deficit {
+  box-shadow: inset 3px 0 0 var(--jc-danger-fg);
+}
+
+.jc-cell-stack {
+  display: grid;
+  justify-items: end;
+  gap: 1px;
+}
+
+.jc-cell-sub {
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.jc-kpi-client-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+
+.jc-kpi-link-btn,
+.manager-app .jc-kpi-link-btn {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--jc-forest);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+
+[data-theme="dark"] .jc-kpi-link-btn,
+[data-theme="dark"] .manager-app .jc-kpi-link-btn {
+  color: var(--jc-sage-accent);
+}
+
+.jc-kpi-link-btn:hover,
+.manager-app .jc-kpi-link-btn:hover {
+  background: transparent;
+  border-color: transparent;
+  opacity: 0.82;
+}
+
+/* Period clients explorer + CSV export */
+.jc-period-clients-block,
+.jc-period-clients-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+
+.jc-period-clients-body > * {
+  min-width: 0;
+}
+
+.jc-period-clients-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.jc-period-clients-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.jc-period-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  min-width: 0;
+}
+
+.jc-period-range-selects {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.jc-period-range-selects label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.jc-period-range-selects select,
+.jc-period-mode-select select {
+  min-height: 38px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--jc-radius-sm);
+  background: var(--bg-card);
+  color: var(--text-main);
+  padding: 5px 10px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.jc-period-mode-select select {
+  text-transform: none;
+}
+
+.jc-period-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 380px;
+  width: 100%;
+  padding: 0 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--jc-radius-sm);
+  background: var(--bg-card);
+  color: var(--text-muted);
+}
+
+.jc-period-search-wrap input {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 5px 0;
+  font-size: 0.85rem;
+  color: var(--text-main);
+}
+
+.jc-period-date-cell {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+@media (max-width: 640px) {
+  .jc-period-controls {
+    align-items: stretch;
+  }
+
+  .jc-period-controls .jc-stats-metric-seg {
+    width: 100%;
+  }
+
+  .jc-period-controls .jc-stats-metric-seg button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .jc-period-range-selects {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 8px;
+  }
+
+  .jc-period-range-selects label {
+    min-width: 0;
+  }
+
+  .jc-period-range-selects label > span {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .jc-period-range-selects select {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .jc-period-mode-select,
+  .jc-period-mode-select select,
+  .jc-period-search-wrap {
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
+
 

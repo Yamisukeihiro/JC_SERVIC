@@ -1,13 +1,17 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   ArrowDownRight,
   ArrowUpRight,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Download,
   Minus,
   RefreshCw,
+  Search,
+  Users,
 } from 'lucide-react';
 import {
   buildStatisticsCsv,
@@ -21,6 +25,7 @@ import {
 import {
   buildFilteredCustomerMonths,
   buildMonthlyPricingSeries,
+  buildPeriodClientsCsv,
   computeAnnualPricingSummary,
   computePortfolioValuation,
   computeSelectedMonthPricing,
@@ -30,10 +35,19 @@ import {
   extractAvailableServices,
   filterSubscriptionsByService,
   formatCompactFcfa,
+  listPeriodClients,
   type CataloguePriceRef,
   type EmailAccountCostRef,
+  type PeriodClientMatchMode,
   type PricedSubscriptionRow,
+  type ServiceAlertKind,
 } from '../domain/statisticsPricing';
+import {
+  readServiceSupplierCosts,
+  SERVICE_SUPPLIER_COSTS_STORAGE_KEY,
+  type ServiceSupplierCostMap,
+} from '../../../shared/domain/serviceSupplierCosts';
+import { StatusBadge, type StatusTone } from '../../../shared/ui/ManagerPrimitives';
 import {
   MiniSparkArea,
   NetMarginColumnChart,
@@ -73,6 +87,58 @@ const CHART_METRIC_LABELS: Record<ChartMetricKey, string> = {
 const SUBSCRIPTIONS_PAGE_SIZE = 30;
 const SUBSCRIPTIONS_MAX_PAGES = 20;
 
+type PeriodRangePreset = 'single' | 'range' | 'year';
+
+const SERVICE_ALERT_TONES: Record<ServiceAlertKind, StatusTone> = {
+  deficit: 'danger',
+  free_seats: 'warn',
+  cost_missing: 'warn',
+  ok: 'ok',
+  idle: 'neutral',
+};
+
+const PERIOD_CLIENT_STATUS_LABELS: Record<string, string> = {
+  active: 'Actif',
+  due_soon: 'Sous 7 j',
+  expired: 'Expiré',
+  pending_activation: 'À activer',
+  planned: 'Planifié',
+  suspended: 'Suspendu',
+  archived: 'Archivé',
+};
+
+const PERIOD_CLIENT_STATUS_TONES: Record<string, StatusTone> = {
+  active: 'ok',
+  due_soon: 'warn',
+  expired: 'danger',
+  pending_activation: 'info',
+  planned: 'neutral',
+  suspended: 'danger',
+  archived: 'neutral',
+};
+
+function formatShortDate(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  try {
+    return new Intl.DateTimeFormat('fr-FR', {
+      day: '2-digit',
+      month: 'short',
+      year: '2-digit',
+      timeZone: 'UTC',
+    }).format(new Date(iso + 'T00:00:00Z'));
+  } catch {
+    return iso;
+  }
+}
+
+function normalizeClientSearch(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
 function DeltaInline({
   delta,
   suffix = '',
@@ -109,20 +175,18 @@ function DeltaInline({
 export function CustomerStatistics({
   client,
   compact = false,
-  initialMonth,
   onOpen,
 }: {
   client: SupabaseClient;
   compact?: boolean;
-  initialMonth?: string;
   onOpen?: () => void;
 }) {
   const now = new Date();
   const currentYear = now.getUTCFullYear();
   const currentMonth = now.getUTCMonth() + 1;
 
-  const [year, setYear] = useState(() => initialMonth ? Number(initialMonth.slice(0, 4)) : currentYear);
-  const [month, setMonth] = useState(() => initialMonth ? Number(initialMonth.slice(5, 7)) : currentMonth);
+  const [year, setYear] = useState(currentYear);
+  const [month, setMonth] = useState(currentMonth);
   const [metric, setMetric] = useState<ChartMetricKey>('startedValue');
   const [selectedService, setSelectedService] = useState<string>('all');
 
@@ -131,9 +195,38 @@ export function CustomerStatistics({
   const [pricedSubscriptions, setPricedSubscriptions] = useState<PricedSubscriptionRow[]>([]);
   const [cataloguePrices, setCataloguePrices] = useState<CataloguePriceRef[]>([]);
   const [emailAccounts, setEmailAccounts] = useState<EmailAccountCostRef[]>([]);
+  const [serviceDefaultCosts, setServiceDefaultCosts] = useState<ServiceSupplierCostMap>(() =>
+    readServiceSupplierCosts()
+  );
   const [pricingReady, setPricingReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [revision, refresh] = useState(0);
+
+  // Period clients explorer state (1 month / multi-month / full year)
+  const [periodPreset, setPeriodPreset] = useState<PeriodRangePreset>('single');
+  const [rangeStartMonth, setRangeStartMonth] = useState<number>(Math.max(1, currentMonth - 2));
+  const [rangeEndMonth, setRangeEndMonth] = useState<number>(currentMonth);
+  const [periodMatchMode, setPeriodMatchMode] = useState<PeriodClientMatchMode>('covered');
+  const [periodClientsOpen, setPeriodClientsOpen] = useState(false);
+  const [periodSearch, setPeriodSearch] = useState('');
+  const periodClientsRef = useRef<HTMLDivElement | null>(null);
+
+  // Keep per-service default supplier costs synchronized with Comptes & mails
+  useEffect(() => {
+    setServiceDefaultCosts(readServiceSupplierCosts());
+    const syncCosts = (e?: StorageEvent) => {
+      if (!e || !e.key || e.key === SERVICE_SUPPLIER_COSTS_STORAGE_KEY) {
+        setServiceDefaultCosts(readServiceSupplierCosts());
+      }
+    };
+    const onFocus = () => setServiceDefaultCosts(readServiceSupplierCosts());
+    window.addEventListener('storage', syncCosts);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.removeEventListener('storage', syncCosts);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [revision]);
 
   useEffect(() => {
     let live = true;
@@ -289,8 +382,14 @@ export function CustomerStatistics({
   );
 
   const supplierCostSummary = useMemo(
-    () => computeSupplierMonthlyCost(emailAccounts, isServiceFiltered ? selectedService : 'all'),
-    [emailAccounts, isServiceFiltered, selectedService]
+    () =>
+      computeSupplierMonthlyCost(
+        emailAccounts,
+        isServiceFiltered ? selectedService : 'all',
+        serviceDefaultCosts,
+        activeSubscriptions
+      ),
+    [emailAccounts, isServiceFiltered, selectedService, serviceDefaultCosts, activeSubscriptions]
   );
 
   const allEffectiveSnapshotMonths = useMemo(() => {
@@ -365,8 +464,15 @@ export function CustomerStatistics({
   );
 
   const serviceTable = useMemo(
-    () => computeServicePerformanceTable(pricedSubscriptions, emailAccounts, cataloguePrices, year),
-    [pricedSubscriptions, emailAccounts, cataloguePrices, year]
+    () =>
+      computeServicePerformanceTable(
+        pricedSubscriptions,
+        emailAccounts,
+        cataloguePrices,
+        year,
+        serviceDefaultCosts
+      ),
+    [pricedSubscriptions, emailAccounts, cataloguePrices, year, serviceDefaultCosts]
   );
 
   const topCustomers = useMemo(
@@ -375,6 +481,106 @@ export function CustomerStatistics({
   );
 
   const maxMonthForYear = year === currentYear ? currentMonth : 12;
+
+  // Clamp multi-month bounds when changing year
+  const clampedRangeStart = Math.min(rangeStartMonth, maxMonthForYear);
+  const clampedRangeEnd = Math.min(rangeEndMonth, maxMonthForYear);
+  const effectiveFromMonth =
+    periodPreset === 'year'
+      ? 1
+      : periodPreset === 'single'
+        ? month
+        : Math.min(clampedRangeStart, clampedRangeEnd);
+  const effectiveToMonth =
+    periodPreset === 'year'
+      ? maxMonthForYear
+      : periodPreset === 'single'
+        ? month
+        : Math.max(clampedRangeStart, clampedRangeEnd);
+
+  const fromMonthId = `${year}-${String(effectiveFromMonth).padStart(2, '0')}`;
+  const toMonthId = `${year}-${String(effectiveToMonth).padStart(2, '0')}`;
+
+  const periodLabel = useMemo(() => {
+    if (periodPreset === 'year') return `Année ${year}`;
+    if (fromMonthId === toMonthId) {
+      const m = monthName(fromMonthId);
+      return `${m.charAt(0).toUpperCase() + m.slice(1)} ${year}`;
+    }
+    const startLabel = monthName(fromMonthId, true);
+    const endLabel = monthName(toMonthId, true);
+    return `${startLabel.charAt(0).toUpperCase() + startLabel.slice(1)} – ${endLabel.charAt(0).toUpperCase() + endLabel.slice(1)} ${year}`;
+  }, [periodPreset, fromMonthId, toMonthId, year]);
+
+  const periodClients = useMemo(
+    () =>
+      listPeriodClients(
+        activeSubscriptions,
+        cataloguePrices,
+        fromMonthId,
+        toMonthId,
+        periodMatchMode
+      ),
+    [activeSubscriptions, cataloguePrices, fromMonthId, toMonthId, periodMatchMode]
+  );
+
+  const filteredPeriodClients = useMemo(() => {
+    const q = normalizeClientSearch(periodSearch);
+    if (!q) return periodClients;
+    return periodClients.filter(
+      (row) =>
+        normalizeClientSearch(row.name).includes(q) ||
+        normalizeClientSearch(row.phone).includes(q) ||
+        normalizeClientSearch(row.service).includes(q) ||
+        normalizeClientSearch(row.formula).includes(q)
+    );
+  }, [periodClients, periodSearch]);
+
+  const periodUniqueClientsCount = useMemo(
+    () => new Set(filteredPeriodClients.map((r) => r.customerKey)).size,
+    [filteredPeriodClients]
+  );
+
+  const periodTotalAmountXof = useMemo(
+    () => filteredPeriodClients.reduce((sum, r) => sum + (r.amountXof ?? 0), 0),
+    [filteredPeriodClients]
+  );
+
+  const exportPeriodClientsCsv = () => {
+    if (filteredPeriodClients.length === 0) return;
+    const csv = buildPeriodClientsCsv(filteredPeriodClients, periodLabel);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    const rangeSlug =
+      periodPreset === 'year'
+        ? `${year}`
+        : fromMonthId === toMonthId
+          ? fromMonthId
+          : `${fromMonthId}_a_${toMonthId}`;
+    const serviceSlug = isServiceFiltered
+      ? '-' +
+        selectedService
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '')
+      : '';
+    link.download = `jc-clients-${rangeSlug}${serviceSlug}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const jumpToPeriodClients = () => {
+    setPeriodClientsOpen(true);
+    window.setTimeout(() => {
+      periodClientsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 40);
+  };
 
   const stepMonth = (delta: number) => {
     const nextMonth = month + delta;
@@ -670,8 +876,6 @@ export function CustomerStatistics({
                       {formatInt(selectedPricing.month.startedCount)} abonnement
                       {selectedPricing.month.startedCount > 1 ? 's' : ''} démarré
                       {selectedPricing.month.startedCount > 1 ? 's' : ''}
-                      {selectedPricing.month.annualSales > 0 &&
-                        ` · dont ${formatFcfa(selectedPricing.month.annualSales)} en offres annuelles`}
                     </small>
                   </>
                 ) : (
@@ -691,14 +895,14 @@ export function CustomerStatistics({
                 <small>
                   {pricingReady
                     ? supplierCostSummary.costedAccountCount > 0
-                      ? `${supplierCostSummary.costedAccountCount} compte${
+                      ? `${supplierCostSummary.costedAccountCount} source${
                           supplierCostSummary.costedAccountCount > 1 ? 's' : ''
-                        } renseigné${supplierCostSummary.costedAccountCount > 1 ? 's' : ''}${
+                        } renseignée${supplierCostSummary.costedAccountCount > 1 ? 's' : ''}${
                           supplierCostSummary.missingCostAccountCount > 0
                             ? ` · ${supplierCostSummary.missingCostAccountCount} sans coût`
                             : ''
-                        }`
-                      : 'À renseigner dans Comptes & mails'
+                        }${Object.keys(serviceDefaultCosts).length > 0 ? ' · tarifs services inclus' : ''}`
+                      : 'À fixer dans Comptes & mails'
                     : 'Calcul en cours…'}
                 </small>
               </div>
@@ -722,10 +926,10 @@ export function CustomerStatistics({
                         selectedPricing.month.marginPercent !== null
                           ? `${formatDecimal(selectedPricing.month.marginPercent)} % de marge · `
                           : ''
-                      }Revenu récurrent ${formatCompactFcfa(selectedPricing.month.normalizedCoveredValue)} F/mois`
+                      }Revenu ${formatCompactFcfa(selectedPricing.month.normalizedCoveredValue)} F/mois`
                     : pricingReady
                       ? supplierCostSummary.costedAccountCount === 0
-                        ? 'Ajoutez vos coûts dans Comptes & mails'
+                        ? 'Fixez vos coûts dans Comptes & mails'
                         : 'Aucune activité sur ce mois'
                       : 'Calcul en cours…'}
                 </small>
@@ -735,12 +939,21 @@ export function CustomerStatistics({
                 <span>Clients · {monthName(selectedId, true)}</span>
                 <strong>{formatInt(analysis.month.customers)}</strong>
                 <DeltaInline delta={analysis.deltas.customers} suffix=" vs mois préc." />
-                <small>
-                  {formatInt(analysis.month.new_customers)} nouv. ·{' '}
-                  {formatInt(analysis.month.renewed)} renouv.
-                  {analysis.renewalRate !== null
-                    ? ` (${formatDecimal(analysis.renewalRate, 0)} %)`
-                    : ''}
+                <small className="jc-kpi-client-foot">
+                  <span>
+                    {formatInt(analysis.month.new_customers)} nouv. ·{' '}
+                    {formatInt(analysis.month.renewed)} renouv.
+                    {analysis.renewalRate !== null
+                      ? ` (${formatDecimal(analysis.renewalRate, 0)} %)`
+                      : ''}
+                  </span>
+                  <button
+                    type="button"
+                    className="jc-kpi-link-btn"
+                    onClick={jumpToPeriodClients}
+                  >
+                    Liste clients ↓
+                  </button>
                 </small>
               </div>
             </div>
@@ -768,7 +981,7 @@ export function CustomerStatistics({
                       <>
                         <span className="jc-legend-item">
                           <i className="jc-swatch is-forest" aria-hidden="true" />
-                          {annualPricing.hasSupplierCost ? 'Bénéfice mensuel' : 'Revenu mensuel récurrent'}
+                          {annualPricing.hasSupplierCost ? 'Bénéfice mensuel' : 'Revenu mensuel'}
                         </span>
                         {annualPricing.hasSupplierCost && (
                           <span className="jc-legend-item">
@@ -837,16 +1050,37 @@ export function CustomerStatistics({
               )}
             </div>
 
-            {/* 3. Tableau par service */}
+            {/* 3. Tableau par service avec alertes rentabilité & places libres */}
             <div className="jc-section-block jc-section-divided">
               <div className="jc-section-head">
                 <div>
                   <h3>Performance par service</h3>
                   <p className="jc-section-sub">
-                    Les offres annuelles comptent une seule fois dans les ventes du mois de début.
-                    Elles ne génèrent aucun revenu mensuel récurrent.
+                    Abonnés actifs, places disponibles, bénéfice net et alertes — cliquez sur un
+                    service pour filtrer la page.
                   </p>
                 </div>
+                {(serviceTable.deficitServiceCount > 0 || serviceTable.totalFreeSeats > 0) && (
+                  <div className="jc-service-alert-summary" role="status">
+                    {serviceTable.deficitServiceCount > 0 && (
+                      <span className="is-danger">
+                        {formatInt(serviceTable.deficitServiceCount)} service
+                        {serviceTable.deficitServiceCount > 1 ? 's' : ''} déficitaire
+                        {serviceTable.deficitServiceCount > 1 ? 's' : ''}
+                      </span>
+                    )}
+                    {serviceTable.deficitServiceCount > 0 && serviceTable.totalFreeSeats > 0 && (
+                      <span aria-hidden="true">·</span>
+                    )}
+                    {serviceTable.totalFreeSeats > 0 && (
+                      <span>
+                        {formatInt(serviceTable.totalFreeSeats)} place
+                        {serviceTable.totalFreeSeats > 1 ? 's' : ''} libre
+                        {serviceTable.totalFreeSeats > 1 ? 's' : ''} à remplir
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
 
               {serviceTable.rows.length === 0 ? (
@@ -860,11 +1094,12 @@ export function CustomerStatistics({
                       <tr>
                         <th>Service</th>
                         <th className="is-num">Actifs</th>
+                        <th className="is-num">Places</th>
                         <th className="is-num">Ventes ({year})</th>
                         <th className="is-num">Revenu / mois</th>
                         <th className="is-num">Coût / mois</th>
                         <th className="is-num">Bénéfice / mois</th>
-                        <th className="is-num">Marge</th>
+                        <th>Alerte</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -875,7 +1110,12 @@ export function CustomerStatistics({
                         return (
                           <tr
                             key={row.service}
-                            className={isSelected ? 'is-selected' : undefined}
+                            className={[
+                              isSelected ? 'is-selected' : '',
+                              row.alertKind === 'deficit' ? 'jc-row-deficit' : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' ') || undefined}
                             onClick={() =>
                               setSelectedService(isSelected ? 'all' : row.service)
                             }
@@ -897,27 +1137,59 @@ export function CustomerStatistics({
                               <strong>{formatInt(row.activeCount)}</strong>
                             </td>
                             <td className="is-num">
+                              {row.totalCapacity > 0 ? (
+                                <div className="jc-cell-stack">
+                                  <span>
+                                    {formatInt(row.activeCount)} / {formatInt(row.totalCapacity)}
+                                  </span>
+                                  {row.freeSeats > 0 && (
+                                    <small className="jc-cell-sub">
+                                      {formatInt(row.freeSeats)} libre
+                                      {row.freeSeats > 1 ? 's' : ''}
+                                    </small>
+                                  )}
+                                </div>
+                              ) : (
+                                '—'
+                              )}
+                            </td>
+                            <td className="is-num">
                               {row.yearSalesXof > 0 ? formatFcfa(row.yearSalesXof) : '—'}
                             </td>
                             <td className="is-num">
-                              {row.monthlyRevenueXof > 0 || row.annualActiveCount > 0
-                                ? formatFcfa(row.monthlyRevenueXof)
-                                : '—'}
+                              {row.monthlyRevenueXof > 0 ? formatFcfa(row.monthlyRevenueXof) : '—'}
                             </td>
                             <td className="is-num">
-                              {row.costedAccounts > 0 ? formatFcfa(row.monthlyCostXof) : '—'}
+                              {row.costedAccounts > 0 ? (
+                                <div className="jc-cell-stack">
+                                  <span>{formatFcfa(row.monthlyCostXof)}</span>
+                                  {(row.costSource === 'service_default' ||
+                                    row.costSource === 'mixed') && (
+                                    <small className="jc-cell-sub">tarif service</small>
+                                  )}
+                                </div>
+                              ) : (
+                                '—'
+                              )}
                             </td>
                             <td className="is-num">
-                              <strong className={marginToneClass(row.monthlyProfitXof)}>
-                                {row.monthlyProfitXof !== null
-                                  ? formatSignedFcfa(row.monthlyProfitXof)
-                                  : '—'}
-                              </strong>
+                              <div className="jc-cell-stack">
+                                <strong className={marginToneClass(row.monthlyProfitXof)}>
+                                  {row.monthlyProfitXof !== null
+                                    ? formatSignedFcfa(row.monthlyProfitXof)
+                                    : '—'}
+                                </strong>
+                                {row.marginPercent !== null && (
+                                  <small className="jc-cell-sub">
+                                    {formatInt(row.marginPercent)} %
+                                  </small>
+                                )}
+                              </div>
                             </td>
-                            <td className="is-num">
-                              <span className={marginToneClass(row.monthlyProfitXof)}>
-                                {row.marginPercent !== null ? `${formatInt(row.marginPercent)} %` : '—'}
-                              </span>
+                            <td>
+                              <StatusBadge tone={SERVICE_ALERT_TONES[row.alertKind]}>
+                                {row.alertLabel}
+                              </StatusBadge>
                             </td>
                           </tr>
                         );
@@ -927,6 +1199,13 @@ export function CustomerStatistics({
                       <tr>
                         <th>Total</th>
                         <th className="is-num">{formatInt(serviceTable.totals.activeCount)}</th>
+                        <th className="is-num">
+                          {serviceTable.totals.totalCapacity > 0
+                            ? `${formatInt(serviceTable.totals.activeCount)} / ${formatInt(
+                                serviceTable.totals.totalCapacity
+                              )}`
+                            : '—'}
+                        </th>
                         <th className="is-num">
                           {formatFcfa(serviceTable.totals.yearSalesXof)}
                         </th>
@@ -945,12 +1224,10 @@ export function CustomerStatistics({
                               : '—'}
                           </span>
                         </th>
-                        <th className="is-num">
-                          <span className={marginToneClass(serviceTable.totals.monthlyProfitXof)}>
-                            {serviceTable.totals.marginPercent !== null
-                              ? `${formatInt(serviceTable.totals.marginPercent)} %`
-                              : '—'}
-                          </span>
+                        <th>
+                          {serviceTable.totals.marginPercent !== null
+                            ? `${formatInt(serviceTable.totals.marginPercent)} %`
+                            : '—'}
                         </th>
                       </tr>
                     </tfoot>
@@ -1023,10 +1300,6 @@ export function CustomerStatistics({
                     <dd>{pricingReady ? formatFcfa(annualPricing.totalStartedValue) : '—'}</dd>
                   </div>
                   <div>
-                    <dt>Valeur catalogue des abonnements actifs aujourd’hui</dt>
-                    <dd>{pricingReady ? formatFcfa(portfolio.activeValue) : '—'}</dd>
-                  </div>
-                  <div>
                     <dt>Clients cumulés ({year})</dt>
                     <dd>{formatInt(annual.totalCustomerMonths)}</dd>
                   </div>
@@ -1071,6 +1344,215 @@ export function CustomerStatistics({
                   )}
                 </dl>
               </div>
+            </div>
+
+            {/* 5. Clients de la période (1 mois, plusieurs mois ou année) + Export CSV */}
+            <div
+              id="jc-period-clients"
+              ref={periodClientsRef}
+              className="jc-section-block jc-section-divided jc-period-clients-block"
+            >
+              <div className="jc-section-head">
+                <div>
+                  <h3>
+                    Clients de la période{isServiceFiltered ? ` · ${selectedService}` : ''}
+                  </h3>
+                  <p className="jc-section-sub">
+                    {periodLabel} · {formatInt(periodUniqueClientsCount)} client
+                    {periodUniqueClientsCount > 1 ? 's' : ''} ·{' '}
+                    {formatInt(filteredPeriodClients.length)} abonnement
+                    {filteredPeriodClients.length > 1 ? 's' : ''}
+                    {periodTotalAmountXof > 0 ? ` · ${formatFcfa(periodTotalAmountXof)}` : ''}
+                  </p>
+                </div>
+
+                <div className="jc-period-clients-actions">
+                  <button
+                    type="button"
+                    disabled={filteredPeriodClients.length === 0}
+                    onClick={exportPeriodClientsCsv}
+                    title="Exporter la liste des clients de cette période au format CSV"
+                  >
+                    <Download size={14} aria-hidden="true" />
+                    <span>Exporter clients CSV</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="jc-period-toggle-btn"
+                    aria-expanded={periodClientsOpen}
+                    onClick={() => setPeriodClientsOpen((open) => !open)}
+                  >
+                    <Users size={14} aria-hidden="true" />
+                    <span>
+                      {periodClientsOpen
+                        ? 'Masquer la liste'
+                        : `Afficher la liste (${formatInt(filteredPeriodClients.length)})`}
+                    </span>
+                    {periodClientsOpen ? (
+                      <ChevronUp size={14} aria-hidden="true" />
+                    ) : (
+                      <ChevronDown size={14} aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <div className="jc-period-controls">
+                <div
+                  className="jc-stats-metric-seg"
+                  role="group"
+                  aria-label="Plage de mois des clients"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={periodPreset === 'single'}
+                    onClick={() => setPeriodPreset('single')}
+                  >
+                    Ce mois ({monthName(selectedId, true)})
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={periodPreset === 'range'}
+                    onClick={() => {
+                      setPeriodPreset('range');
+                      setRangeEndMonth(month);
+                      setRangeStartMonth(Math.max(1, month - 2));
+                    }}
+                  >
+                    Plusieurs mois
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={periodPreset === 'year'}
+                    onClick={() => setPeriodPreset('year')}
+                  >
+                    Année {year}
+                  </button>
+                </div>
+
+                {periodPreset === 'range' && (
+                  <div className="jc-period-range-selects">
+                    <label>
+                      <span>De</span>
+                      <select
+                        aria-label="Mois de début"
+                        value={String(clampedRangeStart).padStart(2, '0')}
+                        onChange={(e) => setRangeStartMonth(Number(e.target.value))}
+                      >
+                        {Array.from({ length: maxMonthForYear }, (_, i) => i + 1).map((m) => {
+                          const val = String(m).padStart(2, '0');
+                          return (
+                            <option key={m} value={val}>
+                              {monthName(`${year}-${val}`)}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </label>
+                    <label>
+                      <span>À</span>
+                      <select
+                        aria-label="Mois de fin"
+                        value={String(clampedRangeEnd).padStart(2, '0')}
+                        onChange={(e) => setRangeEndMonth(Number(e.target.value))}
+                      >
+                        {Array.from({ length: maxMonthForYear }, (_, i) => i + 1).map((m) => {
+                          const val = String(m).padStart(2, '0');
+                          return (
+                            <option key={m} value={val}>
+                              {monthName(`${year}-${val}`)}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </label>
+                  </div>
+                )}
+
+                <label className="jc-period-mode-select">
+                  <span className="sr-only">Critère d’inclusion</span>
+                  <select
+                    aria-label="Critère d’inclusion des clients"
+                    value={periodMatchMode}
+                    onChange={(e) => setPeriodMatchMode(e.target.value as PeriodClientMatchMode)}
+                  >
+                    <option value="covered">Actifs sur la période</option>
+                    <option value="started">Démarrés sur la période</option>
+                  </select>
+                </label>
+              </div>
+
+              {periodClientsOpen && (
+                <div className="jc-period-clients-body">
+                  <div className="jc-period-search-wrap">
+                    <Search size={14} aria-hidden="true" />
+                    <input
+                      type="search"
+                      value={periodSearch}
+                      onChange={(e) => setPeriodSearch(e.target.value)}
+                      placeholder="Rechercher un client, téléphone, service ou formule…"
+                      aria-label="Rechercher dans la liste des clients de la période"
+                    />
+                  </div>
+
+                  {filteredPeriodClients.length === 0 ? (
+                    <p className="jc-stats-muted-note">
+                      Aucun client trouvé sur {periodLabel} avec ces critères.
+                    </p>
+                  ) : (
+                    <div className="jc-stats-table-wrap">
+                      <table className="jc-stats-table">
+                        <thead>
+                          <tr>
+                            <th>Client</th>
+                            <th>Service &amp; formule</th>
+                            <th>Période</th>
+                            <th>Statut</th>
+                            <th className="is-num">Montant</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filteredPeriodClients.map((row) => (
+                            <tr key={row.subscriptionId} className="jc-row-static">
+                              <td>
+                                <div className="jc-top-client-name">
+                                  <strong>{row.name}</strong>
+                                  {row.phone && (
+                                    <span className="jc-top-client-sub">{row.phone}</span>
+                                  )}
+                                </div>
+                              </td>
+                              <td>
+                                <div className="jc-top-client-name">
+                                  <strong>{row.service}</strong>
+                                  {row.formula !== row.service && (
+                                    <span className="jc-top-client-services">{row.formula}</span>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="jc-period-date-cell">
+                                {formatShortDate(row.startsOn)} → {formatShortDate(row.endsOn)}
+                              </td>
+                              <td>
+                                <StatusBadge
+                                  tone={PERIOD_CLIENT_STATUS_TONES[row.status] ?? 'neutral'}
+                                >
+                                  {PERIOD_CLIENT_STATUS_LABELS[row.status] ?? row.status}
+                                </StatusBadge>
+                              </td>
+                              <td className="is-num">
+                                <strong>
+                                  {row.amountXof !== null ? formatFcfa(row.amountXof) : '—'}
+                                </strong>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         )}

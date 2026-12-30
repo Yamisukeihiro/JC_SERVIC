@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeftRight, Pencil, TrendingUp } from 'lucide-react';
+import { ArrowLeftRight, Coins, Pencil, TrendingUp } from 'lucide-react';
 import {
   PROFITABILITY_STATUS_LABELS,
   PROFITABILITY_STATUS_TONES,
@@ -39,11 +39,13 @@ export function AccountProfitabilityPanel({
   accountsByKey,
   onEditAccount,
   onMigrateAccount,
+  onOpenServiceCosts,
 }: {
   profitability: PortfolioProfitabilitySummary;
   accountsByKey: ReadonlyMap<string, UnifiedEmailAccount>;
   onEditAccount: (account: UnifiedEmailAccount) => void;
   onMigrateAccount: (account: UnifiedEmailAccount) => void;
+  onOpenServiceCosts?: () => void;
 }) {
   if (profitability.accounts.length === 0) {
     return (
@@ -132,6 +134,12 @@ export function AccountProfitabilityPanel({
               Cumul des revenus mensuels estimés face aux coûts des comptes actifs et en réserve de chaque service.
             </p>
           </div>
+          {onOpenServiceCosts && (
+            <button type="button" onClick={onOpenServiceCosts}>
+              <Coins size={14} aria-hidden="true" />
+              <span>Coûts par service</span>
+            </button>
+          )}
         </div>
         <div className="jc-shared-members-wrap">
           <table className="jc-shared-members-table jc-profit-table">
@@ -251,6 +259,9 @@ export function AccountProfitabilityPanel({
                       {item.monthlyCostXof !== null ? formatXof(item.monthlyCostXof) : 'Non saisi'}
                       {item.costPerCapacitySeatXof !== null && (
                         <small>{formatXof(item.costPerCapacitySeatXof)} / pl.</small>
+                      )}
+                      {item.costSource === 'service' && (
+                        <small className="jc-cost-source-note">tarif service</small>
                       )}
                     </td>
                     <td

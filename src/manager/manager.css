@@ -4004,11 +4004,11 @@ button.manager-priority-tile:hover:not(:disabled) {
    ========================================================================== */
 
 @media (min-width: 900px) {
-  .manager-app .jc-v2-editor .manager-form {
+  .manager-app .jc-v2-editor .manager-form:not(.jc-form-structured) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .manager-app .jc-v2-editor .manager-form :is(h3, p, button[type="submit"], label:has(input[type="checkbox"])) {
+  .manager-app .jc-v2-editor .manager-form:not(.jc-form-structured) :is(h3, p, button[type="submit"], label:has(input[type="checkbox"])) {
     grid-column: 1 / -1;
   }
 }
@@ -7971,6 +7971,37 @@ button.manager-priority-tile:hover:not(:disabled) {
   margin-bottom: 14px;
 }
 
+.manager-app .jc-mail-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+}
+
+.manager-app .jc-mail-toolbar > label {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.manager-app .jc-mail-clients-toggle {
+  white-space: nowrap;
+  flex-shrink: 0;
+  min-height: 42px;
+}
+
+.manager-app .jc-mail-clients-toggle[aria-pressed="true"] {
+  background: var(--jc-forest);
+  color: #ffffff;
+  border-color: var(--jc-forest);
+}
+
+[data-theme="dark"] .manager-app .jc-mail-clients-toggle[aria-pressed="true"] {
+  background: var(--jc-sage-accent);
+  color: var(--jc-forest-deep);
+  border-color: var(--jc-sage-accent);
+}
+
 .manager-app .jc-shared-kpi-value.is-ok {
   color: var(--jc-ok-fg);
 }
@@ -8037,9 +8068,137 @@ button.manager-priority-tile:hover:not(:disabled) {
 }
 
 .manager-app .jc-profit-section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
   padding: 14px 16px;
   border-bottom: 1px solid var(--border-subtle);
   background: var(--bg-subtle);
+}
+
+.manager-app .jc-cost-source-note {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.manager-app .jc-v2-editor {
+  scroll-margin-top: 84px;
+}
+
+.manager-app .jc-service-costs-panel {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--jc-radius-md);
+  background: var(--bg-card);
+  margin-bottom: 14px;
+  overflow: hidden;
+  scroll-margin-top: 84px;
+}
+
+.manager-app .jc-service-costs-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+}
+
+.manager-app .jc-service-costs-head h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 3px;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.manager-app .jc-service-costs-head p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  line-height: 1.45;
+  max-width: 68ch;
+}
+
+.manager-app .jc-service-costs-list {
+  display: grid;
+}
+
+.manager-app .jc-service-cost-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.manager-app .jc-service-cost-row:last-child {
+  border-bottom: 0;
+}
+
+.manager-app .jc-service-cost-info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.manager-app .jc-service-cost-info strong {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--text-main);
+}
+
+.manager-app .jc-service-cost-info small {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.manager-app .jc-service-cost-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.manager-app .jc-service-cost-input-wrap {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--jc-radius-sm);
+  background: var(--bg-card);
+  padding-right: 8px;
+}
+
+.manager-app .jc-service-cost-input-wrap input {
+  width: 112px;
+  min-height: 33px;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 4px 8px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+
+.manager-app .jc-service-cost-unit {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.manager-app .jc-service-cost-controls button {
+  min-height: 34px;
+  padding: 5px 10px;
+  font-size: 12.5px;
 }
 
 .manager-app .jc-profit-section-head h3 {
@@ -8118,6 +8277,24 @@ button.manager-priority-tile:hover:not(:disabled) {
 @media (max-width: 768px) {
   .manager-app .jc-mail-section-bar > .manager-line {
     width: 100%;
+  }
+
+  .manager-app .jc-service-cost-row {
+    align-items: stretch;
+    padding: 12px;
+  }
+
+  .manager-app .jc-service-cost-controls {
+    width: 100%;
+  }
+
+  .manager-app .jc-service-cost-input-wrap {
+    flex: 1 1 150px;
+  }
+
+  .manager-app .jc-service-cost-input-wrap input {
+    width: 100%;
+    min-width: 0;
   }
 
   .manager-app .jc-mail-profit-strip {

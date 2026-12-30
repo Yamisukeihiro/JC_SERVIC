@@ -4,6 +4,7 @@ import { buildStatisticsCsv } from '../src/projects/manager/domain/customerStati
 import {
   buildFilteredCustomerMonths,
   buildMonthlyPricingSeries,
+  buildPeriodClientsCsv,
   computeAnnualPricingSummary,
   computeDurationBreakdown,
   computeSelectedMonthPricing,
@@ -12,10 +13,17 @@ import {
   computeTopCustomers,
   extractAvailableServices,
   filterSubscriptionsByService,
+  listPeriodClients,
   matchesServiceFamily,
-  subscriptionRowPrice,
-  inferSubscriptionDurationMonths,
 } from '../src/projects/manager/domain/statisticsPricing.ts';
+import {
+  readServiceSupplierCosts,
+  removeServiceSupplierCost,
+  resolveEffectiveAccountMonthlyCost,
+  upsertServiceSupplierCost,
+  writeServiceSupplierCosts,
+} from '../src/shared/domain/serviceSupplierCosts.ts';
+import { computeAccountProfitability } from '../src/projects/subscriptions/domain/accountProfitability.ts';
 
 test('service extraction, filtering, and supplier cost aggregation isolate a single service accurately', () => {
   const subs = [
@@ -99,7 +107,7 @@ test('service extraction, filtering, and supplier cost aggregation isolate a sin
   assert.equal(filteredMonths[1].covered, 2); // s1 + s2 both overlap February
 });
 
-test('margin includes annual sales once, prorates short offers and skips costs on empty months', () => {
+test('monthly pricing series normalizes multi-month revenue against supplier costs and skips phantom deficits on empty months', () => {
   const months = [
     { month: '2026-01', customers: 2, new_customers: 2, renewed: 0, covered: 2 },
     { month: '2026-02', customers: 1, new_customers: 1, renewed: 0, covered: 3 },
@@ -117,7 +125,7 @@ test('margin includes annual sales once, prorates short offers and skips costs o
       ends_on: '2026-04-05',
       catalogue_price: 9000,
     },
-    // The annual sale belongs to January even if access is shortened later.
+    // 12 months at 15000 -> 1250/month normalized (ends before June in this test)
     {
       id: '2',
       customer_id: 'c2',
@@ -147,20 +155,16 @@ test('margin includes annual sales once, prorates short offers and skips costs o
   };
 
   const series = buildMonthlyPricingSeries(months, subs, [], supplierCost);
-  // January includes the full annual sale and the quarterly equivalent.
-  assert.equal(series[0].startedValue, 24000);
-  assert.equal(series[0].annualSales, 15000);
-  assert.equal(series[0].normalizedCoveredValue, 3000);
+  // Jan normalized = 3000 + 1250 = 4250; cost = 8000 -> netMargin = -3750
+  assert.equal(series[0].normalizedCoveredValue, 4250);
   assert.equal(series[0].supplierCost, 8000);
-  assert.equal(series[0].netMargin, 10000);
+  assert.equal(series[0].netMargin, -3750);
   assert.equal(series[0].hasSupplierCost, true);
 
-  // February still covers the annual customer but has no annual sale.
-  assert.equal(series[1].coveredCount, 3);
-  assert.equal(series[1].annualSales, 0);
-  assert.equal(series[1].normalizedCoveredValue, 9000);
-  assert.equal(series[1].netMargin, 1000);
-  assert.equal(series[1].marginPercent, 11);
+  // Feb normalized = 3000 + 1250 + 6000 = 10250; cost = 8000 -> netMargin = +2250
+  assert.equal(series[1].normalizedCoveredValue, 10250);
+  assert.equal(series[1].netMargin, 2250);
+  assert.equal(series[1].marginPercent, 22);
 
   // Empty month June must NOT incur a phantom -8000 deficit
   assert.equal(series[2].hasSupplierCost, false);
@@ -169,25 +173,25 @@ test('margin includes annual sales once, prorates short offers and skips costs o
 
   const febAnalysis = computeSelectedMonthPricing(series, '2026-02');
   assert.ok(febAnalysis);
-  assert.equal(febAnalysis.netMarginDelta.diff, -9000);
+  assert.equal(febAnalysis.netMarginDelta.diff, 6000);
 
   const annual = computeAnnualPricingSummary(series, supplierCost);
-  assert.equal(annual.totalNormalizedCoveredValue, 12000);
+  assert.equal(annual.totalNormalizedCoveredValue, 14500);
   assert.equal(annual.totalAnnualSupplierCost, 16000);
-  assert.equal(annual.totalNetMargin, 11000);
-  assert.equal(annual.avgMonthlyNetMargin, 5500);
+  assert.equal(annual.totalNetMargin, -1500);
+  assert.equal(annual.avgMonthlyNetMargin, -750);
   assert.equal(annual.hasSupplierCost, true);
 
   const durations = computeDurationBreakdown(subs, []);
   assert.equal(durations.totalCount, 3);
   assert.equal(durations.totalValue, 30000);
-  assert.equal(durations.totalMonthlyEquivalentValue, 9000);
+  assert.equal(durations.totalMonthlyEquivalentValue, 10250);
   assert.deepEqual(
     durations.rows.map((r) => [r.label, r.count, r.monthlyEquivalentValue]),
     [
       ['1 mois', 1, 6000],
       ['3 mois', 1, 3000],
-      ['12 mois', 1, 0],
+      ['12 mois', 1, 1250],
     ]
   );
 
@@ -195,11 +199,11 @@ test('margin includes annual sales once, prorates short offers and skips costs o
   const csv = buildStatisticsCsv(2026, months, pricingMap);
   assert.ok(
     csv.includes(
-      'Dont ventes annuelles (FCFA);Revenu mensuel récurrent (FCFA);Coût fournisseurs / mois (FCFA);Marge nette estimée (FCFA)'
+      'Revenu mensuel lissé (FCFA);Coût fournisseurs / mois (FCFA);Marge nette estimée (FCFA)'
     )
   );
-  assert.ok(csv.includes('15000;3000;8000;10000'));
-  assert.ok(csv.includes('0;9000;8000;1000'));
+  assert.ok(csv.includes('4250;8000;-3750'));
+  assert.ok(csv.includes('10250;8000;2250'));
 });
 
 test('computeServicePerformanceTable and computeTopCustomers summarize per-service profit and loyal clients', () => {
@@ -288,87 +292,246 @@ test('computeServicePerformanceTable and computeTopCustomers summarize per-servi
   assert.equal(top[1].totalValueXof, 9000);
 });
 
-const snapchatAnnual = {
-  id: 'annual',
-  customer_id: 'c1',
-  status: 'active',
-  product_id: 'snapchat-annual',
-  historical_label: 'Snapchat+ Exclusif (annuel) — 1 an (365 jours)',
-  displayed_formula_label: '1 an (365 jours)',
-  formula_label: '1 an (365 jours)',
-  catalogue_price: 12000,
-  starts_on: '2026-01-19',
-  ends_on: '2027-01-19',
-};
+test('per-service supplier cost defaults persist, cascade to profitability and statistics, and flag seat/deficit alerts', () => {
+  const backing = new Map();
+  const mockStorage = {
+    getItem: (k) => backing.get(k) ?? null,
+    setItem: (k, v) => {
+      backing.set(k, v);
+    },
+  };
 
-test('Snapchat+ annual sale counts once across 13 calendar months, including in the export without costs', () => {
-  const template = Array.from({ length: 14 }, (_, i) => ({
-    month: new Date(Date.UTC(2026, i, 1)).toISOString().slice(0, 7),
-    customers: 0, new_customers: 0, renewed: 0, covered: 0,
-  }));
-  const subs = [snapchatAnnual];
-  const months = buildFilteredCustomerMonths(template, subs);
-  assert.deepEqual(months.map(m => m.covered), [...Array(13).fill(1), 0]);
-  const series = buildMonthlyPricingSeries(months, subs);
-  assert.deepEqual(series.map(m => m.startedValue), [12000, ...Array(13).fill(0)]);
-  assert.deepEqual(series.map(m => m.annualSales), [12000, ...Array(13).fill(0)]);
-  assert.ok(series.every(m => m.normalizedCoveredValue === 0 && m.netMargin === null));
-  assert.ok(series.slice(1).every(m => m.coveredValue === 0 && m.avgTicket === null));
-  assert.equal(series[0].avgTicket, 12000);
-  assert.equal(computeAnnualPricingSummary(series.slice(0,12)).totalStartedValue, 12000);
-  assert.equal(computeAnnualPricingSummary(series.slice(12)).bestValueMonth, null);
-  assert.equal(computeDurationBreakdown(subs).totalMonthlyEquivalentValue, 0);
-  const service = computeServicePerformanceTable(subs, [], [], 2026);
-  assert.equal(service.rows[0].service, 'Snapchat+ Exclusif (annuel)');
-  assert.equal(service.rows[0].annualActiveCount, 1);
-  assert.equal(service.totals.activeCount, 1);
-  assert.equal(service.totals.yearSalesXof, 12000);
-  assert.equal(service.totals.monthlyRevenueXof, 0);
-  assert.equal(computeServicePerformanceTable(subs, [], [], 2027).totals.yearSalesXof, 0);
-  const csv = buildStatisticsCsv(2026, months.slice(0,12), new Map(series.map(p => [p.month,p])));
-  const lines = csv.trim().split('\r\n').map(line => line.split(';'));
-  const [headers, january, february] = lines;
-  const sales = headers.indexOf('Valeur démarrée (FCFA)');
-  const annual = headers.indexOf('Dont ventes annuelles (FCFA)');
-  const recurring = headers.indexOf('Revenu mensuel récurrent (FCFA)');
-  for (const col of [sales, annual]) {
-    assert.equal(january[col], '12000');
-    assert.equal(february[col], '0');
-    assert.equal(lines.at(-1)[col], '12000');
-  }
-  assert.ok(lines.slice(1).every(line => line[recurring] === '0' && line.length === headers.length));
+  let defaults = readServiceSupplierCosts(mockStorage);
+  assert.deepEqual(defaults, {});
+
+  defaults = upsertServiceSupplierCost(defaults, 'Spotify Premium', 4500);
+  defaults = upsertServiceSupplierCost(defaults, 'Canva Pro', 3000);
+  writeServiceSupplierCosts(defaults, mockStorage);
+
+  const reloaded = readServiceSupplierCosts(mockStorage);
+  assert.equal(
+    resolveEffectiveAccountMonthlyCost(null, 'Spotify Premium', reloaded).costXof,
+    4500
+  );
+  assert.equal(
+    resolveEffectiveAccountMonthlyCost(null, 'Spotify Premium', reloaded).source,
+    'service'
+  );
+  assert.equal(
+    resolveEffectiveAccountMonthlyCost(5200, 'Spotify Premium', reloaded).costXof,
+    5200
+  );
+  assert.equal(
+    resolveEffectiveAccountMonthlyCost(5200, 'Spotify Premium', reloaded).source,
+    'account'
+  );
+
+  const subs = [
+    // Spotify: 1 active seat at 2000/mo vs 4500 service cost -> deficit (-2500), capacity 6 -> 5 free seats
+    {
+      id: 'sub-sp1',
+      customer_id: 'c1',
+      customer_name: 'Awa Diallo',
+      status: 'active',
+      historical_label: 'Spotify Premium — 1 mois',
+      starts_on: '2026-12-01',
+      ends_on: '2027-01-01',
+      catalogue_price: 2000,
+    },
+    // Netflix: 2 active seats at 3500/mo = 7000 vs 5000 account cost -> profitable (+2000), capacity 5 -> 3 free seats
+    {
+      id: 'sub-nf1',
+      customer_id: 'c2',
+      customer_name: 'Moussa Kaboré',
+      status: 'active',
+      historical_label: 'Netflix 4K Ultra HD — 1 mois',
+      starts_on: '2026-12-01',
+      ends_on: '2027-01-01',
+      catalogue_price: 3500,
+    },
+    {
+      id: 'sub-nf2',
+      customer_id: 'c3',
+      customer_name: 'Fatou Sawadogo',
+      status: 'active',
+      historical_label: 'Netflix 4K Ultra HD — 1 mois',
+      starts_on: '2026-12-02',
+      ends_on: '2027-01-02',
+      catalogue_price: 3500,
+    },
+    // Canva: active subscription WITHOUT registered email account -> inherits 3000 service default!
+    {
+      id: 'sub-cv1',
+      customer_id: 'c4',
+      customer_name: 'Ibrahim Traoré',
+      status: 'active',
+      historical_label: 'Canva Pro — 1 mois',
+      starts_on: '2026-12-03',
+      ends_on: '2027-01-03',
+      catalogue_price: 4000,
+    },
+    // Disney+: active subscription with no account cost and no service default -> cost_missing
+    {
+      id: 'sub-ds1',
+      customer_id: 'c5',
+      customer_name: 'Kadi Ouédraogo',
+      status: 'active',
+      historical_label: 'Disney+ — 1 mois',
+      starts_on: '2026-12-04',
+      ends_on: '2027-01-04',
+      catalogue_price: 3000,
+    },
+  ];
+
+  const emails = [
+    { service_family: 'Spotify Premium', status: 'active', monthly_cost_xof: null, capacity: 6 },
+    { service_family: 'Netflix 4K Ultra HD', status: 'active', monthly_cost_xof: 5000, capacity: 5 },
+    { service_family: 'Disney+', status: 'active', monthly_cost_xof: null, capacity: 4 },
+  ];
+
+  // Global supplier cost counts Spotify (4500 default) + Netflix (5000 account) + Canva (3000 active w/o account) = 12500
+  const supplierSummary = computeSupplierMonthlyCost(emails, 'all', reloaded, subs);
+  assert.equal(supplierSummary.totalMonthlyCostXof, 12500);
+  assert.equal(supplierSummary.costedAccountCount, 3);
+  assert.equal(supplierSummary.missingCostAccountCount, 1); // Disney+
+
+  const perf = computeServicePerformanceTable(subs, emails, [], 2026, reloaded);
+  assert.equal(perf.deficitServiceCount, 1);
+  assert.equal(perf.totalFreeSeats, 11); // 5 + 3 + 3
+
+  const spotifyRow = perf.rows.find((r) => r.service === 'Spotify Premium');
+  assert.ok(spotifyRow);
+  assert.equal(spotifyRow.monthlyCostXof, 4500);
+  assert.equal(spotifyRow.monthlyProfitXof, -2500);
+  assert.equal(spotifyRow.costSource, 'service_default');
+  assert.equal(spotifyRow.totalCapacity, 6);
+  assert.equal(spotifyRow.freeSeats, 5);
+  assert.equal(spotifyRow.alertKind, 'deficit');
+
+  const netflixRow = perf.rows.find((r) => r.service === 'Netflix 4K Ultra HD');
+  assert.ok(netflixRow);
+  assert.equal(netflixRow.alertKind, 'free_seats');
+  assert.equal(netflixRow.freeSeats, 3);
+
+  const canvaRow = perf.rows.find((r) => r.service === 'Canva Pro');
+  assert.ok(canvaRow);
+  assert.equal(canvaRow.monthlyCostXof, 3000);
+  assert.equal(canvaRow.monthlyProfitXof, 1000);
+  assert.equal(canvaRow.costSource, 'service_default');
+  assert.equal(canvaRow.alertKind, 'ok');
+
+  const disneyRow = perf.rows.find((r) => r.service === 'Disney+');
+  assert.ok(disneyRow);
+  assert.equal(disneyRow.alertKind, 'cost_missing');
+
+  // Account profitability panel also inherits service default with costSource === 'service'
+  const unifiedAccounts = [
+    {
+      key: 'sp1',
+      email: 'spotify1@jc.local',
+      serviceFamily: 'Spotify Premium',
+      status: 'active',
+      capacity: 6,
+      occupiedCount: 1,
+      committedCount: 1,
+      occupancyPercent: 17,
+      monthlyCostXof: null,
+      isReserveEmpty: false,
+      members: [
+        {
+          id: 'sub-sp1',
+          customer_name: 'Awa Diallo',
+          status: 'active',
+          historical_label: 'Spotify Premium — 1 mois',
+          catalogue_price: 2000,
+        },
+      ],
+    },
+  ];
+  const prof = computeAccountProfitability(unifiedAccounts, [], reloaded);
+  assert.equal(prof.accounts[0].monthlyCostXof, 4500);
+  assert.equal(prof.accounts[0].costSource, 'service');
+  assert.equal(prof.accounts[0].netMarginXof, -2500);
+  assert.equal(prof.accounts[0].profitabilityStatus, 'loss');
+
+  // Removing service cost clears fallback
+  const afterRemove = removeServiceSupplierCost(reloaded, 'Spotify Premium');
+  assert.equal(resolveEffectiveAccountMonthlyCost(null, 'Spotify Premium', afterRemove).costXof, null);
 });
 
-test('annual dates, labels and catalogue rates never inflate monthly figures or borrow a monthly price', () => {
-  const monthly = { productId: 'snapchat', productName: 'Snapchat+', months: 1, duration: '1 mois', unitPrice: 1700 };
-  const annual = { productId: 'snapchat-annual', productName: 'Snapchat+', months: 12, duration: '1 an (365 jours)', unitPrice: 7000 };
-  for (const label of ['1 an', '12 mois', '365 jours', 'Annuel', 'Offre annuelle', '1 année']) {
-    const row = { id: 's', status: 'active', historical_label: 'Snapchat+ — ' + label };
-    assert.equal(inferSubscriptionDurationMonths(row), 12);
-    assert.equal(subscriptionRowPrice(row, [monthly]), null);
-    assert.equal(subscriptionRowPrice(row, [monthly, annual]), 7000);
-    assert.equal(computeServicePerformanceTable([row], [], [monthly, annual]).totals.monthlyRevenueXof, 0);
-  }
-  const byDates = { id: 's', status: 'due_soon', historical_label: 'Snapchat+', starts_on: '2027-03-01', ends_on: '2028-03-01' };
-  assert.equal(inferSubscriptionDurationMonths(byDates), 12);
-  assert.equal(subscriptionRowPrice(byDates, [monthly, annual]), 7000);
-  const quarterly = { ...byDates, displayed_formula_label: '3 mois', catalogue_price: 4500 };
-  const semiannual = { ...byDates, displayed_formula_label: '6 mois', catalogue_price: 8400 };
-  const twoYears = { ...byDates, displayed_formula_label: '2 ans (Remise)', catalogue_price: 12600 };
-  const regular = { ...byDates, displayed_formula_label: '1 mois', catalogue_price: 1700 };
-  const combined = computeServicePerformanceTable([quarterly, semiannual, byDates, twoYears, regular], [], [monthly, annual], 2027);
-  assert.equal(combined.rows.length, 1);
-  assert.equal(combined.totals.yearSalesXof, 34200);
-  assert.equal(combined.totals.monthlyRevenueXof, 4600);
+test('listPeriodClients supports single-month and multi-month ranges, covered vs started mode, and safe CSV export', () => {
+  const subs = [
+    {
+      id: 's1',
+      customer_id: 'c1',
+      customer_name: '=Awa Diallo',
+      phone: '+22670000001',
+      status: 'active',
+      historical_label: 'Netflix 4K Ultra HD — 3 mois',
+      starts_on: '2026-10-15',
+      ends_on: '2027-01-15',
+      catalogue_price: 9000,
+    },
+    {
+      id: 's2',
+      customer_id: 'c2',
+      customer_name: 'Moussa Kaboré',
+      phone: '+22670000002',
+      status: 'due_soon',
+      historical_label: 'Canva Pro — 1 mois',
+      starts_on: '2026-12-02',
+      ends_on: '2027-01-02',
+      catalogue_price: 4000,
+    },
+    {
+      id: 's3',
+      customer_id: 'c3',
+      customer_name: 'Fatou Sawadogo',
+      phone: '+22670000003',
+      status: 'expired',
+      historical_label: 'Spotify Premium — 1 mois',
+      starts_on: '2026-08-01',
+      ends_on: '2026-09-01',
+      catalogue_price: 2500,
+    },
+    {
+      id: 's4',
+      customer_id: 'c4',
+      customer_name: 'Annulé Client',
+      phone: '+22670000004',
+      status: 'cancelled',
+      historical_label: 'Netflix 4K Ultra HD — 1 mois',
+      starts_on: '2026-12-05',
+      ends_on: '2027-01-05',
+      catalogue_price: 3500,
+    },
+  ];
+
+  // Single month December (covered): includes s1 (runs Oct->Jan) and s2 (starts Dec), excludes s3 (Aug) & s4 (cancelled)
+  const decCovered = listPeriodClients(subs, [], '2026-12', '2026-12', 'covered');
+  assert.deepEqual(
+    decCovered.map((r) => r.subscriptionId),
+    ['s2', 's1']
+  );
+
+  // Single month December (started): includes only s2
+  const decStarted = listPeriodClients(subs, [], '2026-12', '2026-12', 'started');
+  assert.deepEqual(
+    decStarted.map((r) => r.subscriptionId),
+    ['s2']
+  );
+
+  // Multi-month August -> December (handles reversed input gracefully too)
+  const multiMonth = listPeriodClients(subs, [], '2026-12', '2026-08', 'started');
+  assert.deepEqual(
+    multiMonth.map((r) => r.subscriptionId),
+    ['s2', 's1', 's3']
+  );
+
+  // CSV export starts with UTF-8 BOM, uses ';' separator, and neutralizes formula injection (=Awa -> '=Awa)
+  const csv = buildPeriodClientsCsv(decCovered, 'Décembre 2026');
+  assert.ok(csv.startsWith('\uFEFFPériode;Client;Téléphone;Service;Formule;Statut;Début;Fin;Montant catalogue (FCFA)'));
+  assert.ok(csv.includes("Décembre 2026;'=Awa Diallo;'+22670000001;Netflix 4K Ultra HD"));
+  assert.ok(csv.includes('Décembre 2026;Moussa Kaboré;\'+22670000002;Canva Pro'));
 });
 
-test('the current period stays independent from a future renewal and an annual renewal counts only at its start', () => {
-  const first = { ...snapchatAnnual, period_id: 'a', latest_period_id: 'b', latest_catalogue_price: 1700, formula_label: '1 mois' };
-  assert.equal(subscriptionRowPrice(first), 12000);
-  assert.equal(computeServicePerformanceTable([first], []).totals.monthlyRevenueXof, 0);
-  const renewal = { ...snapchatAnnual, id: 'b', starts_on: '2027-01-19', ends_on: '2028-01-19', catalogue_price: 9000 };
-  const months = ['2026-12', '2027-01', '2027-02'].map(month => ({month}));
-  const series = buildMonthlyPricingSeries(months, [first, renewal, {...renewal, id:'x', status:'cancelled'}]);
-  assert.deepEqual(series.map(p => p.startedValue), [0, 9000, 0]);
-  assert.deepEqual(series.map(p => p.normalizedCoveredValue), [0, 0, 0]);
-});
