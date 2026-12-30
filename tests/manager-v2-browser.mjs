@@ -482,6 +482,11 @@ try{
  await navigateModule(page,'Abonnements');
  await openEditor.click();
  await panel.getByLabel('Offre du catalogue (facultatif)',{exact:true}).locator('option').filter({hasText:newOffer}).waitFor({state:'attached'});
+ // Le catalogue arrive avant les recherches différées du registre et des clients.
+ // Vérifier les deux résultats avant de retirer les routes de test.
+ await panel.locator('.jc-results-meta').waitFor({state:'attached'});
+ await select.locator('option:not([value=""])').first().waitFor({state:'attached'});
+ assert.ok(await select.isEnabled(),'La liste des clients doit être prête dans le dernier formulaire');
  console.log('Catalogue: internal offer creation and subscription selection passed.');
  console.log('P3: section separation and focused editor at 320/390/768/1440px');
  assert.deepEqual(errors,[]);
