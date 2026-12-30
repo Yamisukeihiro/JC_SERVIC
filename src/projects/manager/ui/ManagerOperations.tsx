@@ -130,6 +130,7 @@ export function ManagerOperations({
   initialFilter,
   initialQuery = '',
   initialClientId = null,
+  openCreateSeq = 0,
   onDueChange,
   onChanged,
   onDenied,
@@ -145,6 +146,7 @@ export function ManagerOperations({
   initialFilter?: string;
   initialQuery?: string;
   initialClientId?: string | null;
+  openCreateSeq?: number;
   onDueChange?: (selected: boolean) => void;
   onChanged: () => void;
   onDenied: () => void;
@@ -157,6 +159,24 @@ export function ManagerOperations({
   const [auditMode, setAuditMode] = useState(false);
   const [auditRev, setAuditRev] = useState(0);
   const [formOpen, setFormOpen] = useState(false);
+  const lastCreateSeq = useRef(0);
+  const clientNameInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (tab !== 'clients' || !openCreateSeq || openCreateSeq === lastCreateSeq.current) return;
+    lastCreateSeq.current = openCreateSeq;
+    setAuditMode(false);
+    setClientView('active');
+    setFormOpen(true);
+  }, [tab, openCreateSeq]);
+
+  useEffect(() => {
+    if (!formOpen || tab !== 'clients') return;
+    const raf = window.requestAnimationFrame(() => {
+      clientNameInputRef.current?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [formOpen, tab]);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
   const [exportingCsv, setExportingCsv] = useState(false);
   const [clientSegment, setClientSegment] = useState<ClientSegmentFilter>('all');
@@ -1083,66 +1103,85 @@ export function ManagerOperations({
             )}
 
             {formOpen && (
-              <form className="manager-form jc-form-structured" onSubmit={(e) => createCustomer(e, false)}>
-                <div className="jc-form-header">
-                  <h3>Nouveau client</h3>
-                  <button type="button" onClick={() => setFormOpen(false)}>
-                    <X size={15} aria-hidden="true" />
-                    <span>Fermer</span>
-                  </button>
-                </div>
-                <div className="jc-form-grid">
-                  <label>
-                    Nom
-                    <input
-                      required
-                      maxLength={100}
-                      value={name}
-                      placeholder="Ex. Ouédraogo"
-                      onChange={(e) => setName(e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    Prénom
-                    <input
-                      maxLength={100}
-                      value={firstName}
-                      placeholder="Ex. Aminata"
-                      onChange={(e) => setFirstName(e.target.value)}
-                    />
-                  </label>
-                  <CustomerPhoneInput label="Téléphone international" fullWidth
-                    value={phone} onChange={setPhone} required />
-                </div>
-                <div className="manager-line">
-                  <button
-                    type="submit"
-                    className="jc-v2-primary"
-                    disabled={
-                      [name.trim(), firstName.trim()].filter(Boolean).join(' ').length > 100
-                    }
-                  >
-                    Enregistrer le client
-                  </button>
-                  {v2Owner && onCreateSubscriptionForClient && (
+              <div
+                className="jc-mobile-sheet-host jc-client-sheet-host"
+                onClick={(e) => {
+                  if (e.target === e.currentTarget && !busy) setFormOpen(false);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape' && !busy) {
+                    e.preventDefault();
+                    setFormOpen(false);
+                  }
+                }}
+              >
+                <form
+                  className="manager-form jc-form-structured jc-mobile-sheet-form"
+                  onSubmit={(e) => createCustomer(e, false)}
+                >
+                  <div className="jc-form-header">
+                    <h3>Nouveau client</h3>
+                    <button type="button" onClick={() => setFormOpen(false)}>
+                      <X size={15} aria-hidden="true" />
+                      <span>Fermer</span>
+                    </button>
+                  </div>
+                  <div className="jc-sheet-scroll-body">
+                    <div className="jc-form-grid">
+                      <label>
+                        Nom
+                        <input
+                          ref={clientNameInputRef}
+                          required
+                          maxLength={100}
+                          value={name}
+                          placeholder="Ex. Ouédraogo"
+                          onChange={(e) => setName(e.target.value)}
+                        />
+                      </label>
+                      <label>
+                        Prénom
+                        <input
+                          maxLength={100}
+                          value={firstName}
+                          placeholder="Ex. Aminata"
+                          onChange={(e) => setFirstName(e.target.value)}
+                        />
+                      </label>
+                      <CustomerPhoneInput label="Téléphone international" fullWidth
+                        value={phone} onChange={setPhone} required />
+                    </div>
+                  </div>
+                  <div className="manager-line jc-sheet-footer">
                     <button
-                      type="button"
+                      type="submit"
+                      className="jc-v2-primary"
                       disabled={
-                        !name.trim() ||
-                        cleanPhone === null ||
                         [name.trim(), firstName.trim()].filter(Boolean).join(' ').length > 100
                       }
-                      onClick={(e) => createCustomer(e as unknown as React.FormEvent, true)}
                     >
-                      <CalendarPlus size={15} aria-hidden="true" />
-                      <span>Enregistrer + abonnement</span>
+                      Enregistrer le client
                     </button>
-                  )}
-                  <button type="button" onClick={() => setFormOpen(false)}>
-                    Annuler
-                  </button>
-                </div>
-              </form>
+                    {v2Owner && onCreateSubscriptionForClient && (
+                      <button
+                        type="button"
+                        disabled={
+                          !name.trim() ||
+                          cleanPhone === null ||
+                          [name.trim(), firstName.trim()].filter(Boolean).join(' ').length > 100
+                        }
+                        onClick={(e) => createCustomer(e as unknown as React.FormEvent, true)}
+                      >
+                        <CalendarPlus size={15} aria-hidden="true" />
+                        <span>Enregistrer + abonnement</span>
+                      </button>
+                    )}
+                    <button type="button" onClick={() => setFormOpen(false)}>
+                      Annuler
+                    </button>
+                  </div>
+                </form>
+              </div>
             )}
 
             {busy && data.customers.length === 0 ? (

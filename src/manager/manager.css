@@ -8430,3 +8430,304 @@ button.manager-priority-tile:hover:not(:disabled) {
   padding: 10px;
 }
 .manager-app #jc-v2-form .jc-capture-review input[type="checkbox"] { flex-shrink: 0; }
+
+/* ==========================================================================
+   Mobile Quick-Create FAB, 5-Tab Bottom Bar, Bottom-Sheet Forms & + Service
+   ========================================================================== */
+
+.manager-app .manager-mobile-fab {
+  display: none;
+}
+
+.jc-client-sheet-host,
+.jc-sheet-scroll-body {
+  display: contents;
+}
+
+.manager-app .jc-add-service-btn {
+  border-color: rgba(20, 56, 39, 0.28);
+  color: var(--jc-forest);
+  background: var(--jc-forest-soft);
+}
+
+.manager-app .jc-add-service-btn:hover:not(:disabled) {
+  border-color: var(--jc-forest);
+  background: rgba(20, 56, 39, 0.14);
+}
+
+[data-theme="dark"] .manager-app .jc-add-service-btn {
+  border-color: rgba(220, 231, 190, 0.28);
+  color: var(--jc-sage-accent);
+  background: rgba(220, 231, 190, 0.1);
+}
+
+[data-theme="dark"] .manager-app .jc-add-service-btn:hover:not(:disabled) {
+  border-color: var(--jc-sage-accent);
+  background: rgba(220, 231, 190, 0.18);
+}
+
+.manager-quick-create-sheet {
+  max-height: 75dvh;
+}
+
+.manager-quick-create-list {
+  display: grid;
+  gap: 10px;
+  padding: 16px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+}
+
+.manager-app .manager-quick-create-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  min-height: 62px;
+  padding: 12px 14px;
+  border-radius: var(--jc-radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  text-align: left;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.manager-app .manager-quick-create-item:hover:not(:disabled),
+.manager-app .manager-quick-create-item:active:not(:disabled) {
+  border-color: var(--jc-forest);
+  background: var(--jc-forest-soft);
+}
+
+[data-theme="dark"] .manager-app .manager-quick-create-item:hover:not(:disabled),
+[data-theme="dark"] .manager-app .manager-quick-create-item:active:not(:disabled) {
+  border-color: var(--jc-sage-accent);
+  background: rgba(220, 231, 190, 0.12);
+}
+
+.manager-quick-create-icon {
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.manager-quick-create-icon.is-forest {
+  background: var(--jc-forest);
+  color: #ffffff;
+}
+
+[data-theme="dark"] .manager-quick-create-icon.is-forest {
+  background: var(--jc-sage-accent);
+  color: var(--jc-forest-deep);
+}
+
+.manager-quick-create-icon.is-amber {
+  background: rgba(180, 122, 24, 0.16);
+  color: var(--jc-amber);
+  border: 1px solid rgba(180, 122, 24, 0.3);
+}
+
+.manager-quick-create-icon.is-neutral {
+  background: var(--bg-card);
+  color: var(--text-main);
+  border: 1px solid var(--border-subtle);
+}
+
+.manager-quick-create-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.manager-quick-create-copy strong {
+  font-size: 15px;
+  font-weight: 750;
+  color: var(--text-main);
+  line-height: 1.25;
+}
+
+.manager-quick-create-copy small {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+@media (max-width: 768px) {
+  body:has(.jc-mobile-sheet-host:not([hidden])) {
+    overflow: hidden;
+  }
+
+  .manager-content {
+    padding-bottom: calc(138px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* 5-tab mobile bottom bar when Mails shortcut is active */
+  .manager-app .manager-mobile-bar[data-count="5"] {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 5px 2px calc(5px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .manager-app .manager-mobile-bar[data-count="5"] button {
+    padding: 4px 1px;
+    gap: 3px;
+  }
+
+  .manager-app .manager-mobile-bar[data-count="5"] button > span:last-child {
+    font-size: 10.5px;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+    overflow-wrap: normal;
+  }
+
+  /* Floating thumb-reachable + FAB */
+  .manager-app .manager-mobile-fab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: fixed;
+    right: 16px;
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+    z-index: 46;
+    width: 54px;
+    height: 54px;
+    min-height: 54px;
+    padding: 0;
+    border-radius: 999px;
+    border: 1.5px solid rgba(255, 255, 255, 0.22);
+    background: var(--jc-forest);
+    color: #ffffff;
+    box-shadow: 0 10px 24px rgba(14, 30, 23, 0.3), 0 2px 6px rgba(14, 30, 23, 0.16);
+    transition: transform 140ms ease, box-shadow 140ms ease, background 140ms ease;
+  }
+
+  .manager-app .manager-mobile-fab:hover:not(:disabled),
+  .manager-app .manager-mobile-fab:active:not(:disabled) {
+    background: var(--jc-forest-deep);
+    border-color: rgba(255, 255, 255, 0.32);
+    transform: scale(0.96);
+  }
+
+  [data-theme="dark"] .manager-app .manager-mobile-fab {
+    background: var(--jc-sage-accent);
+    color: var(--jc-forest-deep);
+    border-color: rgba(20, 56, 39, 0.28);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+  }
+
+  [data-theme="dark"] .manager-app .manager-mobile-fab:hover:not(:disabled),
+  [data-theme="dark"] .manager-app .manager-mobile-fab:active:not(:disabled) {
+    background: #eef4dc;
+  }
+
+  /* Mobile Bottom-Sheet Forms with Sticky Header + Scrollable Body + Sticky Footer */
+  .manager-app .jc-mobile-sheet-host:not([hidden]) {
+    position: fixed;
+    inset: 0;
+    z-index: 62;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    background: var(--dialog-backdrop);
+    backdrop-filter: blur(5px);
+    padding: 0;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .manager-app .jc-mobile-sheet-host:not([hidden]) > .jc-mobile-sheet-form,
+  .manager-app #jc-v2-editor:not([hidden]) > #jc-v2-form.jc-mobile-sheet-form {
+    width: 100%;
+    max-width: 560px;
+    max-height: 90dvh;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 0;
+    border-top: 1px solid var(--border-subtle);
+    border-radius: 20px 20px 0 0;
+    overflow: hidden;
+    box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.28);
+  }
+
+  .manager-app .jc-mobile-sheet-host:not([hidden]) > .jc-mobile-sheet-form > .jc-form-header {
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--bg-subtle);
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .manager-app .jc-mobile-sheet-host:not([hidden]) > .jc-mobile-sheet-form > .jc-form-header h3 {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.25;
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .manager-app .jc-mobile-sheet-host:not([hidden]) > .jc-mobile-sheet-form > .jc-form-header > button {
+    flex: 0 0 auto;
+  }
+
+  .manager-app .jc-mobile-sheet-host:not([hidden]) > .jc-mobile-sheet-form > .jc-sheet-scroll-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 14px 16px 20px;
+  }
+
+  .manager-app .jc-mobile-sheet-host:not([hidden]) > .jc-mobile-sheet-form > .jc-sheet-footer {
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--border-subtle);
+    background: var(--bg-card);
+    box-shadow: 0 -6px 18px rgba(14, 30, 23, 0.08);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .manager-app .jc-mobile-sheet-host:not([hidden]) > .jc-mobile-sheet-form > .jc-sheet-footer > button.jc-v2-primary {
+    flex: 1 1 180px;
+    min-height: 46px;
+    justify-content: center;
+  }
+
+  .manager-app .jc-mobile-sheet-host:not([hidden]) > .jc-mobile-sheet-form > .jc-sheet-footer > button:not(.jc-v2-primary) {
+    min-height: 46px;
+  }
+}
+
+@media (max-width: 380px) {
+  .manager-app .manager-mobile-bar[data-count="5"] {
+    grid-template-columns: minmax(0, 1.32fr) minmax(0, 1.06fr) minmax(0, 0.82fr) minmax(0, 0.94fr) minmax(0, 0.86fr);
+  }
+}
+

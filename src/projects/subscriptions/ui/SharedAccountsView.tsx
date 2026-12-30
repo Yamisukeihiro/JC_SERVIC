@@ -208,14 +208,25 @@ const EMPTY_FORM: MailFormState = {
 export function SharedAccountsView({
   client,
   revision,
+  openCreateSeq = 0,
+  reminderKey = null,
+  onClearReminder,
+  onBackToReminders,
   onOpenSubscription,
   onDataChanged,
 }: {
   client: SupabaseClient;
   revision: number;
+  openCreateSeq?: number;
+  reminderKey?: string | null;
+  onClearReminder?: () => void;
+  onBackToReminders?: () => void;
   onOpenSubscription: (subscriptionId: string) => void;
   onDataChanged?: () => void;
 }) {
+  void reminderKey;
+  void onClearReminder;
+  void onBackToReminders;
   const [rows, setRows] = useState<SharedAccountSeatRow[]>([]);
   const [registry, setRegistry] = useState<ManagedEmailAccount[]>([]);
   const [cataloguePrices, setCataloguePrices] = useState<AccountCataloguePrice[]>([]);
@@ -255,10 +266,33 @@ export function SharedAccountsView({
   const [migrationSource, setMigrationSource] = useState<UnifiedEmailAccount | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<ConfirmRequest | null>(null);
 
+  const lastCreateSeq = useRef(0);
+
+  useEffect(() => {
+    if (!openCreateSeq || openCreateSeq === lastCreateSeq.current) return;
+    lastCreateSeq.current = openCreateSeq;
+    const defaultCost = resolveServiceSupplierCost(
+      readServiceSupplierCosts(),
+      EMPTY_FORM.service_family
+    );
+    setForm({
+      ...EMPTY_FORM,
+      monthly_cost_xof: defaultCost !== null ? String(defaultCost) : '',
+    });
+    setFormError('');
+    setServiceCostsOpen(false);
+    setEditorOpen(true);
+    setEditorFocusSeq((n) => n + 1);
+  }, [openCreateSeq]);
+
   useEffect(() => {
     if (!editorOpen) return;
+    const isMobile =
+      typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches;
     const raf = window.requestAnimationFrame(() => {
-      editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (!isMobile) {
+        editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
       emailInputRef.current?.focus({ preventScroll: true });
     });
     return () => window.cancelAnimationFrame(raf);
@@ -987,11 +1021,23 @@ export function SharedAccountsView({
       {editorOpen && (
         <div
           ref={editorRef}
-          className="jc-v2-editor"
+          className="jc-v2-editor jc-mobile-sheet-host"
           role="region"
           aria-label="Enregistrer une adresse e-mail"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !saving) setEditorOpen(false);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && !saving) {
+              e.preventDefault();
+              setEditorOpen(false);
+            }
+          }}
         >
-          <form className="manager-form jc-form-structured" onSubmit={saveEmailAccount}>
+          <form
+            className="manager-form jc-form-structured jc-mobile-sheet-form"
+            onSubmit={saveEmailAccount}
+          >
             <div className="jc-form-header">
               <h3>{form.id ? `Modifier ${form.email}` : 'Ajouter une adresse e-mail au répertoire'}</h3>
               <button type="button" disabled={saving} onClick={() => setEditorOpen(false)}>
@@ -1000,9 +1046,10 @@ export function SharedAccountsView({
               </button>
             </div>
 
-            {formError && <FeedbackBanner tone="error" message={formError} />}
+            <div className="jc-sheet-scroll-body">
+              {formError && <FeedbackBanner tone="error" message={formError} />}
 
-            <div className="jc-form-grid">
+              <div className="jc-form-grid">
               <label>
                 Adresse e-mail
                 <input
@@ -1116,9 +1163,10 @@ export function SharedAccountsView({
               <small className="jc-form-span-full">
                 Ne saisissez aucun mot de passe ni code de connexion dans ce champ.
               </small>
+              </div>
             </div>
 
-            <div className="manager-line">
+            <div className="manager-line jc-sheet-footer">
               <button type="submit" className="jc-v2-primary" disabled={saving}>
                 {form.id ? 'Enregistrer les modifications' : 'Enregistrer l’adresse'}
               </button>

@@ -175,20 +175,39 @@ function DeltaInline({
 export function CustomerStatistics({
   client,
   compact = false,
+  initialMonth,
   onOpen,
 }: {
   client: SupabaseClient;
   compact?: boolean;
+  initialMonth?: string;
   onOpen?: () => void;
 }) {
   const now = new Date();
   const currentYear = now.getUTCFullYear();
   const currentMonth = now.getUTCMonth() + 1;
+  const parsedInitial = initialMonth?.match(/^(\d{4})-(\d{2})$/);
+  const initYear = parsedInitial ? Number(parsedInitial[1]) : currentYear;
+  const initMonth =
+    parsedInitial && Number(parsedInitial[2]) >= 1 && Number(parsedInitial[2]) <= 12
+      ? Number(parsedInitial[2])
+      : currentMonth;
 
-  const [year, setYear] = useState(currentYear);
-  const [month, setMonth] = useState(currentMonth);
+  const [year, setYear] = useState(initYear);
+  const [month, setMonth] = useState(initMonth);
   const [metric, setMetric] = useState<ChartMetricKey>('startedValue');
   const [selectedService, setSelectedService] = useState<string>('all');
+
+  useEffect(() => {
+    const match = initialMonth?.match(/^(\d{4})-(\d{2})$/);
+    if (!match) return;
+    const nextY = Number(match[1]);
+    const nextM = Number(match[2]);
+    if (nextY >= 2000 && nextY <= 2100 && nextM >= 1 && nextM <= 12) {
+      setYear(nextY);
+      setMonth(nextM);
+    }
+  }, [initialMonth]);
 
   const [snapshot, setSnapshot] = useState<CustomerStatsSnapshot | null>(null);
   const [prevYearSnapshot, setPrevYearSnapshot] = useState<CustomerStatsSnapshot | null>(null);

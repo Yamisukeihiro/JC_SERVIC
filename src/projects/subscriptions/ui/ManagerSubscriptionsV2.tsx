@@ -222,6 +222,7 @@ export function ManagerSubscriptionsV2({
   initialQuery = '',
   initialDetailId = null,
   initialNewForCustomer = null,
+  openCreateSeq = 0,
   dashboardEnabled,
   onStatusChange,
   onOpenClient,
@@ -232,6 +233,7 @@ export function ManagerSubscriptionsV2({
   initialQuery?: string;
   initialDetailId?: string | null;
   initialNewForCustomer?: { id: string; name: string; phone: string } | null;
+  openCreateSeq?: number;
   dashboardEnabled?: boolean;
   onStatusChange?: (status: string) => void;
   onOpenClient?: (customerId: string, customerName?: string) => void;
@@ -295,9 +297,12 @@ export function ManagerSubscriptionsV2({
 
   const detailHeading = useRef<HTMLHeadingElement>(null);
   const editorHeading = useRef<HTMLHeadingElement>(null);
+  const editorRef = useRef<HTMLDivElement>(null);
   const editorToggle = useRef<HTMLButtonElement>(null);
   const detailTrigger = useRef<HTMLButtonElement | null>(null);
   const searchField = useRef<HTMLInputElement>(null);
+  const lastCreateSeq = useRef(0);
+  const [editorFocusSeq, setEditorFocusSeq] = useState(0);
 
   const restoreFocus = () => requestAnimationFrame(() => editorToggle.current?.focus());
   const closeEditor = () => {
@@ -316,8 +321,18 @@ export function ManagerSubscriptionsV2({
   };
 
   useEffect(() => {
-    if (editorOpen) editorHeading.current?.focus();
-  }, [editorOpen]);
+    if (!editorOpen) return;
+    editorHeading.current?.focus();
+    if (
+      editorFocusSeq > 0 &&
+      typeof window !== 'undefined' &&
+      !window.matchMedia('(max-width: 768px)').matches
+    ) {
+      window.requestAnimationFrame(() => {
+        editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+  }, [editorOpen, editorFocusSeq]);
 
   const [detailId, setDetailId] = useState<string | null>(initialDetailId);
   const [detailPage, setDetailPage] = useState(0);
@@ -739,6 +754,27 @@ export function ManagerSubscriptionsV2({
     setMonths(1);
     request.current = null;
   };
+
+  const openCreateForCustomer = (target: Customer) => {
+    reset();
+    setPreselectedCustomer(target);
+    setCustomer(target.id);
+    setCustomers([target]);
+    setLookupBusy(false);
+    setLookupError(false);
+    setViewMode('list');
+    setEditorOpen(true);
+    setEditorFocusSeq((n) => n + 1);
+  };
+
+  useEffect(() => {
+    if (!openCreateSeq || openCreateSeq === lastCreateSeq.current) return;
+    lastCreateSeq.current = openCreateSeq;
+    reset();
+    setViewMode('list');
+    setEditorOpen(true);
+    setEditorFocusSeq((n) => n + 1);
+  }, [openCreateSeq]);
 
   const save = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1539,9 +1575,13 @@ export function ManagerSubscriptionsV2({
 
       {/* On-demand creation / renewal editor with live pre-validation summary */}
       <div
+        ref={editorRef}
         id="jc-v2-editor"
         hidden={!editorOpen}
-        className="jc-v2-editor"
+        className="jc-v2-editor jc-mobile-sheet-host"
+        onClick={(e) => {
+          if (e.target === e.currentTarget && !busy) closeEditor();
+        }}
         onKeyDown={(e) => {
           if (e.key === 'Escape' && !busy) {
             e.preventDefault();
@@ -1549,7 +1589,11 @@ export function ManagerSubscriptionsV2({
           }
         }}
       >
-        <form className="manager-form jc-form-structured" id="jc-v2-form" onSubmit={save}>
+        <form
+          className="manager-form jc-form-structured jc-mobile-sheet-form"
+          id="jc-v2-form"
+          onSubmit={save}
+        >
           <div className="jc-form-header">
             <h3 ref={editorHeading} tabIndex={-1}>
               {renew ? 'Renouveler ' + renew.historical_label : 'Nouvel abonnement'}
@@ -1560,6 +1604,7 @@ export function ManagerSubscriptionsV2({
             </button>
           </div>
 
+          <div className="jc-sheet-scroll-body">
           {editorOpen && !renew && !imported && (
             <CaptureImport products={products} prices={prices} busy={busy || catalogLoading}
               onReview={setReviewingCapture} onApply={(data, match) => {
@@ -1908,26 +1953,30 @@ export function ManagerSubscriptionsV2({
           />
 
           {capture.review}
-          <div className="manager-line">
-            <button
-              type="submit"
-              className="jc-v2-primary"
-              disabled={
-                busy ||
-                !captureReady ||
-                !result ||
-                !end ||
-                !catalogueReady ||
-                (!renew && (!(newCustomer ? newName.trim() : customer) || !label.trim()))
-              }
-            >
-              {renew ? 'Créer la nouvelle période' : 'Enregistrer l’abonnement'}
-            </button>
-            <button type="button" disabled={busy} onClick={closeEditor}>
-              Annuler
-            </button>
-          </div>
           </>}
+          </div>
+
+          {!reviewingCapture && (
+            <div className="manager-line jc-sheet-footer">
+              <button
+                type="submit"
+                className="jc-v2-primary"
+                disabled={
+                  busy ||
+                  !captureReady ||
+                  !result ||
+                  !end ||
+                  !catalogueReady ||
+                  (!renew && (!(newCustomer ? newName.trim() : customer) || !label.trim()))
+                }
+              >
+                {renew ? 'Créer la nouvelle période' : 'Enregistrer l’abonnement'}
+              </button>
+              <button type="button" disabled={busy} onClick={closeEditor}>
+                Annuler
+              </button>
+            </div>
+          )}
         </form>
       </div>
 
@@ -2464,6 +2513,26 @@ export function ManagerSubscriptionsV2({
                           </>
                         )}
 
+                        {status !== 'trash' && r.state !== 'trash' && r.customer_id && (
+                          <button
+                            type="button"
+                            className="jc-add-service-btn"
+                            disabled={busy}
+                            aria-label={`Ajouter un autre service pour ${r.customer_name}`}
+                            title="Ajouter un 2ᵉ service pour ce client"
+                            onClick={() =>
+                              openCreateForCustomer({
+                                id: r.customer_id,
+                                name: r.customer_name,
+                                phone: r.phone ?? '',
+                              })
+                            }
+                          >
+                            <Plus size={14} aria-hidden="true" />
+                            <span>Service</span>
+                          </button>
+                        )}
+
                         {status !== 'trash' && waLink && (
                           <a
                             className="jc-row-link-btn"
@@ -2816,6 +2885,25 @@ export function ManagerSubscriptionsV2({
                               <span>Renouveler (dates personnalisées)</span>
                             </button>
                           </>
+                        )}
+                        {detail.state !== 'trash' && detail.customer?.id && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => {
+                              const target = detail.customer;
+                              cancelEdit();
+                              setDetailId(null);
+                              openCreateForCustomer({
+                                id: target.id,
+                                name: target.name,
+                                phone: target.phone ?? '',
+                              });
+                            }}
+                          >
+                            <Plus size={14} aria-hidden="true" />
+                            <span>Ajouter un autre service</span>
+                          </button>
                         )}
                         {onOpenClient && (
                           <button
