@@ -1531,8 +1531,11 @@ export function createPreviewManagerClient(): SupabaseClient {
       }
 
       case 'jc_push_device_v2':
+      case 'jc_push_device_v3':
         return makeThenable({
-          data: { enabled: false, active: false, days: [1, 3, 7], hour: 9 },
+          data: ['starts', 'suppliers'].includes(String(args.p_action)) ? [] : {
+            key: null, active: false, days: null, start_days: null, supplier_days: null, hour: null,
+          },
           error: null,
         });
 

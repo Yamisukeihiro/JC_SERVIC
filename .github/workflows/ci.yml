@@ -148,6 +148,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v621-recycle.test.sql
           cat docs/sql/manager-v2-customer-merge.candidate.sql docs/sql/manager-v2-customer-trash.candidate.sql docs/sql/manager-v2-email-registry.candidate.sql docs/sql/promotions-lifecycle-v34.candidate.sql | cmp - supabase/migrations/20261230083000_manager_v2_clients_email_promotions.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v65-operations.test.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v66-supplier-reminders.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-catalogue-additions.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-checkout-form.test.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/manager-v2-historical-catalogue.test.sql

@@ -28,7 +28,8 @@ export function PushReminders({client, active, onActive}: Props) {
   const [opened, setOpened] = useState(false);
   const [days, setDays] = useState([3, 1, 0]);
   const [startDays, setStartDays] = useState([1, 0]);
-  const hasSchedule = days.length + startDays.length > 0;
+  const [supplierDays, setSupplierDays] = useState<number[]>([]);
+  const hasSchedule = days.length + startDays.length + supplierDays.length > 0;
   const [hour, setHour] = useState(8);
   const [key, setKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(supported);
@@ -41,6 +42,7 @@ export function PushReminders({client, active, onActive}: Props) {
     if (!supported) return;
     let live = true;
     setLoading(true);
+    setKey(null);
     setMessage('');
     void (async () => {
       try {
@@ -54,6 +56,7 @@ export function PushReminders({client, active, onActive}: Props) {
         if (settings.active) {
           setDays(settings.days!);
           setStartDays(settings.start_days!);
+          setSupplierDays(settings.supplier_days!);
           setHour(settings.hour!);
         }
         if (!settings.key) setMessage('Les rappels automatiques ne sont pas encore disponibles.');
@@ -73,13 +76,14 @@ export function PushReminders({client, active, onActive}: Props) {
     setMessage('');
     try {
       if (action === 'save' && key && hasSchedule) {
-        const {sub} = await enableDevice(client, key, days, hour, startDays);
+        const {sub} = await enableDevice(client, key, days, hour, startDays, supplierDays);
         subscription.current = sub;
         onActive(true);
         setMessage(active ? 'Horaires enregistrés.' : 'Rappels activés. Vous pouvez tester cet appareil.');
       } else if (action === 'remove' && subscription.current) {
         await removeDevice(client, subscription.current);
         subscription.current = null;
+        setSupplierDays([]);
         onActive(false);
         setMessage('Rappels automatiques désactivés sur cet appareil.');
       } else if (action === 'test' && subscription.current) {
@@ -102,7 +106,7 @@ export function PushReminders({client, active, onActive}: Props) {
 
   return <details className="jc-push-settings" onToggle={e => { if (e.currentTarget.open) setOpened(true); }}>
     <summary>Rappels automatiques{active ? ' · activés' : ''}</summary>
-    <p>Une alerte groupée par jour si un rappel est prévu, même si JC Manager est fermé. Le nom et l’offre restent privés.</p>
+    <p>Une alerte groupée par jour si un rappel est prévu, même si JC Manager est fermé. Les noms, les offres et les adresses e-mail restent privés.</p>
     {!supported && <p>Les notifications en arrière-plan ne sont pas disponibles ici. Sur iPhone, ouvrez JC Manager depuis l’écran d’accueil. Le calendrier reste disponible.</p>}
     {supported && loading && <p role="status">Chargement des réglages…</p>}
     {supported && !loading && !key && <button type="button" onClick={() => retry(n => n + 1)}>Vérifier à nouveau</button>}
@@ -110,6 +114,8 @@ export function PushReminders({client, active, onActive}: Props) {
       <legend>Quand vous prévenir ?</legend>
       <ReminderDays title="Début planifié" days={startDays} change={setStartDays} />
       <ReminderDays title="Expiration" days={days} change={setDays} />
+      <ReminderDays title="Expiration fournisseur" days={supplierDays} change={setSupplierDays} />
+      <small>Ces rappels concernent les comptes utilisés ou enregistrés comme actifs ou en réserve, avec une date de fin. Le jour même, la validité a déjà pris fin.</small>
       {!hasSchedule && <small>Choisissez au moins un jour de rappel.</small>}
       <label className="jc-push-hour">Heure de Ouagadougou
         <select value={hour} onChange={e => setHour(Number(e.target.value))}>
