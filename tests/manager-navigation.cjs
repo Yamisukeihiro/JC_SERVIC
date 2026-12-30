@@ -16,7 +16,8 @@ async function openModules(page) {
 
 async function navigateModule(page,name) {
   if (page.viewportSize().width<=768) {
-    const primary=page.getByRole('navigation',{name:'Navigation rapide mobile'}).getByRole('button',{name,exact:true});
+    const shortName = name === 'Statistiques' ? 'Stats' : name === 'Comptes & mails' ? 'Mails' : name;
+    const primary=page.getByRole('navigation',{name:'Navigation rapide mobile'}).getByRole('button',{name:shortName,exact:true});
     if(await primary.count()) { await primary.click(); return; }
   }
   const modules=await openModules(page);

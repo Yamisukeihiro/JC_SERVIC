@@ -79,16 +79,17 @@ export function readServiceSupplierCosts(
 export function writeServiceSupplierCosts(
   entries: ServiceSupplierCostMap,
   storage?: Pick<Storage, 'getItem' | 'setItem'> | null
-): void {
+): boolean {
   const store = getSafeStorage(storage);
-  if (!store) return;
+  if (!store) return false;
   try {
     store.setItem(SERVICE_SUPPLIER_COSTS_STORAGE_KEY, JSON.stringify(entries));
     if (storage === undefined && typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent(SERVICE_SUPPLIER_COSTS_EVENT));
     }
+    return true;
   } catch {
-    // Ignore quota or privacy mode errors
+    return false;
   }
 }
 

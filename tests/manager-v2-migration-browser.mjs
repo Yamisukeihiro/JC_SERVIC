@@ -99,11 +99,22 @@ try {
   const card=register.locator('article.jc-subscription-card').filter({hasText:name});
   await card.getByText('Expire dans 2 jours',{exact:true}).waitFor();
   const renew=card.getByRole('button',{name:'Renouveler '+name+' — Service migration CI',exact:true});
-  await renew.click();
+  const mobileRenew=page.getByRole('dialog',{name:'Actions pour '+name,exact:true}).getByRole('button',{name:'Renouveler (dates personnalisées)',exact:true});
+  const more=card.getByRole('button',{name:/^Autres actions pour /});
+  if(width<=768){
+   await more.click();
+   await mobileRenew.click();
+  }else await renew.click();
   await register.getByRole('button',{name:'Créer la nouvelle période'}).click();
   await card.getByText('Période prévue',{exact:true}).waitFor();
   assert.equal(await renew.count(),0);
-  await card.getByRole('button',{name:'Consulter la fiche'}).click();
+  if(width<=768){
+   await more.click();
+   const menu=page.getByRole('dialog',{name:'Actions pour '+name,exact:true});
+   await menu.waitFor();
+   assert.equal(await mobileRenew.count(),0);
+   await menu.getByRole('button',{name:'Consulter la fiche complète',exact:true}).click();
+  }else await card.getByRole('button',{name:'Consulter la fiche'}).click();
   await register.getByRole('heading',{name:'Historique des périodes (3)',exact:true}).waitFor();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal overflow at '+width);
   const after=await owner.rpc('jc_dashboard');assert.ifError(after.error);assert.equal(after.data.receivedAllTime,before.data.receivedAllTime);
@@ -145,7 +156,8 @@ try {
   await detailRegion.getByRole('button',{name:'Fermer la fiche',exact:true}).click();
   await detailRegion.waitFor({state:'hidden'});
   if(width<=768){
-   await page.getByRole('navigation',{name:'Navigation rapide mobile'}).getByRole('button',{name:'Échéances',exact:true}).click();
+   const dueShortcut=page.getByRole('button',{name:'Échéances',exact:true});
+   await dueShortcut.click();
    assert.equal(await register.getByRole('combobox',{name:'Statut de l’abonnement',exact:true}).inputValue(),'due_soon');
    const nav=page.getByRole('navigation',{name:'Navigation rapide mobile'});
    const status=register.getByRole('combobox',{name:'Statut de l’abonnement',exact:true});
@@ -158,14 +170,14 @@ try {
    assert.deepEqual(await shortcuts.getByRole('button').allTextContents(),['Sous 7 jours','Expirés']);
    await shortcuts.getByRole('button',{name:'Expirés',exact:true}).click();
    assert.equal(await status.inputValue(),'expired');
-   await nav.locator('button[aria-pressed="true"]').filter({hasText:'Échéances'}).waitFor();
+   await page.getByRole('button',{name:'Échéances',exact:true,pressed:true}).waitFor();
    await shortcuts.getByRole('button',{name:'Sous 7 jours',exact:true}).click();
    await card.getByText('Période prévue',{exact:true}).waitFor();
    assert.equal(await status.inputValue(),'due_soon');
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    await status.selectOption('all');
    await nav.locator('button[aria-pressed="true"]').filter({hasText:'Abonnements'}).waitFor();
-   await nav.getByRole('button',{name:'Échéances',exact:true}).click();
+   await dueShortcut.click();
    assert.equal(await status.inputValue(),'due_soon');
    await page.setViewportSize({width:1440,height:900});
   }

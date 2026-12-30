@@ -534,6 +534,21 @@ export function ManagerWorkspace({
             <strong>JC Manager</strong>
           </div>
           <div className="manager-mobile-top-actions">
+            {hasV2MobileBar && (
+              <button
+                type="button"
+                className="manager-theme-icon-btn jc-deadline-shortcut"
+                aria-label="Échéances"
+                title="Échéances et alertes de cet appareil"
+                aria-pressed={mobileDueActive}
+                onClick={() => {
+                  if (mobileDueActive) resetFilter((n) => n + 1);
+                  navigate('abonnements', mobileDueFilter);
+                }}
+              >
+                <BellRing size={18} aria-hidden="true" />
+              </button>
+            )}
             <button
               type="button"
               className="manager-theme-icon-btn"

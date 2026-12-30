@@ -8,7 +8,7 @@ import {
   parseSemicolonCsv,
   sanitizeExcelSheetName,
   toExcelFilename,
-} from '../src/shared/domain/excelWorkbook.ts';
+} from '../src/projects/manager/domain/excelWorkbook.ts';
 
 test('columnIndexToLetters and sanitizeExcelSheetName follow Excel rules', () => {
   assert.equal(columnIndexToLetters(0), 'A');
@@ -264,6 +264,7 @@ test('buildStatisticsExcelSheets and buildPeriodClientsExcelSheets generate vali
         startsOn: '2026-12-01',
         endsOn: '2027-01-01',
         amountXof: 3500,
+        saleXof: 3500,
       },
     ],
     'Décembre 2026'
@@ -301,16 +302,16 @@ test('buildStatisticsExcelSheets and buildPeriodClientsExcelSheets generate vali
     'Performance services',
     'Meilleurs clients',
   ]);
-  // 10 distinct columns A1..J1 on Évolution mensuelle
-  assert.equal(statsInfo.row1.length, 10);
+  // 11 distinct columns A1..K1 on Évolution mensuelle
+  assert.equal(statsInfo.row1.length, 11);
   assert.equal(statsInfo.row1[0], 'A1');
-  assert.equal(statsInfo.row1[9], 'J1');
+  assert.equal(statsInfo.row1[10], 'K1');
 
   const periodInfo = inspectXlsx(periodBytes);
   assert.deepEqual(periodInfo.sheets, ['Clients période']);
-  // 9 distinct columns A1..I1 on Clients période
-  assert.equal(periodInfo.row1.length, 9);
+  // 10 distinct columns A1..J1 on Clients période
+  assert.equal(periodInfo.row1.length, 10);
   assert.equal(periodInfo.row1[0], 'A1');
-  assert.equal(periodInfo.row1[8], 'I1');
+  assert.equal(periodInfo.row1[9], 'J1');
 });
 

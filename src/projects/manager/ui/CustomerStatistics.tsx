@@ -53,7 +53,8 @@ import {
   buildPeriodClientsExcelSheets,
   buildStatisticsExcelSheets,
 } from '../domain/statisticsExcelExport';
-import { downloadExcelWorkbook } from '../../../shared/domain/excelWorkbook';
+import { subscriptionServiceLabel } from '../../subscriptions/domain/subscriptionPricing';
+import { downloadExcelWorkbook } from '../domain/excelWorkbook';
 import {
   extractServiceCostFamily,
   normalizeServiceCostKey,
@@ -67,7 +68,7 @@ import {
   writeServiceSupplierCosts,
   type ServiceCostBillingMode,
   type ServiceSupplierCostMap,
-} from '../../../shared/domain/serviceSupplierCosts';
+} from '../../subscriptions/domain/serviceSupplierCosts';
 import {
   clearExcludedMailKeys,
   EXCLUDED_MAIL_ACCOUNTING_EVENT,
@@ -78,7 +79,7 @@ import {
   readExcludedMailKeys,
   sliceChartWindow,
   toggleExcludedMailKey,
-} from '../../../shared/domain/excludedMailAccounting';
+} from '../../subscriptions/domain/excludedMailAccounting';
 import { readTrackingRows } from '../../subscriptions/domain/subscriptionTracking';
 import { StatusBadge, type StatusTone } from '../../../shared/ui/ManagerPrimitives';
 import {
@@ -300,13 +301,15 @@ export function CustomerStatistics({
     readExcludedMailKeys()
   );
   const [pricingReady, setPricingReady] = useState(false);
+  const [registryFailed, setRegistryFailed] = useState(false);
+  const usableCosts = registryFailed ? null : serviceDefaultCosts;
   const [failed, setFailed] = useState(false);
   const [revision, refresh] = useState(0);
 
   // Period clients explorer state (1 month / multi-month / full year)
   const [periodPreset, setPeriodPreset] = useState<PeriodRangePreset>('single');
-  const [rangeStartMonth, setRangeStartMonth] = useState<number>(Math.max(1, currentMonth - 2));
-  const [rangeEndMonth, setRangeEndMonth] = useState<number>(currentMonth);
+  const [rangeStartMonth, setRangeStartMonth] = useState<number>(Math.max(1, initMonth - 2));
+  const [rangeEndMonth, setRangeEndMonth] = useState<number>(initMonth);
   const [periodMatchMode, setPeriodMatchMode] = useState<PeriodClientMatchMode>('covered');
   const [periodClientsOpen, setPeriodClientsOpen] = useState(false);
   const [periodSearch, setPeriodSearch] = useState('');
@@ -390,6 +393,15 @@ export function CustomerStatistics({
     return totalAccounts === 0 ? 'per_subscriber' : 'per_account';
   };
 
+  const storeDefaults = (next: ServiceSupplierCostMap) => {
+    if (!writeServiceSupplierCosts(next)) {
+      setCostNotice('Coût non enregistré. Le stockage de ce navigateur est indisponible ou plein.');
+      return false;
+    }
+    setServiceDefaultCosts(next);
+    return true;
+  };
+
   const handleSaveStatsServiceCost = (
     serviceFamily: string,
     serviceKey: string,
@@ -400,8 +412,7 @@ export function CustomerStatistics({
     const mode = overrideMode ?? getStatsCostDraftMode(serviceKey, serviceFamily, totalAccounts);
     if (!raw) {
       const next = removeServiceSupplierCost(serviceDefaultCosts, serviceFamily);
-      setServiceDefaultCosts(next);
-      writeServiceSupplierCosts(next);
+      if (!storeDefaults(next)) return;
       setServiceCostDrafts((prev) => {
         const copy = { ...prev };
         delete copy[serviceKey];
@@ -421,8 +432,7 @@ export function CustomerStatistics({
       return;
     }
     const next = upsertServiceSupplierCost(serviceDefaultCosts, serviceFamily, parsed, mode);
-    setServiceDefaultCosts(next);
-    writeServiceSupplierCosts(next);
+    if (!storeDefaults(next)) return;
     setServiceCostDrafts((prev) => ({ ...prev, [serviceKey]: String(Math.round(parsed)) }));
     setServiceModeDrafts((prev) => ({ ...prev, [serviceKey]: mode }));
     const modeLabel = mode === 'per_subscriber' ? '/ abonné / mois' : '/ compte / mois';
@@ -433,8 +443,7 @@ export function CustomerStatistics({
 
   const handleClearStatsServiceCost = (serviceFamily: string, serviceKey: string) => {
     const next = removeServiceSupplierCost(serviceDefaultCosts, serviceFamily);
-    setServiceDefaultCosts(next);
-    writeServiceSupplierCosts(next);
+    if (!storeDefaults(next)) return;
     setServiceCostDrafts((prev) => {
       const copy = { ...prev };
       delete copy[serviceKey];
@@ -462,8 +471,7 @@ export function CustomerStatistics({
     }
     const key = normalizeServiceCostKey(family);
     const next = upsertServiceSupplierCost(serviceDefaultCosts, family, parsed, customCostMode);
-    setServiceDefaultCosts(next);
-    writeServiceSupplierCosts(next);
+    if (!storeDefaults(next)) return;
     setServiceCostDrafts((prev) => ({ ...prev, [key]: String(Math.round(parsed)) }));
     setServiceModeDrafts((prev) => ({ ...prev, [key]: customCostMode }));
     setFocusedCostServiceKey(key);
@@ -482,6 +490,7 @@ export function CustomerStatistics({
     setSnapshot(null);
     setPrevYearSnapshot(null);
     setPricingReady(false);
+    setRegistryFailed(false);
     setFailed(false);
 
     void (async () => {
@@ -589,10 +598,10 @@ export function CustomerStatistics({
           : Promise.resolve(client.rpc('jc_list_email_accounts_v2'))
               .then((res) =>
                 res.error || !Array.isArray(res.data)
-                  ? ([] as EmailAccountCostRef[])
+                  ? null
                   : (res.data as EmailAccountCostRef[])
               )
-              .catch(() => [] as EmailAccountCostRef[]);
+              .catch(() => null);
 
         const trackingEmailsPromise = compact
           ? Promise.resolve(new Map<string, string>())
@@ -622,7 +631,8 @@ export function CustomerStatistics({
 
         setCataloguePrices(catPrices);
         setPricedSubscriptions(hydratedSubs);
-        setEmailAccounts(emails);
+        setRegistryFailed(emails === null);
+        setEmailAccounts(emails ?? []);
         setPricingReady(true);
       } catch {
         if (live) setPricingReady(true);
@@ -676,7 +686,7 @@ export function CustomerStatistics({
       if (sub.status === 'cancelled' || sub.status === 'draft') continue;
       const email = (sub.assigned_email ?? '').trim().toLowerCase();
       if (!email) continue;
-      const rawLabel = sub.displayed_formula_label || sub.formula_label || sub.historical_label;
+      const rawLabel = subscriptionServiceLabel(sub);
       const family = (rawLabel.split(/\s+[—–-]\s+/)[0] || rawLabel).trim() || 'Service';
       const key = mailAccountingKey(email, rawLabel);
       if (!key) continue;
@@ -720,7 +730,7 @@ export function CustomerStatistics({
         ? pricedSubscriptions
         : pricedSubscriptions.filter((sub) => {
             const label =
-              sub.displayed_formula_label || sub.formula_label || sub.historical_label;
+              subscriptionServiceLabel(sub);
             return !isMailAccountExcluded(sub.assigned_email, label, excludedMailKeys);
           }),
     [pricedSubscriptions, excludedMailKeys]
@@ -746,14 +756,14 @@ export function CustomerStatistics({
       computeSupplierMonthlyCost(
         includedEmailAccounts,
         isServiceFiltered ? selectedService : 'all',
-        serviceDefaultCosts,
+        usableCosts,
         activeSubscriptions
       ),
     [
       includedEmailAccounts,
       isServiceFiltered,
       selectedService,
-      serviceDefaultCosts,
+      usableCosts,
       activeSubscriptions,
     ]
   );
@@ -836,9 +846,9 @@ export function CustomerStatistics({
         includedEmailAccounts,
         cataloguePrices,
         year,
-        serviceDefaultCosts
+        usableCosts
       ),
-    [includedSubscriptions, includedEmailAccounts, cataloguePrices, year, serviceDefaultCosts]
+    [includedSubscriptions, includedEmailAccounts, cataloguePrices, year, usableCosts]
   );
 
   const visiblePricingSeries = useMemo(
@@ -917,8 +927,8 @@ export function CustomerStatistics({
     [filteredPeriodClients]
   );
 
-  const periodTotalAmountXof = useMemo(
-    () => filteredPeriodClients.reduce((sum, r) => sum + (r.amountXof ?? 0), 0),
+  const periodSalesXof = useMemo(
+    () => filteredPeriodClients.reduce((sum, r) => sum + (r.saleXof ?? 0), 0),
     [filteredPeriodClients]
   );
 
@@ -1355,6 +1365,15 @@ export function CustomerStatistics({
           </div>
         )}
 
+        {registryFailed && !failed && (
+          <div role="alert" className="jc-stats-alert">
+            <span>Répertoire indisponible. Les coûts, places et marges ne peuvent pas être vérifiés.</span>
+            <button type="button" onClick={() => refresh((n) => n + 1)}>
+              Réessayer
+            </button>
+          </div>
+        )}
+
         {!snapshot && !failed && (
           <div className="jc-stats-skeleton" role="status" aria-label="Chargement des statistiques">
             <div className="jc-skel-hero" />
@@ -1418,6 +1437,8 @@ export function CustomerStatistics({
                           {formatInt(selectedPricing.month.startedCount)} abonnement
                           {selectedPricing.month.startedCount > 1 ? 's' : ''} démarré
                           {selectedPricing.month.startedCount > 1 ? 's' : ''}
+                          {selectedPricing.month.annualSales > 0 &&
+                            ` · dont ${formatFcfa(selectedPricing.month.annualSales)} en offres annuelles`}
                         </small>
                       </>
                     ) : (
@@ -1476,7 +1497,7 @@ export function CustomerStatistics({
                             selectedPricing.month.marginPercent !== null
                               ? `${formatDecimal(selectedPricing.month.marginPercent)} % de marge · `
                               : ''
-                          }Revenu ${formatCompactFcfa(selectedPricing.month.normalizedCoveredValue)} F/mois`
+                          }Revenu récurrent ${formatCompactFcfa(selectedPricing.month.normalizedCoveredValue)} F/mois`
                         : pricingReady
                           ? supplierCostSummary.costedAccountCount === 0
                             ? (
@@ -1540,7 +1561,7 @@ export function CustomerStatistics({
                           <>
                             <span className="jc-legend-item">
                               <i className="jc-swatch is-forest" aria-hidden="true" />
-                              {annualPricing.hasSupplierCost ? 'Bénéfice mensuel' : 'Revenu mensuel'}
+                              {annualPricing.hasSupplierCost ? 'Bénéfice mensuel' : 'Revenu mensuel récurrent'}
                             </span>
                             {annualPricing.hasSupplierCost && (
                               <span className="jc-legend-item">
@@ -1705,8 +1726,8 @@ export function CustomerStatistics({
                     <div>
                       <h3>Performance par service</h3>
                       <p className="jc-section-sub">
-                        Abonnés actifs, coûts d’achat, bénéfice net et marges — fixez un coût par
-                        compte ou par abonné pour chaque offre.
+                        Les ventes annuelles comptent une seule fois au démarrage. Elles ne génèrent
+                        aucun revenu mensuel récurrent. Les coûts d’achat se règlent par compte ou par abonné sur ce navigateur.
                       </p>
                     </div>
                     <div className="jc-section-head-actions">
@@ -2067,7 +2088,9 @@ export function CustomerStatistics({
                               {row.yearSalesXof > 0 ? formatFcfa(row.yearSalesXof) : '—'}
                             </td>
                             <td className="is-num">
-                              {row.monthlyRevenueXof > 0 ? formatFcfa(row.monthlyRevenueXof) : '—'}
+                              {row.monthlyRevenueXof > 0 || row.annualActiveCount > 0
+                                ? formatFcfa(row.monthlyRevenueXof)
+                                : '—'}
                             </td>
                             <td className="is-num">
                               {row.costedAccounts > 0 ? (
@@ -2297,7 +2320,7 @@ export function CustomerStatistics({
                   )}
                 </div>
 
-                {/* Clients de la période (1 mois, plusieurs mois ou année) + Export CSV */}
+                {/* Clients de la période (1 mois, plusieurs mois ou année) + Export Excel */}
                 <div
                   id="jc-period-clients"
                   ref={periodClientsRef}
@@ -2313,7 +2336,7 @@ export function CustomerStatistics({
                     {periodUniqueClientsCount > 1 ? 's' : ''} ·{' '}
                     {formatInt(filteredPeriodClients.length)} abonnement
                     {filteredPeriodClients.length > 1 ? 's' : ''}
-                    {periodTotalAmountXof > 0 ? ` · ${formatFcfa(periodTotalAmountXof)}` : ''}
+                    {filteredPeriodClients.length > 0 ? ` · Ventes de la période ${formatFcfa(periodSalesXof)}` : ''}
                   </p>
                 </div>
 
@@ -2459,7 +2482,7 @@ export function CustomerStatistics({
                             <th>Service &amp; formule</th>
                             <th>Période</th>
                             <th>Statut</th>
-                            <th className="is-num">Montant</th>
+                            <th className="is-num">Prix catalogue</th>
                           </tr>
                         </thead>
                         <tbody>

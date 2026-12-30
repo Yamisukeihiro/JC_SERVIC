@@ -9,7 +9,7 @@ import {
   sliceChartWindow,
   toggleExcludedMailKey,
   writeExcludedMailKeys,
-} from '../src/shared/domain/excludedMailAccounting.ts';
+} from '../src/projects/subscriptions/domain/excludedMailAccounting.ts';
 
 function makeMemoryStorage() {
   const map = new Map();

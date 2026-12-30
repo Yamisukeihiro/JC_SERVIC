@@ -107,7 +107,12 @@ try{
  await panel.getByLabel('Statut de l’abonnement').selectOption('active');
  await card.waitFor();assert.match(await card.textContent(),/Actif/);
  const file=panel.getByRole('region',{name:'Fiche abonnement V2'});
- await card.getByRole('button',{name:'Consulter la fiche',exact:true}).click();
+ const openCardAction=async (row,action)=>{
+  await row.getByRole('button',{name:/^Autres actions pour /}).click();
+  const menu=page.getByRole('dialog',{name:'Actions pour '+name,exact:true});
+  await menu.getByRole('button',{name:action,exact:true}).click();
+ };
+ await card.locator('button.jc-card-title-btn').click();
  await file.getByText('compte-ci@example.invalid',{exact:true}).waitFor();
  await file.getByText('Profil 2',{exact:true}).waitFor();
  await file.getByRole('button',{name:'Modifier le compte et les notes'}).click();
@@ -158,12 +163,20 @@ try{
  await accountRow.getByText('Max 4',{exact:true}).waitFor();
  await accountRow.getByRole('button',{name:'Modifier la date'}).waitFor();
  await switchView('Liste');
- await card.getByRole('button',{name:'Renouveler '+name+' — Service P0C CI',exact:true}).click();
+ await openCardAction(card,'Renouveler (dates personnalisées)');
  await panel.locator('#jc-v2-form .jc-provider-warning').getByText(/avant la fin de l’abonnement/).waitFor();
  await panel.getByRole('button',{name:'Créer la nouvelle période',exact:true}).click();
  await panel.getByRole('button',{name:'Créer la nouvelle période',exact:true}).waitFor({state:'hidden'});
  await card.waitFor();
  await switchView('Comptes partagés');
+ // Le récapitulatif fournisseur reste visible même quand les clients sont masqués.
+ await accountRow.getByText(/Un abonnement dépasse cette date/).waitFor();
+ assert.equal(await accountRow.locator('.jc-shared-members-table').count(),0);
+ await accountRow.getByRole('button',{name:'Afficher les clients de corrige@example.invalid',exact:true}).click();
+ await accountRow.getByText('Dépasse la validité',{exact:true}).waitFor();
+ await accountRow.getByRole('button',{name:'Masquer les clients de corrige@example.invalid',exact:true}).click();
+ await accountRow.getByText(/Un abonnement dépasse cette date/).waitFor();
+ await accountRow.getByRole('button',{name:'Afficher les clients de corrige@example.invalid',exact:true}).click();
  await accountRow.getByText('Dépasse la validité',{exact:true}).waitFor();
  await accountRow.getByText('1 occupée',{exact:true}).waitFor();
  await accountRow.getByText('0 réservées',{exact:true}).waitFor();
@@ -190,7 +203,7 @@ try{
  assert.equal(await accountRow.locator('.jc-provider-overrun').count(),0);
  await switchView('Liste');
  await card.waitFor();
- await card.getByRole('button',{name:'Consulter la fiche',exact:true}).click();
+ await card.locator('button.jc-card-title-btn').click();
  const detail=panel.getByRole('region',{name:'Fiche abonnement V2'});
  await detail.getByRole('heading',{name:'Historique des périodes (2)',exact:true}).waitFor();
  const phone=detail.locator('dl > div').filter({has:page.getByText('Téléphone',{exact:true})});
@@ -214,11 +227,12 @@ try{
  for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:900});const overflow=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll('.manager-content *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.right>innerWidth+1}).slice(0,12).map(e=>({tag:e.tagName,cls:typeof e.className==='string'?e.className:'',right:Math.round(e.getBoundingClientRect().right)}))}));assert.ok(overflow.scroll<=width+1,'Horizontal overflow '+JSON.stringify(overflow))}
  await page.reload();
  await panel.getByLabel('Rechercher un abonnement').fill(name);await card.waitFor();
- await card.getByRole('button',{name:'Consulter la fiche',exact:true}).click();
+ await card.locator('button.jc-card-title-btn').click();
  await detail.getByRole('heading',{name:'Historique des périodes (2)',exact:true}).waitFor();
 
  await detail.getByRole('button',{name:'Fermer la fiche'}).click();
- await page.waitForFunction(()=>document.activeElement?.textContent==='Consulter la fiche');
+ await page.waitForFunction(()=>document.activeElement?.matches('button.jc-card-title-btn'));
+ assert.ok(await card.locator('button.jc-card-title-btn').evaluate(el=>el===document.activeElement));
  await panel.getByRole('button',{name:'Effacer la recherche'}).click();
  assert.equal(await panel.getByLabel('Rechercher un abonnement').inputValue(),'');
  assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('placeholder')),'Client, service, téléphone');
@@ -262,11 +276,12 @@ try{
  await navigateModule(page,'Statistiques');
  const stats=page.getByRole('region',{name:'Statistiques mensuelles des ventes, services et clients'});
  await stats.getByText(/^Clients · /).waitFor();
+ await stats.getByText(/dont 7\s?000 FCFA en offres annuelles/).waitFor();
+ await stats.getByRole('tab',{name:/^Services/}).click();
  const annualRow=stats.locator('tbody tr').filter({has:page.getByRole('button',{name:/^Snapchat\+.*annuel/i})});
  await annualRow.waitFor();
  const annualFigures=(await annualRow.locator('td').allTextContents()).map(value=>value.replace(/\s/g,''));
- assert.deepEqual(annualFigures.slice(1,4),['1','7000FCFA','0FCFA']);
- await stats.getByText(/dont 7\s?000 FCFA en offres annuelles/).waitFor();
+ assert.deepEqual([annualFigures[1],annualFigures[3],annualFigures[4]],['1','7000FCFA','0FCFA']);
  console.log('Snapchat+ annuel · 1 actif, vente unique de 7 000 FCFA et revenu récurrent de 0 FCFA.');
  const month=String(new Date().getUTCMonth()+1).padStart(2,'0');
  assert.equal(await stats.getByRole('combobox',{name:'Mois',exact:true}).inputValue(),month);
@@ -294,10 +309,10 @@ try{
  await page.setViewportSize({width:390,height:844});
  await panel.getByLabel('Rechercher un abonnement').fill(name);
  await catalogCard.waitFor();
- await catalogCard.getByRole('button',{name:new RegExp('^Mettre '+name+' — Netflix.* à la corbeille$')}).click();
+ await openCardAction(catalogCard,'Mettre à la corbeille');
  await confirmDialog(page,'Annuler');
  assert.equal(await catalogCard.isVisible(),true,'Cancellation must retain subscription');
- await catalogCard.getByRole('button',{name:new RegExp('^Mettre '+name+' — Netflix.* à la corbeille$')}).click();
+ await openCardAction(catalogCard,'Mettre à la corbeille');
  await confirmDialog(page,'Mettre à la corbeille');
  await catalogCard.waitFor({state:'hidden'});
  await panel.getByLabel('Statut de l’abonnement').selectOption('trash');
@@ -305,18 +320,18 @@ try{
  await confirmDialog(page,'Confirmer la restauration');
  await catalogCard.waitFor({state:'hidden'});
  await panel.getByLabel('Statut de l’abonnement').selectOption('all');
- await exactButton(catalogCard,'Consulter la fiche').click();
+ await catalogCard.locator('button.jc-card-title-btn').click();
  await exactButton(detail,'Archiver cet abonnement').click();
  await confirmDialog(page,'Archiver l’abonnement');
  await catalogCard.waitFor({state:'hidden'});
  await panel.getByLabel('Statut de l’abonnement').selectOption('archived');
  await catalogCard.waitFor();
  assert.match(await catalogCard.textContent(),/Archivés/);
- await catalogCard.getByRole('button',{name:new RegExp('^Mettre '+name+' — Netflix.* à la corbeille$')}).click();
+ await openCardAction(catalogCard,'Mettre à la corbeille');
  await confirmDialog(page,'Mettre à la corbeille');
  await catalogCard.waitFor({state:'hidden'});
  await panel.getByLabel('Statut de l’abonnement').selectOption('trash');
- await exactButton(catalogCard,'Consulter la fiche').click();
+ await catalogCard.locator('button.jc-card-title-btn').click();
  await exactButton(detail,'Supprimer définitivement l’abonnement').click();
  const purgeDialog=page.locator('dialog.jc-confirm-dialog[open]');
  assert.ok(await exactButton(purgeDialog,'Supprimer définitivement').isDisabled());
@@ -326,16 +341,17 @@ try{
  await panel.getByLabel('Statut de l’abonnement').selectOption('all');
  const manualCard=card.filter({hasText:'Service P0C CI'});
  await manualCard.waitFor();
- await exactButton(manualCard,'Mettre '+name+' — Service P0C CI à la corbeille').click();
+ await openCardAction(manualCard,'Mettre à la corbeille');
  await confirmDialog(page,'Mettre à la corbeille');
  await manualCard.waitFor({state:'hidden'});
  await navigateModule(page,'Clients');
  const clientCard=page.locator('.manager-list article').filter({hasText:name});
  await clientCard.waitFor();
- await exactButton(clientCard,'Archiver '+name).click();
+ await openCardAction(clientCard,'Archiver le client');
  await confirmDialog(page,'Archiver le client');
  await clientCard.waitFor({state:'hidden'});
- await page.getByRole('button',{name:'Clients archivés',exact:true}).click();
+ await exactButton(page,'Autres vues').click();
+ await exactButton(page.getByRole('dialog',{name:'Choisir une vue clients'}),'Clients archivés').click();
  await clientCard.waitFor();
  await page.setViewportSize({width:1440,height:900});
  await exactButton(clientCard,'Désarchiver '+name).click();
@@ -420,11 +436,13 @@ try{
  await storePage.unrouteAll({behavior:'wait'});
  await storePage.close();
  // Promotions E2E: use the published synthetic product, never production or a real payment.
- await page.getByRole('button',{name:'Ouvrir tous les modules',exact:true}).click();
+ const quickNav=page.getByRole('navigation',{name:'Navigation rapide mobile'});
+ for(const shortcut of ['Abonnements','Mails','Clients','Stats','Plus'])await exactButton(quickNav,shortcut).waitFor();
+ await exactButton(quickNav,'Plus').click();
  const mobileModules=page.getByRole('dialog',{name:'Tous les modules JC Manager',exact:true});
- assert.deepEqual(await mobileModules.getByRole('group').evaluateAll(groups=>groups.map(g=>g.getAttribute('aria-label'))),['Pilotage','Gestion clientèle','Gestion commerciale','Administration']);
- assert.deepEqual(await mobileModules.getByRole('group',{name:'Gestion clientèle',exact:true}).getByRole('button').allTextContents(),['Comptes & mails']);
- assert.deepEqual(await mobileModules.getByRole('group',{name:'Pilotage',exact:true}).getByRole('button').allTextContents(),['Bilan des abonnements','Statistiques']);
+ assert.deepEqual(await mobileModules.getByRole('group').evaluateAll(groups=>groups.map(g=>g.getAttribute('aria-label'))),['Pilotage','Gestion commerciale','Administration']);
+ assert.equal(await mobileModules.getByRole('button',{name:/^(Comptes & mails|Statistiques)$/}).count(),0);
+ assert.deepEqual(await mobileModules.getByRole('group',{name:'Pilotage',exact:true}).getByRole('button').allTextContents(),['Bilan des abonnements']);
  for(const label of ['Vue d’ensemble','Priorités','Commandes','Règlements','Finance']) assert.equal(await mobileModules.getByRole('button',{name:label,exact:true}).count(),0);
  await mobileModules.getByRole('group',{name:'Gestion commerciale',exact:true}).getByRole('button',{name:'Promotions',exact:true}).click();
  assert.equal(new URL(page.url()).hash,'#promotions');

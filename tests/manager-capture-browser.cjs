@@ -188,7 +188,8 @@ async function picture(browser, lines, dark, format) {
         assert.equal(writes[2].p_customer,writes[1].p_id);
 
         await button(page.getByRole('navigation',{name:'Navigation rapide mobile'}),'Clients').click();
-        await button(page,'Nouveau client').click();
+        await button(page,'Création rapide').click();
+        await page.getByRole('dialog',{name:'Création rapide'}).getByRole('button',{name:/^Nouveau client/}).click();
         await page.getByPlaceholder('Ex. Ouédraogo',{exact:true}).fill('Test Contact');
         const tel=page.getByLabel('Téléphone international',{exact:true});
         await tel.fill('  ');
@@ -199,7 +200,7 @@ async function picture(browser, lines, dark, format) {
         await card.getByText('+22670000002',{exact:true}).waitFor();
         assert.equal(writes[3].p_payload.phone,'+22670000002');
         assert.equal(await card.locator('a[href^="https://wa.me/"]').getAttribute('href'),'https://wa.me/22670000002');
-        await button(card,'Consulter la fiche').click();
+        await button(card,width<=768?'Test Contact':'Consulter la fiche').click();
         await button(page,'Modifier les coordonnées').click();
         const edit=page.locator('.jc-client-edit-form');
         await edit.getByLabel('Téléphone international').fill('+1 23 45 67 89 01 23 45');
@@ -207,7 +208,8 @@ async function picture(browser, lines, dark, format) {
         await page.getByText('Coordonnées du client enregistrées.').waitFor();
         assert.equal(writes[4].p_phone,'+123456789012345');
         await button(page,'Fermer la fiche').click();
-        await button(page,'Nouveau client').click();
+        await button(page,'Création rapide').click();
+        await page.getByRole('dialog',{name:'Création rapide'}).getByRole('button',{name:/^Nouveau client/}).click();
         await page.getByPlaceholder('Ex. Ouédraogo',{exact:true}).fill('Autre contact');
         await tel.fill('70 00 00 03');
         const shortcut=button(page,'Enregistrer + abonnement');

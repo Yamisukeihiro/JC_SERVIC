@@ -17,7 +17,7 @@ import type {
   ExcelCellInput,
   ExcelRowSpec,
   ExcelSheetSpec,
-} from '../../../shared/domain/excelWorkbook.ts';
+} from './excelWorkbook.ts';
 
 const STATUS_LABELS: Record<string, string> = {
   active: 'Actif',
@@ -213,7 +213,7 @@ export function buildStatisticsExcelSheets(
     'Abonnements couverts',
   ];
   if (input.pricingReady) {
-    monthlyHeader.push('Ventes démarrées (FCFA)', 'Revenu mensuel (FCFA)');
+    monthlyHeader.push('Ventes démarrées (FCFA)', 'Dont ventes annuelles (FCFA)', 'Revenu mensuel récurrent (FCFA)');
     if (hasSupplierCosts) {
       monthlyHeader.push('Coût fournisseurs (FCFA)', 'Bénéfice net (FCFA)');
     }
@@ -225,6 +225,7 @@ export function buildStatisticsExcelSheets(
   let totalRenewed = 0;
   let totalCovered = 0;
   let totalStartedVal = 0;
+  let totalAnnualSales = 0;
   let totalNormalizedRev = 0;
   let totalSupplierCost = 0;
   let totalNetMargin = 0;
@@ -250,10 +251,13 @@ export function buildStatisticsExcelSheets(
     if (input.pricingReady) {
       const startedVal = Math.round(p?.startedValue ?? 0);
       const normRev = Math.round(p?.normalizedCoveredValue ?? 0);
+      const annualSales = Math.round(p?.annualSales ?? 0);
       totalStartedVal += startedVal;
+      totalAnnualSales += annualSales;
       totalNormalizedRev += normRev;
       rowCells.push(
         { value: startedVal, format: 'fcfa' },
+        { value: annualSales, format: 'fcfa' },
         { value: normRev, format: 'fcfa' }
       );
       if (hasSupplierCosts) {
@@ -284,6 +288,7 @@ export function buildStatisticsExcelSheets(
   if (input.pricingReady) {
     monthlyTotalCells.push(
       { value: totalStartedVal, format: 'fcfa' },
+      { value: totalAnnualSales, format: 'fcfa' },
       { value: totalNormalizedRev, format: 'fcfa' }
     );
     if (hasSupplierCosts) {
@@ -420,6 +425,7 @@ export function buildPeriodClientsExcelSheets(
   periodLabel: string
 ): ExcelSheetSpec[] {
   const totalAmount = rows.reduce((sum, r) => sum + (r.amountXof ?? 0), 0);
+  const totalSales = rows.reduce((sum, r) => sum + (r.saleXof ?? 0), 0);
   const uniqueClients = new Set(rows.map((r) => r.customerKey)).size;
 
   const sheetRows: ExcelRowSpec[] = [
@@ -434,7 +440,8 @@ export function buildPeriodClientsExcelSheets(
         'Statut',
         'Début',
         'Fin',
-        'Montant (FCFA)',
+        'Prix catalogue (FCFA)',
+        'Vente sur la période (FCFA)',
       ],
     },
     ...rows.map((r): ExcelRowSpec => ({
@@ -449,6 +456,7 @@ export function buildPeriodClientsExcelSheets(
         r.startsOn ?? '',
         r.endsOn ?? '',
         r.amountXof !== null ? { value: Math.round(r.amountXof), format: 'fcfa' } : '',
+        r.saleXof != null ? { value: Math.round(r.saleXof), format: 'fcfa' } : '',
       ],
     })),
     {
@@ -463,6 +471,7 @@ export function buildPeriodClientsExcelSheets(
         '',
         '',
         { value: Math.round(totalAmount), format: 'fcfa' },
+        { value: Math.round(totalSales), format: 'fcfa' },
       ],
     },
   ];

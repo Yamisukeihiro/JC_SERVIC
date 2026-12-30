@@ -20,7 +20,7 @@ import {
   buildCompleteFinanceExport,
   type FinanceExportKind,
 } from '../domain/financeExport';
-import { downloadExcelFromCsv } from '../../../shared/domain/excelWorkbook';
+import { downloadExcelFromCsv } from '../../manager/domain/excelWorkbook';
 import {
   financePeriodRange,
   summarizeExpenseShare,

@@ -1,4 +1,4 @@
-import { downloadExcelFromCsv } from '../../../shared/domain/excelWorkbook.ts';
+import { downloadExcelFromCsv } from './excelWorkbook.ts';
 
 export interface CsvClientRow {
   id: string;

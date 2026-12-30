@@ -5,7 +5,7 @@ import {
   resolveServiceSupplierCostEntry,
   upsertServiceSupplierCost,
   writeServiceSupplierCosts,
-} from '../src/shared/domain/serviceSupplierCosts.ts';
+} from '../src/projects/subscriptions/domain/serviceSupplierCosts.ts';
 import {
   computeServicePerformanceTable,
   computeSupplierMonthlyCost,

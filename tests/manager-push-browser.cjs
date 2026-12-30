@@ -78,7 +78,7 @@ const replies={
    await page.getByLabel('Mot de passe').fill('test-only-invalid');
    await page.getByRole('button',{name:'Se connecter'}).click();
    if(width<=768){
-     await page.getByRole('navigation',{name:'Navigation rapide mobile'}).getByRole('button',{name:'Échéances',exact:true}).click();
+     await page.getByRole('button',{name:'Échéances',exact:true}).click();
      await page.getByText('Alertes de cet appareil',{exact:true}).click();
    }
    const box=page.locator('.jc-push-settings');
@@ -148,7 +148,7 @@ const replies={
    await page.evaluate(()=>{location.hash='#overview';});
    await planned.waitFor({state:'detached'});
    if(width<=768){
-     await page.getByRole('navigation',{name:'Navigation rapide mobile'}).getByRole('button',{name:'Échéances',exact:true}).click();
+     await page.getByRole('button',{name:'Échéances',exact:true}).click();
      await page.getByText('Alertes de cet appareil',{exact:true}).click();
    }
    await box.locator('summary').filter({hasText:'activés'}).waitFor();

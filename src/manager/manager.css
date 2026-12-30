@@ -597,6 +597,15 @@
   border: 1px solid rgba(239, 68, 68, 0.45);
 }
 
+.manager-app .manager-mobile-top-actions .jc-deadline-shortcut {
+  min-width: 44px;
+  min-height: 44px;
+}
+.manager-app .manager-mobile-top-actions .jc-deadline-shortcut[aria-pressed="true"] {
+  color: var(--jc-amber-text);
+  border-color: currentColor;
+}
+
 .manager-mobile-top-actions {
   display: none;
   align-items: center;
@@ -9051,8 +9060,7 @@ button.manager-priority-tile:hover:not(:disabled) {
     font-weight: 650;
   }
 
-  .manager-app .jc-shared-accounts .jc-shared-filter-seg,
-  .manager-app .jc-shared-filter-seg {
+  .manager-app .jc-shared-accounts .jc-shared-filter-seg {
     display: flex;
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -9063,13 +9071,11 @@ button.manager-priority-tile:hover:not(:disabled) {
     padding: 4px;
   }
 
-  .manager-app .jc-shared-accounts .jc-shared-filter-seg::-webkit-scrollbar,
-  .manager-app .jc-shared-filter-seg::-webkit-scrollbar {
+  .manager-app .jc-shared-accounts .jc-shared-filter-seg::-webkit-scrollbar {
     display: none;
   }
 
-  .manager-app .jc-shared-accounts .jc-shared-filter-seg > button,
-  .manager-app .jc-shared-filter-seg > button {
+  .manager-app .jc-shared-accounts .jc-shared-filter-seg > button {
     flex: 0 0 auto;
     width: auto;
     min-width: max-content;

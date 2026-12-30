@@ -8,7 +8,7 @@ import {
   buildProfitCsv,
   type ProfitReport,
 } from '../domain/profitability';
-import { downloadExcelFromCsv } from '../../../shared/domain/excelWorkbook';
+import { downloadExcelFromCsv } from '../../manager/domain/excelWorkbook';
 import {
   financePeriodRange,
   type FinancePreset,
