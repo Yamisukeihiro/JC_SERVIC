@@ -1,116 +1,71 @@
--- Candidate migration: separate client archiving from trash (corbeille) and permanent deletion.
--- Owner-only execution, preserving Store history and subscription referential integrity.
-
+-- A trashed customer stays hidden from all existing active lists and subscription pickers.
 alter table public.jc_customers
-  add column if not exists trashed_at timestamptz,
-  add column if not exists trash_from text check (trash_from in ('active', 'archived'));
+  add column trashed_at timestamptz,
+  add column trash_from text,
+  add constraint jc_customer_trash_state check (
+    (trashed_at is null and trash_from is null) or
+    (trashed_at is not null and archived_at is not null and trash_from is not null
+      and trash_from in ('active','archived'))
+  );
+create index jc_customers_trashed_at_idx on public.jc_customers(trashed_at) where trashed_at is not null;
 
-create index if not exists jc_customers_trashed_at_idx
-  on public.jc_customers (trashed_at)
-  where trashed_at is not null;
-
-create or replace function public.jc_manage_customer_removal_v2(
-  p_id uuid,
-  p_action text,
-  p_confirm text default null
-)
-returns uuid
-language plpgsql
-security definer
-set search_path = public, pg_catalog
-as $$
+create function jc_private.manage_customer_removal_v2(p_id uuid, p_action text, p_confirm text default null)
+returns uuid language plpgsql security definer set search_path='' as $$
 declare
-  v_customer public.jc_customers%rowtype;
-  v_has_open_subs boolean := false;
-  v_has_any_subs boolean := false;
-  v_has_store_orders boolean := false;
+  c public.jc_customers%rowtype;
 begin
-  if public.jc_my_role() <> 'owner' then
-    raise exception 'Owner role required' using errcode = '42501';
+  if auth.uid() is null or jc_private.staff_role() is distinct from 'owner' then
+    raise exception 'Owner required' using errcode='42501';
   end if;
-
-  if p_action not in ('trash', 'restore', 'purge') then
-    raise exception 'Unsupported customer removal action' using errcode = '22023';
+  if p_action is null or p_action not in ('trash','restore','purge') then
+    raise exception 'Unknown customer action' using errcode='22023';
   end if;
-
-  select * into v_customer
-  from public.jc_customers
-  where id = p_id
-  for update;
-
-  if not found then
-    raise exception 'Customer not found' using errcode = 'P0002';
-  end if;
-
-  if to_regclass('public.jc_orders') is not null then
-    execute 'select exists(select 1 from public.jc_orders where customer_id = $1)'
-      into v_has_store_orders
-      using p_id;
-  end if;
-
-  if to_regclass('public.jc_v2_subscriptions') is not null then
-    execute 'select exists(select 1 from public.jc_v2_subscriptions where customer_id = $1 and state not in (''archived'', ''trash''))'
-      into v_has_open_subs
-      using p_id;
-    execute 'select exists(select 1 from public.jc_v2_subscriptions where customer_id = $1)'
-      into v_has_any_subs
-      using p_id;
-  end if;
-
-  if p_action = 'trash' then
-    if v_customer.trashed_at is not null then
-      return p_id;
+  select * into strict c from public.jc_customers where id=p_id for update;
+  if p_action='restore' then
+    if c.trashed_at is null then return p_id; end if;
+    update public.jc_customers set
+      archived_at=case when c.trash_from='archived' then c.archived_at end,
+      trashed_at=null, trash_from=null where id=p_id;
+  else
+    if p_action='trash' and c.trashed_at is not null then return p_id; end if;
+    if exists(select 1 from public.jc_orders where customer_id=p_id) then
+      raise exception 'Store history prevents removal' using errcode='JC001';
     end if;
-    if v_has_open_subs then
-      raise exception 'Archive subscriptions first' using errcode = 'JC001';
+    if p_action='trash' then
+      if exists(select 1 from jc_private.subscriptions_v2 where customer_id=p_id and state<>'archived') then
+        raise exception 'Archive subscriptions first' using errcode='JC001';
+      end if;
+      update public.jc_customers set
+        trash_from=case when c.archived_at is null then 'active' else 'archived' end,
+        archived_at=coalesce(c.archived_at,now()), trashed_at=now() where id=p_id;
+    else
+      if c.trashed_at is null then
+        raise exception 'Customer must be in trash' using errcode='JC001';
+      end if;
+      if p_confirm is distinct from 'SUPPRIMER' then
+        raise exception 'Invalid confirmation' using errcode='22023';
+      end if;
+      if exists(select 1 from jc_private.subscriptions_v2 where customer_id=p_id) then
+        raise exception 'Customer has subscriptions' using errcode='23503';
+      end if;
+      -- Retain ledger and reconciliation references. No cascading customer deletes.
+      if exists(select 1 from jc_private.payment_events_v2 where customer_id=p_id)
+        or exists(select 1 from jc_private.local_customer_map_v2 where customer_id=p_id) then
+        raise exception 'Protected customer history' using errcode='23503';
+      end if;
+      delete from jc_private.contact_preferences_v2 where customer_id=p_id;
+      delete from public.jc_customers where id=p_id;
     end if;
-    if v_has_store_orders then
-      raise exception 'Store history prevents customer removal' using errcode = 'JC001';
-    end if;
-
-    update public.jc_customers
-    set
-      trash_from = case when archived_at is not null then 'archived' else 'active' end,
-      trashed_at = now()
-    where id = p_id;
-    return p_id;
   end if;
-
-  if p_action = 'restore' then
-    if v_customer.trashed_at is null then
-      return p_id;
-    end if;
-
-    update public.jc_customers
-    set
-      trashed_at = null,
-      archived_at = case
-        when trash_from = 'archived' then coalesce(archived_at, now())
-        else null
-      end,
-      trash_from = null
-    where id = p_id;
-    return p_id;
-  end if;
-
-  -- Permanent deletion (purge)
-  if v_customer.trashed_at is null then
-    raise exception 'Customer must be in trash before purge' using errcode = 'JC001';
-  end if;
-  if coalesce(p_confirm, '') <> 'SUPPRIMER' then
-    raise exception 'Invalid confirmation' using errcode = '22023';
-  end if;
-  if v_has_any_subs then
-    raise exception 'Customer has subscriptions' using errcode = '23503';
-  end if;
-  if v_has_store_orders then
-    raise exception 'Store history prevents customer removal' using errcode = '23503';
-  end if;
-
-  delete from public.jc_customers where id = p_id;
+  insert into public.jc_audit(actor,action,entity_id) values(auth.uid(),'customer.'||p_action,p_id);
   return p_id;
-end;
-$$;
+end $$;
 
-revoke all on function public.jc_manage_customer_removal_v2(uuid, text, text) from public;
-grant execute on function public.jc_manage_customer_removal_v2(uuid, text, text) to authenticated;
+create function public.jc_manage_customer_removal_v2(p_id uuid, p_action text, p_confirm text default null)
+returns uuid language sql security invoker set search_path='' as $$
+  select jc_private.manage_customer_removal_v2(p_id,p_action,p_confirm)
+$$;
+revoke all on function jc_private.manage_customer_removal_v2(uuid,text,text),
+  public.jc_manage_customer_removal_v2(uuid,text,text) from public, anon, authenticated;
+grant execute on function jc_private.manage_customer_removal_v2(uuid,text,text),
+  public.jc_manage_customer_removal_v2(uuid,text,text) to authenticated;

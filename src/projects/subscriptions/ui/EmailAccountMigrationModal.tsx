@@ -70,9 +70,11 @@ export function EmailAccountMigrationModal({
     () =>
       allAccounts.find(
         (a) => a.email.trim().toLowerCase() === targetEmail.trim().toLowerCase()
+          && a.serviceFamily.trim().toLowerCase() === source.serviceFamily.trim().toLowerCase()
       ) ?? null,
-    [allAccounts, targetEmail]
+    [allAccounts, targetEmail, source.serviceFamily]
   );
+  const unavailable = selectedTargetAccount && !targets.includes(selectedTargetAccount);
 
   const plan = useMemo(
     () =>
@@ -93,7 +95,7 @@ export function EmailAccountMigrationModal({
 
   const executeMigration = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!plan || busy) return;
+    if (!plan || busy || unavailable || plan.willExceedCapacity) return;
     setBusy(true);
     setError('');
     void (async () => {
@@ -111,10 +113,8 @@ export function EmailAccountMigrationModal({
         });
         if (res.error) throw res.error;
         const payload = res.data as { migrated_count?: number } | null;
-        const count =
-          typeof payload?.migrated_count === 'number'
-            ? payload.migrated_count
-            : plan.affectedCount;
+        if (payload?.migrated_count !== plan.affectedCount) throw { code: '40001' };
+        const count = payload.migrated_count;
         setCompleted({
           targetEmail: plan.targetEmail,
           count,
@@ -244,9 +244,7 @@ export function EmailAccountMigrationModal({
             <div className="jc-drawer-summary-card">
               <h4>Compte source</h4>
               <p className="jc-migration-summary-line">
-                <strong>{source.email}</strong> · {source.members.length} client
-                {source.members.length > 1 ? 's' : ''} actif
-                {source.members.length > 1 ? 's' : ''} à transférer
+                <strong>{source.email}</strong> · {source.members.length} abonnement{source.members.length > 1 ? 's' : ''} à transférer, réservations comprises
               </p>
             </div>
 
@@ -322,7 +320,10 @@ export function EmailAccountMigrationModal({
               </select>
             </label>
 
-            {plan?.willExceedCapacity && (
+            {plan && unavailable && (
+              <FeedbackBanner tone="error" message={emailRegistryError('JC004')} />
+            )}
+            {plan?.willExceedCapacity && !unavailable && (
               <div className="jc-provider-warning" role="alert">
                 <AlertTriangle size={16} aria-hidden="true" />
                 <span>
@@ -336,7 +337,7 @@ export function EmailAccountMigrationModal({
 
             <div className="jc-migration-preview">
               <div className="jc-migration-preview-head">
-                <strong>Clients concernés ({source.members.length})</strong>
+                <strong>Abonnements concernés ({source.members.length})</strong>
                 <StatusBadge tone="info">Dates et tarifs conservés</StatusBadge>
               </div>
               <ul>
@@ -355,7 +356,7 @@ export function EmailAccountMigrationModal({
               <button
                 type="submit"
                 className="jc-v2-primary"
-                disabled={busy || !plan}
+                disabled={busy || !plan || plan.willExceedCapacity || Boolean(unavailable)}
               >
                 <ArrowLeftRight size={15} aria-hidden="true" />
                 <span>{plan ? plan.confirmLabel : 'Confirmer la migration'}</span>

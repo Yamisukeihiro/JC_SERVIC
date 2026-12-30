@@ -1,5 +1,6 @@
 import {
   isValidInternationalPhone,
+  normalizeAuditPhone,
   type AuditedCustomerEntry,
 } from './customerAudit.ts';
 
@@ -57,6 +58,8 @@ export function buildCustomerMergePlan(
 ): CustomerMergePlan | null {
   const duplicates = groupMembers.filter((m) => m.id !== primary.id);
   if (!duplicates.length) return null;
+  const phones = new Set([primary, ...duplicates].map((item) => normalizeAuditPhone(item.phone)).filter(Boolean));
+  if (phones.size > 1) return null;
 
   const subscriptionsToMove = duplicates.reduce(
     (sum, item) => sum + item.totalCurrentSubscriptions,
@@ -81,7 +84,7 @@ export function buildCustomerMergePlan(
   const duplicateNames = duplicates.map((d) => `« ${d.name} »`).join(', ');
   const subPart =
     subscriptionsToMove > 0
-      ? `${subscriptionsToMove} abonnement${subscriptionsToMove > 1 ? 's' : ''} rattaché${subscriptionsToMove > 1 ? 's' : ''} sera${subscriptionsToMove > 1 ? 'ont' : ''} transféré${subscriptionsToMove > 1 ? 's' : ''} vers « ${primary.name} ».`
+      ? `${subscriptionsToMove} abonnement${subscriptionsToMove > 1 ? 's' : ''} rattaché${subscriptionsToMove > 1 ? 's' : ''} ${subscriptionsToMove > 1 ? 'seront' : 'sera'} transféré${subscriptionsToMove > 1 ? 's' : ''} vers « ${primary.name} ».`
       : `Aucun abonnement courant à transférer.`;
   const phonePart = phoneInherited
     ? ` Le numéro ${resolvedPhone} sera repris sur la fiche conservée.`
@@ -96,7 +99,7 @@ export function buildCustomerMergePlan(
     resolvedPhone,
     phoneInherited,
     title: `Fusionner vers ${primary.name}`,
-    message: `${duplicates.length} fiche${duplicates.length > 1 ? 's' : ''} en doublon (${duplicateNames}) sera${duplicates.length > 1 ? 'ont' : ''} fusionnée${duplicates.length > 1 ? 's' : ''} dans « ${primary.name} ». ${subPart}${phonePart}`,
+    message: `Conserver « ${primary.name} » et archiver ${duplicateNames} ? ${subPart}${phonePart} Les commandes et les abonnements archivés seront aussi rattachés à la fiche conservée. Restaurer un doublon n’annulera pas la fusion.`,
     confirmLabel: 'Confirmer la fusion',
     successMessage: `Fusion terminée : ${duplicates.length} doublon${duplicates.length > 1 ? 's' : ''} regroupé${duplicates.length > 1 ? 's' : ''} dans « ${primary.name} ».`,
   };
@@ -109,6 +112,9 @@ export function customerMergeError(
   if (code === '42501') return 'Fusion réservée au propriétaire.';
   if (code === 'P0002') return 'Fiche client introuvable. Actualisez la liste puis réessayez.';
   if (code === '22023') return 'Sélection de doublons invalide pour la fusion.';
+  if (code === 'JC002') return 'Les numéros sont différents. Vérifiez les fiches avant de les fusionner.';
+  if (code === '23503') return 'Un historique protégé est lié à un doublon. Les fiches restent séparées.';
+  if (code === '40001') return 'Ces fiches ont changé. Actualisez la liste et vérifiez les contacts.';
   if (code === '42883' || message?.includes('jc_merge_customers_v2')) {
     return 'La fonction SQL de fusion n’est pas encore déployée sur Supabase (docs/sql/manager-v2-customer-merge.candidate.sql).';
   }

@@ -14,6 +14,8 @@ export type MailAccountStatus = 'active' | 'reserve' | 'replace' | 'retired';
 
 export interface ManagedEmailAccount {
   id: string;
+  account_key?: string;
+  interrupted?: boolean;
   email: string;
   service_family: string;
   capacity: number;
@@ -182,34 +184,31 @@ export function mergeRegistryWithSharedGroups(
   today: string
 ): UnifiedEmailInventory {
   const registryByPair = new Map<string, ManagedEmailAccount>();
-  const registryByEmail = new Map<string, ManagedEmailAccount[]>();
+  const registryByKey = new Map<string, ManagedEmailAccount>();
   const matchedRegistryIds = new Set<string>();
 
   for (const item of registry) {
-    const normEmail = normalizeAccountEmail(item.email);
-    registryByPair.set(registryPairKey(normEmail, item.service_family), item);
-    const list = registryByEmail.get(normEmail) ?? [];
-    list.push(item);
-    registryByEmail.set(normEmail, list);
+    if (item.account_key) registryByKey.set(item.account_key, item);
+    else registryByPair.set(registryPairKey(item.email, item.service_family), item);
   }
 
   const accounts: UnifiedEmailAccount[] = [];
 
   for (const group of summary.groups) {
     const pairKey = registryPairKey(group.email, group.serviceFamily);
-    let reg = registryByPair.get(pairKey) ?? null;
-    if (!reg) {
-      const sameEmail = registryByEmail.get(normalizeAccountEmail(group.email)) ?? [];
-      if (sameEmail.length === 1) reg = sameEmail[0];
-    }
+    const record = registryByKey.get(group.key) ?? registryByPair.get(pairKey);
+    const reg = record && !matchedRegistryIds.has(record.id) ? record : null;
     if (reg) matchedRegistryIds.add(reg.id);
 
     const capacity = reg?.capacity ?? group.capacity;
     const supplierEnd = group.supplierEnd ?? reg?.supplier_expires_on ?? null;
     const validity = supplierValidity(supplierEnd, today);
-    const availableSeats = validity === 'expired' ? 0 : Math.max(0, capacity - group.committedCount);
+    const interrupted = group.interrupted || Boolean(reg?.interrupted);
+    const unavailable = interrupted || validity === 'expired';
+    const availableSeats = unavailable || reg?.status === 'retired' || reg?.status === 'replace'
+      ? 0 : Math.max(0, capacity - group.committedCount);
     const health: AccountHealthState =
-      validity === 'expired'
+      unavailable
         ? 'expired'
         : group.committedCount > capacity
           ? 'overloaded'
@@ -218,7 +217,7 @@ export function mergeRegistryWithSharedGroups(
             : 'available';
     const status: MailAccountStatus = reg?.status ?? 'active';
     const needsAttention =
-      group.needsAttention ||
+      group.needsAttention || interrupted ||
       status === 'replace' ||
       validity === 'expired' ||
       validity === 'soon' ||
@@ -242,7 +241,7 @@ export function mergeRegistryWithSharedGroups(
       supplierEnd,
       supplierStart: group.supplierStart,
       gaps: group.gaps,
-      interrupted: group.interrupted,
+      interrupted,
       validity,
       uncoveredCount: group.uncoveredCount,
       needsAttention,
@@ -258,15 +257,16 @@ export function mergeRegistryWithSharedGroups(
     if (matchedRegistryIds.has(reg.id)) continue;
     const email = normalizeAccountEmail(reg.email);
     const validity = supplierValidity(reg.supplier_expires_on, today);
-    const health: AccountHealthState = validity === 'expired' ? 'expired' : 'available';
+    const unavailable = validity === 'expired' || Boolean(reg.interrupted);
+    const health: AccountHealthState = unavailable ? 'expired' : 'available';
     const availableSeats =
-      validity === 'expired' || reg.status === 'retired' ? 0 : reg.capacity;
+      unavailable || reg.status === 'retired' || reg.status === 'replace' ? 0 : reg.capacity;
     const needsAttention =
       reg.status === 'replace' ||
-      (reg.status !== 'retired' && (validity === 'expired' || validity === 'soon'));
+      (reg.status !== 'retired' && (unavailable || validity === 'soon'));
 
     accounts.push({
-      key: `registry::${reg.id}`,
+      key: reg.account_key ?? `registry::${reg.id}`,
       registryId: reg.id,
       email,
       serviceFamily: reg.service_family,
@@ -283,7 +283,7 @@ export function mergeRegistryWithSharedGroups(
       supplierEnd: reg.supplier_expires_on,
       supplierStart: null,
       gaps: [],
-      interrupted: false,
+      interrupted: Boolean(reg.interrupted),
       validity,
       uncoveredCount: 0,
       needsAttention,
@@ -291,7 +291,7 @@ export function mergeRegistryWithSharedGroups(
       health,
       nextExpiry: null,
       members: [],
-      isReserveEmpty: reg.status !== 'retired',
+      isReserveEmpty: availableSeats > 0,
     });
   }
 
@@ -318,7 +318,7 @@ export function mergeRegistryWithSharedGroups(
   return {
     accounts,
     totalAccounts: liveAccounts.length,
-    reserveAccounts: accounts.filter((a) => a.status === 'reserve' || a.isReserveEmpty).length,
+    reserveAccounts: liveAccounts.filter((a) => a.availableSeats > 0 && (a.status === 'reserve' || a.isReserveEmpty)).length,
     replaceAccounts: accounts.filter((a) => a.status === 'replace').length,
     retiredAccounts: accounts.filter((a) => a.status === 'retired').length,
     attentionCount: liveAccounts.filter((a) => a.needsAttention).length,
@@ -340,7 +340,7 @@ export function toSuggestibleAccountGroups(
   accounts: readonly UnifiedEmailAccount[]
 ): SharedAccountGroup[] {
   return accounts
-    .filter((a) => a.status !== 'retired' && a.status !== 'replace')
+    .filter((a) => a.status !== 'retired' && a.status !== 'replace' && !a.interrupted && a.validity !== 'expired')
     .map((a) => ({
       key: a.key,
       email: a.email,
@@ -380,7 +380,7 @@ export function findMigrationTargets(
     .filter((candidate) => {
       if (normalizeAccountEmail(candidate.email) === sourceEmail) return false;
       if (candidate.status === 'retired' || candidate.status === 'replace') return false;
-      if (candidate.validity === 'expired') return false;
+      if (candidate.validity === 'expired' || candidate.interrupted) return false;
       return normalizeCompare(candidate.serviceFamily) === sourceFamily;
     })
     .sort((a, b) => {
@@ -475,8 +475,14 @@ export function buildMigrationBulkDigest(
 
 export function emailRegistryError(code?: string | null, message?: string | null): string {
   if (code === '42501') return 'Action réservée au propriétaire.';
+  if (code === 'JC003') return 'Ces comptes correspondent à des services différents. Vérifiez le service choisi.';
+  if (code === 'JC004') return 'Compte de destination indisponible. Vérifiez son statut et sa validité fournisseur.';
+  if (code === 'JC005') return 'Il manque des places sur le compte de destination, réservations comprises.';
+  if (code === '40001') return 'Les abonnements ont changé ou le service est ambigu. Actualisez le répertoire avant de réessayer.';
+  if (code === 'P0002') return 'Compte introuvable. Actualisez le répertoire.';
+  if (code === '22023') return 'Vérifiez l’adresse, le service et les valeurs saisies.';
   if (code === '23505') return 'Cette adresse e-mail existe déjà pour ce service.';
-  if (code === 'JC001') return 'Des abonnements actifs utilisent encore cette adresse. Migrez-les avant de la supprimer.';
+  if (code === 'JC001') return 'Des abonnements utilisent encore ce compte. Migrez-les avant de le retirer ou de changer son adresse.';
   if (
     code === '42883' ||
     code === '42P01' ||
