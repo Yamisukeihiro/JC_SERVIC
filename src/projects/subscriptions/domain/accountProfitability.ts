@@ -4,6 +4,7 @@ import {
   resolveEffectiveAccountMonthlyCost,
   type ServiceSupplierCostMap,
 } from '../../../shared/domain/serviceSupplierCosts.ts';
+import { isMailAccountExcluded } from '../../../shared/domain/excludedMailAccounting.ts';
 
 export interface AccountCataloguePrice {
   productId: string;
@@ -41,6 +42,7 @@ export interface AccountProfitability {
   potentialRevenueAtFullXof: number | null;
   profitabilityStatus: ProfitabilityStatus;
   underfilled: boolean;
+  excludedFromAccounting?: boolean;
 }
 
 export interface ServiceProfitabilityRow {
@@ -72,6 +74,7 @@ export interface PortfolioProfitabilitySummary {
   deficitCount: number;
   underfilledCount: number;
   unpricedSeatCount: number;
+  excludedAccountCount?: number;
   accounts: AccountProfitability[];
   byAccount: Map<string, AccountProfitability>;
   byService: ServiceProfitabilityRow[];
@@ -207,7 +210,8 @@ export function resolveSeatMonthlyRevenueXof(
 export function computeAccountProfitability(
   accounts: readonly UnifiedEmailAccount[],
   cataloguePrices: readonly AccountCataloguePrice[] = [],
-  serviceDefaultCosts?: ServiceSupplierCostMap | null
+  serviceDefaultCosts?: ServiceSupplierCostMap | null,
+  excludedMailKeys?: ReadonlySet<string> | null
 ): PortfolioProfitabilitySummary {
   const liveAccounts = accounts.filter((a) => a.status !== 'retired');
 
@@ -299,6 +303,12 @@ export function computeAccountProfitability(
       profitabilityStatus === 'loss' ||
       (account.committedCount > 0 && account.occupancyPercent < 50);
 
+    const excludedFromAccounting = isMailAccountExcluded(
+      account.email,
+      account.serviceFamily,
+      excludedMailKeys
+    );
+
     const result: AccountProfitability = {
       key: account.key,
       email: account.email,
@@ -320,6 +330,7 @@ export function computeAccountProfitability(
       potentialRevenueAtFullXof,
       profitabilityStatus,
       underfilled,
+      excludedFromAccounting,
     };
 
     accountResults.push(result);
@@ -368,6 +379,7 @@ export function computeAccountProfitability(
 
   for (const account of liveAccounts) {
     const prof = byAccount.get(account.key)!;
+    if (prof.excludedFromAccounting) continue;
     const familyKey = normalizeMatchText(account.serviceFamily) || 'service';
     const entry = serviceMap.get(familyKey) ?? {
       serviceFamily: account.serviceFamily,
@@ -425,13 +437,16 @@ export function computeAccountProfitability(
       return b.monthlyRevenueXof - a.monthlyRevenueXof || a.serviceFamily.localeCompare(b.serviceFamily, 'fr');
     });
 
-  const totalMonthlyRevenueXof = accountResults.reduce((sum, a) => sum + a.monthlyRevenueXof, 0);
-  const totalMonthlyCostXof = accountResults.reduce(
+  const includedResults = accountResults.filter((a) => !a.excludedFromAccounting);
+  const excludedAccountCount = accountResults.length - includedResults.length;
+
+  const totalMonthlyRevenueXof = includedResults.reduce((sum, a) => sum + a.monthlyRevenueXof, 0);
+  const totalMonthlyCostXof = includedResults.reduce(
     (sum, a) => sum + (a.monthlyCostXof ?? 0),
     0
   );
-  const costedAccountCount = accountResults.filter((a) => a.monthlyCostXof !== null).length;
-  const missingCostCount = accountResults.filter((a) => a.monthlyCostXof === null).length;
+  const costedAccountCount = includedResults.filter((a) => a.monthlyCostXof !== null).length;
+  const missingCostCount = includedResults.filter((a) => a.monthlyCostXof === null).length;
   const totalNetMarginXof =
     costedAccountCount > 0 ? totalMonthlyRevenueXof - totalMonthlyCostXof : null;
   const globalMarginPercent =
@@ -446,11 +461,12 @@ export function computeAccountProfitability(
     globalMarginPercent,
     costedAccountCount,
     missingCostCount,
-    profitableCount: accountResults.filter((a) => a.profitabilityStatus === 'profitable').length,
-    breakevenCount: accountResults.filter((a) => a.profitabilityStatus === 'breakeven').length,
-    deficitCount: accountResults.filter((a) => a.profitabilityStatus === 'loss').length,
-    underfilledCount: accountResults.filter((a) => a.underfilled).length,
-    unpricedSeatCount: accountResults.reduce((sum, a) => sum + a.unpricedSeats, 0),
+    profitableCount: includedResults.filter((a) => a.profitabilityStatus === 'profitable').length,
+    breakevenCount: includedResults.filter((a) => a.profitabilityStatus === 'breakeven').length,
+    deficitCount: includedResults.filter((a) => a.profitabilityStatus === 'loss').length,
+    underfilledCount: includedResults.filter((a) => a.underfilled).length,
+    unpricedSeatCount: includedResults.reduce((sum, a) => sum + a.unpricedSeats, 0),
+    excludedAccountCount,
     accounts: accountResults,
     byAccount,
     byService,

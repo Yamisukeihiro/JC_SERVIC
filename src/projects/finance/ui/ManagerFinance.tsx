@@ -20,6 +20,7 @@ import {
   buildCompleteFinanceExport,
   type FinanceExportKind,
 } from '../domain/financeExport';
+import { downloadExcelFromCsv } from '../../../shared/domain/excelWorkbook';
 import {
   financePeriodRange,
   summarizeExpenseShare,
@@ -223,19 +224,16 @@ export function ManagerFinance({
         setBreakdown(expenseBreakdown(full));
       }
       if (!alive.current) return;
-      const url = URL.createObjectURL(
-        new Blob([file.content], { type: 'text/csv;charset=utf-8' })
-      );
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = file.filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const sheetName =
+        kind === 'summary'
+          ? 'Synthèse'
+          : kind === 'categories'
+            ? 'Catégories'
+            : 'Journal complet';
+      downloadExcelFromCsv(file.filename, file.content, sheetName);
       setMessageTone('success');
       setMessage(
-        'Export préparé sur cet appareil. Conservez les données financières dans un espace privé.'
+        'Fichier Excel (.xlsx) préparé sur cet appareil. Conservez les données financières dans un espace privé.'
       );
     } catch {
       if (alive.current) {
@@ -607,7 +605,7 @@ export function ManagerFinance({
                 </div>
 
                 <div className="manager-panel jc-finance-exports">
-                  <h3>Exports financiers (CSV)</h3>
+                  <h3>Exports financiers (Excel)</h3>
                   <p className="manager-footnote">
                     Synthèse de toute la période et journal complet jusqu’à{' '}
                     {MAX_FINANCE_EXPORT_ROWS.toLocaleString('fr-FR')} écritures.
@@ -622,7 +620,7 @@ export function ManagerFinance({
                       onClick={() => void exportCsv('summary')}
                     >
                       <Download size={14} aria-hidden="true" />
-                      Exporter la synthèse CSV
+                      Exporter la synthèse Excel
                     </button>
                     <button
                       type="button"
@@ -630,7 +628,7 @@ export function ManagerFinance({
                       onClick={() => void exportCsv('journal')}
                     >
                       <Download size={14} aria-hidden="true" />
-                      Exporter le journal complet CSV
+                      Exporter le journal complet Excel
                     </button>
                     <button
                       type="button"

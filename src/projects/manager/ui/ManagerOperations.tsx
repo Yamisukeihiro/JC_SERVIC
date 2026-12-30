@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { Plus, X, RefreshCw, MessageCircle, Eye, Archive, RotateCcw, Search, Download, ArrowUpDown, Copy, Check, CalendarPlus, Trash2 } from 'lucide-react';
+import { Plus, X, RefreshCw, MessageCircle, Eye, Archive, RotateCcw, Search, Download, ArrowUpDown, Copy, Check, CalendarPlus, Trash2, ChevronDown, MoreHorizontal } from 'lucide-react';
 import type { StaffRole } from '../domain/dashboard';
 import {
   customerRemovalError,
@@ -56,6 +56,10 @@ import {
   type ClientSortKey,
   type LegacySubscriptionSortKey,
 } from '../domain/managerSorting';
+import {
+  readClientListPrefs,
+  writeClientListPrefs,
+} from '../domain/managerPreferences';
 
 type Customer = {
   id: string;
@@ -159,8 +163,22 @@ export function ManagerOperations({
   const [auditMode, setAuditMode] = useState(false);
   const [auditRev, setAuditRev] = useState(0);
   const [formOpen, setFormOpen] = useState(false);
+  const [mobileViewsOpen, setMobileViewsOpen] = useState(false);
+  const [mobileClientMenu, setMobileClientMenu] = useState<Customer | null>(null);
   const lastCreateSeq = useRef(0);
   const clientNameInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!mobileViewsOpen && !mobileClientMenu) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileViewsOpen(false);
+        setMobileClientMenu(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileViewsOpen, mobileClientMenu]);
 
   useEffect(() => {
     if (tab !== 'clients' || !openCreateSeq || openCreateSeq === lastCreateSeq.current) return;
@@ -177,9 +195,13 @@ export function ManagerOperations({
     });
     return () => window.cancelAnimationFrame(raf);
   }, [formOpen, tab]);
+  const savedClientPrefs = useRef(readClientListPrefs()).current;
+  const hasExplicitClientJump = Boolean(initialQuery) || Boolean(initialFilter);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
   const [exportingCsv, setExportingCsv] = useState(false);
-  const [clientSegment, setClientSegment] = useState<ClientSegmentFilter>('all');
+  const [clientSegment, setClientSegment] = useState<ClientSegmentFilter>(() =>
+    hasExplicitClientJump ? 'all' : savedClientPrefs.clientSegment
+  );
   const [copiedPhoneId, setCopiedPhoneId] = useState<string | null>(null);
   const [portfolioSubs, setPortfolioSubs] = useState<InsightSubscriptionRow[]>([]);
   const [portfolioToday, setPortfolioToday] = useState(() => new Date().toISOString().slice(0, 10));
@@ -192,10 +214,21 @@ export function ManagerOperations({
   const [page, setPage] = useState(0);
   const [query, setQuery] = useState(initialQuery);
   const [searchDraft, setSearchDraft] = useState(initialQuery);
-  const [searchField, setSearchField] = useState('name');
+  const [searchField, setSearchField] = useState<string>(() =>
+    tab === 'clients' ? savedClientPrefs.searchField : 'name'
+  );
   const searchValue = searchField === 'phone' ? customerSearchTerm(query) : query;
-  const [clientSort, setClientSort] = useState<ClientSortKey>('recent');
-  const [subSort, setSubSort] = useState<LegacySubscriptionSortKey>('expiry_asc');
+  const [clientSort, setClientSort] = useState<ClientSortKey>(() => savedClientPrefs.clientSort);
+  const [subSort, setSubSort] = useState<LegacySubscriptionSortKey>('start_desc');
+  const didMountClientPrefs = useRef(false);
+  useEffect(() => {
+    if (tab !== 'clients') return;
+    if (!didMountClientPrefs.current) {
+      didMountClientPrefs.current = true;
+      return;
+    }
+    writeClientListPrefs({ clientSort, searchField, clientSegment });
+  }, [tab, clientSort, searchField, clientSegment]);
   const [filter, setFilter] = useState(initialFilter ?? '');
   useEffect(() => {
     onDueChange?.(filter === 'due');
@@ -687,7 +720,7 @@ export function ManagerOperations({
           buildClientsCsv(collected)
         );
         if (mounted.current) {
-          setMessage(`Export CSV prêt (${collected.length} client${collected.length > 1 ? 's' : ''}).`);
+          setMessage(`Export Excel (.xlsx) prêt (${collected.length} client${collected.length > 1 ? 's' : ''}).`);
         }
         return;
       }
@@ -753,12 +786,12 @@ export function ManagerOperations({
       );
       if (mounted.current) {
         setMessage(
-          `Export CSV prêt (${collectedSubs.length} abonnement${collectedSubs.length > 1 ? 's' : ''}).`
+          `Export Excel (.xlsx) prêt (${collectedSubs.length} abonnement${collectedSubs.length > 1 ? 's' : ''}).`
         );
       }
     } catch {
       if (mounted.current) {
-        setMessage('Export CSV indisponible. Vérifiez la connexion et réessayez.');
+        setMessage('Export Excel indisponible. Vérifiez la connexion et réessayez.');
       }
     } finally {
       if (mounted.current) setExportingCsv(false);
@@ -909,15 +942,15 @@ export function ManagerOperations({
                 type="button"
                 disabled={busy || exportingCsv || (count !== null && count === 0)}
                 onClick={() => void exportCurrentTabCsv()}
-                title="Exporter la liste filtrée au format CSV (Excel)"
+                title="Exporter la liste filtrée au format Excel (.xlsx)"
               >
                 <Download size={15} aria-hidden="true" />
-                <span>{exportingCsv ? 'Export…' : 'Exporter CSV'}</span>
+                <span>{exportingCsv ? 'Export…' : 'Exporter Excel'}</span>
               </button>
               {showCreateButton && (
                 <button
                   type="button"
-                  className="jc-v2-primary"
+                  className={v2Owner ? 'jc-v2-primary jc-v2-mobile-hide' : 'jc-v2-primary'}
                   disabled={busy}
                   aria-expanded={formOpen}
                   onClick={() => setFormOpen((v) => !v)}
@@ -942,57 +975,95 @@ export function ManagerOperations({
         {tab === 'clients' && (
           <>
             {v2Owner && (
-              <div className="jc-quick-filters" role="group" aria-label="Vues des fiches clients">
-                <button
-                  type="button"
-                  className="jc-quick-filter-btn"
-                  aria-pressed={clientView === 'active' && !auditMode}
-                  onClick={() => {
-                    setPage(0);
-                    setAuditMode(false);
-                    setClientView('active');
-                  }}
-                >
-                  Clients courants
-                </button>
-                <button
-                  type="button"
-                  className="jc-quick-filter-btn"
-                  aria-pressed={clientView === 'archived' && !auditMode}
-                  onClick={() => {
-                    setPage(0);
-                    setAuditMode(false);
-                    setClientView('archived');
-                    setClientSegment('all');
-                  }}
-                >
-                  Clients archivés
-                </button>
-                <button
-                  type="button"
-                  className="jc-quick-filter-btn"
-                  aria-pressed={clientView === 'trash' && !auditMode}
-                  onClick={() => {
-                    setPage(0);
-                    setAuditMode(false);
-                    setClientView('trash');
-                    setClientSegment('all');
-                  }}
-                >
-                  Corbeille
-                </button>
-                <button
-                  type="button"
-                  className="jc-quick-filter-btn"
-                  aria-pressed={auditMode}
-                  onClick={() => {
-                    setFormOpen(false);
-                    setAuditMode(true);
-                  }}
-                >
-                  Contrôle &amp; doublons
-                </button>
-              </div>
+              <>
+                <div className="jc-quick-filters jc-desktop-client-views" role="group" aria-label="Vues des fiches clients">
+                  <button
+                    type="button"
+                    className="jc-quick-filter-btn"
+                    aria-pressed={clientView === 'active' && !auditMode}
+                    onClick={() => {
+                      setPage(0);
+                      setAuditMode(false);
+                      setClientView('active');
+                    }}
+                  >
+                    Clients courants
+                  </button>
+                  <button
+                    type="button"
+                    className="jc-quick-filter-btn"
+                    aria-pressed={clientView === 'archived' && !auditMode}
+                    onClick={() => {
+                      setPage(0);
+                      setAuditMode(false);
+                      setClientView('archived');
+                      setClientSegment('all');
+                    }}
+                  >
+                    Clients archivés
+                  </button>
+                  <button
+                    type="button"
+                    className="jc-quick-filter-btn"
+                    aria-pressed={clientView === 'trash' && !auditMode}
+                    onClick={() => {
+                      setPage(0);
+                      setAuditMode(false);
+                      setClientView('trash');
+                      setClientSegment('all');
+                    }}
+                  >
+                    Corbeille
+                  </button>
+                  <button
+                    type="button"
+                    className="jc-quick-filter-btn"
+                    aria-pressed={auditMode}
+                    onClick={() => {
+                      setFormOpen(false);
+                      setAuditMode(true);
+                    }}
+                  >
+                    Contrôle &amp; doublons
+                  </button>
+                </div>
+
+                <div className="jc-mobile-client-views-bar">
+                  {clientView !== 'active' || auditMode ? (
+                    <button
+                      type="button"
+                      className="jc-mobile-views-back"
+                      onClick={() => {
+                        setPage(0);
+                        setAuditMode(false);
+                        setClientView('active');
+                      }}
+                    >
+                      ← Clients courants
+                    </button>
+                  ) : (
+                    <span className="jc-mobile-views-current">Clients courants</span>
+                  )}
+                  <button
+                    type="button"
+                    className="jc-mobile-views-btn"
+                    aria-expanded={mobileViewsOpen}
+                    aria-haspopup="dialog"
+                    onClick={() => setMobileViewsOpen(true)}
+                  >
+                    <span>
+                      {auditMode
+                        ? 'Vue : Contrôle & doublons'
+                        : clientView === 'archived'
+                          ? 'Vue : Clients archivés'
+                          : clientView === 'trash'
+                            ? 'Vue : Corbeille'
+                            : 'Autres vues'}
+                    </span>
+                    <ChevronDown size={15} aria-hidden="true" />
+                  </button>
+                </div>
+              </>
             )}
 
             {auditMode && v2Owner ? (
@@ -1245,7 +1316,13 @@ export function ManagerOperations({
                         }`}
                       >
                         <div className="jc-cell-main">
-                          <strong>{c.name}</strong>
+                          <button
+                            type="button"
+                            className="jc-card-title-btn"
+                            onClick={() => setDetail({ kind: 'client', id: c.id })}
+                          >
+                            <strong>{c.name}</strong>
+                          </button>
                           <span className="jc-cell-sub">
                             {subSummary && subSummary.services.length > 0
                               ? subSummary.services.slice(0, 3).join(' · ') +
@@ -1333,6 +1410,7 @@ export function ManagerOperations({
                         <div className="manager-line jc-cell-actions">
                           <button
                             type="button"
+                            className="jc-mobile-overflow-action"
                             onClick={() => setDetail({ kind: 'client', id: c.id })}
                           >
                             <Eye size={14} aria-hidden="true" />
@@ -1361,10 +1439,23 @@ export function ManagerOperations({
                               <span>WhatsApp</span>
                             </a>
                           )}
+                          {!isTrashed && (
+                            <button
+                              type="button"
+                              className="jc-card-more-btn"
+                              disabled={busy}
+                              aria-label={`Autres actions pour ${c.name}`}
+                              aria-haspopup="dialog"
+                              onClick={() => setMobileClientMenu(c)}
+                            >
+                              <MoreHorizontal size={16} aria-hidden="true" />
+                            </button>
+                          )}
                           {v2Owner && !isTrashed && !isArchived && (
                             <>
                               <button
                                 type="button"
+                                className="jc-mobile-overflow-action"
                                 disabled={busy}
                                 aria-label={`Archiver ${c.name}`}
                                 onClick={() => requestClientRemoval(c, 'archive')}
@@ -1374,7 +1465,7 @@ export function ManagerOperations({
                               </button>
                               <button
                                 type="button"
-                                className="jc-v2-danger"
+                                className="jc-v2-danger jc-mobile-overflow-action"
                                 disabled={busy}
                                 aria-label={`Mettre ${c.name} à la corbeille`}
                                 onClick={() => requestClientRemoval(c, 'trash')}
@@ -1388,6 +1479,7 @@ export function ManagerOperations({
                             <>
                               <button
                                 type="button"
+                                className="jc-mobile-overflow-action"
                                 disabled={busy}
                                 aria-label={`Désarchiver ${c.name}`}
                                 onClick={() => requestClientRemoval(c, 'unarchive')}
@@ -1397,7 +1489,7 @@ export function ManagerOperations({
                               </button>
                               <button
                                 type="button"
-                                className="jc-v2-danger"
+                                className="jc-v2-danger jc-mobile-overflow-action"
                                 disabled={busy}
                                 aria-label={`Mettre ${c.name} à la corbeille`}
                                 onClick={() => requestClientRemoval(c, 'trash')}
@@ -1696,6 +1788,172 @@ export function ManagerOperations({
             <RefreshCw size={14} aria-hidden="true" />
             <span>Actualiser les listes</span>
           </button>
+        </div>
+      )}
+
+      {mobileViewsOpen && (
+        <div
+          className="manager-mobile-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Choisir une vue clients"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMobileViewsOpen(false);
+          }}
+        >
+          <div className="manager-mobile-sheet jc-mobile-action-sheet">
+            <div className="manager-mobile-sheet-head">
+              <div>
+                <strong>Vues des fiches clients</strong>
+                <small>Archives, corbeille et contrôle des doublons</small>
+              </div>
+              <button
+                type="button"
+                aria-label="Fermer les vues clients"
+                onClick={() => setMobileViewsOpen(false)}
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+            <div className="jc-mobile-action-sheet-list">
+              <button
+                type="button"
+                aria-pressed={clientView === 'active' && !auditMode}
+                onClick={() => {
+                  setPage(0);
+                  setAuditMode(false);
+                  setClientView('active');
+                  setMobileViewsOpen(false);
+                }}
+              >
+                <span>Clients courants</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={clientView === 'archived' && !auditMode}
+                onClick={() => {
+                  setPage(0);
+                  setAuditMode(false);
+                  setClientView('archived');
+                  setClientSegment('all');
+                  setMobileViewsOpen(false);
+                }}
+              >
+                <Archive size={17} aria-hidden="true" />
+                <span>Clients archivés</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={clientView === 'trash' && !auditMode}
+                onClick={() => {
+                  setPage(0);
+                  setAuditMode(false);
+                  setClientView('trash');
+                  setClientSegment('all');
+                  setMobileViewsOpen(false);
+                }}
+              >
+                <Trash2 size={17} aria-hidden="true" />
+                <span>Corbeille</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={auditMode}
+                onClick={() => {
+                  setFormOpen(false);
+                  setAuditMode(true);
+                  setMobileViewsOpen(false);
+                }}
+              >
+                <Search size={17} aria-hidden="true" />
+                <span>Contrôle &amp; doublons</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {mobileClientMenu && (
+        <div
+          className="manager-mobile-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Actions pour ${mobileClientMenu.name}`}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMobileClientMenu(null);
+          }}
+        >
+          <div className="manager-mobile-sheet jc-mobile-action-sheet">
+            <div className="manager-mobile-sheet-head">
+              <div>
+                <strong>{mobileClientMenu.name}</strong>
+                <small>{mobileClientMenu.phone || 'Sans téléphone'}</small>
+              </div>
+              <button
+                type="button"
+                aria-label="Fermer les actions client"
+                onClick={() => setMobileClientMenu(null)}
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+            <div className="jc-mobile-action-sheet-list">
+              <button
+                type="button"
+                onClick={() => {
+                  const id = mobileClientMenu.id;
+                  setMobileClientMenu(null);
+                  setDetail({ kind: 'client', id });
+                }}
+              >
+                <Eye size={17} aria-hidden="true" />
+                <span>Consulter la fiche complète</span>
+              </button>
+              {v2Owner && !mobileClientMenu.archived_at && !mobileClientMenu.trashed_at && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    const target = mobileClientMenu;
+                    setMobileClientMenu(null);
+                    requestClientRemoval(target, 'archive');
+                  }}
+                >
+                  <Archive size={17} aria-hidden="true" />
+                  <span>Archiver le client</span>
+                </button>
+              )}
+              {v2Owner && Boolean(mobileClientMenu.archived_at) && !mobileClientMenu.trashed_at && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    const target = mobileClientMenu;
+                    setMobileClientMenu(null);
+                    requestClientRemoval(target, 'unarchive');
+                  }}
+                >
+                  <RotateCcw size={17} aria-hidden="true" />
+                  <span>Désarchiver le client</span>
+                </button>
+              )}
+              {v2Owner && !mobileClientMenu.trashed_at && (
+                <button
+                  type="button"
+                  className="is-danger"
+                  disabled={busy}
+                  onClick={() => {
+                    const target = mobileClientMenu;
+                    setMobileClientMenu(null);
+                    requestClientRemoval(target, 'trash');
+                  }}
+                >
+                  <Trash2 size={17} aria-hidden="true" />
+                  <span>Mettre à la corbeille</span>
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       )}
 

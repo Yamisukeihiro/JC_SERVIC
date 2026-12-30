@@ -25,6 +25,7 @@ import {
   RotateCcw,
   FastForward,
   Inbox,
+  MoreHorizontal,
 } from 'lucide-react';
 import { CaptureImport, useCaptureReview } from './CaptureImport';
 import { DeviceReminders } from './DeviceReminders';
@@ -91,6 +92,11 @@ import {
   sortSubscriptionsV2,
   type SubscriptionV2SortKey,
 } from '../../manager/domain/managerSorting';
+import {
+  readSubscriptionListPrefs,
+  writeSubscriptionListPrefs,
+  type SubscriptionV2ViewMode,
+} from '../../manager/domain/managerPreferences';
 
 function CalendarTitleHelp({ title }: { title: string }) {
   const [message, setMessage] = useState('');
@@ -238,15 +244,49 @@ export function ManagerSubscriptionsV2({
   onStatusChange?: (status: string) => void;
   onOpenClient?: (customerId: string, customerName?: string) => void;
 }) {
+  const savedPrefs = useRef(readSubscriptionListPrefs()).current;
+  const hasExplicitFilterOverride =
+    (initialStatus !== 'all' && Object.hasOwn(labels, initialStatus)) ||
+    Boolean(initialQuery) ||
+    Boolean(initialDetailId);
   const [query, setQuery] = useState(initialQuery);
-  const [status, setStatus] = useState(Object.hasOwn(labels, initialStatus) ? initialStatus : 'all');
-  const [serviceFilter, setServiceFilter] = useState('');
-  const [sortKey, setSortKey] = useState<SubscriptionV2SortKey>('default');
+  const [status, setStatus] = useState(() =>
+    Object.hasOwn(labels, initialStatus) && initialStatus !== 'all'
+      ? initialStatus
+      : hasExplicitFilterOverride
+        ? 'all'
+        : Object.hasOwn(labels, savedPrefs.status)
+          ? savedPrefs.status
+          : 'all'
+  );
+  const [serviceFilter, setServiceFilter] = useState(() =>
+    hasExplicitFilterOverride ? '' : savedPrefs.serviceFilter
+  );
+  const [sortKey, setSortKey] = useState<SubscriptionV2SortKey>(() => savedPrefs.sortKey);
   const [supplierReminderKey, setSupplierReminderKey] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<'today' | 'list' | 'calendar' | 'followups' | 'accounts'>(openFollowups ? 'followups' : 'list');
+  const [viewMode, setViewMode] = useState<SubscriptionV2ViewMode>(() =>
+    openFollowups ? 'followups' : hasExplicitFilterOverride ? 'list' : savedPrefs.viewMode
+  );
+  const viewTabsRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     onStatusChange?.(status);
   }, [status, onStatusChange]);
+  const didMountPrefs = useRef(false);
+  useEffect(() => {
+    if (!didMountPrefs.current) {
+      didMountPrefs.current = true;
+      return;
+    }
+    writeSubscriptionListPrefs(
+      openFollowups
+        ? { sortKey, status, serviceFilter }
+        : { sortKey, status, serviceFilter, viewMode }
+    );
+  }, [openFollowups, sortKey, status, serviceFilter, viewMode]);
+  useEffect(() => {
+    const activeTab = viewTabsRef.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+    activeTab?.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+  }, [viewMode]);
   const [page, setPage] = useState(0);
   const [rev, reload] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
@@ -271,6 +311,16 @@ export function ManagerSubscriptionsV2({
   const [preselectedCustomer, setPreselectedCustomer] = useState<Customer | null>(initialNewForCustomer);
   const [customerFilter, setCustomerFilter] = useState<Customer | null>(null);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
+  const [mobileCardMenuRow, setMobileCardMenuRow] = useState<Row | null>(null);
+
+  useEffect(() => {
+    if (!mobileCardMenuRow) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileCardMenuRow(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileCardMenuRow]);
 
   const [account, setAccount] = useState<Account>(emptyAccount);
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
@@ -1356,7 +1406,7 @@ export function ManagerSubscriptionsV2({
       buildSubscriptionsV2Csv(chosen)
     );
     setNotice(
-      `Export CSV de la sélection prêt (${chosen.length} abonnement${chosen.length > 1 ? 's' : ''}).`
+      `Export Excel (.xlsx) de la sélection prêt (${chosen.length} abonnement${chosen.length > 1 ? 's' : ''}).`
     );
   };
 
@@ -1460,7 +1510,8 @@ export function ManagerSubscriptionsV2({
         </div>
         <div className="manager-line">
           <div
-            className="jc-sub-view-switch"
+            ref={viewTabsRef}
+            className="jc-sub-view-switch jc-abo-view-tabs"
             role="group"
             aria-label="Affichage du registre des abonnements"
           >
@@ -1537,19 +1588,19 @@ export function ManagerSubscriptionsV2({
                     buildSubscriptionsV2Csv(sortedForCsv)
                   );
                   setNotice(
-                    `Export CSV prêt (${collected.length} abonnement${collected.length > 1 ? 's' : ''}).`
+                    `Export Excel (.xlsx) prêt (${collected.length} abonnement${collected.length > 1 ? 's' : ''}).`
                   );
                 } catch {
-                  setNotice('Export CSV non confirmé. Vérifiez la connexion et réessayez.');
+                  setNotice('Export Excel non confirmé. Vérifiez la connexion et réessayez.');
                 } finally {
                   setExportingCsv(false);
                 }
               })();
             }}
-            title="Exporter la liste filtrée des abonnements au format CSV (Excel)"
+            title="Exporter la liste filtrée des abonnements au format Excel (.xlsx)"
           >
             <Download size={15} aria-hidden="true" />
-            <span>{exportingCsv ? 'Export…' : 'Exporter CSV'}</span>
+            <span>{exportingCsv ? 'Export…' : 'Exporter Excel'}</span>
           </button>
           <button
             type="button"
@@ -2273,9 +2324,9 @@ export function ManagerSubscriptionsV2({
                     <span>Copier relances ({bulkWhatsappable.length})</span>
                   </button>
                 )}
-                <button type="button" disabled={busy} onClick={exportSelectedCsv}>
+                <button type="button" disabled={busy} onClick={exportSelectedCsv} title="Exporter la sélection au format Excel (.xlsx)">
                   <Download size={14} aria-hidden="true" />
-                  <span>Exporter CSV</span>
+                  <span>Exporter Excel</span>
                 </button>
                 {status !== 'trash' && bulkArchivable.length > 0 && (
                   <button
@@ -2395,9 +2446,15 @@ export function ManagerSubscriptionsV2({
                       </div>
 
                       <div className="jc-cell-main">
-                        <strong>
-                          {r.customer_name} · {r.historical_label}
-                        </strong>
+                        <button
+                          type="button"
+                          className="jc-card-title-btn"
+                          onClick={(e) => openSubscriptionDetail(r.id, e.currentTarget)}
+                        >
+                          <strong>
+                            {r.customer_name} · {r.historical_label}
+                          </strong>
+                        </button>
                         <span className="jc-cell-sub jc-mono-num">
                           {r.phone || 'Téléphone non renseigné'}
                         </span>
@@ -2464,6 +2521,7 @@ export function ManagerSubscriptionsV2({
                       <div className="manager-line jc-cell-actions">
                         <button
                           type="button"
+                          className="jc-mobile-overflow-action"
                           onClick={(e) => openSubscriptionDetail(r.id, e.currentTarget)}
                         >
                           <Eye size={14} aria-hidden="true" />
@@ -2503,6 +2561,7 @@ export function ManagerSubscriptionsV2({
                             )}
                             <button
                               type="button"
+                              className={!followUp.laterPeriod ? 'jc-mobile-overflow-action' : undefined}
                               disabled={busy}
                               aria-label={`Renouveler ${r.customer_name} — ${r.historical_label}`}
                               onClick={() => prepare(r)}
@@ -2511,6 +2570,23 @@ export function ManagerSubscriptionsV2({
                               <span>{followUp.laterPeriod ? 'Prolonger encore' : 'Renouveler'}</span>
                             </button>
                           </>
+                        )}
+
+                        {status !== 'trash' && waLink && (
+                          <a
+                            className="jc-row-link-btn"
+                            href={waLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={
+                              followUp.canRemind
+                                ? `Relancer ${r.customer_name} sur WhatsApp`
+                                : `Contacter ${r.customer_name} sur WhatsApp`
+                            }
+                          >
+                            <MessageCircle size={14} aria-hidden="true" />
+                            <span>WhatsApp</span>
+                          </a>
                         )}
 
                         {status !== 'trash' && r.state !== 'trash' && r.customer_id && (
@@ -2533,26 +2609,23 @@ export function ManagerSubscriptionsV2({
                           </button>
                         )}
 
-                        {status !== 'trash' && waLink && (
-                          <a
-                            className="jc-row-link-btn"
-                            href={waLink}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label={
-                              followUp.canRemind
-                                ? `Relancer ${r.customer_name} sur WhatsApp`
-                                : `Contacter ${r.customer_name} sur WhatsApp`
-                            }
+                        {status !== 'trash' && r.state !== 'trash' && (
+                          <button
+                            type="button"
+                            className="jc-card-more-btn"
+                            disabled={busy}
+                            aria-label={`Autres actions pour ${r.customer_name} — ${r.historical_label}`}
+                            aria-haspopup="dialog"
+                            onClick={() => setMobileCardMenuRow(r)}
                           >
-                            <MessageCircle size={14} aria-hidden="true" />
-                            <span>WhatsApp</span>
-                          </a>
+                            <MoreHorizontal size={16} aria-hidden="true" />
+                          </button>
                         )}
 
                         {status !== 'trash' && r.state !== 'trash' && r.state !== 'archived' && (
                           <button
                             type="button"
+                            className="jc-mobile-overflow-action"
                             disabled={busy}
                             aria-label={`Archiver ${r.customer_name} — ${r.historical_label}`}
                             onClick={() =>
@@ -2566,6 +2639,7 @@ export function ManagerSubscriptionsV2({
                         {r.state === 'archived' && (
                           <button
                             type="button"
+                            className="jc-mobile-overflow-action"
                             disabled={busy || !result}
                             aria-label={`Désarchiver ${r.customer_name} — ${r.historical_label}`}
                             onClick={() =>
@@ -2579,7 +2653,7 @@ export function ManagerSubscriptionsV2({
                         {status !== 'trash' && r.state !== 'trash' && (
                           <button
                             type="button"
-                            className="jc-v2-danger"
+                            className="jc-v2-danger jc-mobile-overflow-action"
                             disabled={busy}
                             aria-label={`Mettre ${r.customer_name} — ${r.historical_label} à la corbeille`}
                             onClick={() =>
@@ -3118,6 +3192,104 @@ export function ManagerSubscriptionsV2({
             </div>
           )}
         </ManagerDrawer>
+      )}
+
+      {mobileCardMenuRow && (
+        <div
+          className="manager-mobile-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Actions pour ${mobileCardMenuRow.customer_name}`}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMobileCardMenuRow(null);
+          }}
+        >
+          <div className="manager-mobile-sheet jc-mobile-action-sheet">
+            <div className="manager-mobile-sheet-head">
+              <div>
+                <strong>{mobileCardMenuRow.customer_name}</strong>
+                <small>{mobileCardMenuRow.historical_label}</small>
+              </div>
+              <button
+                type="button"
+                aria-label="Fermer les actions"
+                onClick={() => setMobileCardMenuRow(null)}
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+            <div className="jc-mobile-action-sheet-list">
+              <button
+                type="button"
+                onClick={() => {
+                  const id = mobileCardMenuRow.id;
+                  setMobileCardMenuRow(null);
+                  openSubscriptionDetail(id);
+                }}
+              >
+                <Eye size={17} aria-hidden="true" />
+                <span>Consulter la fiche complète</span>
+              </button>
+              {canRenewRow(mobileCardMenuRow) && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    const row = mobileCardMenuRow;
+                    setMobileCardMenuRow(null);
+                    prepare(row);
+                  }}
+                >
+                  <CalendarClock size={17} aria-hidden="true" />
+                  <span>Renouveler (dates personnalisées)</span>
+                </button>
+              )}
+              {mobileCardMenuRow.state !== 'archived' && mobileCardMenuRow.state !== 'trash' && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    const row = mobileCardMenuRow;
+                    setMobileCardMenuRow(null);
+                    requestArchive(row.id, `${row.customer_name} · ${row.historical_label}`);
+                  }}
+                >
+                  <Archive size={17} aria-hidden="true" />
+                  <span>Archiver l’abonnement</span>
+                </button>
+              )}
+              {mobileCardMenuRow.state === 'archived' && (
+                <button
+                  type="button"
+                  disabled={busy || !result}
+                  onClick={() => {
+                    const row = mobileCardMenuRow;
+                    setMobileCardMenuRow(null);
+                    requestRemoval('unarchive', row, row.customer_name + ' · ' + row.historical_label);
+                  }}
+                >
+                  <RotateCcw size={17} aria-hidden="true" />
+                  <span>Désarchiver</span>
+                </button>
+              )}
+              {mobileCardMenuRow.state !== 'trash' && (
+                <button
+                  type="button"
+                  className="is-danger"
+                  disabled={busy}
+                  onClick={() => {
+                    const row = mobileCardMenuRow;
+                    setMobileCardMenuRow(null);
+                    requestRemoval('trash', row, row.customer_name + ' · ' + row.historical_label);
+                  }}
+                >
+                  <Trash2 size={17} aria-hidden="true" />
+                  <span>Mettre à la corbeille</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
       )}
 
       <ConfirmDialog

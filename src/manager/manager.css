@@ -8727,7 +8727,355 @@ button.manager-priority-tile:hover:not(:disabled) {
 
 @media (max-width: 380px) {
   .manager-app .manager-mobile-bar[data-count="5"] {
-    grid-template-columns: minmax(0, 1.32fr) minmax(0, 1.06fr) minmax(0, 0.82fr) minmax(0, 0.94fr) minmax(0, 0.86fr);
+    grid-template-columns: minmax(0, 1.32fr) minmax(0, 0.88fr) minmax(0, 0.98fr) minmax(0, 0.9fr) minmax(0, 0.88fr);
   }
 }
+
+/* ==========================================================================
+   Mobile Reorganization (1, 3, 4, 5, 6B) — Desktop Preserved
+   ========================================================================== */
+
+.manager-app .jc-card-more-btn,
+.manager-app .jc-mail-mobile-options-btn,
+.jc-mobile-client-views-bar {
+  display: none;
+}
+
+.manager-app .jc-card-title-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  min-height: 0;
+  width: fit-content;
+  max-width: 100%;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  border-radius: 4px;
+}
+
+.manager-app .jc-card-title-btn:hover:not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.jc-mobile-action-sheet {
+  max-height: 75dvh;
+}
+
+.jc-mobile-action-sheet-list {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+}
+
+.manager-app .jc-mobile-action-sheet-list > button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 50px;
+  padding: 10px 14px;
+  border-radius: var(--jc-radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  font-size: 14.5px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.manager-app .jc-mobile-action-sheet-list > button[aria-pressed="true"] {
+  background: var(--jc-forest);
+  border-color: var(--jc-forest);
+  color: #ffffff;
+}
+
+[data-theme="dark"] .manager-app .jc-mobile-action-sheet-list > button[aria-pressed="true"] {
+  background: var(--jc-sage-accent);
+  border-color: var(--jc-sage-accent);
+  color: var(--jc-forest-deep);
+}
+
+.manager-app .jc-mobile-action-sheet-list > button.is-danger {
+  color: var(--jc-danger-fg);
+  border-color: var(--jc-danger-border);
+  background: var(--jc-danger-bg);
+}
+
+@media (max-width: 768px) {
+  /* #1 — Compact mobile header: remove duplicate search/private pill/eyebrow clutter */
+  .manager-sidebar {
+    padding: 8px 14px 0;
+  }
+
+  .manager-identity {
+    padding: 0 0 8px;
+  }
+
+  .manager-content {
+    padding-top: 10px;
+  }
+
+  .manager-topbar {
+    padding: 0 0 8px;
+    margin-bottom: 10px;
+    gap: 6px;
+  }
+
+  .manager-topbar h1 {
+    font-size: 21px;
+    line-height: 1.2;
+    margin: 0;
+  }
+
+  .manager-topbar .manager-eyebrow,
+  .manager-topbar .jc-office-subtitle,
+  .manager-app .manager-topbar .jc-topbar-search-btn,
+  .manager-topbar .manager-env {
+    display: none !important;
+  }
+
+  /* #3 — Clean mobile cards: keep 3 daily actions + overflow button */
+  .manager-app .jc-mobile-overflow-action {
+    display: none !important;
+  }
+
+  .manager-app .jc-card-more-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 10px;
+    margin-left: auto;
+  }
+
+  .manager-app .jc-card-title-btn {
+    min-height: 32px;
+  }
+
+  /* #4 — Comptes & mails: compact top row with Options + single-row scrollable filters */
+  .manager-app .jc-mail-desktop-actions {
+    display: none !important;
+  }
+
+  .manager-app .jc-mail-section-bar {
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .manager-app .jc-mail-section-bar .jc-sub-view-switch {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .manager-app .jc-mail-section-bar .jc-sub-view-switch button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: 8px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .manager-app .jc-mail-mobile-options-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    min-height: 42px;
+    padding: 6px 11px;
+    font-size: 13px;
+    font-weight: 650;
+  }
+
+  .manager-app .jc-shared-accounts .jc-shared-filter-seg,
+  .manager-app .jc-shared-filter-seg {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px;
+    max-width: 100%;
+    padding: 4px;
+  }
+
+  .manager-app .jc-shared-accounts .jc-shared-filter-seg::-webkit-scrollbar,
+  .manager-app .jc-shared-filter-seg::-webkit-scrollbar {
+    display: none;
+  }
+
+  .manager-app .jc-shared-accounts .jc-shared-filter-seg > button,
+  .manager-app .jc-shared-filter-seg > button {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: max-content;
+    white-space: nowrap;
+    min-height: 38px;
+    padding: 6px 12px;
+  }
+
+  /* #5 — Clients: tuck secondary views under Autres vues + scrollable segment bar */
+  .manager-app .jc-desktop-client-views,
+  .manager-app .jc-v2-mobile-hide {
+    display: none !important;
+  }
+
+  .jc-mobile-client-views-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .jc-mobile-views-current {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text-main);
+    letter-spacing: -0.01em;
+  }
+
+  .manager-app .jc-mobile-views-btn,
+  .manager-app .jc-mobile-views-back {
+    min-height: 40px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .manager-app .jc-mobile-views-back {
+    color: var(--jc-forest);
+    border-color: rgba(20, 56, 39, 0.28);
+    background: var(--jc-forest-soft);
+  }
+
+  [data-theme="dark"] .manager-app .jc-mobile-views-back {
+    color: var(--jc-sage-accent);
+    border-color: rgba(220, 231, 190, 0.28);
+    background: rgba(220, 231, 190, 0.1);
+  }
+
+  .manager-app .jc-segment-bar {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px;
+    max-width: 100%;
+    padding-bottom: 2px;
+  }
+
+  .manager-app .jc-segment-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .manager-app .jc-segment-bar > button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    min-height: 38px;
+  }
+
+  /* #2 — Abonnements view tabs: compact single-row scrollable strip on mobile */
+  .manager-app .jc-sub-view-switch.jc-abo-view-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 4px;
+    width: 100%;
+    max-width: 100%;
+    padding: 4px;
+  }
+
+  .manager-app .jc-sub-view-switch.jc-abo-view-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .manager-app .jc-sub-view-switch.jc-abo-view-tabs > button {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: max-content;
+    white-space: nowrap;
+    min-height: 40px;
+    padding: 6px 12px;
+    font-size: 13px;
+    line-height: 1.2;
+    grid-column: auto;
+  }
+}
+
+/* ==========================================================================
+   Mail Accounting Exclusion (1-click exclude/re-include supplier cost & revenue)
+   ========================================================================== */
+
+.jc-excluded-accounting-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  border-radius: var(--jc-radius-sm);
+  border: 1px dashed var(--border-strong);
+  background: var(--bg-subtle);
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.jc-excluded-accounting-bar strong {
+  color: var(--text-main);
+}
+
+.manager-app .jc-excluded-accounting-bar button {
+  min-height: 34px;
+  padding: 5px 11px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.jc-shared-account-block.is-accounting-excluded {
+  background: var(--bg-subtle);
+  border-style: dashed;
+}
+
+.jc-shared-account-block.is-accounting-excluded .jc-shared-email-row strong {
+  opacity: 0.72;
+}
+
+.jc-profit-table tbody tr.is-accounting-excluded td {
+  opacity: 0.66;
+}
+
+.jc-profit-table tbody tr.is-accounting-excluded td.jc-profit-actions-cell {
+  opacity: 1;
+}
+
+.jc-excluded-inline-note {
+  color: var(--jc-warn-fg);
+  font-weight: 600;
+}
+
+.manager-app .jc-mail-card-actions button.is-excluded-toggle,
+.manager-app .jc-shared-open-btn.is-excluded-toggle {
+  border-color: color-mix(in srgb, var(--jc-warn-fg) 42%, var(--border-strong));
+  background: var(--jc-warn-bg);
+  color: var(--jc-warn-fg);
+  font-weight: 600;
+}
+
+
 

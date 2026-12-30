@@ -24,6 +24,12 @@ export type LegacySubscriptionSortKey =
   | 'name_desc'
   | 'service_asc';
 
+export type EmailAccountSortKey =
+  | 'recent'
+  | 'priority'
+  | 'seats_desc'
+  | 'email_asc';
+
 export const CLIENT_SORT_OPTIONS: readonly { value: ClientSortKey; label: string }[] = [
   { value: 'recent', label: 'Plus récents' },
   { value: 'oldest', label: 'Plus anciens' },
@@ -36,10 +42,10 @@ export const SUBSCRIPTION_V2_SORT_OPTIONS: readonly {
   value: SubscriptionV2SortKey;
   label: string;
 }[] = [
+  { value: 'start_desc', label: 'Plus récents (début)' },
   { value: 'default', label: 'Priorité par défaut' },
   { value: 'expiry_asc', label: 'Échéance la plus proche' },
   { value: 'expiry_desc', label: 'Échéance la plus lointaine' },
-  { value: 'start_desc', label: 'Début le plus récent' },
   { value: 'name_asc', label: 'Client (A → Z)' },
   { value: 'name_desc', label: 'Client (Z → A)' },
   { value: 'service_asc', label: 'Service (A → Z)' },
@@ -51,12 +57,22 @@ export const LEGACY_SUBSCRIPTION_SORT_OPTIONS: readonly {
   value: LegacySubscriptionSortKey;
   label: string;
 }[] = [
+  { value: 'start_desc', label: 'Plus récents (début)' },
   { value: 'expiry_asc', label: 'Échéance la plus proche' },
   { value: 'expiry_desc', label: 'Échéance la plus lointaine' },
-  { value: 'start_desc', label: 'Début le plus récent' },
   { value: 'name_asc', label: 'Client (A → Z)' },
   { value: 'name_desc', label: 'Client (Z → A)' },
   { value: 'service_asc', label: 'Service (A → Z)' },
+];
+
+export const EMAIL_ACCOUNT_SORT_OPTIONS: readonly {
+  value: EmailAccountSortKey;
+  label: string;
+}[] = [
+  { value: 'recent', label: 'Plus récents' },
+  { value: 'priority', label: 'Priorité / alertes' },
+  { value: 'seats_desc', label: 'Places libres' },
+  { value: 'email_asc', label: 'Adresse (A → Z)' },
 ];
 
 export interface SortableSubscriptionV2Row {
@@ -248,4 +264,38 @@ export function clientOrderColumn(sortKey: ClientSortKey): {
     default:
       return { column: 'created_at', ascending: false };
   }
+}
+
+export interface SortableEmailAccount {
+  key: string;
+  email: string;
+  availableSeats: number;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+  supplierStart?: string | null;
+}
+
+const recentAccountStamp = (acc: SortableEmailAccount): string | null =>
+  acc.createdAt || acc.updatedAt || acc.supplierStart || null;
+
+export function sortEmailAccounts<T extends SortableEmailAccount>(
+  accounts: readonly T[],
+  sortKey: EmailAccountSortKey
+): T[] {
+  if (sortKey === 'priority') return [...accounts];
+  return [...accounts].sort((a, b) => {
+    let cmp = 0;
+    switch (sortKey) {
+      case 'recent':
+        cmp = compareNullableDateDesc(recentAccountStamp(a), recentAccountStamp(b));
+        break;
+      case 'seats_desc':
+        cmp = b.availableSeats - a.availableSeats;
+        break;
+      case 'email_asc':
+        cmp = compareText(a.email, b.email);
+        break;
+    }
+    return cmp !== 0 ? cmp : compareText(a.email, b.email);
+  });
 }

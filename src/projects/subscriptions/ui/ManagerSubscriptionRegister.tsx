@@ -93,7 +93,7 @@ export function ManagerSubscriptionRegister({
   const [formOpen, setFormOpen] = useState(false);
   const [query, setQuery] = useState(initialQuery);
   const [filter, setFilter] = useState(initialFilter as string);
-  const [sortKey, setSortKey] = useState<LegacySubscriptionSortKey>('expiry_asc');
+  const [sortKey, setSortKey] = useState<LegacySubscriptionSortKey>('start_desc');
   useEffect(() => {
     onDueChange?.(filter === 'due');
   }, [filter, onDueChange]);
@@ -423,19 +423,19 @@ export function ManagerSubscriptionRegister({
                     )
                   );
                   setMessage(
-                    `Export CSV prêt (${collected.length} abonnement${collected.length > 1 ? 's' : ''}).`
+                    `Export Excel (.xlsx) prêt (${collected.length} abonnement${collected.length > 1 ? 's' : ''}).`
                   );
                 } catch {
-                  setMessage('Export CSV indisponible. Vérifiez la connexion et réessayez.');
+                  setMessage('Export Excel indisponible. Vérifiez la connexion et réessayez.');
                 } finally {
                   setExportingCsv(false);
                 }
               })();
             }}
-            title="Exporter la liste filtrée au format CSV (Excel)"
+            title="Exporter la liste filtrée au format Excel (.xlsx)"
           >
             <Download size={15} aria-hidden="true" />
-            <span>{exportingCsv ? 'Export…' : 'Exporter CSV'}</span>
+            <span>{exportingCsv ? 'Export…' : 'Exporter Excel'}</span>
           </button>
           <button
             type="button"

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeftRight, Coins, Pencil, TrendingUp } from 'lucide-react';
+import { ArrowLeftRight, Calculator, Coins, Pencil, TrendingUp } from 'lucide-react';
 import {
   PROFITABILITY_STATUS_LABELS,
   PROFITABILITY_STATUS_TONES,
@@ -40,12 +40,14 @@ export function AccountProfitabilityPanel({
   onEditAccount,
   onMigrateAccount,
   onOpenServiceCosts,
+  onToggleExcludedMail,
 }: {
   profitability: PortfolioProfitabilitySummary;
   accountsByKey: ReadonlyMap<string, UnifiedEmailAccount>;
   onEditAccount: (account: UnifiedEmailAccount) => void;
   onMigrateAccount: (account: UnifiedEmailAccount) => void;
   onOpenServiceCosts?: () => void;
+  onToggleExcludedMail?: (email: string, serviceFamily: string) => void;
 }) {
   if (profitability.accounts.length === 0) {
     return (
@@ -230,16 +232,23 @@ export function AccountProfitabilityPanel({
             <tbody>
               {profitability.accounts.map((item: AccountProfitability) => {
                 const fullAccount = accountsByKey.get(item.key);
+                const isExcluded = Boolean(item.excludedFromAccounting);
                 return (
                   <tr
                     key={item.key}
-                    className={item.profitabilityStatus === 'loss' ? 'jc-profit-row-loss' : undefined}
+                    className={[
+                      item.profitabilityStatus === 'loss' && !isExcluded ? 'jc-profit-row-loss' : '',
+                      isExcluded ? 'is-accounting-excluded' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ') || undefined}
                   >
                     <td>
                       <strong>{item.email}</strong>
                       <small>
                         {item.serviceFamily}
-                        {item.breakEvenSeats !== null && item.breakEvenSeats > 0
+                        {isExcluded ? ' · Hors calculs (coût & revenus)' : ''}
+                        {!isExcluded && item.breakEvenSeats !== null && item.breakEvenSeats > 0
                           ? ` · Seuil : ${item.breakEvenSeats} pl.`
                           : ''}
                       </small>
@@ -280,6 +289,22 @@ export function AccountProfitabilityPanel({
                     </td>
                     <td className="is-num jc-profit-actions-cell">
                       <div className="jc-profit-row-actions">
+                        {onToggleExcludedMail && (
+                          <button
+                            type="button"
+                            className={`jc-shared-open-btn${isExcluded ? ' is-excluded-toggle' : ''}`}
+                            aria-pressed={isExcluded}
+                            aria-label={
+                              isExcluded
+                                ? `Réinclure ${item.email} dans les statistiques`
+                                : `Exclure ${item.email} des statistiques`
+                            }
+                            onClick={() => onToggleExcludedMail(item.email, item.serviceFamily)}
+                          >
+                            <Calculator size={12} aria-hidden="true" />
+                            <span>{isExcluded ? 'Réinclure' : 'Exclure'}</span>
+                          </button>
+                        )}
                         {fullAccount && (
                           <button
                             type="button"

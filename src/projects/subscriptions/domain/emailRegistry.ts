@@ -54,6 +54,8 @@ export interface UnifiedEmailAccount {
   nextExpiry: string | null;
   members: SharedAccountSeatRow[];
   isReserveEmpty: boolean;
+  createdAt: string | null;
+  updatedAt: string | null;
 }
 
 export interface UnifiedEmailInventory {
@@ -250,6 +252,8 @@ export function mergeRegistryWithSharedGroups(
       nextExpiry: group.nextExpiry,
       members: group.members,
       isReserveEmpty: false,
+      createdAt: reg?.created_at ?? null,
+      updatedAt: reg?.updated_at ?? null,
     });
   }
 
@@ -292,6 +296,8 @@ export function mergeRegistryWithSharedGroups(
       nextExpiry: null,
       members: [],
       isReserveEmpty: availableSeats > 0,
+      createdAt: reg.created_at ?? null,
+      updatedAt: reg.updated_at ?? null,
     });
   }
 

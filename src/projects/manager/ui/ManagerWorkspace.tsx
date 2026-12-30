@@ -489,10 +489,14 @@ export function ManagerWorkspace({
     .map((id) => visible.find((m) => m.id === id))
     .filter((m): m is ModuleDef => Boolean(m));
   const mailsModule = visible.find((m) => m.id === 'mails') ?? null;
+  const statsModule = visible.find((m) => m.id === 'statistics') ?? null;
+  const hasV2MobileBar = Boolean(mailsModule && statsModule);
   const hasMailsShortcut = Boolean(mailsModule);
-  const mobileBarViewIds: View[] = hasMailsShortcut
-    ? ['abonnements', 'clients', 'mails']
-    : mobilePrimaryIds;
+  const mobileBarViewIds: View[] = hasV2MobileBar
+    ? ['abonnements', 'mails', 'clients', 'statistics']
+    : hasMailsShortcut
+      ? ['abonnements', 'clients', 'mails']
+      : mobilePrimaryIds;
   const isOverflowViewActive = !mobileBarViewIds.includes(view);
   const mobileDueActive =
     view === 'abonnements' && (unified ? ['due_soon', 'expired'].includes(v2Status) : dueSelected);
@@ -549,15 +553,6 @@ export function ManagerWorkspace({
               ) : (
                 <Moon size={17} aria-hidden="true" />
               )}
-            </button>
-            <button
-              type="button"
-              className="manager-theme-icon-btn"
-              aria-label="Ouvrir tous les modules"
-              aria-expanded={mobileMenuOpen}
-              onClick={() => setMobileMenuOpen(true)}
-            >
-              <Menu size={18} aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -985,10 +980,10 @@ export function ManagerWorkspace({
       {/* Mobile Bottom Navigation Bar (5 daily-use taps max) */}
       <nav
         className="manager-mobile-bar"
-        data-count={hasMailsShortcut ? 5 : 4}
+        data-count={hasV2MobileBar || hasMailsShortcut ? 5 : 4}
         aria-label="Navigation rapide mobile"
       >
-        {hasMailsShortcut ? (
+        {hasV2MobileBar ? (
           <>
             {(() => {
               const subsMod = visible.find((m) => m.id === 'abonnements');
@@ -997,9 +992,7 @@ export function ManagerWorkspace({
               return (
                 <button
                   type="button"
-                  aria-pressed={
-                    view === 'abonnements' && !mobileMenuOpen && !mobileDueActive
-                  }
+                  aria-pressed={view === 'abonnements' && !mobileMenuOpen}
                   onClick={() => navigate('abonnements')}
                 >
                   <span className="manager-mobile-bar-icon">
@@ -1019,16 +1012,6 @@ export function ManagerWorkspace({
             })()}
             <button
               type="button"
-              aria-pressed={mobileDueActive && !mobileMenuOpen}
-              onClick={() => navigate('abonnements', mobileDueFilter)}
-            >
-              <span className="manager-mobile-bar-icon">
-                <BellRing size={20} aria-hidden="true" />
-              </span>
-              <span>Échéances</span>
-            </button>
-            <button
-              type="button"
               aria-pressed={view === 'mails' && !mobileMenuOpen}
               onClick={() => navigate('mails')}
             >
@@ -1046,6 +1029,16 @@ export function ManagerWorkspace({
                 <Users size={20} aria-hidden="true" />
               </span>
               <span>Clients</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={view === 'statistics' && !mobileMenuOpen}
+              onClick={() => navigate('statistics')}
+            >
+              <span className="manager-mobile-bar-icon">
+                <BarChart3 size={20} aria-hidden="true" />
+              </span>
+              <span>Stats</span>
             </button>
           </>
         ) : (

@@ -32,9 +32,12 @@ export interface PricedSubscriptionRow {
   latest_ends_on?: string | null;
   latest_catalogue_price?: number | null;
   catalogue_price?: number | null;
+  assigned_email?: string | null;
 }
 
 export interface EmailAccountCostRef {
+  id?: string;
+  email?: string | null;
   service_family: string;
   status: string;
   monthly_cost_xof: number | null;
