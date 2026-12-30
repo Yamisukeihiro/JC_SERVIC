@@ -60,7 +60,7 @@ module.exports = async function checkBrowser({email,password,localOrigin,inviteE
     await customerForm.getByLabel('Téléphone international').fill('+22670000001');
     await customerForm.getByRole('button',{name:'Enregistrer le client'}).click();
     await page.getByText('Client navigateur CI',{exact:true}).waitFor();
-    await page.locator('article').filter({has:page.getByText('Client navigateur CI',{exact:true})}).getByRole('button',{name:'Consulter la fiche',exact:true}).click();
+    await page.locator('article').filter({has:page.getByText('Client navigateur CI',{exact:true})}).getByRole('button',{name:'Client navigateur CI',exact:true}).click();
     await page.getByRole('heading',{name:'Fiche client',exact:true}).waitFor();
     await page.getByRole('link',{name:'Contacter sur WhatsApp'}).waitFor();
     await page.getByRole('button',{name:'Fermer la fiche'}).click();

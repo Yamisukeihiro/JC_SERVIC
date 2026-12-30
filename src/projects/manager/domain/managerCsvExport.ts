@@ -1,3 +1,5 @@
+import { downloadExcelFromCsv } from './excelWorkbook.ts';
+
 export interface CsvClientRow {
   id: string;
   name: string;
@@ -191,14 +193,18 @@ export function csvExportFilename(prefix: string, suffix?: string): string {
   return `jc-${prefix}${safeSuffix}-${date}.csv`;
 }
 
-export function downloadCsvFile(filename: string, csvContent: string): void {
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+function inferSheetNameFromFilename(filename: string): string {
+  const lower = filename.toLowerCase();
+  if (lower.includes('clients')) return 'Clients';
+  if (lower.includes('registre')) return 'Registre abonnements';
+  if (lower.includes('abonnements')) return 'Abonnements';
+  return 'Données';
+}
+
+export function downloadCsvFile(
+  filename: string,
+  csvContent: string,
+  sheetName?: string
+): void {
+  downloadExcelFromCsv(filename, csvContent, sheetName ?? inferSheetNameFromFilename(filename));
 }

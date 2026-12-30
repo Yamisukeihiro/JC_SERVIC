@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeftRight, Coins, Pencil, TrendingUp } from 'lucide-react';
+import { ArrowLeftRight, Calculator, Coins, Pencil, TrendingUp } from 'lucide-react';
 import {
   PROFITABILITY_STATUS_LABELS,
   PROFITABILITY_STATUS_TONES,
@@ -40,18 +40,20 @@ export function AccountProfitabilityPanel({
   onEditAccount,
   onMigrateAccount,
   onOpenServiceCosts,
+  onToggleExcludedMail,
 }: {
   profitability: PortfolioProfitabilitySummary;
   accountsByKey: ReadonlyMap<string, UnifiedEmailAccount>;
   onEditAccount: (account: UnifiedEmailAccount) => void;
   onMigrateAccount: (account: UnifiedEmailAccount) => void;
   onOpenServiceCosts?: () => void;
+  onToggleExcludedMail?: (email: string, serviceFamily: string) => void;
 }) {
-  if (profitability.accounts.length === 0) {
+  if (profitability.accounts.length === 0 && profitability.byService.length === 0) {
     return (
       <EmptyState
         title="Aucune donnée de rentabilité disponible."
-        description="Ajoutez des adresses e-mail avec leur coût mensuel fournisseur ou rattachez des abonnements actifs pour analyser vos marges."
+        description="Ajoutez des adresses e-mail avec leur coût mensuel fournisseur ou fixez un coût par service pour analyser vos marges."
       />
     );
   }
@@ -159,9 +161,16 @@ export function AccountProfitabilityPanel({
                 <tr key={row.serviceFamily}>
                   <td>
                     <strong>{row.serviceFamily}</strong>
-                    {(row.reserveCount > 0 || row.missingCostCount > 0) && (
+                    {(row.isDirectService ||
+                      row.reserveCount > 0 ||
+                      row.missingCostCount > 0 ||
+                      row.billingMode === 'per_subscriber') && (
                       <small>
                         {[
+                          row.isDirectService ? 'Sans mail' : '',
+                          row.billingMode === 'per_subscriber' && row.unitSupplierCostXof !== null && row.unitSupplierCostXof !== undefined
+                            ? `${formatXof(row.unitSupplierCostXof)} / abonné`
+                            : '',
                           row.reserveCount > 0
                             ? `${row.reserveCount} en réserve`
                             : '',
@@ -175,10 +184,12 @@ export function AccountProfitabilityPanel({
                     )}
                   </td>
                   <td className="is-num jc-mono-num" data-label="Comptes">
-                    {row.accountCount}
+                    {row.accountCount > 0 ? row.accountCount : 'Sans mail'}
                   </td>
                   <td className="is-num jc-mono-num" data-label="Remplissage">
-                    {row.committedSeats}/{row.totalCapacity} ({row.occupancyPercent} %)
+                    {row.totalCapacity > 0
+                      ? `${row.committedSeats}/${row.totalCapacity} (${row.occupancyPercent} %)`
+                      : `${row.committedSeats} abonné${row.committedSeats > 1 ? 's' : ''}`}
                   </td>
                   <td className="is-num jc-mono-num" data-label="Revenu / mois">
                     {formatXof(row.monthlyRevenueXof)}
@@ -230,16 +241,23 @@ export function AccountProfitabilityPanel({
             <tbody>
               {profitability.accounts.map((item: AccountProfitability) => {
                 const fullAccount = accountsByKey.get(item.key);
+                const isExcluded = Boolean(item.excludedFromAccounting);
                 return (
                   <tr
                     key={item.key}
-                    className={item.profitabilityStatus === 'loss' ? 'jc-profit-row-loss' : undefined}
+                    className={[
+                      item.profitabilityStatus === 'loss' && !isExcluded ? 'jc-profit-row-loss' : '',
+                      isExcluded ? 'is-accounting-excluded' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ') || undefined}
                   >
                     <td>
                       <strong>{item.email}</strong>
                       <small>
                         {item.serviceFamily}
-                        {item.breakEvenSeats !== null && item.breakEvenSeats > 0
+                        {isExcluded ? ' · Hors calculs (coût & revenus)' : ''}
+                        {!isExcluded && item.breakEvenSeats !== null && item.breakEvenSeats > 0
                           ? ` · Seuil : ${item.breakEvenSeats} pl.`
                           : ''}
                       </small>
@@ -280,6 +298,22 @@ export function AccountProfitabilityPanel({
                     </td>
                     <td className="is-num jc-profit-actions-cell">
                       <div className="jc-profit-row-actions">
+                        {onToggleExcludedMail && (
+                          <button
+                            type="button"
+                            className={`jc-shared-open-btn${isExcluded ? ' is-excluded-toggle' : ''}`}
+                            aria-pressed={isExcluded}
+                            aria-label={
+                              isExcluded
+                                ? `Réinclure ${item.email} dans les statistiques`
+                                : `Exclure ${item.email} des statistiques`
+                            }
+                            onClick={() => onToggleExcludedMail(item.email, item.serviceFamily)}
+                          >
+                            <Calculator size={12} aria-hidden="true" />
+                            <span>{isExcluded ? 'Réinclure' : 'Exclure'}</span>
+                          </button>
+                        )}
                         {fullAccount && (
                           <button
                             type="button"

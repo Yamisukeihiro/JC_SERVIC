@@ -26,6 +26,7 @@ import {
   writeServiceSupplierCosts,
 } from '../src/projects/subscriptions/domain/serviceSupplierCosts.ts';
 import { computeAccountProfitability } from '../src/projects/subscriptions/domain/accountProfitability.ts';
+import { buildPeriodClientsExcelSheets } from '../src/projects/manager/domain/statisticsExcelExport.ts';
 
 test('service extraction, filtering, and supplier cost aggregation isolate a single service accurately', () => {
   const subs = [
@@ -613,6 +614,15 @@ test('the annual sale stays separate from coverage and inherited monthly service
   assert.equal(feb[0].amountXof, 12000);
   assert.equal(feb[0].saleXof, 0);
   assert.ok(buildPeriodClientsCsv(feb, 'Février').endsWith(';12000;0'));
+  const sheet = buildPeriodClientsExcelSheets(feb, 'Février')[0];
+  assert.deepEqual(sheet.rows[1].cells.slice(-2).map(c => c.value), [12000, 0]);
+  assert.deepEqual(sheet.rows.at(-1).cells.slice(-2).map(c => c.value), [12000, 0]);
+  const perSubscriber = upsertServiceSupplierCost({}, service, 300, 'per_subscriber');
+  const seats = [snapchatAnnual, {...snapchatAnnual, id:'annual2',customer_id:'c2'}];
+  const direct = computeAccountProfitability([], [], perSubscriber, new Set(), seats);
+  assert.equal(direct.totalMonthlyRevenueXof, 0);
+  assert.equal(direct.totalMonthlyCostXof, 600);
+  assert.equal(computeSupplierMonthlyCost([], service, perSubscriber, seats).totalMonthlyCostXof, 600);
   assert.equal(listPeriodClients(subs, [], '2026-02', '2026-02', 'started').length, 0);
   const series = buildMonthlyPricingSeries([{month:'2026-01'}, {month:'2026-02'}], subs, [], costs);
   assert.deepEqual(series.map(m => m.netMargin), [11500, -500]);

@@ -1876,5 +1876,346 @@
   }
 }
 
+/* ==========================================================================
+   Statistics Sub-tabs, Copy Summary, 1-Click Mail Accounting & Mobile Redesign
+   ========================================================================== */
+
+.jc-stats-filter-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.jc-stats-mobile-options-btn,
+.manager-app .jc-stats-mobile-options-btn {
+  display: none;
+}
+
+.jc-stats-copy-toast {
+  padding: 9px 13px;
+  border-radius: var(--jc-radius-sm);
+  border: 1px solid color-mix(in srgb, var(--jc-ok-fg) 26%, transparent);
+  background: var(--jc-ok-bg);
+  color: var(--jc-ok-fg);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.jc-excluded-bar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.jc-stats-subtabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--jc-radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  width: fit-content;
+  max-width: 100%;
+}
+
+.manager-app .jc-stats-subtabs > button {
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid transparent;
+  border-radius: calc(var(--jc-radius-md) - 3px);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: none;
+}
+
+.manager-app .jc-stats-subtabs > button:hover {
+  color: var(--text-main);
+  background: color-mix(in srgb, var(--bg-card) 60%, transparent);
+}
+
+.manager-app .jc-stats-subtabs > button[aria-selected="true"] {
+  background: var(--bg-card);
+  color: var(--jc-forest);
+  border-color: var(--border-subtle);
+  box-shadow: 0 1px 2px rgba(20, 56, 39, 0.08);
+  font-weight: 700;
+}
+
+[data-theme="dark"] .manager-app .jc-stats-subtabs > button[aria-selected="true"] {
+  color: var(--jc-sage-accent);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.jc-stats-metric-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* 1-click mail accounting list inside Services tab */
+.jc-mail-accounting-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--jc-radius-md);
+  background: var(--bg-card);
+  overflow: hidden;
+}
+
+.jc-mail-accounting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.jc-mail-accounting-row:last-child {
+  border-bottom: 0;
+}
+
+.jc-mail-accounting-row.is-excluded {
+  background: var(--bg-subtle);
+}
+
+.jc-mail-accounting-info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.jc-mail-accounting-info strong {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jc-mail-accounting-row.is-excluded .jc-mail-accounting-info strong {
+  opacity: 0.65;
+  text-decoration: line-through;
+}
+
+.jc-mail-accounting-info span {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.manager-app .jc-mail-accounting-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.manager-app .jc-mail-accounting-toggle.is-excluded {
+  border-color: color-mix(in srgb, var(--jc-warn-fg) 42%, var(--border-strong));
+  background: var(--jc-warn-bg);
+  color: var(--jc-warn-fg);
+}
+
+@media (max-width: 768px) {
+  /* #2 — Compact mobile period header (hide redundant heading; tuck secondary actions into Options sheet) */
+  .jc-customer-stats:not(.jc-customer-stats-compact) .jc-customer-stats-head {
+    display: none;
+  }
+
+  .jc-customer-stats .jc-stats-toolbar.jc-stats-toolbar-simple {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    border-top: 0;
+    padding-top: 0;
+    margin-bottom: 12px;
+  }
+
+  .jc-customer-stats .jc-stats-nav-group {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 42px minmax(0, 1fr) 86px 42px;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .jc-customer-stats .jc-stats-nav-group > *,
+  .jc-customer-stats .jc-stats-nav-group label,
+  .jc-customer-stats .jc-stats-nav-group button,
+  .jc-customer-stats .jc-stats-nav-group button:last-child {
+    grid-column: auto;
+    grid-row: auto;
+    min-width: 0;
+  }
+
+  .jc-customer-stats .jc-stats-nav-group button {
+    min-height: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .jc-customer-stats .jc-stats-nav-group label {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .jc-customer-stats .jc-stats-nav-group select {
+    width: 100%;
+    min-height: 44px;
+    padding: 6px 8px;
+    font-size: 0.88rem;
+  }
+
+  .jc-stats-filter-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .jc-stats-filter-row .jc-stats-service-filter {
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+  }
+
+  .jc-stats-filter-row .jc-stats-service-filter label {
+    display: block;
+    width: 100%;
+  }
+
+  .jc-stats-filter-row .jc-stats-service-filter select {
+    width: 100%;
+    max-width: 100%;
+    min-height: 44px;
+    font-size: 0.86rem;
+  }
+
+  .manager-app .jc-stats-mobile-options-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 13px;
+    font-size: 0.86rem;
+    font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
+    margin-left: auto;
+  }
+
+  /* #6 — Full-width 3-tab switcher */
+  .jc-stats-subtabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .manager-app .jc-stats-subtabs > button {
+    min-height: 40px;
+    padding: 6px 6px;
+    font-size: 0.79rem;
+    text-align: center;
+    justify-content: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* #1 — Compact 2x2 KPI grid on mobile */
+  .jc-customer-stats .jc-finance-strip {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .jc-customer-stats .jc-finance-strip > div {
+    padding: 12px 11px;
+    gap: 3px;
+    min-width: 0;
+    border-right: 1px solid var(--border-subtle);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .jc-customer-stats .jc-finance-strip > div:nth-child(2n) {
+    border-right: 0;
+  }
+
+  .jc-customer-stats .jc-finance-strip > div:nth-last-child(-n + 2) {
+    border-bottom: 0;
+  }
+
+  .jc-customer-stats .jc-finance-strip > div > span:first-child {
+    font-size: 0.72rem;
+    line-height: 1.2;
+  }
+
+  .jc-customer-stats .jc-finance-strip > div > strong {
+    font-size: clamp(0.95rem, 4.1vw, 1.16rem);
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .jc-customer-stats .jc-finance-strip > div > small {
+    font-size: 0.72rem;
+    line-height: 1.3;
+  }
+
+  .jc-customer-stats .jc-stat-delta {
+    font-size: 0.73rem;
+  }
+
+  /* #5 — Stacked metric & 6m/12m controls on mobile */
+  .jc-stats-metric-controls {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .jc-stats-metric-controls .jc-stats-metric-seg {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .jc-stats-metric-controls .jc-stats-window-seg {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .jc-stats-metric-controls .jc-stats-metric-seg > button {
+    justify-content: center;
+    padding: 7px 6px;
+    font-size: 0.78rem;
+  }
+
+  .jc-mail-accounting-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 11px 12px;
+  }
+
+  .manager-app .jc-mail-accounting-toggle {
+    width: 100%;
+    justify-content: center;
+    min-height: 40px;
+  }
+}
+
+
 
 

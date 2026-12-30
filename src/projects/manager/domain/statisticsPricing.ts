@@ -5,7 +5,8 @@ import {
 } from './customerStatistics.ts';
 import {
   resolveEffectiveAccountMonthlyCost,
-  resolveServiceSupplierCost,
+  resolveServiceSupplierCostEntry,
+  type ServiceCostBillingMode,
   type ServiceSupplierCostMap,
 } from '../../subscriptions/domain/serviceSupplierCosts.ts';
 
@@ -27,9 +28,12 @@ export interface PricedSubscriptionRow extends PricedPeriod {
   customer_name?: string | null;
   phone?: string | null;
   status: string;
+  assigned_email?: string | null;
 }
 
 export interface EmailAccountCostRef {
+  id?: string;
+  email?: string | null;
   service_family: string;
   status: string;
   monthly_cost_xof: number | null;
@@ -193,6 +197,27 @@ export function computeSupplierMonthlyCost(
   let totalLiveAccounts = 0;
   const accountedFamilies = new Set<string>();
 
+  const activeByFamily = new Map<string, { family: string; count: number }>();
+  if (subscriptions && subscriptions.length > 0) {
+    for (const sub of subscriptions) {
+      if (sub.status !== 'active' && sub.status !== 'due_soon') continue;
+      const label = subscriptionServiceLabel(sub);
+      if (
+        selectedService &&
+        selectedService !== 'all' &&
+        !matchesServiceFamily(label, selectedService)
+      ) {
+        continue;
+      }
+      const family = extractServiceFamily(label);
+      const norm = normalizeMatchText(family);
+      if (!norm) continue;
+      const prev = activeByFamily.get(norm);
+      if (prev) prev.count += 1;
+      else activeByFamily.set(norm, { family, count: 1 });
+    }
+  }
+
   for (const acc of emailAccounts) {
     if (acc.status === 'retired') continue;
     if (
@@ -203,7 +228,13 @@ export function computeSupplierMonthlyCost(
       continue;
     }
     totalLiveAccounts += 1;
-    accountedFamilies.add(normalizeMatchText(extractServiceFamily(acc.service_family)));
+    const norm = normalizeMatchText(extractServiceFamily(acc.service_family));
+    const svcEntry = resolveServiceSupplierCostEntry(serviceDefaultCosts, acc.service_family);
+    if (svcEntry?.billingMode === 'per_subscriber') {
+      // Handled per active subscriber below to match the user's chosen billing mode
+      continue;
+    }
+    accountedFamilies.add(norm);
     const resolved = resolveEffectiveAccountMonthlyCost(
       acc.monthly_cost_xof,
       acc.service_family,
@@ -217,31 +248,17 @@ export function computeSupplierMonthlyCost(
     }
   }
 
-  // Also account for services that have active subscriptions and a configured service-level supplier cost
-  // even if no email account has been registered for that service yet.
-  if (serviceDefaultCosts && subscriptions && subscriptions.length > 0) {
-    const activeFamiliesWithoutAccount = new Map<string, string>();
-    for (const sub of subscriptions) {
-      if (sub.status !== 'active' && sub.status !== 'due_soon') continue;
-      const label = subscriptionServiceLabel(sub);
-      if (
-        selectedService &&
-        selectedService !== 'all' &&
-        !matchesServiceFamily(label, selectedService)
-      ) {
-        continue;
-      }
-      const family = extractServiceFamily(label);
-      const norm = normalizeMatchText(family);
-      if (norm && !accountedFamilies.has(norm) && !activeFamiliesWithoutAccount.has(norm)) {
-        activeFamiliesWithoutAccount.set(norm, family);
-      }
-    }
-
-    for (const family of activeFamiliesWithoutAccount.values()) {
-      const svcCost = resolveServiceSupplierCost(serviceDefaultCosts, family);
-      if (svcCost !== null) {
-        totalMonthlyCostXof += svcCost;
+  // Account for services configured in per_subscriber mode (with or without email accounts)
+  // and services without email accounts that have a flat per_account monthly supplier cost.
+  if (serviceDefaultCosts && activeByFamily.size > 0) {
+    for (const [norm, { family, count }] of activeByFamily.entries()) {
+      const svcEntry = resolveServiceSupplierCostEntry(serviceDefaultCosts, family);
+      if (!svcEntry) continue;
+      if (svcEntry.billingMode === 'per_subscriber') {
+        totalMonthlyCostXof += svcEntry.monthlyCostXof * count;
+        costedAccountCount += 1;
+      } else if (!accountedFamilies.has(norm)) {
+        totalMonthlyCostXof += svcEntry.monthlyCostXof;
         costedAccountCount += 1;
       }
     }
@@ -733,7 +750,9 @@ export interface ServicePerformanceRow {
   monthlyCostXof: number;
   costedAccounts: number;
   totalAccounts: number;
-  costSource: 'accounts' | 'service_default' | 'mixed' | 'none';
+  costSource: 'accounts' | 'service_default' | 'per_subscriber' | 'mixed' | 'none';
+  billingMode?: ServiceCostBillingMode;
+  unitSupplierCostXof?: number | null;
   monthlyProfitXof: number | null;
   marginPercent: number | null;
   alertKind: ServiceAlertKind;
@@ -783,6 +802,9 @@ export function computeServicePerformanceTable(
       costedAccounts: number;
       accountCostedCount: number;
       serviceDefaultCostedCount: number;
+      perSubscriberCosted: boolean;
+      unitSupplierCostXof: number | null;
+      billingMode?: ServiceCostBillingMode;
       totalAccounts: number;
     }
   >();
@@ -805,6 +827,8 @@ export function computeServicePerformanceTable(
         costedAccounts: 0,
         accountCostedCount: 0,
         serviceDefaultCostedCount: 0,
+        perSubscriberCosted: false,
+        unitSupplierCostXof: null,
         totalAccounts: 0,
       };
       byNorm.set(norm, entry);
@@ -841,6 +865,10 @@ export function computeServicePerformanceTable(
     if (typeof acc.capacity === 'number' && Number.isFinite(acc.capacity) && acc.capacity > 0) {
       entry.totalCapacity += Math.round(acc.capacity);
     }
+    const svcEntry = resolveServiceSupplierCostEntry(serviceDefaultCosts, acc.service_family);
+    if (svcEntry?.billingMode === 'per_subscriber') {
+      continue;
+    }
     const resolved = resolveEffectiveAccountMonthlyCost(
       acc.monthly_cost_xof,
       acc.service_family,
@@ -854,16 +882,25 @@ export function computeServicePerformanceTable(
     }
   }
 
-  // Apply configured per-service supplier cost when a service has active subscribers but no registered email account yet
+  // Apply configured per-service supplier costs:
+  // - per_subscriber: monthlyCost = unitCost * activeCount (works for any service, with or without email accounts)
+  // - per_account: monthlyCost = flat unitCost when the service has active subscribers and no email accounts
   if (serviceDefaultCosts) {
     for (const entry of byNorm.values()) {
-      if (entry.totalAccounts === 0 && entry.activeCount > 0) {
-        const svcCost = resolveServiceSupplierCost(serviceDefaultCosts, entry.service);
-        if (svcCost !== null) {
-          entry.monthlyCostXof += svcCost;
-          entry.costedAccounts += 1;
-          entry.serviceDefaultCostedCount += 1;
+      const svcEntry = resolveServiceSupplierCostEntry(serviceDefaultCosts, entry.service);
+      if (!svcEntry) continue;
+      entry.billingMode = svcEntry.billingMode;
+      entry.unitSupplierCostXof = svcEntry.monthlyCostXof;
+      if (svcEntry.billingMode === 'per_subscriber') {
+        if (entry.activeCount > 0) {
+          entry.monthlyCostXof = svcEntry.monthlyCostXof * entry.activeCount;
+          entry.costedAccounts = Math.max(1, entry.activeCount);
+          entry.perSubscriberCosted = true;
         }
+      } else if (entry.totalAccounts === 0 && entry.activeCount > 0) {
+        entry.monthlyCostXof += svcEntry.monthlyCostXof;
+        entry.costedAccounts += 1;
+        entry.serviceDefaultCostedCount += 1;
       }
     }
   }
@@ -878,8 +915,9 @@ export function computeServicePerformanceTable(
           : null;
       const freeSeats = entry.totalCapacity > 0 ? Math.max(0, entry.totalCapacity - entry.activeCount) : 0;
 
-      const costSource: ServicePerformanceRow['costSource'] =
-        entry.accountCostedCount > 0 && entry.serviceDefaultCostedCount > 0
+      const costSource: ServicePerformanceRow['costSource'] = entry.perSubscriberCosted
+        ? 'per_subscriber'
+        : entry.accountCostedCount > 0 && entry.serviceDefaultCostedCount > 0
           ? 'mixed'
           : entry.accountCostedCount > 0
             ? 'accounts'
@@ -917,6 +955,8 @@ export function computeServicePerformanceTable(
         costedAccounts: entry.costedAccounts,
         totalAccounts: entry.totalAccounts,
         costSource,
+        billingMode: entry.billingMode,
+        unitSupplierCostXof: entry.unitSupplierCostXof,
         monthlyProfitXof,
         marginPercent,
         alertKind,

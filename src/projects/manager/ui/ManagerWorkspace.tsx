@@ -19,6 +19,7 @@ import {
   BarChart3,
   Search,
   Mail,
+  Plus,
 } from 'lucide-react';
 import { ManagerOperations, type ManagerModule } from './ManagerOperations';
 import type { StaffRole } from '../domain/dashboard';
@@ -192,6 +193,10 @@ export function ManagerWorkspace({
   const [importOpen, setImportOpen] = useState(false);
   const [revision, refreshOverview] = useState(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [quickCreateSubSeq, setQuickCreateSubSeq] = useState(0);
+  const [quickCreateClientSeq, setQuickCreateClientSeq] = useState(0);
+  const [quickCreateMailSeq, setQuickCreateMailSeq] = useState(0);
   const [isDark, setIsDark] = useState<boolean>(readInitialDark);
 
   const unified = role === 'owner' && v2Enabled;
@@ -222,6 +227,10 @@ export function ManagerWorkspace({
       setStatisticsMonth(undefined);
       setImportOpen(false);
       setMobileMenuOpen(false);
+      setQuickAddOpen(false);
+      setQuickCreateSubSeq(0);
+      setQuickCreateClientSeq(0);
+      setQuickCreateMailSeq(0);
       setView(readView());
     };
     window.addEventListener('hashchange', restore);
@@ -255,6 +264,7 @@ export function ManagerWorkspace({
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setMobileMenuOpen(false);
+        setQuickAddOpen(false);
         setSearchOpen((v) => !v);
       }
     };
@@ -263,21 +273,27 @@ export function ManagerWorkspace({
   }, []);
 
   useEffect(() => {
-    if (!mobileMenuOpen) return;
+    if (!mobileMenuOpen && !quickAddOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMobileMenuOpen(false);
+      if (e.key === 'Escape') {
+        setMobileMenuOpen(false);
+        setQuickAddOpen(false);
+      }
     };
     window.addEventListener('keydown', onKey);
     const desktop = window.matchMedia('(min-width: 769px)');
     const closeOnDesktop = () => {
-      if (desktop.matches) setMobileMenuOpen(false);
+      if (desktop.matches) {
+        setMobileMenuOpen(false);
+        setQuickAddOpen(false);
+      }
     };
     desktop.addEventListener('change', closeOnDesktop);
     return () => {
       window.removeEventListener('keydown', onKey);
       desktop.removeEventListener('change', closeOnDesktop);
     };
-  }, [mobileMenuOpen]);
+  }, [mobileMenuOpen, quickAddOpen]);
 
   useEffect(() => {
     if (view !== 'overview' || unified) {
@@ -365,6 +381,7 @@ export function ManagerWorkspace({
       clientId?: string | null;
       subDetailId?: string | null;
       newForCustomer?: { id: string; name: string; phone: string } | null;
+      quickCreate?: 'subscription' | 'client' | 'mail';
     }
   ) => {
     if (!visible.some((module) => module.id === v)) return;
@@ -375,6 +392,23 @@ export function ManagerWorkspace({
     setInitialClientId(options?.clientId ?? null);
     setInitialSubDetailId(options?.subDetailId ?? null);
     setInitialNewForCustomer(options?.newForCustomer ?? null);
+    if (options?.quickCreate === 'subscription') {
+      setQuickCreateSubSeq((n) => n + 1);
+      setQuickCreateClientSeq(0);
+      setQuickCreateMailSeq(0);
+    } else if (options?.quickCreate === 'client') {
+      setQuickCreateClientSeq((n) => n + 1);
+      setQuickCreateSubSeq(0);
+      setQuickCreateMailSeq(0);
+    } else if (options?.quickCreate === 'mail') {
+      setQuickCreateMailSeq((n) => n + 1);
+      setQuickCreateSubSeq(0);
+      setQuickCreateClientSeq(0);
+    } else {
+      setQuickCreateSubSeq(0);
+      setQuickCreateClientSeq(0);
+      setQuickCreateMailSeq(0);
+    }
     if (options?.query || options?.clientId || options?.subDetailId || options?.newForCustomer) {
       resetFilter((n) => n + 1);
     } else if (v === 'abonnements') {
@@ -388,6 +422,7 @@ export function ManagerWorkspace({
     }
     if (v !== 'settings') setImportOpen(false);
     setMobileMenuOpen(false);
+    setQuickAddOpen(false);
     setView(v);
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
@@ -453,16 +488,31 @@ export function ManagerWorkspace({
   const mobilePrimary = mobilePrimaryIds
     .map((id) => visible.find((m) => m.id === id))
     .filter((m): m is ModuleDef => Boolean(m));
-  const isOverflowViewActive = !mobilePrimaryIds.includes(view);
+  const mailsModule = visible.find((m) => m.id === 'mails') ?? null;
+  const statsModule = visible.find((m) => m.id === 'statistics') ?? null;
+  const hasV2MobileBar = Boolean(mailsModule && statsModule);
+  const hasMailsShortcut = Boolean(mailsModule);
+  const mobileBarViewIds: View[] = hasV2MobileBar
+    ? ['abonnements', 'mails', 'clients', 'statistics']
+    : hasMailsShortcut
+      ? ['abonnements', 'clients', 'mails']
+      : mobilePrimaryIds;
+  const isOverflowViewActive = !mobileBarViewIds.includes(view);
   const mobileDueActive =
     view === 'abonnements' && (unified ? ['due_soon', 'expired'].includes(v2Status) : dueSelected);
 
-  const extraGroups = (mobile: boolean) => NAV_GROUPS.map((group) => ({
-    ...group,
-    items: visible.filter(
-      (m) => m.group === group.id && !mobilePrimaryIds.includes(m.id) && (m.id !== 'overview' || (mobile && canOpenOverview))
-    ),
-  })).filter((group) => group.items.length > 0);
+  const extraGroups = (mobile: boolean) => {
+    const excluded = mobile ? mobileBarViewIds : mobilePrimaryIds;
+    return NAV_GROUPS.map((group) => ({
+      ...group,
+      items: visible.filter(
+        (m) =>
+          m.group === group.id &&
+          !excluded.includes(m.id) &&
+          (m.id !== 'overview' || (mobile && canOpenOverview))
+      ),
+    })).filter((group) => group.items.length > 0);
+  };
 
   return (
     <div className="manager-app">
@@ -484,6 +534,21 @@ export function ManagerWorkspace({
             <strong>JC Manager</strong>
           </div>
           <div className="manager-mobile-top-actions">
+            {hasV2MobileBar && (
+              <button
+                type="button"
+                className="manager-theme-icon-btn jc-deadline-shortcut"
+                aria-label="Échéances"
+                title="Échéances et alertes de cet appareil"
+                aria-pressed={mobileDueActive}
+                onClick={() => {
+                  if (mobileDueActive) resetFilter((n) => n + 1);
+                  navigate('abonnements', mobileDueFilter);
+                }}
+              >
+                <BellRing size={18} aria-hidden="true" />
+              </button>
+            )}
             <button
               type="button"
               className="manager-theme-icon-btn"
@@ -503,15 +568,6 @@ export function ManagerWorkspace({
               ) : (
                 <Moon size={17} aria-hidden="true" />
               )}
-            </button>
-            <button
-              type="button"
-              className="manager-theme-icon-btn"
-              aria-label="Ouvrir tous les modules"
-              aria-expanded={mobileMenuOpen}
-              onClick={() => setMobileMenuOpen(true)}
-            >
-              <Menu size={18} aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -738,6 +794,7 @@ export function ManagerWorkspace({
             <SharedAccountsView
               client={client}
               revision={revision}
+              openCreateSeq={quickCreateMailSeq}
               onOpenSubscription={(id) => navigate('abonnements', '', { subDetailId: id })}
               onDataChanged={() => refreshOverview((v) => v + 1)}
             />
@@ -761,6 +818,7 @@ export function ManagerWorkspace({
             initialQuery={initialQuery}
             initialDetailId={initialSubDetailId}
             initialNewForCustomer={initialNewForCustomer}
+            openCreateSeq={quickCreateSubSeq}
             dashboardEnabled={v2Dashboard}
             onOpenClient={(customerId, customerName) =>
               navigate('clients', '', { query: customerName ?? '', clientId: customerId })
@@ -905,6 +963,7 @@ export function ManagerWorkspace({
                 }
                 initialQuery={initialQuery}
                 initialClientId={view === 'clients' ? initialClientId : null}
+                openCreateSeq={view === 'clients' ? quickCreateClientSeq : 0}
                 client={client}
                 role={role}
                 tab={view}
@@ -934,45 +993,114 @@ export function ManagerWorkspace({
       </main>
 
       {/* Mobile Bottom Navigation Bar (5 daily-use taps max) */}
-      <nav className="manager-mobile-bar" aria-label="Navigation rapide mobile">
-        {mobilePrimary.map(({ id, shortLabel, icon: Icon }) => {
-          const badge = badgeFor(id);
-          return (
+      <nav
+        className="manager-mobile-bar"
+        data-count={hasV2MobileBar || hasMailsShortcut ? 5 : 4}
+        aria-label="Navigation rapide mobile"
+      >
+        {hasV2MobileBar ? (
+          <>
+            {(() => {
+              const subsMod = visible.find((m) => m.id === 'abonnements');
+              const subsBadge = subsMod ? badgeFor('abonnements') : null;
+              const SubsIcon = subsMod?.icon ?? CalendarClock;
+              return (
+                <button
+                  type="button"
+                  aria-pressed={view === 'abonnements' && !mobileMenuOpen}
+                  onClick={() => navigate('abonnements')}
+                >
+                  <span className="manager-mobile-bar-icon">
+                    <SubsIcon size={20} aria-hidden="true" />
+                    {subsBadge && (
+                      <span
+                        className={`manager-mobile-dot is-${subsBadge.tone}`}
+                        aria-hidden="true"
+                      >
+                        {subsBadge.count > 99 ? '99+' : subsBadge.count}
+                      </span>
+                    )}
+                  </span>
+                  <span>Abonnements</span>
+                </button>
+              );
+            })()}
             <button
-              key={id}
               type="button"
-              aria-pressed={
-                view === id && !mobileMenuOpen && !(id === 'abonnements' && mobileDueActive)
-              }
-              onClick={() => navigate(id)}
+              aria-pressed={view === 'mails' && !mobileMenuOpen}
+              onClick={() => navigate('mails')}
             >
               <span className="manager-mobile-bar-icon">
-                <Icon size={20} aria-hidden="true" />
-                {badge && (
-                  <span className={`manager-mobile-dot is-${badge.tone}`} aria-hidden="true">
-                    {badge.count > 99 ? '99+' : badge.count}
-                  </span>
-                )}
+                <Mail size={20} aria-hidden="true" />
               </span>
-              <span>{id === 'abonnements' ? 'Abonnements' : shortLabel}</span>
+              <span>Mails</span>
             </button>
-          );
-        })}
-        <button
-          type="button"
-          aria-pressed={mobileDueActive && !mobileMenuOpen}
-          onClick={() => navigate('abonnements', mobileDueFilter)}
-        >
-          <span className="manager-mobile-bar-icon">
-            <BellRing size={20} aria-hidden="true" />
-          </span>
-          <span>Échéances</span>
-        </button>
+            <button
+              type="button"
+              aria-pressed={view === 'clients' && !mobileMenuOpen}
+              onClick={() => navigate('clients')}
+            >
+              <span className="manager-mobile-bar-icon">
+                <Users size={20} aria-hidden="true" />
+              </span>
+              <span>Clients</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={view === 'statistics' && !mobileMenuOpen}
+              onClick={() => navigate('statistics')}
+            >
+              <span className="manager-mobile-bar-icon">
+                <BarChart3 size={20} aria-hidden="true" />
+              </span>
+              <span>Stats</span>
+            </button>
+          </>
+        ) : (
+          <>
+            {mobilePrimary.map(({ id, shortLabel, icon: Icon }) => {
+              const badge = badgeFor(id);
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={
+                    view === id && !mobileMenuOpen && !(id === 'abonnements' && mobileDueActive)
+                  }
+                  onClick={() => navigate(id)}
+                >
+                  <span className="manager-mobile-bar-icon">
+                    <Icon size={20} aria-hidden="true" />
+                    {badge && (
+                      <span className={`manager-mobile-dot is-${badge.tone}`} aria-hidden="true">
+                        {badge.count > 99 ? '99+' : badge.count}
+                      </span>
+                    )}
+                  </span>
+                  <span>{id === 'abonnements' ? 'Abonnements' : shortLabel}</span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              aria-pressed={mobileDueActive && !mobileMenuOpen}
+              onClick={() => navigate('abonnements', mobileDueFilter)}
+            >
+              <span className="manager-mobile-bar-icon">
+                <BellRing size={20} aria-hidden="true" />
+              </span>
+              <span>Échéances</span>
+            </button>
+          </>
+        )}
         <button
           type="button"
           aria-pressed={mobileMenuOpen || isOverflowViewActive}
           aria-expanded={mobileMenuOpen}
-          onClick={() => setMobileMenuOpen((v) => !v)}
+          onClick={() => {
+            setQuickAddOpen(false);
+            setMobileMenuOpen((v) => !v);
+          }}
         >
           <span className="manager-mobile-bar-icon">
             {mobileMenuOpen ? (
@@ -984,6 +1112,105 @@ export function ManagerWorkspace({
           <span>Plus</span>
         </button>
       </nav>
+
+      {/* Mobile Floating Quick-Create FAB (thumb-reachable above bottom bar) */}
+      {!mobileMenuOpen && !searchOpen && (
+        <button
+          type="button"
+          className="manager-mobile-fab"
+          aria-label="Création rapide"
+          aria-expanded={quickAddOpen}
+          aria-haspopup="dialog"
+          onClick={() => setQuickAddOpen((v) => !v)}
+        >
+          {quickAddOpen ? (
+            <X size={22} aria-hidden="true" />
+          ) : (
+            <Plus size={24} aria-hidden="true" />
+          )}
+        </button>
+      )}
+
+      {/* Mobile Quick-Create Bottom Sheet */}
+      {quickAddOpen && (
+        <div
+          className="manager-mobile-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Création rapide"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setQuickAddOpen(false);
+          }}
+        >
+          <div className="manager-mobile-sheet manager-quick-create-sheet">
+            <div className="manager-mobile-sheet-head">
+              <div>
+                <strong>Création rapide</strong>
+                <small>Accès direct au formulaire en 1 geste</small>
+              </div>
+              <button
+                type="button"
+                aria-label="Fermer la création rapide"
+                onClick={() => setQuickAddOpen(false)}
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="manager-quick-create-list">
+              {unified && (
+                <button
+                  type="button"
+                  className="manager-quick-create-item"
+                  onClick={() =>
+                    navigate('abonnements', '', { quickCreate: 'subscription' })
+                  }
+                >
+                  <span className="manager-quick-create-icon is-forest" aria-hidden="true">
+                    <CalendarClock size={20} />
+                  </span>
+                  <span className="manager-quick-create-copy">
+                    <strong>Nouvel abonnement</strong>
+                    <small>Attribuer un service et calculer la date de fin</small>
+                  </span>
+                </button>
+              )}
+
+              {visible.some((m) => m.id === 'clients') && (
+                <button
+                  type="button"
+                  className="manager-quick-create-item"
+                  onClick={() => navigate('clients', '', { quickCreate: 'client' })}
+                >
+                  <span className="manager-quick-create-icon is-amber" aria-hidden="true">
+                    <Users size={20} />
+                  </span>
+                  <span className="manager-quick-create-copy">
+                    <strong>Nouveau client</strong>
+                    <small>Créer une fiche contact avec numéro WhatsApp</small>
+                  </span>
+                </button>
+              )}
+
+              {hasMailsShortcut && (
+                <button
+                  type="button"
+                  className="manager-quick-create-item"
+                  onClick={() => navigate('mails', '', { quickCreate: 'mail' })}
+                >
+                  <span className="manager-quick-create-icon is-neutral" aria-hidden="true">
+                    <Mail size={20} />
+                  </span>
+                  <span className="manager-quick-create-copy">
+                    <strong>Nouvelle adresse e-mail</strong>
+                    <small>Ajouter un compte fournisseur au répertoire</small>
+                  </span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Mobile Full Modules Drawer */}
       {mobileMenuOpen && (

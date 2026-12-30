@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   CLIENT_SORT_OPTIONS,
+  EMAIL_ACCOUNT_SORT_OPTIONS,
   LEGACY_SUBSCRIPTION_SORT_OPTIONS,
   SUBSCRIPTION_V2_SORT_OPTIONS,
   clientOrderColumn,
   effectiveRowPrice,
+  sortEmailAccounts,
   sortLegacySubscriptions,
   sortRegisterSubscriptions,
   sortSubscriptionsV2,
@@ -31,6 +33,8 @@ test('clientOrderColumn maps every client sort key to valid Supabase order specs
 });
 
 test('sortSubscriptionsV2 sorts by expiry, start, customer name, service, and FCFA price', () => {
+  assert.equal(SUBSCRIPTION_V2_SORT_OPTIONS[0].value, 'start_desc');
+  assert.equal(LEGACY_SUBSCRIPTION_SORT_OPTIONS[0].value, 'start_desc');
   assert.ok(SUBSCRIPTION_V2_SORT_OPTIONS.some((o) => o.value === 'price_desc'));
   assert.ok(SUBSCRIPTION_V2_SORT_OPTIONS.some((o) => o.value === 'expiry_asc'));
 
@@ -149,6 +153,31 @@ test('sortRegisterSubscriptions and sortLegacySubscriptions handle fallback and 
   assert.deepEqual(
     sortLegacySubscriptions(legacyRows, 'start_desc').map((r) => r.id),
     ['l2', 'l1']
+  );
+});
+
+test('sortEmailAccounts defaults to most recent first and supports priority, seats, and alphabetical order', () => {
+  assert.equal(EMAIL_ACCOUNT_SORT_OPTIONS[0].value, 'recent');
+  const accounts = [
+    { key: 'a', email: 'z-old@jc.bf', availableSeats: 1, createdAt: '2026-01-10T10:00:00Z' },
+    { key: 'b', email: 'm-new@jc.bf', availableSeats: 4, createdAt: '2026-05-01T10:00:00Z' },
+    { key: 'c', email: 'a-mid@jc.bf', availableSeats: 2, supplierStart: '2026-03-15' },
+  ];
+  assert.deepEqual(
+    sortEmailAccounts(accounts, 'recent').map((a) => a.key),
+    ['b', 'c', 'a']
+  );
+  assert.deepEqual(
+    sortEmailAccounts(accounts, 'priority').map((a) => a.key),
+    ['a', 'b', 'c']
+  );
+  assert.deepEqual(
+    sortEmailAccounts(accounts, 'seats_desc').map((a) => a.key),
+    ['b', 'c', 'a']
+  );
+  assert.deepEqual(
+    sortEmailAccounts(accounts, 'email_asc').map((a) => a.key),
+    ['c', 'b', 'a']
   );
 });
 

@@ -27,6 +27,8 @@
       "customer-statistics.test.mjs",
       "manager-export-search.test.mjs",
       "manager-sorting-pricing.test.mjs",
+      "manager-preferences.test.mjs",
+      "excel-workbook.test.mjs",
       "customer-removals.test.mjs",
       "customer-merge.test.mjs",
       "statistics-margin-filter.test.mjs"
@@ -46,6 +48,8 @@
       "client-subscription-insights.test.mjs",
       "quick-workflows.test.mjs",
       "email-registry.test.mjs",
+      "excluded-mail-accounting.test.mjs",
+      "service-supplier-costs.test.mjs",
       "account-profitability.test.mjs"
     ]
   },

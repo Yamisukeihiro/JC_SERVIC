@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   ArrowLeftRight,
+  ArrowUpDown,
+  Calculator,
   Check,
   ChevronDown,
   ChevronUp,
@@ -15,6 +17,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  SlidersHorizontal,
   Trash2,
   TrendingUp,
   Users,
@@ -32,6 +35,7 @@ import {
   PROFITABILITY_STATUS_TONES,
   type AccountCataloguePrice,
 } from '../domain/accountProfitability';
+import { subscriptionServiceLabel } from '../domain/subscriptionPricing';
 import {
   buildSharedAccountsSummary,
   defaultCapacityForService,
@@ -52,6 +56,15 @@ import {
   type UnifiedEmailAccount,
 } from '../domain/emailRegistry';
 import {
+  EMAIL_ACCOUNT_SORT_OPTIONS,
+  sortEmailAccounts,
+  type EmailAccountSortKey,
+} from '../../manager/domain/managerSorting';
+import {
+  readMailListPrefs,
+  writeMailListPrefs,
+} from '../../manager/domain/managerPreferences';
+import {
   ConfirmDialog,
   EmptyState,
   FeedbackBanner,
@@ -66,10 +79,23 @@ import {
   readServiceSupplierCosts,
   removeServiceSupplierCost,
   resolveServiceSupplierCost,
+  resolveServiceSupplierCostEntry,
+  SERVICE_SUPPLIER_COSTS_EVENT,
+  SERVICE_SUPPLIER_COSTS_STORAGE_KEY,
   upsertServiceSupplierCost,
   writeServiceSupplierCosts,
+  type ServiceCostBillingMode,
   type ServiceSupplierCostMap,
 } from '../domain/serviceSupplierCosts';
+import {
+  clearExcludedMailKeys,
+  EXCLUDED_MAIL_ACCOUNTING_EVENT,
+  EXCLUDED_MAIL_ACCOUNTING_STORAGE_KEY,
+  isMailAccountExcluded,
+  mailAccountingKey,
+  readExcludedMailKeys,
+  toggleExcludedMailKey,
+} from '../domain/excludedMailAccounting';
 
 type AccountsFilter =
   | 'all'
@@ -197,19 +223,21 @@ const EMPTY_FORM: MailFormState = {
 export function SharedAccountsView({
   client,
   revision,
-  onOpenSubscription,
-  onDataChanged,
-  reminderKey,
+  openCreateSeq = 0,
+  reminderKey = null,
   onClearReminder,
   onBackToReminders,
+  onOpenSubscription,
+  onDataChanged,
 }: {
   client: SupabaseClient;
   revision: number;
-  onOpenSubscription: (subscriptionId: string) => void;
-  onDataChanged?: () => void;
+  openCreateSeq?: number;
   reminderKey?: string | null;
   onClearReminder?: () => void;
   onBackToReminders?: () => void;
+  onOpenSubscription: (subscriptionId: string) => void;
+  onDataChanged?: () => void;
 }) {
   const [rows, setRows] = useState<SharedAccountSeatRow[]>([]);
   const [registry, setRegistry] = useState<ManagedEmailAccount[]>([]);
@@ -220,8 +248,13 @@ export function SharedAccountsView({
   const [registryFailed, setRegistryFailed] = useState(false);
   const [localRefresh, setLocalRefresh] = useState(0);
   const [sectionTab, setSectionTab] = useState<MailSectionTab>('fleet');
+  const savedMailPrefs = useRef(readMailListPrefs()).current;
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<AccountsFilter>('all');
+  const [filter, setFilter] = useState<AccountsFilter>(() => savedMailPrefs.filter);
+  const [sortKey, setSortKey] = useState<EmailAccountSortKey>(() => savedMailPrefs.sortKey);
+  useEffect(() => {
+    writeMailListPrefs({ sortKey, filter });
+  }, [sortKey, filter]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [supplierNotice, setSupplierNotice] = useState('');
@@ -241,20 +274,88 @@ export function SharedAccountsView({
   const [serviceCosts, setServiceCosts] = useState<ServiceSupplierCostMap>(() =>
     readServiceSupplierCosts()
   );
+  // 1-click accounting exclusion (revenues + supplier costs) per mail account
+  const [excludedMailKeys, setExcludedMailKeys] = useState<Set<string>>(() =>
+    readExcludedMailKeys()
+  );
   const [serviceCostsOpen, setServiceCostsOpen] = useState(false);
   const [serviceCostsFocusSeq, setServiceCostsFocusSeq] = useState(0);
   const [serviceCostDrafts, setServiceCostDrafts] = useState<Record<string, string>>({});
+  const [serviceModeDrafts, setServiceModeDrafts] = useState<
+    Record<string, ServiceCostBillingMode>
+  >({});
+  const [customServiceName, setCustomServiceName] = useState('');
+  const [customServiceCost, setCustomServiceCost] = useState('');
+  const [customServiceMode, setCustomServiceMode] =
+    useState<ServiceCostBillingMode>('per_subscriber');
   const [applyingServiceKey, setApplyingServiceKey] = useState<string | null>(null);
   const serviceCostsRef = useRef<HTMLElement | null>(null);
 
   // Migration drawer & delete confirmation state
   const [migrationSource, setMigrationSource] = useState<UnifiedEmailAccount | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<ConfirmRequest | null>(null);
+  const [mobileOptionsOpen, setMobileOptionsOpen] = useState(false);
+
+  useEffect(() => {
+    const syncStorage = (e?: StorageEvent) => {
+      if (!e || !e.key || e.key === EXCLUDED_MAIL_ACCOUNTING_STORAGE_KEY) {
+        setExcludedMailKeys(readExcludedMailKeys());
+      }
+      if (!e || !e.key || e.key === SERVICE_SUPPLIER_COSTS_STORAGE_KEY) {
+        setServiceCosts(readServiceSupplierCosts());
+      }
+    };
+    const onCustomExcluded = () => setExcludedMailKeys(readExcludedMailKeys());
+    const onCustomCosts = () => setServiceCosts(readServiceSupplierCosts());
+    window.addEventListener('storage', syncStorage);
+    window.addEventListener(EXCLUDED_MAIL_ACCOUNTING_EVENT, onCustomExcluded);
+    window.addEventListener(SERVICE_SUPPLIER_COSTS_EVENT, onCustomCosts);
+    return () => {
+      window.removeEventListener('storage', syncStorage);
+      window.removeEventListener(EXCLUDED_MAIL_ACCOUNTING_EVENT, onCustomExcluded);
+      window.removeEventListener(SERVICE_SUPPLIER_COSTS_EVENT, onCustomCosts);
+    };
+  }, []);
+
+  const handleToggleExcludedMail = (email: string, serviceFamily: string) => {
+    const key = mailAccountingKey(email, serviceFamily);
+    if (!key) return;
+    setExcludedMailKeys(toggleExcludedMailKey(key));
+  };
+
+  const handleClearExcludedMails = () => {
+    setExcludedMailKeys(clearExcludedMailKeys());
+  };
+
+  useEffect(() => {
+    if (!mobileOptionsOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileOptionsOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileOptionsOpen]);
+
+  const lastCreateSeq = useRef(0);
+
+  useEffect(() => {
+    if (!openCreateSeq || openCreateSeq === lastCreateSeq.current) return;
+    lastCreateSeq.current = openCreateSeq;
+    setForm(EMPTY_FORM);
+    setFormError('');
+    setServiceCostsOpen(false);
+    setEditorOpen(true);
+    setEditorFocusSeq((n) => n + 1);
+  }, [openCreateSeq]);
 
   useEffect(() => {
     if (!editorOpen) return;
+    const isMobile =
+      typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches;
     const raf = window.requestAnimationFrame(() => {
-      editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (!isMobile) {
+        editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
       emailInputRef.current?.focus({ preventScroll: true });
     });
     return () => window.cancelAnimationFrame(raf);
@@ -345,9 +446,17 @@ export function SharedAccountsView({
     [summary, registry, today]
   );
   const profitability = useMemo(
-    () => computeAccountProfitability(inventory.accounts, cataloguePrices, serviceCosts),
-    [inventory.accounts, cataloguePrices, serviceCosts]
+    () =>
+      computeAccountProfitability(
+        inventory.accounts,
+        cataloguePrices,
+        serviceCosts,
+        excludedMailKeys,
+        summary.unassigned
+      ),
+    [inventory.accounts, cataloguePrices, serviceCosts, excludedMailKeys, summary.unassigned]
   );
+  const excludedLiveCount = profitability.excludedAccountCount ?? 0;
   const accountsByKey = useMemo(
     () => new Map(inventory.accounts.map((a) => [a.key, a])),
     [inventory.accounts]
@@ -356,7 +465,12 @@ export function SharedAccountsView({
   const serviceCostCatalog = useMemo(() => {
     const byKey = new Map<
       string,
-      { key: string; serviceFamily: string; liveAccounts: UnifiedEmailAccount[] }
+      {
+        key: string;
+        serviceFamily: string;
+        liveAccounts: UnifiedEmailAccount[];
+        activeSubscribers: number;
+      }
     >();
     const ensure = (raw: string) => {
       const family = extractServiceCostFamily(raw);
@@ -364,7 +478,7 @@ export function SharedAccountsView({
       if (!key) return null;
       let entry = byKey.get(key);
       if (!entry) {
-        entry = { key, serviceFamily: family, liveAccounts: [] };
+        entry = { key, serviceFamily: family, liveAccounts: [], activeSubscribers: 0 };
         byKey.set(key, entry);
       }
       return entry;
@@ -372,6 +486,17 @@ export function SharedAccountsView({
 
     for (const preset of servicePresets) ensure(preset);
     for (const saved of Object.values(serviceCosts)) ensure(saved.serviceFamily);
+    for (const row of rows) {
+      if (row.status === 'cancelled' || row.status === 'draft') continue;
+      const label = subscriptionServiceLabel(row);
+      const entry = ensure(label);
+      if (
+        entry &&
+        (row.status === 'active' || row.status === 'due_soon')
+      ) {
+        entry.activeSubscribers += 1;
+      }
+    }
     for (const acc of inventory.accounts) {
       if (acc.status === 'retired') continue;
       const entry = ensure(acc.serviceFamily);
@@ -380,10 +505,11 @@ export function SharedAccountsView({
 
     return Array.from(byKey.values()).sort(
       (a, b) =>
+        b.activeSubscribers - a.activeSubscribers ||
         b.liveAccounts.length - a.liveAccounts.length ||
         a.serviceFamily.localeCompare(b.serviceFamily, 'fr')
     );
-  }, [inventory.accounts, servicePresets]);
+  }, [inventory.accounts, servicePresets, rows]);
 
   const configuredServiceCostsCount = Object.keys(serviceCosts).length;
 
@@ -393,7 +519,7 @@ export function SharedAccountsView({
   const visibleAccounts = useMemo(() => {
     if (reminderKey) return inventory.accounts.filter((a) => a.key === reminderKey && a.status !== 'retired');
     if (filter === 'unassigned') return [];
-    return inventory.accounts.filter((account) => {
+    const filtered = inventory.accounts.filter((account) => {
       if (filter === 'retired') {
         if (account.status !== 'retired') return false;
       } else {
@@ -428,7 +554,8 @@ export function SharedAccountsView({
           normalizeSearchText(m.note).includes(normalizedQuery)
       );
     });
-  }, [inventory.accounts, profitability.byAccount, filter, normalizedQuery, reminderKey]);
+    return sortEmailAccounts(filtered, sortKey);
+  }, [inventory.accounts, profitability.byAccount, filter, normalizedQuery, sortKey, reminderKey]);
 
   const visibleUnassigned = useMemo(() => {
     if (reminderKey || (filter !== 'all' && filter !== 'unassigned')) return [];
@@ -471,20 +598,25 @@ export function SharedAccountsView({
     return true;
   };
 
-  const handleClearServiceCost = (serviceFamily: string, serviceKey: string) => {
-    const next = removeServiceSupplierCost(serviceCosts, serviceFamily);
-    if (!storeDefaults(next)) return;
-    setServiceCostDrafts((prev) => {
-      const copy = { ...prev };
-      delete copy[serviceKey];
-      return copy;
-    });
-    setSupplierNotice(`Coût par défaut retiré pour ${serviceFamily}.`);
-    onDataChanged?.();
+  const getServiceDraftMode = (
+    serviceKey: string,
+    serviceFamily: string,
+    liveAccountCount: number
+  ): ServiceCostBillingMode => {
+    if (serviceKey in serviceModeDrafts) return serviceModeDrafts[serviceKey];
+    const existing = resolveServiceSupplierCostEntry(serviceCosts, serviceFamily);
+    if (existing) return existing.billingMode;
+    return liveAccountCount === 0 ? 'per_subscriber' : 'per_account';
   };
 
-  const handleSaveServiceCost = (serviceFamily: string, serviceKey: string) => {
+  const handleSaveServiceCost = (
+    serviceFamily: string,
+    serviceKey: string,
+    liveAccountCount: number,
+    overrideMode?: ServiceCostBillingMode
+  ) => {
     const raw = getServiceDraftValue(serviceKey, serviceFamily).trim();
+    const mode = overrideMode ?? getServiceDraftMode(serviceKey, serviceFamily, liveAccountCount);
     if (!raw) {
       handleClearServiceCost(serviceFamily, serviceKey);
       return;
@@ -495,12 +627,59 @@ export function SharedAccountsView({
       return;
     }
     setSaveError('');
-    const next = upsertServiceSupplierCost(serviceCosts, serviceFamily, parsed);
+    const next = upsertServiceSupplierCost(serviceCosts, serviceFamily, parsed, mode);
     if (!storeDefaults(next)) return;
-    setServiceCostDrafts((prev) => ({ ...prev, [serviceKey]: String(parsed) }));
+    setServiceCostDrafts((prev) => ({ ...prev, [serviceKey]: String(Math.round(parsed)) }));
+    setServiceModeDrafts((prev) => ({ ...prev, [serviceKey]: mode }));
+    const modeSuffix = mode === 'per_subscriber' ? '/ abonné / mois' : '/ compte / mois';
     setSupplierNotice(
-      `Coût fournisseur de ${serviceFamily} fixé à ${formatXof(parsed)} / mois (comptabilisé dans Rentabilité et Statistiques).`
+      `Coût d’achat de ${serviceFamily} fixé à ${formatXof(Math.round(parsed))} ${modeSuffix} (comptabilisé dans Rentabilité et Statistiques).`
     );
+    onDataChanged?.();
+  };
+
+  const handleAddCustomServiceCost = (e: React.FormEvent) => {
+    e.preventDefault();
+    const name = extractServiceCostFamily(customServiceName);
+    const parsed = Number(customServiceCost.trim());
+    if (!name) {
+      setSaveError('Saisissez le nom de l’offre (ex. Snapchat L).');
+      return;
+    }
+    if (!customServiceCost.trim() || !Number.isFinite(parsed) || parsed < 0) {
+      setSaveError(`Saisissez un coût d’achat valide en FCFA pour ${name}.`);
+      return;
+    }
+    setSaveError('');
+    const key = normalizeServiceCostKey(name);
+    const next = upsertServiceSupplierCost(serviceCosts, name, parsed, customServiceMode);
+    if (!storeDefaults(next)) return;
+    setServiceCostDrafts((prev) => ({ ...prev, [key]: String(Math.round(parsed)) }));
+    setServiceModeDrafts((prev) => ({ ...prev, [key]: customServiceMode }));
+    setCustomServiceName('');
+    setCustomServiceCost('');
+    const modeSuffix =
+      customServiceMode === 'per_subscriber' ? '/ abonné / mois' : '/ compte / mois';
+    setSupplierNotice(
+      `Offre ${name} ajoutée à ${formatXof(Math.round(parsed))} ${modeSuffix} (marges recalculées automatiquement).`
+    );
+    onDataChanged?.();
+  };
+
+  const handleClearServiceCost = (serviceFamily: string, serviceKey: string) => {
+    const next = removeServiceSupplierCost(serviceCosts, serviceFamily);
+    if (!storeDefaults(next)) return;
+    setServiceCostDrafts((prev) => {
+      const copy = { ...prev };
+      delete copy[serviceKey];
+      return copy;
+    });
+    setServiceModeDrafts((prev) => {
+      const copy = { ...prev };
+      delete copy[serviceKey];
+      return copy;
+    });
+    setSupplierNotice(`Coût retiré pour ${serviceFamily}.`);
     onDataChanged?.();
   };
 
@@ -523,9 +702,10 @@ export function SharedAccountsView({
     setSupplierNotice('');
     try {
       // Save service-level default as well so new accounts & Statistics stay synced
-      const next = upsertServiceSupplierCost(serviceCosts, serviceFamily, parsed);
+      const next = upsertServiceSupplierCost(serviceCosts, serviceFamily, parsed, 'per_account');
       if (!storeDefaults(next)) return;
       setServiceCostDrafts((prev) => ({ ...prev, [serviceKey]: String(parsed) }));
+      setServiceModeDrafts((prev) => ({ ...prev, [serviceKey]: 'per_account' }));
 
       for (const acc of liveAccounts) {
         const res = await client.rpc('jc_upsert_email_account_v2', {
@@ -756,7 +936,19 @@ export function SharedAccountsView({
           </button>
         </div>
 
-        <div className="manager-line">
+        <button
+          type="button"
+          className="jc-mail-mobile-options-btn"
+          aria-label="Options des comptes et mails"
+          aria-expanded={mobileOptionsOpen}
+          aria-haspopup="dialog"
+          onClick={() => setMobileOptionsOpen(true)}
+        >
+          <SlidersHorizontal size={15} aria-hidden="true" />
+          <span>Options</span>
+        </button>
+
+        <div className="manager-line jc-mail-desktop-actions">
           <button
             type="button"
             disabled={saving}
@@ -807,7 +999,7 @@ export function SharedAccountsView({
                 <span>Coûts fournisseurs par service</span>
               </h3>
               <p>
-                Le coût par défaut est enregistré dans ce navigateur. Il s’applique dans Rentabilité et Statistiques aux comptes sans coût individuel. « Appliquer » remplace le coût des adresses du service.
+                Choisissez un coût par compte ou par abonné actif. Les réglages restent dans ce navigateur. « Appliquer » remplace le coût des comptes du service.
               </p>
             </div>
             <button type="button" onClick={() => setServiceCostsOpen(false)}>
@@ -816,10 +1008,52 @@ export function SharedAccountsView({
             </button>
           </div>
 
+          <form className="jc-service-cost-add-bar" onSubmit={handleAddCustomServiceCost}>
+            <input
+              type="text"
+              aria-label="Nom d’une autre offre"
+              placeholder="Autre offre (ex. Snapchat L)"
+              value={customServiceName}
+              onChange={(e) => setCustomServiceName(e.target.value)}
+            />
+            <select
+              className="jc-service-cost-mode"
+              aria-label="Mode de calcul pour la nouvelle offre"
+              value={customServiceMode}
+              onChange={(e) => setCustomServiceMode(e.target.value as ServiceCostBillingMode)}
+            >
+              <option value="per_subscriber">Par abonné</option>
+              <option value="per_account">Par compte / forfait</option>
+            </select>
+            <div className="jc-service-cost-input-wrap">
+              <input
+                type="number"
+                min={0}
+                step={100}
+                aria-label="Coût d’achat de la nouvelle offre"
+                placeholder="Ex. 1500"
+                value={customServiceCost}
+                onChange={(e) => setCustomServiceCost(e.target.value)}
+              />
+              <span className="jc-service-cost-unit">
+                {customServiceMode === 'per_subscriber' ? 'F/abonné' : 'F/mois'}
+              </span>
+            </div>
+            <button type="submit" className="jc-v2-primary" disabled={saving}>
+              <Plus size={14} aria-hidden="true" />
+              <span>Ajouter</span>
+            </button>
+          </form>
+
           <div className="jc-service-costs-list">
             {serviceCostCatalog.map((item) => {
-              const savedCost = resolveServiceSupplierCost(serviceCosts, item.serviceFamily);
+              const savedEntry = resolveServiceSupplierCostEntry(serviceCosts, item.serviceFamily);
               const draft = getServiceDraftValue(item.key, item.serviceFamily);
+              const mode = getServiceDraftMode(
+                item.key,
+                item.serviceFamily,
+                item.liveAccounts.length
+              );
               const isApplying = applyingServiceKey === item.key;
               return (
                 <div key={item.key} className="jc-service-cost-row">
@@ -828,11 +1062,39 @@ export function SharedAccountsView({
                     <small>
                       {item.liveAccounts.length > 0
                         ? `${item.liveAccounts.length} adresse${item.liveAccounts.length > 1 ? 's' : ''} suivie${item.liveAccounts.length > 1 ? 's' : ''}`
-                        : 'Aucune adresse suivie'}
-                      {savedCost !== null ? ` · Fixé : ${formatXof(savedCost)} / mois` : ''}
+                        : 'Sans adresse mail'}
+                      {item.activeSubscribers > 0
+                        ? ` · ${item.activeSubscribers} abonné${item.activeSubscribers > 1 ? 's' : ''} actif${item.activeSubscribers > 1 ? 's' : ''}`
+                        : ''}
+                      {savedEntry !== null
+                        ? ` · Fixé : ${formatXof(savedEntry.monthlyCostXof)} ${
+                            savedEntry.billingMode === 'per_subscriber' ? '/ abonné' : '/ mois'
+                          }`
+                        : ''}
                     </small>
                   </div>
                   <div className="jc-service-cost-controls">
+                    <select
+                      className="jc-service-cost-mode"
+                      disabled={saving}
+                      aria-label={`Mode de calcul pour ${item.serviceFamily}`}
+                      value={mode}
+                      onChange={(e) => {
+                        const nextMode = e.target.value as ServiceCostBillingMode;
+                        setServiceModeDrafts((prev) => ({ ...prev, [item.key]: nextMode }));
+                        if (savedEntry !== null && draft.trim()) {
+                          handleSaveServiceCost(
+                            item.serviceFamily,
+                            item.key,
+                            item.liveAccounts.length,
+                            nextMode
+                          );
+                        }
+                      }}
+                    >
+                      <option value="per_account">Par compte / forfait</option>
+                      <option value="per_subscriber">Par abonné</option>
+                    </select>
                     <div className="jc-service-cost-input-wrap">
                       <input
                         type="number"
@@ -841,7 +1103,7 @@ export function SharedAccountsView({
                         max={50000000}
                         disabled={saving}
                         aria-label={`Coût mensuel fournisseur pour ${item.serviceFamily}`}
-                        placeholder="Ex. 12000"
+                        placeholder={mode === 'per_subscriber' ? 'Ex. 1500' : 'Ex. 12000'}
                         value={draft}
                         onChange={(e) =>
                           setServiceCostDrafts((prev) => ({
@@ -852,21 +1114,33 @@ export function SharedAccountsView({
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') {
                             e.preventDefault();
-                            handleSaveServiceCost(item.serviceFamily, item.key);
+                            handleSaveServiceCost(
+                              item.serviceFamily,
+                              item.key,
+                              item.liveAccounts.length
+                            );
                           }
                         }}
                       />
-                      <span className="jc-service-cost-unit">FCFA/mois</span>
+                      <span className="jc-service-cost-unit">
+                        {mode === 'per_subscriber' ? 'F/abonné' : 'F/mois'}
+                      </span>
                     </div>
                     <button
                       type="button"
                       className="jc-v2-primary"
                       disabled={saving}
-                      onClick={() => handleSaveServiceCost(item.serviceFamily, item.key)}
+                      onClick={() =>
+                        handleSaveServiceCost(
+                          item.serviceFamily,
+                          item.key,
+                          item.liveAccounts.length
+                        )
+                      }
                     >
                       Fixer
                     </button>
-                    {item.liveAccounts.length > 0 && (
+                    {item.liveAccounts.length > 0 && mode === 'per_account' && (
                       <button
                         type="button"
                         disabled={registryDisabled || !draft.trim()}
@@ -884,7 +1158,7 @@ export function SharedAccountsView({
                           : `Appliquer (${item.liveAccounts.length})`}
                       </button>
                     )}
-                    {savedCost !== null && (
+                    {savedEntry !== null && (
                       <button
                         type="button"
                         className="jc-v2-danger"
@@ -979,9 +1253,26 @@ export function SharedAccountsView({
                 maxLength={120}
               />
             </label>
+            <label>
+              <span className="jc-inline-label">
+                <ArrowUpDown size={14} aria-hidden="true" />
+                Trier par
+              </span>
+              <select
+                aria-label="Trier les comptes et mails"
+                value={sortKey}
+                onChange={(e) => setSortKey(e.target.value as EmailAccountSortKey)}
+              >
+                {EMAIL_ACCOUNT_SORT_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
             <button
               type="button"
-              className="jc-mail-clients-toggle"
+              className="jc-mail-clients-toggle jc-mail-desktop-actions"
               aria-pressed={hideAllClients}
               onClick={() => {
                 const next = !hideAllClients;
@@ -1004,11 +1295,23 @@ export function SharedAccountsView({
       {editorOpen && (
         <div
           ref={editorRef}
-          className="jc-v2-editor"
+          className="jc-v2-editor jc-mobile-sheet-host"
           role="region"
           aria-label="Enregistrer une adresse e-mail"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !saving) setEditorOpen(false);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && !saving) {
+              e.preventDefault();
+              setEditorOpen(false);
+            }
+          }}
         >
-          <form className="manager-form jc-form-structured" onSubmit={saveEmailAccount}>
+          <form
+            className="manager-form jc-form-structured jc-mobile-sheet-form"
+            onSubmit={saveEmailAccount}
+          >
             <div className="jc-form-header">
               <h3>{form.id ? `Modifier ${form.email}` : 'Ajouter une adresse e-mail au répertoire'}</h3>
               <button type="button" disabled={saving} onClick={() => setEditorOpen(false)}>
@@ -1017,9 +1320,10 @@ export function SharedAccountsView({
               </button>
             </div>
 
-            {formError && <FeedbackBanner tone="error" message={formError} />}
+            <div className="jc-sheet-scroll-body">
+              {formError && <FeedbackBanner tone="error" message={formError} />}
 
-            <div className="jc-form-grid">
+              <div className="jc-form-grid">
               <label>
                 Adresse e-mail
                 <input
@@ -1133,9 +1437,10 @@ export function SharedAccountsView({
               <small className="jc-form-span-full">
                 Ne saisissez aucun mot de passe ni code de connexion dans ce champ.
               </small>
+              </div>
             </div>
 
-            <div className="manager-line">
+            <div className="manager-line jc-sheet-footer">
               <button type="submit" className="jc-v2-primary" disabled={registryDisabled}>
                 {form.id ? 'Enregistrer les modifications' : 'Enregistrer l’adresse'}
               </button>
@@ -1200,6 +1505,20 @@ export function SharedAccountsView({
         />
       )}
 
+      {excludedLiveCount > 0 && (
+        <div className="jc-excluded-accounting-bar" role="status">
+          <span>
+            <strong>
+              {excludedLiveCount} mail{excludedLiveCount > 1 ? 's' : ''}
+            </strong>{' '}
+            exclu{excludedLiveCount > 1 ? 's' : ''} des calculs (coûts fournisseurs &amp; revenus).
+          </span>
+          <button type="button" onClick={handleClearExcludedMails}>
+            Tout réinclure
+          </button>
+        </div>
+      )}
+
       {loading ? (
         <LoadingState label="Analyse du répertoire des adresses et des places…" />
       ) : failed || (registryFailed && showProfitability) ? null : showProfitability ? (
@@ -1208,6 +1527,7 @@ export function SharedAccountsView({
           accountsByKey={accountsByKey}
           onEditAccount={(account) => openEditForm(account)}
           onMigrateAccount={(account) => setMigrationSource(account)}
+          onToggleExcludedMail={handleToggleExcludedMail}
           onOpenServiceCosts={() => {
             setEditorOpen(false);
             setServiceCostsOpen(true);
@@ -1227,10 +1547,15 @@ export function SharedAccountsView({
                   );
                   const hasMembers = account.members.length > 0;
                   const showMembers = clientVisibilityOverrides[account.key] ?? !hideAllClients;
+                  const isExcluded = isMailAccountExcluded(
+                    account.email,
+                    account.serviceFamily,
+                    excludedMailKeys
+                  );
                   return (
                     <article
                       key={account.key}
-                      className={`jc-shared-account-block${account.status === 'replace' ? ' is-replace' : ''}`}
+                      className={`jc-shared-account-block${account.status === 'replace' ? ' is-replace' : ''}${isExcluded ? ' is-accounting-excluded' : ''}`}
                     >
                       <header className="jc-shared-account-head">
                         <div className="jc-shared-account-id">
@@ -1278,6 +1603,14 @@ export function SharedAccountsView({
                               <>
                                 <span aria-hidden="true">·</span>
                                 <span>{account.notes}</span>
+                              </>
+                            )}
+                            {isExcluded && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="jc-excluded-inline-note">
+                                  Hors stats (coût &amp; revenus)
+                                </span>
                               </>
                             )}
                           </p>
@@ -1382,6 +1715,25 @@ export function SharedAccountsView({
                             ) : (
                               <ChevronDown size={14} aria-hidden="true" />
                             )}
+                          </button>
+                        )}
+                        {account.status !== 'retired' && (
+                          <button
+                            type="button"
+                            className={isExcluded ? 'is-excluded-toggle' : undefined}
+                            disabled={saving}
+                            aria-pressed={isExcluded}
+                            aria-label={
+                              isExcluded
+                                ? `Réinclure ${account.email} dans les statistiques`
+                                : `Exclure ${account.email} des statistiques`
+                            }
+                            onClick={() =>
+                              handleToggleExcludedMail(account.email, account.serviceFamily)
+                            }
+                          >
+                            <Calculator size={14} aria-hidden="true" />
+                            <span>{isExcluded ? 'Hors stats · Réinclure' : 'Exclure des stats'}</span>
                           </button>
                         )}
                         {account.registryId && !hasMembers && (
@@ -1692,6 +2044,95 @@ export function SharedAccountsView({
             onDataChanged?.();
           }}
         />
+      )}
+
+      {!reminderKey && mobileOptionsOpen && (
+        <div
+          className="manager-mobile-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Options des comptes et mails"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMobileOptionsOpen(false);
+          }}
+        >
+          <div className="manager-mobile-sheet jc-mobile-action-sheet">
+            <div className="manager-mobile-sheet-head">
+              <div>
+                <strong>Options · Comptes &amp; mails</strong>
+                <small>Affichage, coûts fournisseurs et actualisation</small>
+              </div>
+              <button
+                type="button"
+                aria-label="Fermer les options"
+                onClick={() => setMobileOptionsOpen(false)}
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+            <div className="jc-mobile-action-sheet-list">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !hideAllClients;
+                  setHideAllClients(next);
+                  setClientVisibilityOverrides({});
+                  writeHideClientsPreference(next);
+                  setMobileOptionsOpen(false);
+                }}
+              >
+                {hideAllClients ? (
+                  <Eye size={17} aria-hidden="true" />
+                ) : (
+                  <EyeOff size={17} aria-hidden="true" />
+                )}
+                <span>
+                  {hideAllClients ? 'Afficher les clients des mails' : 'Masquer les clients des mails'}
+                </span>
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => {
+                  setMobileOptionsOpen(false);
+                  setServiceCostsOpen((open) => !open);
+                  setServiceCostsFocusSeq((n) => n + 1);
+                }}
+              >
+                <Coins size={17} aria-hidden="true" />
+                <span>
+                  {serviceCostsOpen
+                    ? 'Fermer les coûts par service'
+                    : configuredServiceCostsCount > 0
+                      ? `Coûts par service (${configuredServiceCostsCount})`
+                      : 'Coûts par service'}
+                </span>
+              </button>
+              <button
+                type="button"
+                disabled={loading || saving}
+                onClick={() => {
+                  setMobileOptionsOpen(false);
+                  setLocalRefresh((v) => v + 1);
+                }}
+              >
+                <RefreshCw size={17} aria-hidden="true" />
+                <span>Actualiser le répertoire</span>
+              </button>
+              <button
+                type="button"
+                disabled={registryDisabled}
+                onClick={() => {
+                  setMobileOptionsOpen(false);
+                  openCreateForm();
+                }}
+              >
+                <Plus size={17} aria-hidden="true" />
+                <span>Nouvelle adresse e-mail</span>
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       <ConfirmDialog

@@ -8,6 +8,7 @@ import {
   buildProfitCsv,
   type ProfitReport,
 } from '../domain/profitability';
+import { downloadExcelFromCsv } from '../../manager/domain/excelWorkbook';
 import {
   financePeriodRange,
   type FinancePreset,
@@ -94,18 +95,9 @@ export function ManagerProfitability({
       setReport(next);
       if (download) {
         const file = buildProfitCsv(next);
-        const url = URL.createObjectURL(
-          new Blob([file.content], { type: 'text/csv;charset=utf-8' })
-        );
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = file.filename;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        downloadExcelFromCsv(file.filename, file.content, 'Rentabilité');
         setMessageTone('success');
-        setMessage('CSV privé préparé sur cet appareil.');
+        setMessage('Fichier Excel (.xlsx) privé préparé sur cet appareil.');
       }
     } catch {
       if (alive.current) {
@@ -196,7 +188,7 @@ export function ManagerProfitability({
           onClick={() => void read(true)}
         >
           <Download size={14} aria-hidden="true" />
-          Exporter la rentabilité CSV
+          Exporter la rentabilité Excel
         </button>
       </div>
 
