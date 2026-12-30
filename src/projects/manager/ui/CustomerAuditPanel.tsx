@@ -149,14 +149,18 @@ export function CustomerAuditPanel({
     group: DuplicateCustomerGroup
   ) => {
     const plan = buildCustomerMergePlan(primary, group.customers);
-    if (!plan) return;
     setMergeNotice('');
+    if (!plan) {
+      setMergeError(customerMergeError('JC002'));
+      return;
+    }
     setMergeError('');
     setConfirmMerge({
       title: plan.title,
       message: plan.message,
       confirmLabel: plan.confirmLabel,
-      tone: 'primary',
+      confirmationWord: 'FUSIONNER',
+      tone: 'danger',
       onConfirm: () => {
         setMerging(true);
         setMergeError('');

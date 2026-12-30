@@ -388,7 +388,7 @@ export function ManagerRecordDetail({
             <div className="jc-period-head">
               <h4>{state.customer.name}</h4>
               <StatusBadge tone={state.customer.archived_at ? 'neutral' : 'ok'}>
-                {state.customer.archived_at ? 'Archivé' : 'Actif'}
+                {state.customer.trashed_at ? 'Corbeille' : state.customer.archived_at ? 'Archivé' : 'Actif'}
               </StatusBadge>
             </div>
             {editing ? (

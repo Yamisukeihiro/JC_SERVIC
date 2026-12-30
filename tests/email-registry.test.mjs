@@ -181,3 +181,34 @@ test('emailRegistryError maps undeployed SQL and in-use account constraints clea
   assert.match(emailRegistryError('JC001'), /Migrez-les/i);
   assert.match(emailRegistryError('42883'), /manager-v2-email-registry\.candidate\.sql/);
 });
+
+test('one address can serve different products without sharing status, seats or costs', () => {
+  const netflix = { ...SAMPLE_ROWS[0], id: 'netflix', historical_label: 'Netflix', capacity: 3 };
+  const summary = buildSharedAccountsSummary([...SAMPLE_ROWS, netflix], {}, TODAY);
+  for (const account_key of [undefined, SAMPLE_REGISTRY[0].email + '::chatgpt plus']) {
+    const inventory = mergeRegistryWithSharedGroups(summary, [{ ...SAMPLE_REGISTRY[0], account_key }], TODAY);
+    assert.equal(inventory.totalMonthlyCostXof, 12000);
+    const other = inventory.accounts.find((a) => a.serviceFamily === 'Netflix');
+    assert.equal(other.registryId, null);
+    assert.equal(other.availableSeats, 2);
+    assert.equal(other.status, 'active');
+    assert.equal(inventory.totalAvailableSeats, 2);
+  }
+});
+
+test('interrupted, expired and retired accounts cannot receive a transfer', () => {
+  const summary = buildSharedAccountsSummary(SAMPLE_ROWS, {}, TODAY);
+  for (const state of [{ interrupted: true }, { supplier_expires_on: TODAY }, { status: 'retired' }]) {
+    const inventory = mergeRegistryWithSharedGroups(summary, [SAMPLE_REGISTRY[0], { ...SAMPLE_REGISTRY[1], ...state }], TODAY);
+    const source = inventory.accounts.find((a) => a.committedCount > 0);
+    assert.equal(inventory.totalAvailableSeats, 0);
+    assert.equal(inventory.reserveAccounts, 0);
+    assert.deepEqual(findMigrationTargets(source, inventory.accounts), []);
+    assert.deepEqual(toSuggestibleAccountGroups(inventory.accounts), []);
+  }
+  const inventory = mergeRegistryWithSharedGroups(summary, [SAMPLE_REGISTRY[0], { ...SAMPLE_REGISTRY[1], capacity: 1 }], TODAY);
+  const source = inventory.accounts.find((a) => a.committedCount > 0);
+  const targetAccount = inventory.accounts.find((a) => a.committedCount === 0);
+  assert.equal(buildAccountMigrationPlan(source, targetAccount.email, { targetAccount }).willExceedCapacity, true);
+  assert.match(emailRegistryError('JC005'), /places/);
+});

@@ -40,7 +40,7 @@ export function customerRemovalPrompt(
     case 'trash':
       return {
         title: 'Mettre ce client à la corbeille',
-        message: `Déplacer « ${label} » dans la corbeille ? La fiche n’est pas encore effacée : vous pourrez la restaurer ou la supprimer définitivement depuis la corbeille.`,
+        message: `Déplacer « ${label} » dans la corbeille ? Vous pourrez la restaurer dans sa liste d’origine. Un historique lié peut empêcher la suppression définitive.`,
         confirmLabel: 'Mettre à la corbeille',
         tone: 'danger',
         success: 'Client déplacé dans la corbeille.',
@@ -70,12 +70,13 @@ export function customerRemovalPrompt(
 
 export function customerRemovalError(code?: string, message?: string): string {
   const msg = (message ?? '').toLowerCase();
+  if (msg.includes('protected customer history')) return 'Un historique protégé empêche la suppression de cette fiche.';
+  if (msg.includes('archive subscriptions first')) return 'Archivez d’abord les abonnements ouverts de ce client.';
   if (
-    msg.includes('archive subscriptions first') ||
     msg.includes('subscriptions prevent customer') ||
     msg.includes('customer has subscriptions')
   ) {
-    return 'Retirez ou supprimez d’abord les abonnements liés à ce client avant cette action.';
+    return 'Les abonnements liés, même archivés, protègent cette fiche contre la suppression définitive.';
   }
   if (msg.includes('store history prevents')) {
     return 'Ce client possède un historique de commandes Store : cette opération est bloquée.';

@@ -58,3 +58,13 @@ test('customerMergeError returns explicit guidance for undeployed SQL RPC and pe
   assert.match(customerMergeError('42501'), /propriétaire/i);
   assert.match(customerMergeError('42883'), /manager-v2-customer-merge\.candidate\.sql/);
 });
+
+test('a merge requires compatible phones and explains the archive and transfer', () => {
+  const other = { ...MEMBERS[1], phone: '+22674000000' };
+  assert.equal(buildCustomerMergePlan(MEMBERS[0], [MEMBERS[0], other]), null);
+  assert.match(customerMergeError('JC002'), /numéros/);
+  assert.match(customerMergeError('23503'), /historique protégé/);
+  const plan = buildCustomerMergePlan(MEMBERS[0], [MEMBERS[0], { ...MEMBERS[1], phone: '+22670124589' }]);
+  assert.match(plan.message, /archiver/);
+  assert.match(plan.message, /commandes/);
+});

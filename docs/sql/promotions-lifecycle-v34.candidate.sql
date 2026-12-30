@@ -1,52 +1,35 @@
--- Candidate migration: permanent deletion for expired or disabled promotional campaigns.
--- Owner-only execution with optimistic version check and explicit SUPPRIMER guard.
-
-create or replace function public.jc_delete_promotion_v33(
-  p_id uuid,
-  p_expected_version integer,
-  p_confirm text
-)
-returns uuid
-language plpgsql
-security definer
-set search_path = public, jc_private, pg_catalog
-as $$
+-- Serialize with promotion edits and order quotes. Preserve completed orders and their prices.
+create function jc_private.delete_promotion_v33(p_id uuid, p_expected_version integer, p_confirm text)
+returns uuid language plpgsql security definer set search_path='' as $$
 declare
-  v_promo jc_private.promotions_v33%rowtype;
+  promo jc_private.promotions_v33%rowtype;
 begin
-  if public.jc_my_role() <> 'owner' then
-    raise exception 'Owner role required' using errcode = '42501';
+  if auth.uid() is null or jc_private.staff_role() is distinct from 'owner' then
+    raise exception 'Owner required' using errcode='42501';
   end if;
-
-  if coalesce(p_confirm, '') <> 'SUPPRIMER' then
-    raise exception 'Invalid confirmation' using errcode = '22023';
+  if p_confirm is distinct from 'SUPPRIMER' then
+    raise exception 'Invalid confirmation' using errcode='22023';
   end if;
-
-  select * into v_promo
-  from jc_private.promotions_v33
-  where id = p_id
-  for update;
-
-  if not found then
-    raise exception 'Promotion not found' using errcode = 'P0002';
+  perform pg_advisory_xact_lock(hashtextextended('jc-direct-request',0));
+  select * into strict promo from jc_private.promotions_v33 where id=p_id for update;
+  if promo.version is distinct from p_expected_version then
+    raise exception 'Promotion changed' using errcode='40001';
   end if;
-
-  if v_promo.version <> p_expected_version then
-    raise exception 'Promotion changed' using errcode = '40001';
+  if promo.enabled and promo.ends_at>now() then
+    raise exception 'Disable promotion first' using errcode='JC001';
   end if;
-
-  -- Active or scheduled campaigns must be disabled before permanent deletion; expired campaigns may be purged directly.
-  if v_promo.enabled and v_promo.ends_at > now() then
-    raise exception 'Disable promotion first' using errcode = 'JC001';
-  end if;
-
-  delete from jc_private.promotion_targets_v33 where promotion_id = p_id;
-  delete from jc_private.promotion_revisions_v33 where promotion_id = p_id;
-  delete from jc_private.promotions_v33 where id = p_id;
-
+  delete from jc_private.promotion_targets_v33 where promotion_id=p_id;
+  delete from jc_private.promotion_revisions_v33 where promotion_id=p_id;
+  delete from jc_private.promotions_v33 where id=p_id;
+  insert into public.jc_audit(actor,action,entity_id) values(auth.uid(),'promotion.deleted',p_id);
   return p_id;
-end;
-$$;
+end $$;
 
-revoke all on function public.jc_delete_promotion_v33(uuid, integer, text) from public;
-grant execute on function public.jc_delete_promotion_v33(uuid, integer, text) to authenticated;
+create function public.jc_delete_promotion_v33(p_id uuid, p_expected_version integer, p_confirm text)
+returns uuid language sql security invoker set search_path='' as $$
+  select jc_private.delete_promotion_v33(p_id,p_expected_version,p_confirm)
+$$;
+revoke all on function jc_private.delete_promotion_v33(uuid,integer,text),
+  public.jc_delete_promotion_v33(uuid,integer,text) from public, anon, authenticated;
+grant execute on function jc_private.delete_promotion_v33(uuid,integer,text),
+  public.jc_delete_promotion_v33(uuid,integer,text) to authenticated;
