@@ -35,7 +35,6 @@ import {
   PROFITABILITY_STATUS_TONES,
   type AccountCataloguePrice,
 } from '../domain/accountProfitability';
-import { subscriptionServiceLabel } from '../domain/subscriptionPricing';
 import {
   buildSharedAccountsSummary,
   defaultCapacityForService,
@@ -75,18 +74,20 @@ import {
 } from '../../../shared/ui/ManagerPrimitives';
 import {
   extractServiceCostFamily,
+  isAnnualOfferHint,
   normalizeServiceCostKey,
   readServiceSupplierCosts,
   removeServiceSupplierCost,
   resolveServiceSupplierCost,
   resolveServiceSupplierCostEntry,
+  resolveSubscriptionOfferName,
   SERVICE_SUPPLIER_COSTS_EVENT,
   SERVICE_SUPPLIER_COSTS_STORAGE_KEY,
   upsertServiceSupplierCost,
   writeServiceSupplierCosts,
   type ServiceCostBillingMode,
   type ServiceSupplierCostMap,
-} from '../domain/serviceSupplierCosts';
+} from '../../../shared/domain/serviceSupplierCosts';
 import {
   clearExcludedMailKeys,
   EXCLUDED_MAIL_ACCOUNTING_EVENT,
@@ -95,7 +96,7 @@ import {
   mailAccountingKey,
   readExcludedMailKeys,
   toggleExcludedMailKey,
-} from '../domain/excludedMailAccounting';
+} from '../../../shared/domain/excludedMailAccounting';
 
 type AccountsFilter =
   | 'all'
@@ -108,6 +109,17 @@ type AccountsFilter =
   | 'unassigned';
 
 type MailSectionTab = 'fleet' | 'profitability';
+
+const SERVICE_PRESETS = [
+  'Netflix 4K Ultra HD',
+  'ChatGPT Plus',
+  'Canva Pro',
+  'Spotify Premium',
+  'Prime Video',
+  'CapCut Pro',
+  'Microsoft 365',
+  'Google One 2 To',
+] as const;
 
 const HIDE_CLIENTS_STORAGE_KEY = 'jc_mail_hide_clients_v1';
 
@@ -212,7 +224,7 @@ interface MailFormState {
 const EMPTY_FORM: MailFormState = {
   id: null,
   email: '',
-  service_family: '',
+  service_family: 'Netflix 4K Ultra HD',
   capacity: '5',
   supplier_expires_on: '',
   monthly_cost_xof: '',
@@ -239,13 +251,15 @@ export function SharedAccountsView({
   onOpenSubscription: (subscriptionId: string) => void;
   onDataChanged?: () => void;
 }) {
+  void reminderKey;
+  void onClearReminder;
+  void onBackToReminders;
   const [rows, setRows] = useState<SharedAccountSeatRow[]>([]);
   const [registry, setRegistry] = useState<ManagedEmailAccount[]>([]);
   const [cataloguePrices, setCataloguePrices] = useState<AccountCataloguePrice[]>([]);
   const [today, setToday] = useState('');
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-  const [registryFailed, setRegistryFailed] = useState(false);
   const [localRefresh, setLocalRefresh] = useState(0);
   const [sectionTab, setSectionTab] = useState<MailSectionTab>('fleet');
   const savedMailPrefs = useRef(readMailListPrefs()).current;
@@ -341,7 +355,14 @@ export function SharedAccountsView({
   useEffect(() => {
     if (!openCreateSeq || openCreateSeq === lastCreateSeq.current) return;
     lastCreateSeq.current = openCreateSeq;
-    setForm(EMPTY_FORM);
+    const defaultCost = resolveServiceSupplierCost(
+      readServiceSupplierCosts(),
+      EMPTY_FORM.service_family
+    );
+    setForm({
+      ...EMPTY_FORM,
+      monthly_cost_xof: defaultCost !== null ? String(defaultCost) : '',
+    });
     setFormError('');
     setServiceCostsOpen(false);
     setEditorOpen(true);
@@ -374,35 +395,53 @@ export function SharedAccountsView({
     setLoading(true);
     setRows([]);
     setFailed(false);
-    setRegistryFailed(false);
-    setRegistry([]);
     setSaveError('');
     const loadCataloguePrices = async (): Promise<AccountCataloguePrice[]> => {
       try {
         const [prodRes, priceRes] = await Promise.all([
-          Promise.resolve(client.from('jc_products').select('id,name')),
+          Promise.resolve(client.from('jc_products').select('id,name,base_duration,base_price')),
           Promise.resolve(client.from('jc_prices').select('product_id,duration,months,unit_price')),
         ]);
-        if (prodRes.error || priceRes.error) return [];
-        const nameById = new Map<string, string>(
-          (prodRes.data ?? []).map((p: { id: string; name: string }) => [p.id, p.name])
-        );
-        return (priceRes.data ?? [])
-          .map(
-            (q: {
-              product_id: string;
-              duration: string;
-              months: number | null;
-              unit_price: number;
-            }) => ({
-              productId: q.product_id,
-              productName: nameById.get(q.product_id) ?? '',
-              duration: q.duration,
-              months: typeof q.months === 'number' ? q.months : null,
-              unitPrice: Number(q.unit_price) || 0,
-            })
-          )
-          .filter((item) => item.unitPrice > 0 && item.productName.length > 0);
+        if (prodRes.error) return [];
+        const products = (prodRes.data ?? []) as Array<{
+          id: string;
+          name: string;
+          base_duration?: string | null;
+          base_price?: number | null;
+        }>;
+        const nameById = new Map<string, string>(products.map((p) => [p.id, p.name]));
+        const prices: AccountCataloguePrice[] = priceRes.error
+          ? []
+          : (priceRes.data ?? [])
+              .map(
+                (q: {
+                  product_id: string;
+                  duration: string;
+                  months: number | null;
+                  unit_price: number;
+                }) => ({
+                  productId: q.product_id,
+                  productName: nameById.get(q.product_id) ?? '',
+                  duration: q.duration,
+                  months: typeof q.months === 'number' ? q.months : null,
+                  unitPrice: Number(q.unit_price) || 0,
+                })
+              )
+              .filter((item) => item.unitPrice > 0 && item.productName.length > 0);
+        const coveredIds = new Set(prices.map((p) => p.productId));
+        for (const prod of products) {
+          if (coveredIds.has(prod.id) || !prod.name?.trim()) continue;
+          const dur = (prod.base_duration || '1 mois').trim();
+          const months = /\b(an|ans|année|annees|annuel|12\s*mois)\b/i.test(dur) ? 12 : 1;
+          prices.push({
+            productId: prod.id,
+            productName: prod.name.trim(),
+            duration: dur,
+            months,
+            unitPrice: Number(prod.base_price) || 0,
+          });
+        }
+        return prices;
       } catch {
         return [];
       }
@@ -411,16 +450,15 @@ export function SharedAccountsView({
     void Promise.all([
       readTrackingRows<SharedAccountSeatRow>(client, 'accounts', controller.signal),
       Promise.resolve(client.rpc('jc_list_email_accounts_v2'))
-        .then((res) => (res.error || !Array.isArray(res.data) ? null : (res.data as ManagedEmailAccount[])))
-        .catch(() => null),
+        .then((res) => (res.error || !Array.isArray(res.data) ? [] : (res.data as ManagedEmailAccount[])))
+        .catch(() => [] as ManagedEmailAccount[]),
       loadCataloguePrices(),
     ])
       .then(([tracking, regList, pricesList]) => {
         if (!controller.signal.aborted) {
           setToday(tracking.today);
           setRows(tracking.rows);
-          setRegistryFailed(regList === null);
-          setRegistry(regList ?? []);
+          setRegistry(regList);
           setCataloguePrices(pricesList);
         }
       })
@@ -434,13 +472,6 @@ export function SharedAccountsView({
   }, [client, revision, localRefresh]);
 
   const summary = useMemo(() => buildSharedAccountsSummary(rows, {}, today), [rows, today]);
-  const servicePresets = useMemo(() => Array.from(new Set([
-    ...summary.groups.map((group) => group.serviceFamily),
-    ...registry.map((item) => item.service_family),
-    ...Object.values(serviceCosts).map((item) => item.serviceFamily),
-    ...cataloguePrices.map((price) => price.productName),
-  ])).sort((a, b) => a.localeCompare(b, 'fr')), [summary, registry, cataloguePrices, serviceCosts]);
-  const registryDisabled = loading || failed || registryFailed || saving;
   const inventory = useMemo(
     () => mergeRegistryWithSharedGroups(summary, registry, today),
     [summary, registry, today]
@@ -461,6 +492,16 @@ export function SharedAccountsView({
     () => new Map(inventory.accounts.map((a) => [a.key, a])),
     [inventory.accounts]
   );
+
+  const productNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const item of cataloguePrices) {
+      if (item.productId && item.productName && !map.has(item.productId)) {
+        map.set(item.productId, item.productName);
+      }
+    }
+    return map;
+  }, [cataloguePrices]);
 
   const serviceCostCatalog = useMemo(() => {
     const byKey = new Map<
@@ -484,11 +525,12 @@ export function SharedAccountsView({
       return entry;
     };
 
-    for (const preset of servicePresets) ensure(preset);
+    for (const preset of SERVICE_PRESETS) ensure(preset);
+    for (const price of cataloguePrices) ensure(price.productName);
     for (const saved of Object.values(serviceCosts)) ensure(saved.serviceFamily);
     for (const row of rows) {
       if (row.status === 'cancelled' || row.status === 'draft') continue;
-      const label = subscriptionServiceLabel(row);
+      const label = resolveSubscriptionOfferName(row, productNameById);
       const entry = ensure(label);
       if (
         entry &&
@@ -509,15 +551,13 @@ export function SharedAccountsView({
         b.liveAccounts.length - a.liveAccounts.length ||
         a.serviceFamily.localeCompare(b.serviceFamily, 'fr')
     );
-  }, [inventory.accounts, servicePresets, rows]);
+  }, [inventory.accounts, cataloguePrices, productNameById, serviceCosts, rows]);
 
   const configuredServiceCostsCount = Object.keys(serviceCosts).length;
 
-  const showProfitability = !reminderKey && sectionTab === 'profitability';
   const normalizedQuery = normalizeSearchText(query);
 
   const visibleAccounts = useMemo(() => {
-    if (reminderKey) return inventory.accounts.filter((a) => a.key === reminderKey && a.status !== 'retired');
     if (filter === 'unassigned') return [];
     const filtered = inventory.accounts.filter((account) => {
       if (filter === 'retired') {
@@ -525,7 +565,7 @@ export function SharedAccountsView({
       } else {
         if (account.status === 'retired') return false;
       }
-      if (filter === 'reserve' && (!account.availableSeats || (account.status !== 'reserve' && !account.isReserveEmpty))) {
+      if (filter === 'reserve' && account.status !== 'reserve' && !account.isReserveEmpty) {
         return false;
       }
       if (filter === 'watch' && account.health !== 'full' && account.health !== 'overloaded') {
@@ -555,10 +595,10 @@ export function SharedAccountsView({
       );
     });
     return sortEmailAccounts(filtered, sortKey);
-  }, [inventory.accounts, profitability.byAccount, filter, normalizedQuery, sortKey, reminderKey]);
+  }, [inventory.accounts, profitability.byAccount, filter, normalizedQuery, sortKey]);
 
   const visibleUnassigned = useMemo(() => {
-    if (reminderKey || (filter !== 'all' && filter !== 'unassigned')) return [];
+    if (filter !== 'all' && filter !== 'unassigned') return [];
     return summary.unassigned.filter((item) => {
       if (!normalizedQuery) return true;
       return (
@@ -570,11 +610,14 @@ export function SharedAccountsView({
         normalizeSearchText(item.note).includes(normalizedQuery)
       );
     });
-  }, [summary.unassigned, filter, normalizedQuery, reminderKey]);
+  }, [summary.unassigned, filter, normalizedQuery]);
 
   const openCreateForm = () => {
-    if (registryDisabled) return;
-    setForm(EMPTY_FORM);
+    const defaultCost = resolveServiceSupplierCost(serviceCosts, EMPTY_FORM.service_family);
+    setForm({
+      ...EMPTY_FORM,
+      monthly_cost_xof: defaultCost !== null ? String(defaultCost) : '',
+    });
     setFormError('');
     setServiceCostsOpen(false);
     setEditorOpen(true);
@@ -587,17 +630,6 @@ export function SharedAccountsView({
     return existing !== null ? String(existing) : '';
   };
 
-  const storeDefaults = (next: ServiceSupplierCostMap) => {
-    setSupplierNotice('');
-    if (!writeServiceSupplierCosts(next)) {
-      setSaveError('Coût non enregistré. Le stockage de ce navigateur est indisponible ou plein.');
-      return false;
-    }
-    setServiceCosts(next);
-    setSaveError('');
-    return true;
-  };
-
   const getServiceDraftMode = (
     serviceKey: string,
     serviceFamily: string,
@@ -606,7 +638,10 @@ export function SharedAccountsView({
     if (serviceKey in serviceModeDrafts) return serviceModeDrafts[serviceKey];
     const existing = resolveServiceSupplierCostEntry(serviceCosts, serviceFamily);
     if (existing) return existing.billingMode;
-    return liveAccountCount === 0 ? 'per_subscriber' : 'per_account';
+    if (liveAccountCount === 0) {
+      return isAnnualOfferHint(serviceFamily) ? 'per_subscriber_annual' : 'per_subscriber';
+    }
+    return 'per_account';
   };
 
   const handleSaveServiceCost = (
@@ -618,20 +653,40 @@ export function SharedAccountsView({
     const raw = getServiceDraftValue(serviceKey, serviceFamily).trim();
     const mode = overrideMode ?? getServiceDraftMode(serviceKey, serviceFamily, liveAccountCount);
     if (!raw) {
-      handleClearServiceCost(serviceFamily, serviceKey);
+      const next = removeServiceSupplierCost(serviceCosts, serviceFamily);
+      setServiceCosts(next);
+      writeServiceSupplierCosts(next);
+      setServiceCostDrafts((prev) => {
+        const copy = { ...prev };
+        delete copy[serviceKey];
+        return copy;
+      });
+      setServiceModeDrafts((prev) => {
+        const copy = { ...prev };
+        delete copy[serviceKey];
+        return copy;
+      });
+      setSupplierNotice(`Coût fournisseur effacé pour ${serviceFamily}.`);
+      onDataChanged?.();
       return;
     }
     const parsed = Number(raw);
-    if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > 50_000_000) {
+    if (!Number.isFinite(parsed) || parsed < 0) {
       setSaveError(`Veuillez saisir un montant valide en FCFA pour ${serviceFamily}.`);
       return;
     }
     setSaveError('');
     const next = upsertServiceSupplierCost(serviceCosts, serviceFamily, parsed, mode);
-    if (!storeDefaults(next)) return;
+    setServiceCosts(next);
+    writeServiceSupplierCosts(next);
     setServiceCostDrafts((prev) => ({ ...prev, [serviceKey]: String(Math.round(parsed)) }));
     setServiceModeDrafts((prev) => ({ ...prev, [serviceKey]: mode }));
-    const modeSuffix = mode === 'per_subscriber' ? '/ abonné' : '/ compte / mois';
+    const modeSuffix =
+      mode === 'per_subscriber_annual'
+        ? '/ abonné / an'
+        : mode === 'per_subscriber'
+          ? '/ abonné / mois'
+          : '/ compte / mois';
     setSupplierNotice(
       `Coût d’achat de ${serviceFamily} fixé à ${formatXof(Math.round(parsed))} ${modeSuffix} (comptabilisé dans Rentabilité et Statistiques).`
     );
@@ -643,7 +698,7 @@ export function SharedAccountsView({
     const name = extractServiceCostFamily(customServiceName);
     const parsed = Number(customServiceCost.trim());
     if (!name) {
-      setSaveError('Saisissez le nom de l’offre (ex. Snapchat L).');
+      setSaveError('Saisissez le nom de l’offre (ex. Snapchat+ Exclusif (annuel)).');
       return;
     }
     if (!customServiceCost.trim() || !Number.isFinite(parsed) || parsed < 0) {
@@ -653,13 +708,18 @@ export function SharedAccountsView({
     setSaveError('');
     const key = normalizeServiceCostKey(name);
     const next = upsertServiceSupplierCost(serviceCosts, name, parsed, customServiceMode);
-    if (!storeDefaults(next)) return;
+    setServiceCosts(next);
+    writeServiceSupplierCosts(next);
     setServiceCostDrafts((prev) => ({ ...prev, [key]: String(Math.round(parsed)) }));
     setServiceModeDrafts((prev) => ({ ...prev, [key]: customServiceMode }));
     setCustomServiceName('');
     setCustomServiceCost('');
     const modeSuffix =
-      customServiceMode === 'per_subscriber' ? '/ abonné' : '/ compte / mois';
+      customServiceMode === 'per_subscriber_annual'
+        ? '/ abonné / an'
+        : customServiceMode === 'per_subscriber'
+          ? '/ abonné / mois'
+          : '/ compte / mois';
     setSupplierNotice(
       `Offre ${name} ajoutée à ${formatXof(Math.round(parsed))} ${modeSuffix} (marges recalculées automatiquement).`
     );
@@ -668,7 +728,8 @@ export function SharedAccountsView({
 
   const handleClearServiceCost = (serviceFamily: string, serviceKey: string) => {
     const next = removeServiceSupplierCost(serviceCosts, serviceFamily);
-    if (!storeDefaults(next)) return;
+    setServiceCosts(next);
+    writeServiceSupplierCosts(next);
     setServiceCostDrafts((prev) => {
       const copy = { ...prev };
       delete copy[serviceKey];
@@ -688,23 +749,23 @@ export function SharedAccountsView({
     serviceKey: string,
     liveAccounts: UnifiedEmailAccount[]
   ) => {
-    if (registryDisabled || !liveAccounts.length) return;
     const raw = getServiceDraftValue(serviceKey, serviceFamily).trim();
     const parsed = Number(raw);
-    if (!raw || !Number.isSafeInteger(parsed) || parsed < 0 || parsed > 50_000_000) {
+    if (!raw || !Number.isFinite(parsed) || parsed < 0) {
       setSaveError(`Saisissez d’abord un coût mensuel valide pour ${serviceFamily}.`);
       return;
     }
-    let updated = 0;
+    const rounded = Math.round(parsed);
     setApplyingServiceKey(serviceKey);
     setSaving(true);
     setSaveError('');
     setSupplierNotice('');
     try {
       // Save service-level default as well so new accounts & Statistics stay synced
-      const next = upsertServiceSupplierCost(serviceCosts, serviceFamily, parsed, 'per_account');
-      if (!storeDefaults(next)) return;
-      setServiceCostDrafts((prev) => ({ ...prev, [serviceKey]: String(parsed) }));
+      const next = upsertServiceSupplierCost(serviceCosts, serviceFamily, rounded, 'per_account');
+      setServiceCosts(next);
+      writeServiceSupplierCosts(next);
+      setServiceCostDrafts((prev) => ({ ...prev, [serviceKey]: String(rounded) }));
       setServiceModeDrafts((prev) => ({ ...prev, [serviceKey]: 'per_account' }));
 
       for (const acc of liveAccounts) {
@@ -714,23 +775,21 @@ export function SharedAccountsView({
           p_service_family: acc.serviceFamily,
           p_capacity: acc.capacity,
           p_supplier_expires_on: acc.supplierEnd || null,
-          p_monthly_cost_xof: parsed,
+          p_monthly_cost_xof: rounded,
           p_status: acc.status,
           p_notes: acc.notes || '',
         });
         if (res.error) throw res.error;
-        updated++;
       }
 
       setSupplierNotice(
-        `Coût de ${formatXof(parsed)} / mois appliqué à ${liveAccounts.length} adresse${liveAccounts.length > 1 ? 's' : ''} ${serviceFamily}.`
+        `Coût de ${formatXof(rounded)} / mois appliqué à ${liveAccounts.length} adresse${liveAccounts.length > 1 ? 's' : ''} ${serviceFamily}.`
       );
       setLocalRefresh((v) => v + 1);
       onDataChanged?.();
     } catch (err) {
       const errObj = err as { code?: string; message?: string };
-      setSaveError(`Mise à jour interrompue. ${updated} sur ${liveAccounts.length} confirmées. Actualisez le répertoire. ${emailRegistryError(errObj?.code, errObj?.message)}`);
-      onDataChanged?.();
+      setSaveError(emailRegistryError(errObj?.code, errObj?.message));
     } finally {
       setSaving(false);
       setApplyingServiceKey(null);
@@ -757,7 +816,7 @@ export function SharedAccountsView({
 
   const saveEmailAccount = (e: React.FormEvent) => {
     e.preventDefault();
-    if (registryDisabled) return;
+    if (saving) return;
     const validated = validateManagedEmailInput({
       id: form.id,
       email: form.email,
@@ -811,7 +870,7 @@ export function SharedAccountsView({
   };
 
   const requestDeleteAccount = (account: UnifiedEmailAccount) => {
-    if (registryDisabled || !account.registryId || account.members.length > 0) return;
+    if (!account.registryId || account.members.length > 0) return;
     setConfirmDelete({
       title: `Supprimer ${account.email}`,
       message: `Retirer l’adresse ${account.email} (${account.serviceFamily}) du répertoire des comptes ? Aucun abonnement actif n’y est rattaché.`,
@@ -842,7 +901,7 @@ export function SharedAccountsView({
   };
 
   async function adjustCapacity(member: SharedAccountSeatRow, capacity: number) {
-    if (registryDisabled || !member.account_key) return;
+    if (saving || !member.account_key) return;
     setSaving(true);
     setSaveError('');
     try {
@@ -860,7 +919,7 @@ export function SharedAccountsView({
       );
       setRegistry((list) =>
         list.map((item) =>
-          item.account_key === member.account_key
+          item.email.toLowerCase() === member.assigned_email.toLowerCase()
             ? { ...item, capacity }
             : item
         )
@@ -907,15 +966,6 @@ export function SharedAccountsView({
 
   return (
     <div className="jc-shared-accounts">
-      {reminderKey ? (
-        <div className="manager-line">
-          <button type="button" disabled={saving} onClick={onBackToReminders}>Retour aux rappels</button>
-          <button type="button" disabled={saving} onClick={onClearReminder}>Tous les comptes</button>
-          <button type="button" disabled={loading || saving} onClick={() => setLocalRefresh(v => v + 1)}>
-            Actualiser
-          </button>
-        </div>
-      ) : (
       <div className="jc-mail-section-bar">
         <div className="jc-sub-view-switch" role="group" aria-label="Mode d’affichage des comptes et mails">
           <button
@@ -975,7 +1025,7 @@ export function SharedAccountsView({
           <button
             type="button"
             className="jc-v2-primary"
-            disabled={registryDisabled}
+            disabled={saving}
             aria-expanded={editorOpen}
             onClick={() => (editorOpen ? setEditorOpen(false) : openCreateForm())}
           >
@@ -984,9 +1034,8 @@ export function SharedAccountsView({
           </button>
         </div>
       </div>
-      )}
 
-      {!reminderKey && serviceCostsOpen && (
+      {serviceCostsOpen && (
         <section
           ref={serviceCostsRef}
           className="jc-service-costs-panel"
@@ -999,7 +1048,7 @@ export function SharedAccountsView({
                 <span>Coûts fournisseurs par service</span>
               </h3>
               <p>
-                Pour une offre annuelle, saisissez le coût total par abonné. Il compte une seule fois au démarrage. Les coûts par compte restent mensuels. Les réglages restent dans ce navigateur. « Appliquer » remplace le coût des comptes du service.
+                Choisissez librement le mode de calcul pour chaque offre : <strong>Par compte / forfait</strong> (ex. Netflix, Amazon, Spotify), <strong>Par abonné / mois</strong> (ex. Snapchat mensuel) ou <strong>Par abonné / an</strong> (ex. Snapchat annuel, ramené automatiquement au mois ÷ 12).
               </p>
             </div>
             <button type="button" onClick={() => setServiceCostsOpen(false)}>
@@ -1012,9 +1061,15 @@ export function SharedAccountsView({
             <input
               type="text"
               aria-label="Nom d’une autre offre"
-              placeholder="Autre offre (ex. Snapchat L)"
+              placeholder="Autre offre (ex. Snapchat+ Exclusif (annuel))"
               value={customServiceName}
-              onChange={(e) => setCustomServiceName(e.target.value)}
+              onChange={(e) => {
+                const nextName = e.target.value;
+                setCustomServiceName(nextName);
+                if (isAnnualOfferHint(nextName) && customServiceMode === 'per_subscriber') {
+                  setCustomServiceMode('per_subscriber_annual');
+                }
+              }}
             />
             <select
               className="jc-service-cost-mode"
@@ -1022,8 +1077,9 @@ export function SharedAccountsView({
               value={customServiceMode}
               onChange={(e) => setCustomServiceMode(e.target.value as ServiceCostBillingMode)}
             >
-              <option value="per_subscriber">Par abonné</option>
-              <option value="per_account">Par compte / mois</option>
+              <option value="per_subscriber">Par abonné / mois</option>
+              <option value="per_subscriber_annual">Par abonné / an</option>
+              <option value="per_account">Par compte / forfait</option>
             </select>
             <div className="jc-service-cost-input-wrap">
               <input
@@ -1031,12 +1087,16 @@ export function SharedAccountsView({
                 min={0}
                 step={100}
                 aria-label="Coût d’achat de la nouvelle offre"
-                placeholder="Ex. 1500"
+                placeholder={customServiceMode === 'per_subscriber_annual' ? 'Ex. 4500' : 'Ex. 1500'}
                 value={customServiceCost}
                 onChange={(e) => setCustomServiceCost(e.target.value)}
               />
               <span className="jc-service-cost-unit">
-                {customServiceMode === 'per_subscriber' ? 'F/abonné' : 'F/mois'}
+                {customServiceMode === 'per_subscriber_annual'
+                  ? 'F/an'
+                  : customServiceMode === 'per_subscriber'
+                    ? 'F/abonné'
+                    : 'F/mois'}
               </span>
             </div>
             <button type="submit" className="jc-v2-primary" disabled={saving}>
@@ -1068,7 +1128,11 @@ export function SharedAccountsView({
                         : ''}
                       {savedEntry !== null
                         ? ` · Fixé : ${formatXof(savedEntry.monthlyCostXof)} ${
-                            savedEntry.billingMode === 'per_subscriber' ? '/ abonné' : '/ mois'
+                            savedEntry.billingMode === 'per_subscriber_annual'
+                              ? '/ abonné / an'
+                              : savedEntry.billingMode === 'per_subscriber'
+                                ? '/ abonné / mois'
+                                : '/ mois'
                           }`
                         : ''}
                     </small>
@@ -1092,18 +1156,24 @@ export function SharedAccountsView({
                         }
                       }}
                     >
-                      <option value="per_account">Par compte / mois</option>
-                      <option value="per_subscriber">Par abonné</option>
+                      <option value="per_account">Par compte / forfait</option>
+                      <option value="per_subscriber">Par abonné / mois</option>
+                      <option value="per_subscriber_annual">Par abonné / an</option>
                     </select>
                     <div className="jc-service-cost-input-wrap">
                       <input
                         type="number"
                         min={0}
-                        step={1}
-                        max={50000000}
+                        step={100}
                         disabled={saving}
-                        aria-label={`${mode === 'per_subscriber' ? 'Coût par abonné' : 'Coût mensuel fournisseur'} pour ${item.serviceFamily}`}
-                        placeholder={mode === 'per_subscriber' ? 'Ex. 1500' : 'Ex. 12000'}
+                        aria-label={`Coût fournisseur pour ${item.serviceFamily}`}
+                        placeholder={
+                          mode === 'per_subscriber_annual'
+                            ? 'Ex. 4500'
+                            : mode === 'per_subscriber'
+                              ? 'Ex. 1500'
+                              : 'Ex. 12000'
+                        }
                         value={draft}
                         onChange={(e) =>
                           setServiceCostDrafts((prev) => ({
@@ -1123,7 +1193,11 @@ export function SharedAccountsView({
                         }}
                       />
                       <span className="jc-service-cost-unit">
-                        {mode === 'per_subscriber' ? 'F/abonné' : 'F/mois'}
+                        {mode === 'per_subscriber_annual'
+                          ? 'F/an'
+                          : mode === 'per_subscriber'
+                            ? 'F/abonné'
+                            : 'F/mois'}
                       </span>
                     </div>
                     <button
@@ -1143,7 +1217,7 @@ export function SharedAccountsView({
                     {item.liveAccounts.length > 0 && mode === 'per_account' && (
                       <button
                         type="button"
-                        disabled={registryDisabled || !draft.trim()}
+                        disabled={saving || !draft.trim()}
                         title={`Enregistrer ce coût sur les ${item.liveAccounts.length} adresse(s) existante(s)`}
                         onClick={() =>
                           void handleApplyServiceCostToAccounts(
@@ -1177,7 +1251,7 @@ export function SharedAccountsView({
         </section>
       )}
 
-      {!reminderKey && sectionTab === 'fleet' && (
+      {sectionTab === 'fleet' && (
         <>
           <div className="jc-shared-kpi-strip" role="group" aria-label="Synthèse du répertoire des mails">
             <button
@@ -1348,19 +1422,22 @@ export function SharedAccountsView({
                   list="jc-mail-service-presets"
                   disabled={saving}
                   value={form.service_family}
-                  placeholder="Saisir ou choisir un service"
+                  placeholder="Ex. Netflix 4K Ultra HD"
                   maxLength={80}
                   onChange={(e) => {
                     const nextService = e.target.value;
+                    const defaultCost = resolveServiceSupplierCost(serviceCosts, nextService);
                     setForm((f) => ({
                       ...f,
                       service_family: nextService,
                       capacity: f.id ? f.capacity : String(defaultCapacityForService(nextService)),
+                      monthly_cost_xof:
+                        !f.id && defaultCost !== null ? String(defaultCost) : f.monthly_cost_xof,
                     }));
                   }}
                 />
                 <datalist id="jc-mail-service-presets">
-                  {servicePresets.map((preset) => (
+                  {SERVICE_PRESETS.map((preset) => (
                     <option key={preset} value={preset} />
                   ))}
                 </datalist>
@@ -1413,15 +1490,12 @@ export function SharedAccountsView({
                 <input
                   type="number"
                   min={0}
-                  step={1}
+                  step={100}
                   disabled={saving}
                   value={form.monthly_cost_xof}
-                  placeholder={String(resolveServiceSupplierCost(serviceCosts, form.service_family) ?? 'Ex. 12000')}
+                  placeholder="Ex. 12000"
                   onChange={(e) => setForm((f) => ({ ...f, monthly_cost_xof: e.target.value }))}
                 />
-                {!form.monthly_cost_xof && resolveServiceSupplierCost(serviceCosts, form.service_family) !== null && (
-                  <small>Coût par défaut du service sur cet appareil. Laissez vide pour le conserver.</small>
-                )}
               </label>
 
               <label className="jc-form-span-full">
@@ -1441,7 +1515,7 @@ export function SharedAccountsView({
             </div>
 
             <div className="manager-line jc-sheet-footer">
-              <button type="submit" className="jc-v2-primary" disabled={registryDisabled}>
+              <button type="submit" className="jc-v2-primary" disabled={saving}>
                 {form.id ? 'Enregistrer les modifications' : 'Enregistrer l’adresse'}
               </button>
               <button type="button" disabled={saving} onClick={() => setEditorOpen(false)}>
@@ -1452,7 +1526,7 @@ export function SharedAccountsView({
         </div>
       )}
 
-      {!reminderKey && sectionTab === 'fleet' && (
+      {sectionTab === 'fleet' && (
         <div className="jc-shared-filter-seg" role="group" aria-label="Filtrer les adresses e-mail">
           <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
             Toutes ({inventory.totalAccounts})
@@ -1495,9 +1569,6 @@ export function SharedAccountsView({
       {saveError && (
         <FeedbackBanner tone="error" message={saveError} onDismiss={() => setSaveError('')} />
       )}
-      {registryFailed && (
-        <FeedbackBanner tone="error" message="Répertoire indisponible. Seuls les comptes liés aux abonnements sont visibles. Les coûts et les places sont incomplets. Actualisez avant toute modification." />
-      )}
       {failed && (
         <FeedbackBanner
           tone="error"
@@ -1521,7 +1592,7 @@ export function SharedAccountsView({
 
       {loading ? (
         <LoadingState label="Analyse du répertoire des adresses et des places…" />
-      ) : failed || (registryFailed && showProfitability) ? null : showProfitability ? (
+      ) : failed ? null : sectionTab === 'profitability' ? (
         <AccountProfitabilityPanel
           profitability={profitability}
           accountsByKey={accountsByKey}
@@ -1536,7 +1607,7 @@ export function SharedAccountsView({
         />
       ) : (
         <>
-          {(reminderKey || filter !== 'unassigned') &&
+          {filter !== 'unassigned' &&
             (visibleAccounts.length > 0 ? (
               <div className="jc-shared-account-list">
                 {visibleAccounts.map((account) => {
@@ -1647,7 +1718,7 @@ export function SharedAccountsView({
                               <button
                                 type="button"
                                 aria-label="Réduire la capacité maximale"
-                                disabled={registryDisabled || !account.members[0].account_key || account.capacity <= 1}
+                                disabled={saving || !account.members[0].account_key || account.capacity <= 1}
                                 onClick={() => void adjustCapacity(account.members[0], account.capacity - 1)}
                               >
                                 <Minus size={13} aria-hidden="true" />
@@ -1656,7 +1727,7 @@ export function SharedAccountsView({
                               <button
                                 type="button"
                                 aria-label="Augmenter la capacité maximale"
-                                disabled={registryDisabled || !account.members[0].account_key || account.capacity >= 50}
+                                disabled={saving || !account.members[0].account_key || account.capacity >= 50}
                                 onClick={() => void adjustCapacity(account.members[0], account.capacity + 1)}
                               >
                                 <Plus size={13} aria-hidden="true" />
@@ -1671,7 +1742,7 @@ export function SharedAccountsView({
                           <button
                             type="button"
                             className={account.needsAttention ? 'jc-v2-primary' : undefined}
-                            disabled={registryDisabled}
+                            disabled={saving}
                             aria-label={`Remplacer et migrer ${account.email}`}
                             onClick={() => setMigrationSource(account)}
                           >
@@ -1681,7 +1752,7 @@ export function SharedAccountsView({
                         )}
                         <button
                           type="button"
-                          disabled={registryDisabled}
+                          disabled={saving}
                           aria-label={`Modifier ${account.email}`}
                           onClick={() => openEditForm(account)}
                         >
@@ -1740,7 +1811,7 @@ export function SharedAccountsView({
                           <button
                             type="button"
                             className="jc-v2-danger"
-                            disabled={registryDisabled}
+                            disabled={saving}
                             aria-label={`Supprimer ${account.email}`}
                             onClick={() => requestDeleteAccount(account)}
                           >
@@ -1832,7 +1903,7 @@ export function SharedAccountsView({
 
                       {hasMembers ? (
                         <>
-                          {!registryFailed && <SupplierExpiryEditor
+                          <SupplierExpiryEditor
                             client={client}
                             group={toSharedGroup(account)}
                             today={today}
@@ -1861,7 +1932,7 @@ export function SharedAccountsView({
                                 )
                               );
                             }}
-                          />}
+                          />
 
                           {showMembers && (
                             <div className="jc-shared-members-wrap">
@@ -1935,9 +2006,7 @@ export function SharedAccountsView({
                           <small>
                             {account.status === 'retired'
                               ? 'Compte retiré — masqué du sélecteur lors de la création d’abonnements.'
-                              : account.availableSeats > 0
-                                ? 'Aucun client rattaché. Disponible pour un abonnement ou une migration.'
-                                : 'Compte indisponible. Vérifiez son statut et sa validité fournisseur.'}
+                              : 'Aucun client rattaché — disponible directement dans le sélecteur d’un nouvel abonnement ou pour une migration.'}
                           </small>
                         </div>
                       )}
@@ -1945,8 +2014,6 @@ export function SharedAccountsView({
                   );
                 })}
               </div>
-            ) : reminderKey ? (
-              <EmptyState title="Ce compte n’est plus disponible." description="Revenez aux rappels pour vérifier les échéances à jour." />
             ) : (
               <EmptyState
                 title={
@@ -2046,7 +2113,7 @@ export function SharedAccountsView({
         />
       )}
 
-      {!reminderKey && mobileOptionsOpen && (
+      {mobileOptionsOpen && (
         <div
           className="manager-mobile-backdrop"
           role="dialog"
@@ -2121,7 +2188,7 @@ export function SharedAccountsView({
               </button>
               <button
                 type="button"
-                disabled={registryDisabled}
+                disabled={saving}
                 onClick={() => {
                   setMobileOptionsOpen(false);
                   openCreateForm();

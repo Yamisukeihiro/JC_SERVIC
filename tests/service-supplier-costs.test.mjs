@@ -201,3 +201,226 @@ test('computeAccountProfitability includes non-mail offers when unassignedSeats 
   assert.equal(summary.totalMonthlyCostXof, 11600);
   assert.equal(summary.totalNetMarginXof, 3400);
 });
+
+test('computeServiceCostPreview produces clear formulas and estimated profit for all modes', async () => {
+  const { computeServiceCostPreview } = await import(
+    '../src/shared/domain/serviceSupplierCosts.ts'
+  );
+
+  const snapActive = computeServiceCostPreview({
+    unitCostXof: 1500,
+    billingMode: 'per_subscriber',
+    activeCount: 3,
+    totalAccounts: 0,
+    monthlyRevenueXof: 10500,
+  });
+  assert.equal(snapActive.monthlyCostXof, 4500);
+  assert.equal(snapActive.estimatedProfitXof, 6000);
+  assert.equal(snapActive.estimatedMarginPercent, 57);
+  assert.match(snapActive.formulaText, /1 500 F × 3 abonnés actifs = 4 500 F\/mois/);
+
+  const snapZero = computeServiceCostPreview({
+    unitCostXof: 1800,
+    billingMode: 'per_subscriber',
+    activeCount: 0,
+    totalAccounts: 0,
+    monthlyRevenueXof: 0,
+  });
+  assert.equal(snapZero.estimatedProfitXof, null);
+  assert.match(snapZero.formulaText, /1 800 F par abonné actif/);
+
+  const netflixAccounts = computeServiceCostPreview({
+    unitCostXof: 9000,
+    billingMode: 'per_account',
+    activeCount: 6,
+    totalAccounts: 2,
+    monthlyRevenueXof: 25000,
+  });
+  assert.equal(netflixAccounts.monthlyCostXof, 18000);
+  assert.equal(netflixAccounts.estimatedProfitXof, 7000);
+  assert.equal(netflixAccounts.estimatedMarginPercent, 28);
+  assert.match(netflixAccounts.formulaText, /9 000 F × 2 comptes mail = 18 000 F\/mois/);
+
+  const snapAnnual = computeServiceCostPreview({
+    unitCostXof: 4200,
+    billingMode: 'per_subscriber_annual',
+    activeCount: 2,
+    totalAccounts: 0,
+    monthlyRevenueXof: 1166,
+  });
+  assert.equal(snapAnnual.monthlyCostXof, 700);
+  assert.equal(snapAnnual.estimatedProfitXof, 466);
+  assert.equal(snapAnnual.estimatedMarginPercent, 40);
+  assert.match(snapAnnual.formulaText, /4 200 F\/an ÷ 12 × 2 abonnés actifs = 700 F\/mois/);
+});
+
+test('isPureDurationLabel & resolveSubscriptionOfferName prevent "1 an" / "1 mois" from hiding Snapchat monthly & annual offers', async () => {
+  const { isPureDurationLabel, resolveSubscriptionOfferName } = await import(
+    '../src/shared/domain/serviceSupplierCosts.ts'
+  );
+  const { extractAvailableServices, listPeriodClients } = await import(
+    '../src/projects/manager/domain/statisticsPricing.ts'
+  );
+
+  // Pure duration labels from plans_v2.label must be detected
+  for (const dur of [
+    '1 an',
+    '1 an (365 jours)',
+    '1 mois',
+    '3 mois (-5%)',
+    '6 mois (-10%)',
+    '1 article',
+    'Formule Complète',
+  ]) {
+    assert.equal(isPureDurationLabel(dur), true, `Expected "${dur}" to be detected as duration`);
+  }
+
+  // Real service names must NOT be flagged as durations
+  for (const name of [
+    'Snapchat+ Exclusif (annuel)',
+    'Snapchat+ Exclusif (mensuel)',
+    'Spotify Premium',
+    'Netflix 4K Ultra HD',
+  ]) {
+    assert.equal(isPureDurationLabel(name), false, `Expected "${name}" NOT to be a pure duration`);
+  }
+
+  const productNameById = new Map([
+    ['snapchat', 'Snapchat+ Exclusif (mensuel)'],
+    ['snapchat-annual', 'Snapchat+ Exclusif (annuel)'],
+  ]);
+
+  // Real Supabase jc_list_subscriptions_v2 row shapes
+  const subs = [
+    {
+      id: 'snap-an-1',
+      customer_id: 'c1',
+      customer_name: 'Kouassi Yao',
+      status: 'active',
+      product_id: 'snapchat-annual',
+      displayed_formula_label: '1 an (365 jours)',
+      formula_label: '1 an',
+      historical_label: 'Snapchat+ Exclusif (annuel)',
+      catalogue_price: 7000,
+      starts_on: '2026-01-10',
+      ends_on: '2027-01-10',
+    },
+    {
+      id: 'snap-an-2',
+      customer_id: 'c2',
+      customer_name: 'Awa Koné',
+      status: 'active',
+      product_id: 'snapchat-annual',
+      displayed_formula_label: '1 an',
+      formula_label: '1 an',
+      historical_label: '',
+      catalogue_price: 7000,
+      starts_on: '2026-02-01',
+      ends_on: '2027-02-01',
+    },
+    {
+      id: 'snap-mo-1',
+      customer_id: 'c3',
+      customer_name: 'Bamba Ali',
+      status: 'active',
+      product_id: 'snapchat',
+      displayed_formula_label: '1 mois',
+      formula_label: '1 mois',
+      historical_label: 'Snapchat+ Exclusif (mensuel)',
+      catalogue_price: 1700,
+      starts_on: '2026-12-01',
+      ends_on: '2027-01-01',
+    },
+  ];
+
+  assert.equal(resolveSubscriptionOfferName(subs[0], productNameById), 'Snapchat+ Exclusif (annuel)');
+  assert.equal(resolveSubscriptionOfferName(subs[1], productNameById), 'Snapchat+ Exclusif (annuel)');
+  assert.equal(resolveSubscriptionOfferName(subs[2], productNameById), 'Snapchat+ Exclusif (mensuel)');
+
+  const cataloguePrices = [
+    {
+      productId: 'snapchat-annual',
+      productName: 'Snapchat+ Exclusif (annuel)',
+      duration: '1 an (365 jours)',
+      months: 12,
+      unitPrice: 7000,
+    },
+    {
+      productId: 'snapchat',
+      productName: 'Snapchat+ Exclusif (mensuel)',
+      duration: '1 mois',
+      months: 1,
+      unitPrice: 1700,
+    },
+  ];
+
+  const available = extractAvailableServices(subs, [], cataloguePrices);
+  assert.ok(available.includes('Snapchat+ Exclusif (annuel)'));
+  assert.ok(available.includes('Snapchat+ Exclusif (mensuel)'));
+  assert.equal(available.includes('1 an'), false, 'Must NEVER show "1 an" as a service');
+  assert.equal(available.includes('1 mois'), false, 'Must NEVER show "1 mois" as a service');
+
+  // Supplier costs saved under short aliases ("Snapchat annuel" & "Snapchat mensuel") must match safely without colliding
+  let costs = upsertServiceSupplierCost({}, 'Snapchat annuel', 4200, 'per_subscriber_annual');
+  costs = upsertServiceSupplierCost(costs, 'Snapchat mensuel', 1000, 'per_subscriber');
+
+  const resolvedAnnual = resolveServiceSupplierCostEntry(costs, 'Snapchat+ Exclusif (annuel)');
+  assert.equal(resolvedAnnual?.monthlyCostXof, 4200);
+  assert.equal(resolvedAnnual?.billingMode, 'per_subscriber_annual');
+
+  const resolvedMonthly = resolveServiceSupplierCostEntry(costs, 'Snapchat+ Exclusif (mensuel)');
+  assert.equal(resolvedMonthly?.monthlyCostXof, 1000);
+  assert.equal(resolvedMonthly?.billingMode, 'per_subscriber');
+
+  // Performance table calculates exact monthly normalized revenue & annual-divided cost
+  const table = computeServicePerformanceTable(subs, [], cataloguePrices, 2026, costs);
+  assert.equal(table.rows.some((r) => r.service === '1 an' || r.service === '1 mois'), false);
+
+  const annualRow = table.rows.find((r) => r.service === 'Snapchat+ Exclusif (annuel)');
+  assert.ok(annualRow, 'Snapchat+ Exclusif (annuel) must appear in performance table');
+  assert.equal(annualRow.activeCount, 2);
+  // 2 × round(7000 / 12) = 2 × 583 = 1166 F/mois
+  assert.equal(annualRow.monthlyRevenueXof, 1166);
+  // 2 × round(4200 / 12) = 2 × 350 = 700 F/mois
+  assert.equal(annualRow.monthlyCostXof, 700);
+  assert.equal(annualRow.monthlyProfitXof, 466);
+  assert.equal(annualRow.costSource, 'per_subscriber');
+
+  const monthlyRow = table.rows.find((r) => r.service === 'Snapchat+ Exclusif (mensuel)');
+  assert.ok(monthlyRow, 'Snapchat+ Exclusif (mensuel) must appear in performance table');
+  assert.equal(monthlyRow.activeCount, 1);
+  assert.equal(monthlyRow.monthlyRevenueXof, 1700);
+  assert.equal(monthlyRow.monthlyCostXof, 1000);
+  assert.equal(monthlyRow.monthlyProfitXof, 700);
+
+  // Account profitability also reflects Snapchat monthly & annual without "1 an" / "1 mois"
+  const prof = computeAccountProfitability([], cataloguePrices, costs, null, subs);
+  const profAnnual = prof.byService.find((s) => s.serviceFamily === 'Snapchat+ Exclusif (annuel)');
+  assert.ok(profAnnual);
+  assert.equal(profAnnual.monthlyRevenueXof, 1166);
+  assert.equal(profAnnual.monthlyCostXof, 700);
+  assert.equal(profAnnual.netMarginXof, 466);
+
+  const profMonthly = prof.byService.find((s) => s.serviceFamily === 'Snapchat+ Exclusif (mensuel)');
+  assert.ok(profMonthly);
+  assert.equal(profMonthly.monthlyRevenueXof, 1700);
+  assert.equal(profMonthly.monthlyCostXof, 1000);
+  assert.equal(profMonthly.netMarginXof, 700);
+
+  // Client list shows real offer name, not bare "1 an"
+  const clients = listPeriodClients(subs, cataloguePrices, '2026-01-01', '2026-12-31', 'all');
+  assert.ok(
+    clients.every((c) => c.service === 'Snapchat+ Exclusif (annuel)' || c.service === 'Snapchat+ Exclusif (mensuel)')
+  );
+});
+
+test('resolveServiceSupplierCostEntry never cross-matches personnel vs partagé or annuel vs mensuel', () => {
+  let costs = upsertServiceSupplierCost({}, 'ChatGPT Plus personnel', 8000, 'per_subscriber');
+  costs = upsertServiceSupplierCost(costs, 'Snapchat annuel', 4200, 'per_subscriber_annual');
+
+  assert.equal(resolveServiceSupplierCostEntry(costs, 'ChatGPT Plus partagé'), null);
+  assert.equal(resolveServiceSupplierCostEntry(costs, 'Snapchat+ Exclusif (mensuel)'), null);
+  assert.equal(resolveServiceSupplierCostEntry(costs, 'ChatGPT Plus personnel')?.monthlyCostXof, 8000);
+});
+
+

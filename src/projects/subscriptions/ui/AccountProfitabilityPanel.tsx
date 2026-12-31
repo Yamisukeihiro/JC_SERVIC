@@ -164,13 +164,20 @@ export function AccountProfitabilityPanel({
                     {(row.isDirectService ||
                       row.reserveCount > 0 ||
                       row.missingCostCount > 0 ||
-                      row.billingMode === 'per_subscriber') && (
+                      row.billingMode === 'per_subscriber' ||
+                      row.billingMode === 'per_subscriber_annual') && (
                       <small>
                         {[
                           row.isDirectService ? 'Sans mail' : '',
-                          row.billingMode === 'per_subscriber' && row.unitSupplierCostXof !== null && row.unitSupplierCostXof !== undefined
-                            ? `${formatXof(row.unitSupplierCostXof)} / abonné`
-                            : '',
+                          row.billingMode === 'per_subscriber_annual' &&
+                          row.unitSupplierCostXof !== null &&
+                          row.unitSupplierCostXof !== undefined
+                            ? `${formatXof(row.unitSupplierCostXof)} / abonné / an`
+                            : row.billingMode === 'per_subscriber' &&
+                                row.unitSupplierCostXof !== null &&
+                                row.unitSupplierCostXof !== undefined
+                              ? `${formatXof(row.unitSupplierCostXof)} / abonné / mois`
+                              : '',
                           row.reserveCount > 0
                             ? `${row.reserveCount} en réserve`
                             : '',

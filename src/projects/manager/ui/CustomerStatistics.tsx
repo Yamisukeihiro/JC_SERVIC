@@ -53,22 +53,24 @@ import {
   buildPeriodClientsExcelSheets,
   buildStatisticsExcelSheets,
 } from '../domain/statisticsExcelExport';
-import { subscriptionServiceLabel } from '../../subscriptions/domain/subscriptionPricing';
-import { downloadExcelWorkbook } from '../domain/excelWorkbook';
+import { downloadExcelWorkbook } from '../../../shared/domain/excelWorkbook';
 import {
+  computeServiceCostPreview,
   extractServiceCostFamily,
+  isAnnualOfferHint,
   normalizeServiceCostKey,
   readServiceSupplierCosts,
   removeServiceSupplierCost,
   resolveEffectiveAccountMonthlyCost,
   resolveServiceSupplierCostEntry,
+  resolveSubscriptionOfferName,
   SERVICE_SUPPLIER_COSTS_EVENT,
   SERVICE_SUPPLIER_COSTS_STORAGE_KEY,
   upsertServiceSupplierCost,
   writeServiceSupplierCosts,
   type ServiceCostBillingMode,
   type ServiceSupplierCostMap,
-} from '../../subscriptions/domain/serviceSupplierCosts';
+} from '../../../shared/domain/serviceSupplierCosts';
 import {
   clearExcludedMailKeys,
   EXCLUDED_MAIL_ACCOUNTING_EVENT,
@@ -79,7 +81,7 @@ import {
   readExcludedMailKeys,
   sliceChartWindow,
   toggleExcludedMailKey,
-} from '../../subscriptions/domain/excludedMailAccounting';
+} from '../../../shared/domain/excludedMailAccounting';
 import { readTrackingRows } from '../../subscriptions/domain/subscriptionTracking';
 import { StatusBadge, type StatusTone } from '../../../shared/ui/ManagerPrimitives';
 import {
@@ -122,7 +124,8 @@ const SUBSCRIPTIONS_PAGE_SIZE = 30;
 const SUBSCRIPTIONS_MAX_PAGES = 20;
 
 type PeriodRangePreset = 'single' | 'range' | 'year';
-type StatsSectionTab = 'summary' | 'services' | 'clients';
+type StatsSectionTab = 'summary' | 'services' | 'costs' | 'clients';
+type CostListFilter = 'all' | 'missing' | 'configured';
 type ChartWindowSize = 6 | 12;
 
 function getDefaultChartWindow(): ChartWindowSize {
@@ -293,6 +296,9 @@ export function CustomerStatistics({
   const [prevYearSnapshot, setPrevYearSnapshot] = useState<CustomerStatsSnapshot | null>(null);
   const [pricedSubscriptions, setPricedSubscriptions] = useState<PricedSubscriptionRow[]>([]);
   const [cataloguePrices, setCataloguePrices] = useState<CataloguePriceRef[]>([]);
+  const [catalogueProducts, setCatalogueProducts] = useState<
+    Array<{ id: string; name: string; baseDuration: string | null }>
+  >([]);
   const [emailAccounts, setEmailAccounts] = useState<EmailAccountCostRef[]>([]);
   const [serviceDefaultCosts, setServiceDefaultCosts] = useState<ServiceSupplierCostMap>(() =>
     readServiceSupplierCosts()
@@ -301,22 +307,20 @@ export function CustomerStatistics({
     readExcludedMailKeys()
   );
   const [pricingReady, setPricingReady] = useState(false);
-  const [registryFailed, setRegistryFailed] = useState(false);
-  const usableCosts = registryFailed ? null : serviceDefaultCosts;
   const [failed, setFailed] = useState(false);
   const [revision, refresh] = useState(0);
 
   // Period clients explorer state (1 month / multi-month / full year)
   const [periodPreset, setPeriodPreset] = useState<PeriodRangePreset>('single');
-  const [rangeStartMonth, setRangeStartMonth] = useState<number>(Math.max(1, initMonth - 2));
-  const [rangeEndMonth, setRangeEndMonth] = useState<number>(initMonth);
-  const [periodMatchMode, setPeriodMatchMode] = useState<PeriodClientMatchMode>('started');
+  const [rangeStartMonth, setRangeStartMonth] = useState<number>(Math.max(1, currentMonth - 2));
+  const [rangeEndMonth, setRangeEndMonth] = useState<number>(currentMonth);
+  const [periodMatchMode, setPeriodMatchMode] = useState<PeriodClientMatchMode>('covered');
   const [periodClientsOpen, setPeriodClientsOpen] = useState(false);
   const [periodSearch, setPeriodSearch] = useState('');
   const periodClientsRef = useRef<HTMLDivElement | null>(null);
 
-  // Inline per-service purchase cost editor inside Statistiques -> Services
-  const [serviceCostsOpen, setServiceCostsOpen] = useState(false);
+  // Dedicated Coûts d'achat tab state
+  const [costFilter, setCostFilter] = useState<CostListFilter>('all');
   const [focusedCostServiceKey, setFocusedCostServiceKey] = useState<string | null>(null);
   const [serviceCostDrafts, setServiceCostDrafts] = useState<Record<string, string>>({});
   const [serviceModeDrafts, setServiceModeDrafts] = useState<
@@ -367,13 +371,13 @@ export function CustomerStatistics({
 
   const openServiceCostEditor = (serviceFamily?: string) => {
     setMobileOptionsOpen(false);
-    setStatsTab('services');
-    setServiceCostsOpen(true);
+    setStatsTab('costs');
+    setCostFilter('all');
     const key = serviceFamily ? normalizeServiceCostKey(serviceFamily) : null;
     setFocusedCostServiceKey(key);
-    window.requestAnimationFrame(() => {
-      serviceCostsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    });
+    window.setTimeout(() => {
+      serviceCostsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
   };
 
   const getStatsCostDraftValue = (serviceKey: string, serviceFamily: string): string => {
@@ -385,34 +389,39 @@ export function CustomerStatistics({
   const getStatsCostDraftMode = (
     serviceKey: string,
     serviceFamily: string,
-    totalAccounts: number
+    totalAccounts: number,
+    durationHint?: string | null
   ): ServiceCostBillingMode => {
     if (serviceKey in serviceModeDrafts) return serviceModeDrafts[serviceKey];
     const existing = resolveServiceSupplierCostEntry(serviceDefaultCosts, serviceFamily);
     if (existing) return existing.billingMode;
-    return totalAccounts === 0 ? 'per_subscriber' : 'per_account';
+    if (totalAccounts > 0) return 'per_account';
+    return isAnnualOfferHint(serviceFamily, durationHint)
+      ? 'per_subscriber_annual'
+      : 'per_subscriber';
   };
 
-  const storeDefaults = (next: ServiceSupplierCostMap) => {
-    if (!writeServiceSupplierCosts(next)) {
-      setCostNotice('Coût non enregistré. Le stockage de ce navigateur est indisponible ou plein.');
-      return false;
-    }
-    setServiceDefaultCosts(next);
-    return true;
+  const formatBillingModeSuffix = (mode: ServiceCostBillingMode): string => {
+    if (mode === 'per_subscriber_annual') return '/ abonné / an';
+    if (mode === 'per_subscriber') return '/ abonné / mois';
+    return '/ compte / mois';
   };
 
   const handleSaveStatsServiceCost = (
     serviceFamily: string,
     serviceKey: string,
     totalAccounts: number,
-    overrideMode?: ServiceCostBillingMode
+    overrideMode?: ServiceCostBillingMode,
+    durationHint?: string | null
   ) => {
     const raw = getStatsCostDraftValue(serviceKey, serviceFamily).trim();
-    const mode = overrideMode ?? getStatsCostDraftMode(serviceKey, serviceFamily, totalAccounts);
+    const mode =
+      overrideMode ??
+      getStatsCostDraftMode(serviceKey, serviceFamily, totalAccounts, durationHint);
     if (!raw) {
       const next = removeServiceSupplierCost(serviceDefaultCosts, serviceFamily);
-      if (!storeDefaults(next)) return;
+      setServiceDefaultCosts(next);
+      writeServiceSupplierCosts(next);
       setServiceCostDrafts((prev) => {
         const copy = { ...prev };
         delete copy[serviceKey];
@@ -432,18 +441,19 @@ export function CustomerStatistics({
       return;
     }
     const next = upsertServiceSupplierCost(serviceDefaultCosts, serviceFamily, parsed, mode);
-    if (!storeDefaults(next)) return;
+    setServiceDefaultCosts(next);
+    writeServiceSupplierCosts(next);
     setServiceCostDrafts((prev) => ({ ...prev, [serviceKey]: String(Math.round(parsed)) }));
     setServiceModeDrafts((prev) => ({ ...prev, [serviceKey]: mode }));
-    const modeLabel = mode === 'per_subscriber' ? '/ abonné' : '/ compte / mois';
     setCostNotice(
-      `Coût de ${serviceFamily} enregistré (${formatFcfa(Math.round(parsed))} ${modeLabel}). Marges mises à jour.`
+      `Coût de ${serviceFamily} enregistré (${formatFcfa(Math.round(parsed))} ${formatBillingModeSuffix(mode)}). Marges mises à jour.`
     );
   };
 
   const handleClearStatsServiceCost = (serviceFamily: string, serviceKey: string) => {
     const next = removeServiceSupplierCost(serviceDefaultCosts, serviceFamily);
-    if (!storeDefaults(next)) return;
+    setServiceDefaultCosts(next);
+    writeServiceSupplierCosts(next);
     setServiceCostDrafts((prev) => {
       const copy = { ...prev };
       delete copy[serviceKey];
@@ -462,7 +472,7 @@ export function CustomerStatistics({
     const family = extractServiceCostFamily(customCostName);
     const parsed = Number(customCostAmount.trim());
     if (!family) {
-      setCostNotice('Indiquez le nom du service (ex. Snapchat L).');
+      setCostNotice('Indiquez le nom du service (ex. Snapchat+ Exclusif (annuel)).');
       return;
     }
     if (!customCostAmount.trim() || !Number.isFinite(parsed) || parsed < 0) {
@@ -471,14 +481,16 @@ export function CustomerStatistics({
     }
     const key = normalizeServiceCostKey(family);
     const next = upsertServiceSupplierCost(serviceDefaultCosts, family, parsed, customCostMode);
-    if (!storeDefaults(next)) return;
+    setServiceDefaultCosts(next);
+    writeServiceSupplierCosts(next);
     setServiceCostDrafts((prev) => ({ ...prev, [key]: String(Math.round(parsed)) }));
     setServiceModeDrafts((prev) => ({ ...prev, [key]: customCostMode }));
     setFocusedCostServiceKey(key);
     setCustomCostName('');
     setCustomCostAmount('');
-    const modeLabel = customCostMode === 'per_subscriber' ? '/ abonné' : '/ compte / mois';
-    setCostNotice(`Coût de ${family} enregistré (${formatFcfa(Math.round(parsed))} ${modeLabel}).`);
+    setCostNotice(
+      `Coût de ${family} enregistré (${formatFcfa(Math.round(parsed))} ${formatBillingModeSuffix(customCostMode)}).`
+    );
   };
 
   const handleClearExcludedMails = () => {
@@ -490,7 +502,6 @@ export function CustomerStatistics({
     setSnapshot(null);
     setPrevYearSnapshot(null);
     setPricingReady(false);
-    setRegistryFailed(false);
     setFailed(false);
 
     void (async () => {
@@ -533,34 +544,64 @@ export function CustomerStatistics({
 
     void (async () => {
       try {
-        const cataloguePromise = (async (): Promise<CataloguePriceRef[]> => {
+        const cataloguePromise = (async (): Promise<{
+          prices: CataloguePriceRef[];
+          products: Array<{ id: string; name: string; baseDuration: string | null }>;
+        }> => {
           try {
             const [prodRes, priceRes] = await Promise.all([
-              client.from('jc_products').select('id,name'),
+              client.from('jc_products').select('id,name,base_duration,base_price'),
               client.from('jc_prices').select('product_id,duration,months,unit_price'),
             ]);
-            if (prodRes.error || priceRes.error) return [];
-            const nameById = new Map<string, string>(
-              (prodRes.data ?? []).map((p: { id: string; name: string }) => [p.id, p.name])
-            );
-            return (priceRes.data ?? [])
-              .map(
-                (q: {
-                  product_id: string;
-                  duration: string;
-                  months: number | null;
-                  unit_price: number;
-                }) => ({
-                  productId: q.product_id,
-                  productName: nameById.get(q.product_id) ?? '',
-                  duration: q.duration,
-                  months: typeof q.months === 'number' ? q.months : null,
-                  unitPrice: Number(q.unit_price) || 0,
-                })
-              )
-              .filter((item) => item.unitPrice > 0 && item.productName.length > 0);
+            if (prodRes.error) return { prices: [], products: [] };
+            const rawProducts = (prodRes.data ?? []) as Array<{
+              id: string;
+              name: string;
+              base_duration?: string | null;
+              base_price?: number | null;
+            }>;
+            const products = rawProducts
+              .filter((p) => p.id && p.name)
+              .map((p) => ({
+                id: p.id,
+                name: p.name.trim(),
+                baseDuration: p.base_duration ?? null,
+              }));
+            const nameById = new Map<string, string>(products.map((p) => [p.id, p.name]));
+            const prices: CataloguePriceRef[] = !priceRes.error
+              ? (priceRes.data ?? [])
+                  .map(
+                    (q: {
+                      product_id: string;
+                      duration: string;
+                      months: number | null;
+                      unit_price: number;
+                    }) => ({
+                      productId: q.product_id,
+                      productName: nameById.get(q.product_id) ?? '',
+                      duration: q.duration,
+                      months: typeof q.months === 'number' ? q.months : null,
+                      unitPrice: Number(q.unit_price) || 0,
+                    })
+                  )
+                  .filter((item) => item.unitPrice > 0 && item.productName.length > 0)
+              : [];
+            // Ensure every jc_products row has at least a base fallback entry for product_id -> name resolution
+            const pricedIds = new Set(prices.map((p) => p.productId));
+            for (const p of rawProducts) {
+              if (!p.id || !p.name || pricedIds.has(p.id)) continue;
+              const basePrice = Number(p.base_price) || 0;
+              prices.push({
+                productId: p.id,
+                productName: p.name.trim(),
+                duration: p.base_duration || '1 mois',
+                months: isAnnualOfferHint(p.name, p.base_duration) ? 12 : 1,
+                unitPrice: basePrice > 0 ? basePrice : 0,
+              });
+            }
+            return { prices, products };
           } catch {
-            return [];
+            return { prices: [], products: [] };
           }
         })();
 
@@ -598,10 +639,10 @@ export function CustomerStatistics({
           : Promise.resolve(client.rpc('jc_list_email_accounts_v2'))
               .then((res) =>
                 res.error || !Array.isArray(res.data)
-                  ? null
+                  ? ([] as EmailAccountCostRef[])
                   : (res.data as EmailAccountCostRef[])
               )
-              .catch(() => null);
+              .catch(() => [] as EmailAccountCostRef[]);
 
         const trackingEmailsPromise = compact
           ? Promise.resolve(new Map<string, string>())
@@ -616,7 +657,7 @@ export function CustomerStatistics({
               })
               .catch(() => new Map<string, string>());
 
-        const [catPrices, subs, emails, trackingEmailById] = await Promise.all([
+        const [catalogueData, subs, emails, trackingEmailById] = await Promise.all([
           cataloguePromise,
           subsPromise,
           emailsPromise,
@@ -629,10 +670,10 @@ export function CustomerStatistics({
           return email ? { ...sub, assigned_email: email } : sub;
         });
 
-        setCataloguePrices(catPrices);
+        setCataloguePrices(catalogueData.prices);
+        setCatalogueProducts(catalogueData.products);
         setPricedSubscriptions(hydratedSubs);
-        setRegistryFailed(emails === null);
-        setEmailAccounts(emails ?? []);
+        setEmailAccounts(emails);
         setPricingReady(true);
       } catch {
         if (live) setPricingReady(true);
@@ -644,9 +685,22 @@ export function CustomerStatistics({
     };
   }, [client, snapshot, year, compact, revision]);
 
+  const productNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const p of catalogueProducts) {
+      if (p.id && p.name) map.set(p.id, p.name);
+    }
+    for (const p of cataloguePrices) {
+      if (p.productId && p.productName && !map.has(p.productId)) {
+        map.set(p.productId, p.productName);
+      }
+    }
+    return map;
+  }, [catalogueProducts, cataloguePrices]);
+
   const availableServices = useMemo(
-    () => extractAvailableServices(pricedSubscriptions, emailAccounts),
-    [pricedSubscriptions, emailAccounts]
+    () => extractAvailableServices(pricedSubscriptions, emailAccounts, cataloguePrices),
+    [pricedSubscriptions, emailAccounts, cataloguePrices]
   );
 
   // Build unified list of toggleable mail accounts (registry + any email seen on subscriptions)
@@ -686,9 +740,8 @@ export function CustomerStatistics({
       if (sub.status === 'cancelled' || sub.status === 'draft') continue;
       const email = (sub.assigned_email ?? '').trim().toLowerCase();
       if (!email) continue;
-      const rawLabel = subscriptionServiceLabel(sub);
-      const family = (rawLabel.split(/\s+[—–-]\s+/)[0] || rawLabel).trim() || 'Service';
-      const key = mailAccountingKey(email, rawLabel);
+      const family = resolveSubscriptionOfferName(sub, productNameById);
+      const key = mailAccountingKey(email, family);
       if (!key) continue;
       let item = byKey.get(key);
       if (!item) {
@@ -712,7 +765,7 @@ export function CustomerStatistics({
         a.serviceFamily.localeCompare(b.serviceFamily, 'fr') ||
         a.email.localeCompare(b.email, 'fr')
     );
-  }, [emailAccounts, pricedSubscriptions, serviceDefaultCosts]);
+  }, [emailAccounts, pricedSubscriptions, productNameById, serviceDefaultCosts]);
 
   const includedEmailAccounts = useMemo(
     () =>
@@ -729,11 +782,10 @@ export function CustomerStatistics({
       excludedMailKeys.size === 0
         ? pricedSubscriptions
         : pricedSubscriptions.filter((sub) => {
-            const label =
-              subscriptionServiceLabel(sub);
-            return !isMailAccountExcluded(sub.assigned_email, label, excludedMailKeys);
+            const serviceName = resolveSubscriptionOfferName(sub, productNameById);
+            return !isMailAccountExcluded(sub.assigned_email, serviceName, excludedMailKeys);
           }),
-    [pricedSubscriptions, excludedMailKeys]
+    [pricedSubscriptions, productNameById, excludedMailKeys]
   );
 
   const excludedLiveMailCount = useMemo(
@@ -746,9 +798,9 @@ export function CustomerStatistics({
   const activeSubscriptions = useMemo(
     () =>
       isServiceFiltered
-        ? filterSubscriptionsByService(includedSubscriptions, selectedService)
+        ? filterSubscriptionsByService(includedSubscriptions, selectedService, cataloguePrices)
         : includedSubscriptions,
-    [isServiceFiltered, includedSubscriptions, selectedService]
+    [isServiceFiltered, includedSubscriptions, selectedService, cataloguePrices]
   );
 
   const supplierCostSummary = useMemo(
@@ -756,7 +808,7 @@ export function CustomerStatistics({
       computeSupplierMonthlyCost(
         includedEmailAccounts,
         isServiceFiltered ? selectedService : 'all',
-        usableCosts,
+        serviceDefaultCosts,
         activeSubscriptions,
         cataloguePrices
       ),
@@ -764,7 +816,7 @@ export function CustomerStatistics({
       includedEmailAccounts,
       isServiceFiltered,
       selectedService,
-      usableCosts,
+      serviceDefaultCosts,
       activeSubscriptions,
       cataloguePrices,
     ]
@@ -848,10 +900,135 @@ export function CustomerStatistics({
         includedEmailAccounts,
         cataloguePrices,
         year,
-        usableCosts
+        serviceDefaultCosts
       ),
-    [includedSubscriptions, includedEmailAccounts, cataloguePrices, year, usableCosts]
+    [includedSubscriptions, includedEmailAccounts, cataloguePrices, year, serviceDefaultCosts]
   );
+
+  // Unified list of all offers configurable in the Coûts d'achat tab
+  const costEditorItems = useMemo(() => {
+    const byKey = new Map<
+      string,
+      {
+        key: string;
+        serviceFamily: string;
+        activeCount: number;
+        totalAccounts: number;
+        monthlyRevenueXof: number;
+        hasConfiguredCost: boolean;
+        durationHint: string | null;
+      }
+    >();
+
+    for (const r of serviceTable.rows) {
+      const key = normalizeServiceCostKey(r.service);
+      if (!key) continue;
+      const savedEntry = resolveServiceSupplierCostEntry(serviceDefaultCosts, r.service);
+      byKey.set(key, {
+        key,
+        serviceFamily: r.service,
+        activeCount: r.activeCount,
+        totalAccounts: r.totalAccounts,
+        monthlyRevenueXof: r.monthlyRevenueXof,
+        hasConfiguredCost: savedEntry !== null || r.costedAccounts > 0,
+        durationHint: null,
+      });
+    }
+
+    for (const prod of catalogueProducts) {
+      const fam = extractServiceCostFamily(prod.name);
+      const key = normalizeServiceCostKey(fam);
+      if (!key) continue;
+      const existing = byKey.get(key);
+      if (existing) {
+        if (!existing.durationHint && prod.baseDuration) {
+          existing.durationHint = prod.baseDuration;
+        }
+      } else {
+        const savedEntry = resolveServiceSupplierCostEntry(serviceDefaultCosts, fam);
+        byKey.set(key, {
+          key,
+          serviceFamily: fam,
+          activeCount: 0,
+          totalAccounts: 0,
+          monthlyRevenueXof: 0,
+          hasConfiguredCost: savedEntry !== null,
+          durationHint: prod.baseDuration,
+        });
+      }
+    }
+
+    for (const p of cataloguePrices) {
+      const fam = extractServiceCostFamily(p.productName);
+      const key = normalizeServiceCostKey(fam);
+      if (!key) continue;
+      const existing = byKey.get(key);
+      if (!existing) {
+        const savedEntry = resolveServiceSupplierCostEntry(serviceDefaultCosts, fam);
+        byKey.set(key, {
+          key,
+          serviceFamily: fam,
+          activeCount: 0,
+          totalAccounts: 0,
+          monthlyRevenueXof: 0,
+          hasConfiguredCost: savedEntry !== null,
+          durationHint: p.duration || null,
+        });
+      }
+    }
+
+    for (const saved of Object.values(serviceDefaultCosts)) {
+      const key = normalizeServiceCostKey(saved.serviceFamily);
+      if (key && !byKey.has(key)) {
+        byKey.set(key, {
+          key,
+          serviceFamily: saved.serviceFamily,
+          activeCount: 0,
+          totalAccounts: 0,
+          monthlyRevenueXof: 0,
+          hasConfiguredCost: true,
+          durationHint: null,
+        });
+      }
+    }
+
+    return Array.from(byKey.values()).sort(
+      (a, b) =>
+        (b.key === focusedCostServiceKey ? 1 : 0) - (a.key === focusedCostServiceKey ? 1 : 0) ||
+        (b.activeCount > 0 && !b.hasConfiguredCost ? 1 : 0) -
+          (a.activeCount > 0 && !a.hasConfiguredCost ? 1 : 0) ||
+        b.activeCount - a.activeCount ||
+        a.serviceFamily.localeCompare(b.serviceFamily, 'fr')
+    );
+  }, [
+    serviceTable.rows,
+    catalogueProducts,
+    cataloguePrices,
+    serviceDefaultCosts,
+    focusedCostServiceKey,
+  ]);
+
+  const missingActiveCostCount = useMemo(
+    () => serviceTable.rows.filter((r) => r.activeCount > 0 && r.costedAccounts === 0).length,
+    [serviceTable.rows]
+  );
+
+  const missingEditorCostCount = useMemo(
+    () => costEditorItems.filter((item) => !item.hasConfiguredCost).length,
+    [costEditorItems]
+  );
+
+  const configuredEditorCostCount = costEditorItems.length - missingEditorCostCount;
+
+  const filteredCostEditorItems = useMemo(() => {
+    if (costFilter === 'missing') {
+      return costEditorItems.filter((item) => !item.hasConfiguredCost);
+    }
+    if (costFilter === 'configured') {
+      return costEditorItems.filter((item) => item.hasConfiguredCost);
+    }
+    return costEditorItems;
+  }, [costEditorItems, costFilter]);
 
   const visiblePricingSeries = useMemo(
     () => sliceChartWindow(pricingSeries, selectedId, chartWindow),
@@ -929,8 +1106,8 @@ export function CustomerStatistics({
     [filteredPeriodClients]
   );
 
-  const periodSalesXof = useMemo(
-    () => filteredPeriodClients.reduce((sum, r) => sum + (r.saleXof ?? 0), 0),
+  const periodTotalAmountXof = useMemo(
+    () => filteredPeriodClients.reduce((sum, r) => sum + (r.amountXof ?? 0), 0),
     [filteredPeriodClients]
   );
 
@@ -965,7 +1142,7 @@ export function CustomerStatistics({
 
   const jumpToMailExclusions = () => {
     setMobileOptionsOpen(false);
-    setStatsTab('services');
+    setStatsTab('costs');
     window.setTimeout(() => {
       mailExclusionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 60);
@@ -973,9 +1150,7 @@ export function CustomerStatistics({
 
   const copyMonthlySummary = async () => {
     if (!analysis) return;
-    const topService = isServiceFiltered
-      ? serviceTable.rows.find((row) => row.service === selectedService)
-      : serviceTable.rows[0];
+    const topService = serviceTable.rows[0] ?? null;
     const text = formatMonthlyStatsSummary({
       monthLabel: monthName(selectedId),
       year,
@@ -983,8 +1158,8 @@ export function CustomerStatistics({
       salesXof: pricingReady && selectedPricing ? selectedPricing.month.startedValue : null,
       startedCount: pricingReady && selectedPricing ? selectedPricing.month.startedCount : null,
       supplierCostXof:
-        pricingReady && selectedPricing && supplierCostSummary.costedAccountCount > 0
-          ? selectedPricing.month.supplierCost
+        pricingReady && supplierCostSummary.costedAccountCount > 0
+          ? supplierCostSummary.totalMonthlyCostXof
           : null,
       hasSupplierCost: pricingReady && supplierCostSummary.costedAccountCount > 0,
       netMarginXof:
@@ -1369,15 +1544,6 @@ export function CustomerStatistics({
           </div>
         )}
 
-        {registryFailed && !failed && (
-          <div role="alert" className="jc-stats-alert">
-            <span>Répertoire indisponible. Les coûts, places et marges ne peuvent pas être vérifiés.</span>
-            <button type="button" onClick={() => refresh((n) => n + 1)}>
-              Réessayer
-            </button>
-          </div>
-        )}
-
         {!snapshot && !failed && (
           <div className="jc-stats-skeleton" role="status" aria-label="Chargement des statistiques">
             <div className="jc-skel-hero" />
@@ -1387,7 +1553,7 @@ export function CustomerStatistics({
 
         {analysis && (
           <div className="jc-stats-unified">
-            {/* Sous-onglets Statistiques : Synthèse · Services · Clients & période */}
+            {/* 4 sous-onglets explicites : Synthèse · Bénéfices · Coûts d'achat · Clients */}
             <div
               className="jc-stats-subtabs"
               role="tablist"
@@ -1407,7 +1573,26 @@ export function CustomerStatistics({
                 aria-selected={statsTab === 'services'}
                 onClick={() => setStatsTab('services')}
               >
-                Services ({formatInt(serviceTable.rows.length)})
+                Bénéfices ({formatInt(serviceTable.rows.length)})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={statsTab === 'costs'}
+                onClick={() => {
+                  setStatsTab('costs');
+                  setFocusedCostServiceKey(null);
+                }}
+              >
+                <span>Coûts d’achat</span>
+                {missingActiveCostCount > 0 && (
+                  <span
+                    className="jc-tab-count-note"
+                    title={`${missingActiveCostCount} offre${missingActiveCostCount > 1 ? 's' : ''} active${missingActiveCostCount > 1 ? 's' : ''} sans coût d’achat`}
+                  >
+                    · {formatInt(missingActiveCostCount)}
+                  </span>
+                )}
               </button>
               <button
                 type="button"
@@ -1415,7 +1600,7 @@ export function CustomerStatistics({
                 aria-selected={statsTab === 'clients'}
                 onClick={() => setStatsTab('clients')}
               >
-                Clients &amp; période
+                Clients
               </button>
             </div>
 
@@ -1428,7 +1613,7 @@ export function CustomerStatistics({
                   aria-label={`Indicateurs clés · ${monthName(selectedId)} ${year}`}
                 >
                   <div>
-                    <span>Ventes · {monthName(selectedId, true)}</span>
+                    <span>Ventes encaissées · {monthName(selectedId, true)}</span>
                     <strong>
                       {pricingReady && selectedPricing
                         ? formatFcfa(selectedPricing.month.startedValue)
@@ -1441,8 +1626,6 @@ export function CustomerStatistics({
                           {formatInt(selectedPricing.month.startedCount)} abonnement
                           {selectedPricing.month.startedCount > 1 ? 's' : ''} démarré
                           {selectedPricing.month.startedCount > 1 ? 's' : ''}
-                          {selectedPricing.month.annualSales > 0 &&
-                            ` · dont ${formatFcfa(selectedPricing.month.annualSales)} en offres annuelles`}
                         </small>
                       </>
                     ) : (
@@ -1451,36 +1634,37 @@ export function CustomerStatistics({
                   </div>
 
                   <div>
-                    <span>Coûts fournisseurs · {monthName(selectedId, true)}</span>
+                    <span>Coûts d’achat / mois</span>
                     <strong>
                       {pricingReady
                         ? supplierCostSummary.costedAccountCount > 0
-                          ? formatFcfa(selectedPricing?.month.supplierCost ?? 0)
+                          ? formatFcfa(supplierCostSummary.totalMonthlyCostXof)
                           : 'Non saisi'
                         : '—'}
                     </strong>
-                    <small>
-                      {pricingReady
-                        ? supplierCostSummary.costedAccountCount > 0
-                          ? `${supplierCostSummary.costedAccountCount} source${
-                              supplierCostSummary.costedAccountCount > 1 ? 's' : ''
-                            } renseignée${supplierCostSummary.costedAccountCount > 1 ? 's' : ''}${
-                              supplierCostSummary.missingCostAccountCount > 0
-                                ? ` · ${supplierCostSummary.missingCostAccountCount} sans coût`
-                                : ''
-                            }${selectedPricing?.month.annualSupplierCost
-                              ? ` · dont ${formatFcfa(selectedPricing.month.annualSupplierCost)} d’achats annuels`
-                              : ''}`
-                          : (
-                              <button
-                                type="button"
-                                className="jc-kpi-inline-link"
-                                onClick={() => openServiceCostEditor()}
-                              >
-                                Définir les coûts d’achat →
-                              </button>
-                            )
-                        : 'Calcul en cours…'}
+                    <small className="jc-kpi-client-foot">
+                      <span>
+                        {pricingReady
+                          ? supplierCostSummary.costedAccountCount > 0
+                            ? `${supplierCostSummary.costedAccountCount} source${
+                                supplierCostSummary.costedAccountCount > 1 ? 's' : ''
+                              } chiffrée${supplierCostSummary.costedAccountCount > 1 ? 's' : ''}${
+                                missingActiveCostCount > 0
+                                  ? ` · ${missingActiveCostCount} offre${missingActiveCostCount > 1 ? 's' : ''} sans coût`
+                                  : ''
+                              }`
+                            : 'Aucun coût saisi'
+                          : 'Calcul en cours…'}
+                      </span>
+                      {pricingReady && (
+                        <button
+                          type="button"
+                          className="jc-kpi-link-btn"
+                          onClick={() => openServiceCostEditor()}
+                        >
+                          Régler les coûts →
+                        </button>
+                      )}
                     </small>
                   </div>
 
@@ -1497,26 +1681,39 @@ export function CustomerStatistics({
                         ? formatSignedFcfa(selectedPricing!.month.netMargin!)
                         : '—'}
                     </strong>
-                    <small>
-                      {selectedMonthHasMargin && selectedPricing
-                        ? `${
-                            selectedPricing.month.marginPercent !== null
-                              ? `${formatDecimal(selectedPricing.month.marginPercent)} % de marge · `
-                              : ''
-                          }Revenu récurrent ${formatCompactFcfa(selectedPricing.month.normalizedCoveredValue)} F/mois`
-                        : pricingReady
-                          ? supplierCostSummary.costedAccountCount === 0
-                            ? (
-                                <button
-                                  type="button"
-                                  className="jc-kpi-inline-link"
-                                  onClick={() => openServiceCostEditor()}
-                                >
-                                  Saisir les coûts d’achat →
-                                </button>
-                              )
-                            : 'Aucune activité sur ce mois'
-                          : 'Calcul en cours…'}
+                    <small className="jc-kpi-client-foot">
+                      {selectedMonthHasMargin && selectedPricing ? (
+                        <>
+                          <span>
+                            Revenu {formatCompactFcfa(selectedPricing.month.normalizedCoveredValue)} F
+                            {' − '}Coûts {formatCompactFcfa(selectedPricing.month.supplierCost)} F
+                            {selectedPricing.month.marginPercent !== null
+                              ? ` · ${formatDecimal(selectedPricing.month.marginPercent)} %`
+                              : ''}
+                          </span>
+                          <button
+                            type="button"
+                            className="jc-kpi-link-btn"
+                            onClick={() => setStatsTab('services')}
+                          >
+                            Détail par offre →
+                          </button>
+                        </>
+                      ) : pricingReady ? (
+                        supplierCostSummary.costedAccountCount === 0 ? (
+                          <button
+                            type="button"
+                            className="jc-kpi-inline-link"
+                            onClick={() => openServiceCostEditor()}
+                          >
+                            Saisir les coûts d’achat →
+                          </button>
+                        ) : (
+                          <span>Aucune activité facturée sur ce mois</span>
+                        )
+                      ) : (
+                        <span>Calcul en cours…</span>
+                      )}
                     </small>
                   </div>
 
@@ -1537,7 +1734,7 @@ export function CustomerStatistics({
                         className="jc-kpi-link-btn"
                         onClick={jumpToPeriodClients}
                       >
-                        Liste clients ↓
+                        Liste clients →
                       </button>
                     </small>
                   </div>
@@ -1567,7 +1764,7 @@ export function CustomerStatistics({
                           <>
                             <span className="jc-legend-item">
                               <i className="jc-swatch is-forest" aria-hidden="true" />
-                              {annualPricing.hasSupplierCost ? 'Bénéfice mensuel' : 'Revenu mensuel récurrent'}
+                              {annualPricing.hasSupplierCost ? 'Bénéfice mensuel' : 'Revenu mensuel'}
                             </span>
                             {annualPricing.hasSupplierCost && (
                               <span className="jc-legend-item">
@@ -1724,489 +1921,674 @@ export function CustomerStatistics({
               </>
             )}
 
-            {/* Onglet Services : performance par service + 1-clic exclusion comptable des mails */}
+            {/* Onglet Bénéfices : vue claire des revenus, coûts et marges par offre */}
             {statsTab === 'services' && (
+              <div className="jc-section-block">
+                <div className="jc-section-head">
+                  <div>
+                    <h3>Bénéfices &amp; marges par offre</h3>
+                    <p className="jc-section-sub">
+                      Revenu mensuel actif moins coût d’achat pour chaque service — avec ou sans
+                      adresse mail.
+                    </p>
+                  </div>
+                  <div className="jc-section-head-actions">
+                    <button
+                      type="button"
+                      className="jc-stats-cost-toggle-btn"
+                      onClick={() => openServiceCostEditor()}
+                    >
+                      <Coins size={14} aria-hidden="true" />
+                      <span>
+                        {missingActiveCostCount > 0
+                          ? `Régler les coûts (${formatInt(missingActiveCostCount)} à définir)`
+                          : 'Régler les coûts d’achat'}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Bandeau récapitulatif Revenu − Coûts = Bénéfice net */}
+                <div
+                  className="jc-profit-summary-strip"
+                  role="group"
+                  aria-label="Synthèse mensuelle des bénéfices"
+                >
+                  <div>
+                    <span>Revenu mensuel actif</span>
+                    <strong>{formatFcfa(serviceTable.totals.monthlyRevenueXof)}</strong>
+                    <small>
+                      {formatInt(serviceTable.totals.activeCount)} abonné
+                      {serviceTable.totals.activeCount > 1 ? 's' : ''} actif
+                      {serviceTable.totals.activeCount > 1 ? 's' : ''}
+                      {serviceTable.totals.totalCapacity > 0
+                        ? ` · ${formatInt(serviceTable.totals.activeCount)} / ${formatInt(
+                            serviceTable.totals.totalCapacity
+                          )} places`
+                        : ''}
+                    </small>
+                  </div>
+                  <div>
+                    <span>Coûts d’achat / mois</span>
+                    <strong>
+                      {serviceTable.totals.costedAccounts > 0
+                        ? formatFcfa(serviceTable.totals.monthlyCostXof)
+                        : 'Non saisi'}
+                    </strong>
+                    <small>
+                      {missingActiveCostCount > 0
+                        ? `${formatInt(missingActiveCostCount)} offre${
+                            missingActiveCostCount > 1 ? 's' : ''
+                          } active${missingActiveCostCount > 1 ? 's' : ''} sans coût`
+                        : 'Toutes les offres actives sont chiffrées'}
+                    </small>
+                  </div>
+                  <div>
+                    <span>Bénéfice net / mois</span>
+                    <strong className={marginToneClass(serviceTable.totals.monthlyProfitXof)}>
+                      {serviceTable.totals.monthlyProfitXof !== null
+                        ? formatSignedFcfa(serviceTable.totals.monthlyProfitXof)
+                        : '—'}
+                    </strong>
+                    <small>
+                      {serviceTable.totals.marginPercent !== null
+                        ? `${formatInt(serviceTable.totals.marginPercent)} % de marge globale`
+                        : 'Renseignez les coûts pour afficher la marge'}
+                    </small>
+                  </div>
+                </div>
+
+                {(serviceTable.deficitServiceCount > 0 || serviceTable.totalFreeSeats > 0) && (
+                  <div className="jc-service-alert-summary jc-profit-alert-row" role="status">
+                    {serviceTable.deficitServiceCount > 0 && (
+                      <span className="is-danger">
+                        {formatInt(serviceTable.deficitServiceCount)} offre
+                        {serviceTable.deficitServiceCount > 1 ? 's' : ''} déficitaire
+                        {serviceTable.deficitServiceCount > 1 ? 's' : ''}
+                      </span>
+                    )}
+                    {serviceTable.deficitServiceCount > 0 && serviceTable.totalFreeSeats > 0 && (
+                      <span aria-hidden="true">·</span>
+                    )}
+                    {serviceTable.totalFreeSeats > 0 && (
+                      <span>
+                        {formatInt(serviceTable.totalFreeSeats)} place
+                        {serviceTable.totalFreeSeats > 1 ? 's' : ''} libre
+                        {serviceTable.totalFreeSeats > 1 ? 's' : ''} à remplir
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {serviceTable.rows.length === 0 ? (
+                  <p className="jc-stats-muted-note">
+                    Aucune offre enregistrée pour le moment.
+                  </p>
+                ) : (
+                  <div className="jc-stats-table-wrap">
+                    <table className="jc-stats-table">
+                      <thead>
+                        <tr>
+                          <th>Offre</th>
+                          <th className="is-num">Abonnés</th>
+                          <th className="is-num">Ventes ({year})</th>
+                          <th className="is-num">Revenu / mois</th>
+                          <th className="is-num">Coût d’achat / mois</th>
+                          <th className="is-num">Bénéfice net / mois</th>
+                          <th>Statut</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {serviceTable.rows.map((row) => {
+                          const isSelected =
+                            isServiceFiltered &&
+                            selectedService.toLowerCase() === row.service.toLowerCase();
+                          const costBasisText =
+                            row.costSource === 'per_subscriber' &&
+                            row.unitSupplierCostXof !== null &&
+                            row.unitSupplierCostXof !== undefined
+                              ? row.billingMode === 'per_subscriber_annual'
+                                ? `${formatCompactFcfa(row.unitSupplierCostXof)} F/an ÷ 12 × ${formatInt(
+                                    row.activeCount
+                                  )}`
+                                : `${formatCompactFcfa(row.unitSupplierCostXof)} F × ${formatInt(
+                                    row.activeCount
+                                  )} abonné${row.activeCount > 1 ? 's' : ''}`
+                              : row.totalAccounts > 0
+                                ? `${formatInt(row.totalAccounts)} compte${
+                                    row.totalAccounts > 1 ? 's' : ''
+                                  } mail`
+                                : 'Forfait mensuel fixe';
+                          return (
+                            <tr
+                              key={row.service}
+                              className={[
+                                isSelected ? 'is-selected' : '',
+                                row.alertKind === 'deficit' ? 'jc-row-deficit' : '',
+                              ]
+                                .filter(Boolean)
+                                .join(' ') || undefined}
+                              onClick={() =>
+                                setSelectedService(isSelected ? 'all' : row.service)
+                              }
+                            >
+                              <td>
+                                <button
+                                  type="button"
+                                  className="jc-table-month-btn jc-service-row-btn"
+                                  aria-pressed={isSelected}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedService(isSelected ? 'all' : row.service);
+                                  }}
+                                >
+                                  {row.service}
+                                </button>
+                              </td>
+                              <td className="is-num">
+                                <div className="jc-cell-stack">
+                                  <strong>{formatInt(row.activeCount)}</strong>
+                                  {row.totalCapacity > 0 ? (
+                                    <small className="jc-cell-sub">
+                                      {formatInt(row.activeCount)} / {formatInt(row.totalCapacity)}{' '}
+                                      places
+                                    </small>
+                                  ) : (
+                                    <small className="jc-cell-sub">Sans mail</small>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="is-num">
+                                {row.yearSalesXof > 0 ? formatFcfa(row.yearSalesXof) : '—'}
+                              </td>
+                              <td className="is-num">
+                                {row.monthlyRevenueXof > 0
+                                  ? formatFcfa(row.monthlyRevenueXof)
+                                  : '—'}
+                              </td>
+                              <td className="is-num">
+                                {row.costedAccounts > 0 ? (
+                                  <div className="jc-cell-stack">
+                                    <span className="jc-cost-cell-inline">
+                                      <span>{formatFcfa(row.monthlyCostXof)}</span>
+                                      <button
+                                        type="button"
+                                        className="jc-inline-cost-icon-btn"
+                                        aria-label={`Modifier le coût d’achat de ${row.service}`}
+                                        title={`Modifier le coût d’achat de ${row.service}`}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          openServiceCostEditor(row.service);
+                                        }}
+                                      >
+                                        <Pencil size={11} aria-hidden="true" />
+                                      </button>
+                                    </span>
+                                    <small className="jc-cell-sub">{costBasisText}</small>
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className="jc-inline-cost-btn"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openServiceCostEditor(row.service);
+                                    }}
+                                  >
+                                    Définir le coût
+                                  </button>
+                                )}
+                              </td>
+                              <td className="is-num">
+                                <div className="jc-cell-stack">
+                                  <strong className={marginToneClass(row.monthlyProfitXof)}>
+                                    {row.monthlyProfitXof !== null
+                                      ? formatSignedFcfa(row.monthlyProfitXof)
+                                      : '—'}
+                                  </strong>
+                                  {row.marginPercent !== null && (
+                                    <small className="jc-cell-sub">
+                                      {formatInt(row.marginPercent)} %
+                                    </small>
+                                  )}
+                                </div>
+                              </td>
+                              <td>
+                                <StatusBadge tone={SERVICE_ALERT_TONES[row.alertKind]}>
+                                  {row.alertLabel}
+                                </StatusBadge>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                      <tfoot>
+                        <tr>
+                          <th>Total</th>
+                          <th className="is-num">
+                            {formatInt(serviceTable.totals.activeCount)}
+                          </th>
+                          <th className="is-num">
+                            {formatFcfa(serviceTable.totals.yearSalesXof)}
+                          </th>
+                          <th className="is-num">
+                            {formatFcfa(serviceTable.totals.monthlyRevenueXof)}
+                          </th>
+                          <th className="is-num">
+                            {serviceTable.totals.costedAccounts > 0
+                              ? formatFcfa(serviceTable.totals.monthlyCostXof)
+                              : '—'}
+                          </th>
+                          <th className="is-num">
+                            <span
+                              className={marginToneClass(serviceTable.totals.monthlyProfitXof)}
+                            >
+                              {serviceTable.totals.monthlyProfitXof !== null
+                                ? formatSignedFcfa(serviceTable.totals.monthlyProfitXof)
+                                : '—'}
+                            </span>
+                          </th>
+                          <th>
+                            {serviceTable.totals.marginPercent !== null
+                              ? `${formatInt(serviceTable.totals.marginPercent)} %`
+                              : '—'}
+                          </th>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Onglet dédié Coûts d'achat : paramétrage explicite par offre + exclusion des mails */}
+            {statsTab === 'costs' && (
               <>
-                <div className="jc-section-block">
+                <section
+                  ref={serviceCostsRef}
+                  className="jc-section-block jc-costs-workspace"
+                  aria-label="Configuration des coûts d’achat par offre"
+                >
                   <div className="jc-section-head">
                     <div>
-                      <h3>Performance par service</h3>
+                      <h3>Coûts d’achat par offre</h3>
                       <p className="jc-section-sub">
-                        Pour une offre annuelle, la vente et l’achat par abonné comptent une seule fois
-                        au démarrage. Les colonnes mensuelles indiquent les montants récurrents.
+                        Définissez votre prix fournisseur pour chaque service. Les bénéfices dans
+                        Synthèse, Bénéfices et Comptes &amp; mails se mettent à jour
+                        automatiquement.
                       </p>
                     </div>
                     <div className="jc-section-head-actions">
                       <button
                         type="button"
                         className="jc-stats-cost-toggle-btn"
-                        aria-expanded={serviceCostsOpen}
-                        onClick={() => {
-                          setServiceCostsOpen((open) => !open);
-                          setFocusedCostServiceKey(null);
-                        }}
+                        onClick={() => setStatsTab('services')}
                       >
-                        <Coins size={14} aria-hidden="true" />
-                        <span>
-                          {serviceCostsOpen
-                            ? 'Fermer coûts'
-                            : Object.keys(serviceDefaultCosts).length > 0
-                              ? `Coûts d’achat (${Object.keys(serviceDefaultCosts).length})`
-                              : 'Coûts d’achat'}
-                        </span>
+                        <span>Voir les bénéfices →</span>
                       </button>
-                      {(serviceTable.deficitServiceCount > 0 || serviceTable.totalFreeSeats > 0) && (
-                        <div className="jc-service-alert-summary" role="status">
-                          {serviceTable.deficitServiceCount > 0 && (
-                            <span className="is-danger">
-                              {formatInt(serviceTable.deficitServiceCount)} service
-                              {serviceTable.deficitServiceCount > 1 ? 's' : ''} déficitaire
-                              {serviceTable.deficitServiceCount > 1 ? 's' : ''}
-                            </span>
-                          )}
-                          {serviceTable.deficitServiceCount > 0 && serviceTable.totalFreeSeats > 0 && (
-                            <span aria-hidden="true">·</span>
-                          )}
-                          {serviceTable.totalFreeSeats > 0 && (
-                            <span>
-                              {formatInt(serviceTable.totalFreeSeats)} place
-                              {serviceTable.totalFreeSeats > 1 ? 's' : ''} libre
-                              {serviceTable.totalFreeSeats > 1 ? 's' : ''} à remplir
-                            </span>
-                          )}
-                        </div>
-                      )}
                     </div>
                   </div>
 
-                  {serviceCostsOpen && (
-                    <section
-                      ref={serviceCostsRef}
-                      className="jc-service-costs-panel"
-                      aria-label="Coûts d’achat par service"
+                  {/* Guide visuel des 3 modes de calcul */}
+                  <div className="jc-cost-guide-grid jc-cost-guide-grid-3">
+                    <div className="jc-cost-guide-card">
+                      <strong>Par compte / mois</strong>
+                      <small>Ex. Netflix, Amazon, Spotify, ChatGPT</small>
+                      <p>
+                        Montant × nombre de comptes mail (ou forfait mensuel fixe si sans mail).
+                      </p>
+                    </div>
+                    <div className="jc-cost-guide-card">
+                      <strong>Par abonné / mois</strong>
+                      <small>Ex. Snapchat+ mensuel, CapCut Pro</small>
+                      <p>
+                        Montant × nombre d’abonnés actifs sur cette offre chaque mois.
+                      </p>
+                    </div>
+                    <div className="jc-cost-guide-card">
+                      <strong>Par abonné / an</strong>
+                      <small>Ex. Snapchat+ annuel, Canva Pro 1 an</small>
+                      <p>
+                        Prix d’achat annuel ramené automatiquement au mois (÷ 12) par abonné actif.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Filtre rapide + ajout d'une nouvelle offre */}
+                  <div className="jc-costs-toolbar">
+                    <div
+                      className="jc-stats-metric-seg jc-cost-filter-seg"
+                      role="group"
+                      aria-label="Filtrer les offres par état du coût"
                     >
-                      <div className="jc-service-costs-head">
-                        <div>
-                          <h3>
-                            <Coins size={15} aria-hidden="true" />
-                            <span>Coûts d’achat par service</span>
-                          </h3>
-                          <p>
-                            Pour Snapchat+ annuel, choisissez <strong>Par abonné</strong> et saisissez le coût pour l’année entière.
-                            Le tarif <strong>Par compte / mois</strong> reste mensuel. Ces réglages sont propres à ce navigateur.
-                          </p>
-                        </div>
-                        <button type="button" onClick={() => setServiceCostsOpen(false)}>
-                          <X size={14} aria-hidden="true" />
-                          <span>Fermer</span>
+                      <button
+                        type="button"
+                        aria-pressed={costFilter === 'all'}
+                        onClick={() => setCostFilter('all')}
+                      >
+                        Toutes ({formatInt(costEditorItems.length)})
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={costFilter === 'missing'}
+                        onClick={() => setCostFilter('missing')}
+                      >
+                        À définir ({formatInt(missingEditorCostCount)})
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={costFilter === 'configured'}
+                        onClick={() => setCostFilter('configured')}
+                      >
+                        Configurées ({formatInt(configuredEditorCostCount)})
+                      </button>
+                    </div>
+                  </div>
+
+                  <form className="jc-cost-add-card" onSubmit={handleAddCustomStatsCost}>
+                    <div className="jc-cost-add-label">
+                      <strong>Ajouter une autre offre</strong>
+                      <small>Si une offre n’apparaît pas encore ci-dessous</small>
+                    </div>
+                    <div className="jc-cost-add-fields">
+                      <input
+                        type="text"
+                        aria-label="Nom d’une autre offre"
+                        placeholder="Nom de l’offre (ex. Snapchat+ Exclusif (annuel))"
+                        value={customCostName}
+                        onChange={(e) => setCustomCostName(e.target.value)}
+                      />
+                      <div
+                        className="jc-cost-mode-seg"
+                        role="group"
+                        aria-label="Mode de calcul pour la nouvelle offre"
+                      >
+                        <button
+                          type="button"
+                          aria-pressed={customCostMode === 'per_account'}
+                          onClick={() => setCustomCostMode('per_account')}
+                        >
+                          Par compte
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={customCostMode === 'per_subscriber'}
+                          onClick={() => setCustomCostMode('per_subscriber')}
+                        >
+                          Abonné / mois
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={customCostMode === 'per_subscriber_annual'}
+                          onClick={() => setCustomCostMode('per_subscriber_annual')}
+                        >
+                          Abonné / an
                         </button>
                       </div>
-
-                      {costNotice && (
-                        <p className="jc-service-cost-notice" role="status">
-                          {costNotice}
-                        </p>
-                      )}
-
-                      <form className="jc-service-cost-add-bar" onSubmit={handleAddCustomStatsCost}>
+                      <div className="jc-service-cost-input-wrap">
                         <input
-                          type="text"
-                          aria-label="Nom d’une autre offre"
-                          placeholder="Autre offre (ex. Snapchat L)"
-                          value={customCostName}
-                          onChange={(e) => setCustomCostName(e.target.value)}
+                          type="number"
+                          min={0}
+                          step={100}
+                          aria-label="Coût d’achat de la nouvelle offre"
+                          placeholder={
+                            customCostMode === 'per_subscriber_annual'
+                              ? 'Ex. 4500'
+                              : customCostMode === 'per_subscriber'
+                                ? 'Ex. 1200'
+                                : 'Ex. 9000'
+                          }
+                          value={customCostAmount}
+                          onChange={(e) => setCustomCostAmount(e.target.value)}
                         />
-                        <select
-                          className="jc-service-cost-mode"
-                          aria-label="Mode de calcul pour la nouvelle offre"
-                          value={customCostMode}
-                          onChange={(e) =>
-                            setCustomCostMode(e.target.value as ServiceCostBillingMode)
-                          }
-                        >
-                          <option value="per_subscriber">Par abonné</option>
-                          <option value="per_account">Par compte / mois</option>
-                        </select>
-                        <div className="jc-service-cost-input-wrap">
-                          <input
-                            type="number"
-                            min={0}
-                            step={100}
-                            aria-label="Coût d’achat de la nouvelle offre"
-                            placeholder="Ex. 1500"
-                            value={customCostAmount}
-                            onChange={(e) => setCustomCostAmount(e.target.value)}
-                          />
-                          <span className="jc-service-cost-unit">
-                            {customCostMode === 'per_subscriber' ? 'F/abonné' : 'F/mois'}
-                          </span>
-                        </div>
-                        <button type="submit" className="jc-v2-primary">
-                          <Plus size={14} aria-hidden="true" />
-                          <span>Ajouter</span>
-                        </button>
-                      </form>
+                        <span className="jc-service-cost-unit">
+                          {customCostMode === 'per_subscriber_annual'
+                            ? 'F/an'
+                            : customCostMode === 'per_subscriber'
+                              ? 'F/mois'
+                              : 'F/compte'}
+                        </span>
+                      </div>
+                      <button type="submit" className="jc-v2-primary">
+                        <Plus size={14} aria-hidden="true" />
+                        <span>Ajouter</span>
+                      </button>
+                    </div>
+                  </form>
 
-                      <div className="jc-service-costs-list">
-                        {(() => {
-                          const byKey = new Map<
-                            string,
-                            {
-                              key: string;
-                              serviceFamily: string;
-                              activeCount: number;
-                              totalAccounts: number;
-                            }
-                          >();
-                          for (const r of serviceTable.rows) {
-                            const key = normalizeServiceCostKey(r.service);
-                            if (!key) continue;
-                            byKey.set(key, {
-                              key,
-                              serviceFamily: r.service,
-                              activeCount: r.activeCount,
-                              totalAccounts: r.totalAccounts,
-                            });
-                          }
-                          for (const p of cataloguePrices) {
-                            const fam = extractServiceCostFamily(p.productName);
-                            const key = normalizeServiceCostKey(fam);
-                            if (key && !byKey.has(key)) {
-                              byKey.set(key, {
-                                key,
-                                serviceFamily: fam,
-                                activeCount: 0,
-                                totalAccounts: 0,
-                              });
-                            }
-                          }
-                          for (const saved of Object.values(serviceDefaultCosts)) {
-                            const key = normalizeServiceCostKey(saved.serviceFamily);
-                            if (key && !byKey.has(key)) {
-                              byKey.set(key, {
-                                key,
-                                serviceFamily: saved.serviceFamily,
-                                activeCount: 0,
-                                totalAccounts: 0,
-                              });
-                            }
-                          }
-                          const items = Array.from(byKey.values()).sort(
-                            (a, b) =>
-                              (b.key === focusedCostServiceKey ? 1 : 0) -
-                                (a.key === focusedCostServiceKey ? 1 : 0) ||
-                              b.activeCount - a.activeCount ||
-                              a.serviceFamily.localeCompare(b.serviceFamily, 'fr')
-                          );
-                          return items.map((item) => {
-                            const savedEntry = resolveServiceSupplierCostEntry(
-                              serviceDefaultCosts,
-                              item.serviceFamily
-                            );
-                            const draft = getStatsCostDraftValue(item.key, item.serviceFamily);
-                            const mode = getStatsCostDraftMode(
-                              item.key,
+                  {costNotice && (
+                    <p className="jc-service-cost-notice jc-cost-notice-inline" role="status">
+                      {costNotice}
+                    </p>
+                  )}
+
+                  {filteredCostEditorItems.length === 0 ? (
+                    <p className="jc-stats-muted-note">
+                      {costFilter === 'missing'
+                        ? 'Toutes vos offres ont déjà un coût d’achat configuré.'
+                        : 'Aucune offre dans cette catégorie.'}
+                    </p>
+                  ) : (
+                    <div className="jc-cost-cards-list">
+                      {filteredCostEditorItems.map((item) => {
+                        const savedEntry = resolveServiceSupplierCostEntry(
+                          serviceDefaultCosts,
+                          item.serviceFamily
+                        );
+                        const draft = getStatsCostDraftValue(item.key, item.serviceFamily);
+                        const mode = getStatsCostDraftMode(
+                          item.key,
+                          item.serviceFamily,
+                          item.totalAccounts,
+                          item.durationHint
+                        );
+                        const parsedDraft =
+                          draft.trim() !== '' &&
+                          Number.isFinite(Number(draft.trim())) &&
+                          Number(draft.trim()) >= 0
+                            ? Number(draft.trim())
+                            : null;
+                        const preview =
+                          parsedDraft !== null
+                            ? computeServiceCostPreview({
+                                unitCostXof: parsedDraft,
+                                billingMode: mode,
+                                activeCount: item.activeCount,
+                                totalAccounts: item.totalAccounts,
+                                monthlyRevenueXof: item.monthlyRevenueXof,
+                              })
+                            : null;
+                        const isHighlighted = focusedCostServiceKey === item.key;
+                        const unitLabel =
+                          mode === 'per_subscriber_annual'
+                            ? 'F / an'
+                            : mode === 'per_subscriber'
+                              ? 'F / abonné'
+                              : item.totalAccounts > 0
+                                ? 'F / compte'
+                                : 'F / mois';
+
+                        const switchMode = (nextMode: ServiceCostBillingMode) => {
+                          setServiceModeDrafts((prev) => ({
+                            ...prev,
+                            [item.key]: nextMode,
+                          }));
+                          if (savedEntry !== null && draft.trim()) {
+                            handleSaveStatsServiceCost(
                               item.serviceFamily,
-                              item.totalAccounts
+                              item.key,
+                              item.totalAccounts,
+                              nextMode,
+                              item.durationHint
                             );
-                            const isHighlighted = focusedCostServiceKey === item.key;
-                            return (
-                              <div
-                                key={item.key}
-                                className={`jc-service-cost-row${isHighlighted ? ' is-highlighted' : ''}`}
-                              >
-                                <div className="jc-service-cost-info">
+                          }
+                        };
+
+                        return (
+                          <article
+                            key={item.key}
+                            className={`jc-cost-offer-card${isHighlighted ? ' is-highlighted' : ''}`}
+                          >
+                            <div className="jc-cost-offer-main">
+                              <div className="jc-cost-offer-info">
+                                <div className="jc-cost-offer-title-row">
                                   <strong>{item.serviceFamily}</strong>
-                                  <small>
-                                    {item.totalAccounts > 0
-                                      ? `${item.totalAccounts} compte${item.totalAccounts > 1 ? 's' : ''} mail`
-                                      : 'Sans adresse mail'}
-                                    {item.activeCount > 0
-                                      ? ` · ${item.activeCount} actif${item.activeCount > 1 ? 's' : ''}`
-                                      : ''}
-                                    {savedEntry !== null
-                                      ? ` · Fixé : ${formatFcfa(savedEntry.monthlyCostXof)} ${
-                                          savedEntry.billingMode === 'per_subscriber'
-                                            ? '/ abonné'
-                                            : '/ mois'
-                                        }`
-                                      : ''}
-                                  </small>
+                                  <span
+                                    className={`jc-cost-state-tag${
+                                      item.hasConfiguredCost ? ' is-set' : ' is-missing'
+                                    }`}
+                                  >
+                                    {item.hasConfiguredCost ? 'Configuré' : 'Coût à définir'}
+                                  </span>
                                 </div>
-                                <div className="jc-service-cost-controls">
-                                  <select
-                                    className="jc-service-cost-mode"
-                                    aria-label={`Mode de calcul pour ${item.serviceFamily}`}
-                                    value={mode}
-                                    onChange={(e) => {
-                                      const nextMode = e.target.value as ServiceCostBillingMode;
-                                      setServiceModeDrafts((prev) => ({
+                                <small>
+                                  {item.totalAccounts > 0
+                                    ? `${formatInt(item.totalAccounts)} compte${
+                                        item.totalAccounts > 1 ? 's' : ''
+                                      } mail`
+                                    : 'Sans adresse mail'}
+                                  {' · '}
+                                  {formatInt(item.activeCount)} actif
+                                  {item.activeCount > 1 ? 's' : ''}
+                                  {item.monthlyRevenueXof > 0
+                                    ? ` · Revenu ${formatFcfa(item.monthlyRevenueXof)}/mois`
+                                    : ''}
+                                </small>
+                              </div>
+
+                              <div className="jc-cost-offer-controls">
+                                <div
+                                  className="jc-cost-mode-seg"
+                                  role="group"
+                                  aria-label={`Mode de calcul pour ${item.serviceFamily}`}
+                                >
+                                  <button
+                                    type="button"
+                                    aria-pressed={mode === 'per_account'}
+                                    onClick={() => switchMode('per_account')}
+                                  >
+                                    Par compte
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-pressed={mode === 'per_subscriber'}
+                                    onClick={() => switchMode('per_subscriber')}
+                                  >
+                                    Abonné / mois
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-pressed={mode === 'per_subscriber_annual'}
+                                    onClick={() => switchMode('per_subscriber_annual')}
+                                  >
+                                    Abonné / an
+                                  </button>
+                                </div>
+
+                                <div className="jc-service-cost-input-wrap">
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    step={100}
+                                    aria-label={`Coût d’achat pour ${item.serviceFamily}`}
+                                    placeholder={
+                                      mode === 'per_subscriber_annual'
+                                        ? 'Ex. 4500'
+                                        : mode === 'per_subscriber'
+                                          ? 'Ex. 1200'
+                                          : 'Ex. 9000'
+                                    }
+                                    value={draft}
+                                    onChange={(e) =>
+                                      setServiceCostDrafts((prev) => ({
                                         ...prev,
-                                        [item.key]: nextMode,
-                                      }));
-                                      if (savedEntry !== null && draft.trim()) {
+                                        [item.key]: e.target.value,
+                                      }))
+                                    }
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter') {
+                                        e.preventDefault();
                                         handleSaveStatsServiceCost(
                                           item.serviceFamily,
                                           item.key,
                                           item.totalAccounts,
-                                          nextMode
+                                          undefined,
+                                          item.durationHint
                                         );
                                       }
                                     }}
-                                  >
-                                    <option value="per_account">Par compte / mois</option>
-                                    <option value="per_subscriber">Par abonné</option>
-                                  </select>
-                                  <div className="jc-service-cost-input-wrap">
-                                    <input
-                                      type="number"
-                                      min={0}
-                                      step={100}
-                                      aria-label={`Coût d’achat pour ${item.serviceFamily}`}
-                                      placeholder={mode === 'per_subscriber' ? 'Ex. 1500' : 'Ex. 12000'}
-                                      value={draft}
-                                      onChange={(e) =>
-                                        setServiceCostDrafts((prev) => ({
-                                          ...prev,
-                                          [item.key]: e.target.value,
-                                        }))
-                                      }
-                                      onKeyDown={(e) => {
-                                        if (e.key === 'Enter') {
-                                          e.preventDefault();
-                                          handleSaveStatsServiceCost(
-                                            item.serviceFamily,
-                                            item.key,
-                                            item.totalAccounts
-                                          );
-                                        }
-                                      }}
-                                    />
-                                    <span className="jc-service-cost-unit">
-                                      {mode === 'per_subscriber' ? 'F/abonné' : 'F/mois'}
-                                    </span>
-                                  </div>
-                                  <button
-                                    type="button"
-                                    className="jc-v2-primary"
-                                    onClick={() =>
-                                      handleSaveStatsServiceCost(
-                                        item.serviceFamily,
-                                        item.key,
-                                        item.totalAccounts
-                                      )
-                                    }
-                                  >
-                                    Fixer
-                                  </button>
-                                  {savedEntry !== null && (
-                                    <button
-                                      type="button"
-                                      className="jc-v2-danger"
-                                      aria-label={`Effacer le coût de ${item.serviceFamily}`}
-                                      onClick={() =>
-                                        handleClearStatsServiceCost(item.serviceFamily, item.key)
-                                      }
-                                    >
-                                      <Trash2 size={13} aria-hidden="true" />
-                                    </button>
-                                  )}
+                                  />
+                                  <span className="jc-service-cost-unit">{unitLabel}</span>
                                 </div>
-                              </div>
-                            );
-                          });
-                        })()}
-                      </div>
-                    </section>
-                  )}
 
-              {serviceTable.rows.length === 0 ? (
-                <p className="jc-stats-muted-note">
-                  Aucun service enregistré pour le moment.
-                </p>
-              ) : (
-                <div className="jc-stats-table-wrap">
-                  <table className="jc-stats-table">
-                    <thead>
-                      <tr>
-                        <th>Service</th>
-                        <th className="is-num">Actifs</th>
-                        <th className="is-num">Places</th>
-                        <th className="is-num">Ventes ({year})</th>
-                        <th className="is-num">Revenu / mois</th>
-                        <th className="is-num">Coût / mois</th>
-                        <th className="is-num">Bénéfice / mois</th>
-                        <th>Alerte</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {serviceTable.rows.map((row) => {
-                        const isSelected =
-                          isServiceFiltered &&
-                          selectedService.toLowerCase() === row.service.toLowerCase();
-                        return (
-                          <tr
-                            key={row.service}
-                            className={[
-                              isSelected ? 'is-selected' : '',
-                              row.alertKind === 'deficit' ? 'jc-row-deficit' : '',
-                            ]
-                              .filter(Boolean)
-                              .join(' ') || undefined}
-                            onClick={() =>
-                              setSelectedService(isSelected ? 'all' : row.service)
-                            }
-                          >
-                            <td>
-                              <button
-                                type="button"
-                                className="jc-table-month-btn jc-service-row-btn"
-                                aria-pressed={isSelected}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setSelectedService(isSelected ? 'all' : row.service);
-                                }}
-                              >
-                                {row.service}
-                              </button>
-                            </td>
-                            <td className="is-num">
-                              <strong>{formatInt(row.activeCount)}</strong>
-                            </td>
-                            <td className="is-num">
-                              {row.totalCapacity > 0 ? (
-                                <div className="jc-cell-stack">
-                                  <span>
-                                    {formatInt(row.activeCount)} / {formatInt(row.totalCapacity)}
-                                  </span>
-                                  {row.freeSeats > 0 && (
-                                    <small className="jc-cell-sub">
-                                      {formatInt(row.freeSeats)} libre
-                                      {row.freeSeats > 1 ? 's' : ''}
-                                    </small>
-                                  )}
-                                </div>
-                              ) : (
-                                '—'
-                              )}
-                            </td>
-                            <td className="is-num">
-                              {row.yearSalesXof > 0 ? formatFcfa(row.yearSalesXof) : '—'}
-                            </td>
-                            <td className="is-num">
-                              {row.monthlyRevenueXof > 0 || row.annualActiveCount > 0
-                                ? formatFcfa(row.monthlyRevenueXof)
-                                : '—'}
-                            </td>
-                            <td className="is-num">
-                              {row.costedAccounts > 0 ? (
-                                <div className="jc-cell-stack">
-                                  <span className="jc-cost-cell-inline">
-                                    <span>{formatFcfa(row.monthlyCostXof)}</span>
-                                    <button
-                                      type="button"
-                                      className="jc-inline-cost-icon-btn"
-                                      aria-label={`Modifier le coût d’achat de ${row.service}`}
-                                      title={`Modifier le coût d’achat de ${row.service}`}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        openServiceCostEditor(row.service);
-                                      }}
-                                    >
-                                      <Pencil size={11} aria-hidden="true" />
-                                    </button>
-                                  </span>
-                                  {row.costSource === 'per_subscriber' &&
-                                  row.unitSupplierCostXof !== null &&
-                                  row.unitSupplierCostXof !== undefined ? (
-                                    <small className="jc-cell-sub">
-                                      {row.annualActiveCount === row.activeCount
-                                        ? 'Achat unique'
-                                        : `${formatCompactFcfa(row.unitSupplierCostXof)} F × ${formatInt(row.activeCount - row.annualActiveCount)}`}
-                                    </small>
-                                  ) : (row.costSource === 'service_default' ||
-                                      row.costSource === 'mixed') ? (
-                                    <small className="jc-cell-sub">tarif service</small>
-                                  ) : null}
-                                </div>
-                              ) : (
                                 <button
                                   type="button"
-                                  className="jc-inline-cost-btn"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    openServiceCostEditor(row.service);
-                                  }}
+                                  className="jc-v2-primary"
+                                  onClick={() =>
+                                    handleSaveStatsServiceCost(
+                                      item.serviceFamily,
+                                      item.key,
+                                      item.totalAccounts,
+                                      undefined,
+                                      item.durationHint
+                                    )
+                                  }
                                 >
-                                  Fixer coût
+                                  Enregistrer
                                 </button>
-                              )}
-                            </td>
-                            <td className="is-num">
-                              <div className="jc-cell-stack">
-                                <strong className={marginToneClass(row.monthlyProfitXof)}>
-                                  {row.monthlyProfitXof !== null
-                                    ? formatSignedFcfa(row.monthlyProfitXof)
-                                    : '—'}
-                                </strong>
-                                {row.marginPercent !== null && (
-                                  <small className="jc-cell-sub">
-                                    {formatInt(row.marginPercent)} %
-                                  </small>
+
+                                {savedEntry !== null && (
+                                  <button
+                                    type="button"
+                                    className="jc-v2-danger"
+                                    aria-label={`Effacer le coût de ${item.serviceFamily}`}
+                                    title="Supprimer ce coût par défaut"
+                                    onClick={() =>
+                                      handleClearStatsServiceCost(item.serviceFamily, item.key)
+                                    }
+                                  >
+                                    <Trash2 size={13} aria-hidden="true" />
+                                  </button>
                                 )}
                               </div>
-                            </td>
-                            <td>
-                              <StatusBadge tone={SERVICE_ALERT_TONES[row.alertKind]}>
-                                {row.alertLabel}
-                              </StatusBadge>
-                            </td>
-                          </tr>
+                            </div>
+
+                            <div className="jc-cost-preview-line">
+                              {preview !== null ? (
+                                <>
+                                  <span className="jc-cost-preview-formula">
+                                    Calcul : <strong>{preview.formulaText}</strong>
+                                  </span>
+                                  {preview.estimatedProfitXof !== null && (
+                                    <span className="jc-cost-preview-profit">
+                                      Bénéfice estimé :{' '}
+                                      <strong
+                                        className={marginToneClass(preview.estimatedProfitXof)}
+                                      >
+                                        {formatSignedFcfa(preview.estimatedProfitXof)}/mois
+                                      </strong>
+                                      {preview.estimatedMarginPercent !== null
+                                        ? ` (${formatInt(preview.estimatedMarginPercent)} %)`
+                                        : ''}
+                                    </span>
+                                  )}
+                                </>
+                              ) : (
+                                <span className="jc-cost-preview-empty">
+                                  {item.hasConfiguredCost
+                                    ? 'Coût issu des comptes e-mail existants — saisissez un montant ici pour définir un tarif par défaut.'
+                                    : 'Indiquez un prix d’achat pour calculer automatiquement le bénéfice de cette offre.'}
+                                </span>
+                              )}
+                            </div>
+                          </article>
                         );
                       })}
-                    </tbody>
-                    <tfoot>
-                      <tr>
-                        <th>Total</th>
-                        <th className="is-num">{formatInt(serviceTable.totals.activeCount)}</th>
-                        <th className="is-num">
-                          {serviceTable.totals.totalCapacity > 0
-                            ? `${formatInt(serviceTable.totals.activeCount)} / ${formatInt(
-                                serviceTable.totals.totalCapacity
-                              )}`
-                            : '—'}
-                        </th>
-                        <th className="is-num">
-                          {formatFcfa(serviceTable.totals.yearSalesXof)}
-                        </th>
-                        <th className="is-num">
-                          {formatFcfa(serviceTable.totals.monthlyRevenueXof)}
-                        </th>
-                        <th className="is-num">
-                          {serviceTable.totals.costedAccounts > 0
-                            ? formatFcfa(serviceTable.totals.monthlyCostXof)
-                            : '—'}
-                        </th>
-                        <th className="is-num">
-                          <span className={marginToneClass(serviceTable.totals.monthlyProfitXof)}>
-                            {serviceTable.totals.monthlyProfitXof !== null
-                              ? formatSignedFcfa(serviceTable.totals.monthlyProfitXof)
-                              : '—'}
-                          </span>
-                        </th>
-                        <th>
-                          {serviceTable.totals.marginPercent !== null
-                            ? `${formatInt(serviceTable.totals.marginPercent)} %`
-                            : '—'}
-                        </th>
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
-              )}
-                </div>
+                    </div>
+                  )}
+                </section>
 
-                {/* Gestion 1-clic des mails comptabilisés (coûts fournisseurs & revenus) */}
+                {/* Section 2 : Gestion 1-clic des comptes e-mail inclus dans les calculs */}
                 {accountingMailItems.length > 0 && (
                   <div
                     ref={mailExclusionRef}
@@ -2214,10 +2596,10 @@ export function CustomerStatistics({
                   >
                     <div className="jc-section-head">
                       <div>
-                        <h3>Mails comptabilisés (coûts &amp; revenus)</h3>
+                        <h3>Comptes e-mail inclus dans les calculs</h3>
                         <p className="jc-section-sub">
-                          Décochez un mail en 1 clic pour ne pas compter son coût fournisseur ni
-                          ses revenus dans les statistiques et la rentabilité.
+                          Excluez un compte mail en 1 clic pour ne plus compter ni son coût
+                          fournisseur ni ses revenus dans les statistiques.
                         </p>
                       </div>
                       {excludedLiveMailCount > 0 && (
@@ -2290,7 +2672,7 @@ export function CustomerStatistics({
                             <th>Client</th>
                             <th>Services</th>
                             <th className="is-num">Actifs</th>
-                            <th className="is-num">Valeur cumulée</th>
+                            <th className="is-num">Valeur</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -2328,7 +2710,7 @@ export function CustomerStatistics({
                   )}
                 </div>
 
-                {/* Clients de la période (1 mois, plusieurs mois ou année) + Export Excel */}
+                {/* Clients de la période (1 mois, plusieurs mois ou année) + Export CSV */}
                 <div
                   id="jc-period-clients"
                   ref={periodClientsRef}
@@ -2344,7 +2726,7 @@ export function CustomerStatistics({
                     {periodUniqueClientsCount > 1 ? 's' : ''} ·{' '}
                     {formatInt(filteredPeriodClients.length)} abonnement
                     {filteredPeriodClients.length > 1 ? 's' : ''}
-                    {` · Ventes de la période ${formatFcfa(periodSalesXof)}`}
+                    {periodTotalAmountXof > 0 ? ` · ${formatFcfa(periodTotalAmountXof)}` : ''}
                   </p>
                 </div>
 
@@ -2458,8 +2840,8 @@ export function CustomerStatistics({
                     value={periodMatchMode}
                     onChange={(e) => setPeriodMatchMode(e.target.value as PeriodClientMatchMode)}
                   >
-                    <option value="started">Démarrés sur la période</option>
                     <option value="covered">Actifs sur la période</option>
+                    <option value="started">Démarrés sur la période</option>
                   </select>
                 </label>
               </div>
@@ -2490,7 +2872,7 @@ export function CustomerStatistics({
                             <th>Service &amp; formule</th>
                             <th>Période</th>
                             <th>Statut</th>
-                            <th className="is-num">Vente sur la période</th>
+                            <th className="is-num">Montant</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -2524,7 +2906,7 @@ export function CustomerStatistics({
                               </td>
                               <td className="is-num">
                                 <strong>
-                                  {row.saleXof !== null ? formatFcfa(row.saleXof) : '—'}
+                                  {row.amountXof !== null ? formatFcfa(row.amountXof) : '—'}
                                 </strong>
                               </td>
                             </tr>

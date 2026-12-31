@@ -943,7 +943,6 @@
   font-size: 0.78rem;
   font-weight: 600;
   color: var(--text-muted);
-  text-transform: capitalize;
 }
 
 .jc-finance-strip > div > strong {
@@ -1921,6 +1920,10 @@
 }
 
 .manager-app .jc-stats-subtabs > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   min-height: 36px;
   padding: 6px 14px;
   border: 1px solid transparent;
@@ -1931,6 +1934,12 @@
   font-weight: 600;
   white-space: nowrap;
   box-shadow: none;
+}
+
+.jc-tab-count-note {
+  color: var(--jc-warn-fg);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
 }
 
 .manager-app .jc-stats-subtabs > button:hover {
@@ -1956,6 +1965,344 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+/* 3-column profitability summary bar inside Bénéfices tab */
+.jc-profit-summary-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--jc-radius-md);
+  background: var(--bg-card);
+  margin-bottom: 14px;
+  overflow: hidden;
+}
+
+.jc-profit-summary-strip > div {
+  display: grid;
+  gap: 3px;
+  padding: 13px 16px;
+  border-right: 1px solid var(--border-subtle);
+  min-width: 0;
+}
+
+.jc-profit-summary-strip > div:last-child {
+  border-right: 0;
+}
+
+.jc-profit-summary-strip > div > span:first-child {
+  font-size: 0.77rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.jc-profit-summary-strip > div > strong {
+  font-size: 1.18rem;
+  font-weight: 750;
+  letter-spacing: -0.015em;
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.jc-profit-summary-strip > div > strong.is-ok {
+  color: var(--jc-ok-fg);
+}
+
+.jc-profit-summary-strip > div > strong.is-danger {
+  color: var(--jc-danger-fg);
+}
+
+.jc-profit-summary-strip > div > small {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.jc-profit-alert-row {
+  margin-bottom: 10px;
+}
+
+/* Dedicated Coûts d'achat workspace */
+.jc-costs-workspace {
+  scroll-margin-top: 84px;
+}
+
+.jc-costs-workspace .jc-section-head > div:first-child {
+  flex: 1 1 320px;
+  min-width: 0;
+  max-width: 64ch;
+}
+
+.jc-cost-guide-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.jc-cost-guide-grid-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.jc-cost-guide-card {
+  display: grid;
+  gap: 2px;
+  padding: 9px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--jc-radius-md);
+  background: var(--bg-subtle);
+}
+
+.jc-cost-guide-card strong {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.jc-cost-guide-card small {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--jc-forest);
+}
+
+[data-theme="dark"] .jc-cost-guide-card small {
+  color: var(--jc-sage-accent);
+}
+
+.jc-cost-guide-card p {
+  margin: 1px 0 0;
+  font-size: 0.77rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.jc-costs-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.jc-cost-add-card {
+  display: grid;
+  gap: 7px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--jc-radius-md);
+  background: var(--bg-card);
+  margin-bottom: 10px;
+}
+
+.jc-cost-add-label {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.jc-cost-add-label strong {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.jc-cost-add-label small {
+  font-size: 0.77rem;
+  color: var(--text-muted);
+}
+
+.jc-cost-add-fields {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.jc-cost-add-fields > input[type="text"] {
+  flex: 1 1 190px;
+  min-width: 160px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--jc-radius-sm);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 0.84rem;
+}
+
+.jc-cost-add-fields > button[type="submit"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 6px 13px;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+/* 2-button segmented mode toggle (Par compte | Par abonné) */
+.jc-cost-mode-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--jc-radius-sm);
+  background: var(--bg-subtle);
+  flex-shrink: 0;
+}
+
+.manager-app .jc-cost-mode-seg > button {
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: calc(var(--jc-radius-sm) - 2px);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: none;
+}
+
+.manager-app .jc-cost-mode-seg > button:hover {
+  color: var(--text-main);
+}
+
+.manager-app .jc-cost-mode-seg > button[aria-pressed="true"] {
+  background: var(--bg-card);
+  color: var(--jc-forest);
+  border-color: var(--border-subtle);
+  font-weight: 700;
+}
+
+[data-theme="dark"] .manager-app .jc-cost-mode-seg > button[aria-pressed="true"] {
+  color: var(--jc-sage-accent);
+}
+
+.jc-cost-notice-inline {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--jc-radius-sm);
+  margin-bottom: 12px !important;
+}
+
+.jc-cost-cards-list {
+  display: grid;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--jc-radius-md);
+  background: var(--bg-card);
+  overflow: hidden;
+}
+
+.jc-cost-offer-card {
+  display: grid;
+  gap: 8px;
+  padding: 13px 15px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.jc-cost-offer-card:last-child {
+  border-bottom: 0;
+}
+
+.jc-cost-offer-card.is-highlighted {
+  background: color-mix(in srgb, var(--accent-gold, #c89b3c) 10%, var(--bg-card));
+}
+
+.jc-cost-offer-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+
+.jc-cost-offer-info {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.jc-cost-offer-title-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.jc-cost-offer-title-row strong {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.jc-cost-state-tag {
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+.jc-cost-state-tag.is-set {
+  color: var(--jc-ok-fg);
+}
+
+.jc-cost-state-tag.is-missing {
+  color: var(--jc-warn-fg);
+}
+
+.jc-cost-offer-info small {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.jc-cost-offer-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-width: 0;
+}
+
+.manager-app .jc-cost-offer-controls > button {
+  min-height: 36px;
+  padding: 5px 11px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.jc-cost-preview-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding-top: 7px;
+  border-top: 1px dashed var(--border-subtle);
+  font-size: 0.79rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.jc-cost-preview-formula strong,
+.jc-cost-preview-profit strong {
+  color: var(--text-main);
+  font-weight: 700;
+}
+
+.jc-cost-preview-profit strong.is-ok {
+  color: var(--jc-ok-fg);
+}
+
+.jc-cost-preview-profit strong.is-danger {
+  color: var(--jc-danger-fg);
+}
+
+.jc-cost-preview-empty {
+  color: var(--text-muted);
 }
 
 /* 1-click mail accounting list inside Services tab */
@@ -2119,21 +2466,122 @@
     margin-left: auto;
   }
 
-  /* #6 — Full-width 3-tab switcher */
+  /* #6 — Full-width 2x2 tab switcher so all 4 labels remain 100% readable on mobile */
   .jc-stats-subtabs {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
   }
 
   .manager-app .jc-stats-subtabs > button {
     min-height: 40px;
-    padding: 6px 6px;
-    font-size: 0.79rem;
+    padding: 6px 8px;
+    font-size: 0.81rem;
     text-align: center;
     justify-content: center;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .jc-profit-summary-strip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .jc-profit-summary-strip > div {
+    border-right: 0;
+    border-bottom: 1px solid var(--border-subtle);
+    padding: 11px 13px;
+  }
+
+  .jc-profit-summary-strip > div:last-child {
+    border-bottom: 0;
+  }
+
+  .jc-cost-guide-grid,
+  .jc-cost-guide-grid-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .jc-cost-filter-seg {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .jc-cost-filter-seg > button {
+    justify-content: center;
+    padding: 7px 4px;
+    font-size: 0.76rem;
+  }
+
+  .jc-cost-add-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .jc-cost-add-fields > input[type="text"],
+  .jc-cost-add-fields > button[type="submit"],
+  .jc-cost-add-fields .jc-cost-mode-seg,
+  .jc-cost-add-fields .jc-service-cost-input-wrap {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .jc-cost-add-fields .jc-cost-mode-seg,
+  .jc-cost-offer-controls .jc-cost-mode-seg {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .manager-app .jc-cost-mode-seg > button {
+    padding: 4px 5px;
+    font-size: 0.72rem;
+    justify-content: center;
+  }
+
+  .jc-cost-offer-card {
+    padding: 12px;
+  }
+
+  .jc-cost-offer-main {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .jc-cost-offer-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .jc-cost-offer-controls .jc-cost-mode-seg {
+    grid-column: 1 / -1;
+  }
+
+  .jc-cost-offer-controls .jc-service-cost-input-wrap {
+    grid-column: 1 / -1;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .jc-cost-offer-controls .jc-service-cost-input-wrap input {
+    width: 100%;
+    min-width: 0;
+    min-height: 40px;
+  }
+
+  .manager-app .jc-cost-offer-controls > button {
+    min-height: 40px;
+    justify-content: center;
+  }
+
+  .jc-cost-preview-line {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
   }
 
   /* #1 — Compact 2x2 KPI grid on mobile */
