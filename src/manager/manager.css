@@ -3800,32 +3800,17 @@ button.manager-priority-tile:hover:not(:disabled) {
   margin-top: 10px;
 }
 
-.jc-catalogue-added-section {
-  margin-top: 22px;
-  padding-top: 18px;
-  border-top: 1px solid var(--border-subtle);
-}
-
-.jc-offer-added-card,
 .jc-cost-evidence-card {
   display: grid;
   gap: 10px;
 }
 
-.jc-offer-added-head,
 .jc-offer-pub-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 10px;
-}
-
-.jc-offer-added-prices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 6px;
 }
 
 .jc-offer-pub-panel {
@@ -5201,17 +5186,19 @@ button.manager-priority-tile:hover:not(:disabled) {
 @media (max-width: 768px) {
   .manager-app .jc-catalogue-workspace > .manager-tabs {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
-    margin-bottom: 0;
+    margin: 0;
   }
   .manager-app .jc-catalogue-workspace > .manager-tabs button {
     min-width: 0;
     min-height: 44px;
     white-space: normal;
-    padding: 8px;
+    overflow-wrap: anywhere;
+    padding: 8px 4px;
+    justify-content: center;
   }
-  .manager-app .jc-catalogue-workspace > .manager-tabs button:last-child:nth-child(odd) {
+  .manager-app .jc-catalogue-workspace > .manager-tabs button:only-child {
     grid-column: 1 / -1;
   }
 }

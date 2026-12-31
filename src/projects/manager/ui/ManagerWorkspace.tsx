@@ -984,7 +984,6 @@ export function ManagerWorkspace({
                         })
                     : undefined
                 }
-                onOpenPromotions={() => navigate('promotions')}
                 onChanged={onRefresh}
                 onDenied={onSignOut}
               />

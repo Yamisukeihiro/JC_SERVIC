@@ -29,16 +29,14 @@ import {
 
 export function ManagerHistoricalOfferEditor({
   client,
-  initialId,
+  offerId,
   onChanged,
 }: {
   client: SupabaseClient;
-  initialId?: string;
+  offerId: string;
   onChanged: () => Promise<void>;
 }) {
   const [rows, setRows] = useState<HistoricalState[]>([]);
-  const [search, setSearch] = useState('');
-  const [selected, setSelected] = useState('');
   const [base, setBase] = useState('');
   const [discount3m, setDiscount3m] = useState(String(DEFAULT_DISCOUNT_3M));
   const [discount6m, setDiscount6m] = useState(String(DEFAULT_DISCOUNT_6M));
@@ -65,11 +63,9 @@ export function ManagerHistoricalOfferEditor({
       if (r.error) throw Error();
       const loaded = parseHistoricalCatalogue(r.data, SERVICES_DATA);
       setRows(loaded);
-      choose(initialId ?? '', loaded);
-      setConfirmed(false);
+      populateForm(loaded);
     } catch {
       setRows([]);
-      setSelected('');
       setMessageTone('error');
       setMessage('Catalogue indisponible. Actualisez avant toute modification.');
     } finally {
@@ -81,24 +77,14 @@ export function ManagerHistoricalOfferEditor({
 
   useEffect(() => {
     void load();
-  }, [client, initialId]);
+  }, [client, offerId]);
 
-  const filteredRows = useMemo(() => {
-    const q = search.trim().toLocaleLowerCase('fr');
-    if (!q) return rows;
-    return rows.filter((r) =>
-      `${r.name} ${r.id}`.toLocaleLowerCase('fr').includes(q)
-    );
-  }, [rows, search]);
-
-  const current = rows.find((x) => x.id === selected);
-  const service = SERVICES_DATA.find((s) => s.id === selected);
+  const current = rows.find((x) => x.id === offerId);
+  const service = SERVICES_DATA.find((s) => s.id === offerId);
   const supportsMultiMonthDiscounts = current ? isMonthlyMultiFormulaOffer(current) : false;
 
-  const choose = (id: string, catalog = rows) => {
-    const r = catalog.find((x) => x.id === id);
-    const s = SERVICES_DATA.find((x) => x.id === id);
-    setSelected(id);
+  const populateForm = (catalog: HistoricalState[]) => {
+    const r = catalog.find((x) => x.id === offerId);
     setConfirmed(false);
     setMessage('');
     request.current = null;
@@ -111,7 +97,7 @@ export function ManagerHistoricalOfferEditor({
       setDiscount3m(String(DEFAULT_DISCOUNT_3M));
       setDiscount6m(String(DEFAULT_DISCOUNT_6M));
     }
-    setDescription(r?.description ?? s?.description ?? '');
+    setDescription(r?.description ?? service?.description ?? '');
     setLogo(r?.logo && r.mime ? { mime: r.mime, logo: r.logo } : null);
   };
 
@@ -275,7 +261,7 @@ export function ManagerHistoricalOfferEditor({
     >
       <div className="jc-sub-panel-head">
         <div>
-          <h3>{initialId ? 'Tarifs et présentation' : 'Modifier les offres initiales'}</h3>
+          <h3>Tarifs et présentation</h3>
           <p className="manager-footnote">
             Modifiez le tarif de base, les pourcentages de remise à 3 et 6 mois, la description
             et le logo. Les tarifs sont recalculés automatiquement avant diffusion sur JC Store.
@@ -291,36 +277,6 @@ export function ManagerHistoricalOfferEditor({
         <LoadingState label="Chargement des offres initiales…" rows={3} />
       ) : (
         <form className="manager-form jc-form-structured" onSubmit={handleSubmit}>
-          {!initialId && (
-            <div className="jc-form-grid">
-              <label>
-                Rechercher une offre initiale
-                <input
-                  type="search"
-                  value={search}
-                  disabled={busy}
-                  placeholder="Netflix, ChatGPT, Canva…"
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </label>
-              <label>
-                Offre historique ({filteredRows.length})
-                <select
-                  value={selected}
-                  disabled={busy}
-                  onChange={(e) => choose(e.target.value)}
-                >
-                  <option value="">Sélectionner une offre</option>
-                  {filteredRows.map((r) => (
-                    <option value={r.id} key={r.id}>
-                      {r.name} · {formatFCFA(r.basePrice)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-          )}
-
           {current && service && (
             <>
               <div className="jc-form-grid">

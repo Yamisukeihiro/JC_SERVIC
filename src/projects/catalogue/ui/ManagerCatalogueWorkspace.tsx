@@ -12,10 +12,15 @@ import { ManagerDiscountPricing } from './ManagerDiscountPricing';
 import { ManagerHistoricalOfferEditor } from './ManagerHistoricalOfferEditor';
 import { ManagerOfferPublication } from './ManagerOfferPublication';
 import { ManagerCatalogueAdditions } from './ManagerCatalogueAdditions';
-import { ManagerPromotions } from './ManagerPromotions';
+import { FeedbackBanner } from '../../../shared/ui/ManagerPrimitives';
 import { StoreSyncBar } from './StoreSyncBar';
 
-type CatalogueView = 'active' | 'discounts' | 'add' | 'historical' | 'promotions';
+const tabs = [
+  { id: 'active', label: 'Toutes les offres' },
+  { id: 'add', label: 'Ajouter une offre' },
+  { id: 'discounts', label: 'Remises' },
+] as const;
+type CatalogueView = (typeof tabs)[number]['id'];
 
 export function ManagerCatalogueWorkspace({
   client,
@@ -24,7 +29,6 @@ export function ManagerCatalogueWorkspace({
   prices,
   counts,
   onCreated,
-  onOpenPromotions,
 }: {
   client: SupabaseClient;
   role: StaffRole;
@@ -32,10 +36,11 @@ export function ManagerCatalogueWorkspace({
   prices: CataloguePrice[];
   counts: CatalogueCounts;
   onCreated: () => Promise<void>;
-  onOpenPromotions?: () => void;
 }) {
   const [view, setView] = useState<CatalogueView>('active');
   const owner = role === 'owner';
+  const [notice, setNotice] = useState('');
+  const listButton = useRef<HTMLButtonElement>(null);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const editorRef = useRef<HTMLDialogElement>(null);
@@ -49,18 +54,25 @@ export function ManagerCatalogueWorkspace({
   const inventory = catalogueInventory(products, prices, counts);
   const { initialProducts: storeProducts, initialPrices: storePrices } = inventory;
 
-  const tabs: { id: CatalogueView; label: string }[] = [
-    { id: 'active', label: 'Toutes les offres' },
-    { id: 'discounts', label: 'Remises 3 & 6 mois' },
-    { id: 'historical', label: 'Modifier les offres initiales' },
-    { id: 'add', label: 'Ajouter une offre' },
-    { id: 'promotions', label: 'Campagnes promo' },
-  ];
+  const editOffer = (id: string) => {
+    setNotice('');
+    setEditingId(id);
+  };
+
+  const showCreatedOffer = async (name: string, published: boolean) => {
+    await onCreated();
+    setNotice(published
+      ? `« ${name} » publiée sur JC Store.`
+      : `« ${name} » enregistrée en brouillon dans JC Manager.`);
+    setView((current) => current === 'add' ? 'active' : current);
+  };
+
+  useEffect(() => {
+    if (notice && view === 'active') listButton.current?.focus();
+  }, [notice, view]);
 
   return (
     <section className="jc-catalogue-workspace">
-      <StoreSyncBar client={client} scope="catalogue" onSync={onCreated} />
-
       <nav className="manager-tabs" aria-label="Vues du catalogue">
         {tabs
           .filter((t) => owner || t.id === 'active')
@@ -68,12 +80,10 @@ export function ManagerCatalogueWorkspace({
             <button
               type="button"
               key={t.id}
+              ref={t.id === 'active' ? listButton : undefined}
               aria-pressed={view === t.id}
               onClick={() => {
-                if (t.id === 'promotions' && onOpenPromotions) {
-                  onOpenPromotions();
-                  return;
-                }
+                setNotice('');
                 setView(t.id);
               }}
             >
@@ -82,39 +92,42 @@ export function ManagerCatalogueWorkspace({
           ))}
       </nav>
 
-      <div
-        className="manager-catalogue-summary"
-        role="group"
-        aria-label="Totaux du catalogue"
-        aria-live="polite"
-      >
-        <article>
-          <span>Offres au total</span>
-          <strong>{counts.products ?? '—'}</strong>
-        </article>
-        <article>
-          <span>Tarifs au total</span>
-          <strong>{inventory.visiblePrices ?? '—'}</strong>
-        </article>
-        <article>
-          <span>Ajouts publiés</span>
-          <strong>{inventory.published ?? '—'}</strong>
-        </article>
-        <article>
-          <span>Ajouts non publiés</span>
-          <strong>{inventory.unpublished ?? '—'}</strong>
-        </article>
-      </div>
-
       {view === 'active' && (
-        <ManagerCatalogue
-          products={storeProducts}
-          prices={storePrices}
-          counts={inventory.initialCounts}
-          added={inventory.added}
-          addedPrices={inventory.addedPrices}
-          onEdit={owner && inventory.complete ? setEditingId : undefined}
-        />
+        <>
+          <FeedbackBanner tone="success" message={notice} onDismiss={() => setNotice('')} />
+          <StoreSyncBar client={client} scope="catalogue" onSync={onCreated} />
+          <div
+            className="manager-catalogue-summary"
+            role="group"
+            aria-label="Totaux du catalogue"
+            aria-live="polite"
+          >
+            <article>
+              <span>Offres au total</span>
+              <strong>{counts.products ?? '—'}</strong>
+            </article>
+            <article>
+              <span>Tarifs au total</span>
+              <strong>{inventory.visiblePrices ?? '—'}</strong>
+            </article>
+            <article>
+              <span>Ajouts publiés</span>
+              <strong>{inventory.published ?? '—'}</strong>
+            </article>
+            <article>
+              <span>Ajouts non publiés</span>
+              <strong>{inventory.unpublished ?? '—'}</strong>
+            </article>
+          </div>
+          <ManagerCatalogue
+            products={storeProducts}
+            prices={storePrices}
+            counts={inventory.initialCounts}
+            added={inventory.added}
+            addedPrices={inventory.addedPrices}
+            onEdit={owner && inventory.complete ? editOffer : undefined}
+          />
+        </>
       )}
 
       {owner && view === 'discounts' && (
@@ -122,13 +135,7 @@ export function ManagerCatalogueWorkspace({
       )}
 
       {owner && view === 'add' && (
-        <ManagerCatalogueAdditions
-          client={client}
-          products={products}
-          prices={inventory.addedPrices}
-          onEdit={inventory.complete ? setEditingId : undefined}
-          onCreated={onCreated}
-        />
+        <ManagerCatalogueAdditions client={client} onCreated={showCreatedOffer} />
       )}
 
       {editingProduct && (
@@ -159,19 +166,11 @@ export function ManagerCatalogueWorkspace({
             <ManagerHistoricalOfferEditor
               key={editingProduct.id}
               client={client}
-              initialId={editingProduct.id}
+              offerId={editingProduct.id}
               onChanged={onCreated}
             />
           )}
         </dialog>
-      )}
-
-      {owner && view === 'historical' && (
-        <ManagerHistoricalOfferEditor client={client} onChanged={onCreated} />
-      )}
-
-      {owner && view === 'promotions' && (
-        <ManagerPromotions client={client} products={products} prices={prices} />
       )}
     </section>
   );

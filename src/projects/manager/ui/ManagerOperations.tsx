@@ -138,7 +138,6 @@ export function ManagerOperations({
   onDueChange,
   onChanged,
   onDenied,
-  onOpenPromotions,
   onCreateSubscriptionForClient,
   onOpenSubscription,
 }: {
@@ -154,7 +153,6 @@ export function ManagerOperations({
   onDueChange?: (selected: boolean) => void;
   onChanged: () => void;
   onDenied: () => void;
-  onOpenPromotions?: () => void;
   onCreateSubscriptionForClient?: (customer: { id: string; name: string; phone: string }) => void;
   onOpenSubscription?: (subscriptionId: string, customerName?: string) => void;
 }) {
@@ -1700,7 +1698,6 @@ export function ManagerOperations({
               products={data.products}
               prices={data.prices}
               counts={catalogueCounts}
-              onOpenPromotions={role === 'owner' ? onOpenPromotions : undefined}
               onCreated={async () => {
                 await load();
                 onChanged();
