@@ -37,12 +37,14 @@ export function ManagerCatalogue({
   counts,
   added,
   addedPrices,
+  onEdit,
 }: {
   products: CatalogueProduct[];
   prices: CataloguePrice[];
   counts: CatalogueCounts;
   added: CatalogueProduct[];
   addedPrices: CataloguePrice[];
+  onEdit?: (id: string) => void;
 }) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
@@ -226,69 +228,77 @@ export function ManagerCatalogue({
       ) : (
         <div className="manager-list">
           {rows.map((r) => (
-            <details className="manager-catalogue-detail" key={r.id}>
-              <summary>
-                <span>
-                  <strong>{r.name}</strong>
-                  <small>
-                    {r.reviewApproved === null ? r.reviewLabel : `${r.id} · ${r.reviewLabel}`}
-                  </small>
-                </span>
-                <span className="jc-catalogue-summary-right">
-                  <strong>{formatFCFA(r.product?.base_price ?? r.basePrice)}</strong>
-                  <small>
-                    {r.product
-                      ? r.reviewApproved === null && r.product.availability !== 'available'
-                        ? 'Non publiée'
-                        : labels[r.product.availability] ?? 'État inconnu'
-                      : 'Absente de la base'}{' '}
-                    · {r.product?.active === false ? 'Désactivée' : 'Lecture seule'}
-                  </small>
-                </span>
-              </summary>
-              {r.differences.length > 0 && (
-                <ul className="manager-catalogue-differences">
-                  {r.differences.map((d) => (
-                    <li key={d}>{d}</li>
-                  ))}
-                </ul>
-              )}
-              <div className="manager-catalogue-table">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Formule</th>
-                      {r.reviewApproved !== null && <th className="jc-num">Prix initial</th>}
-                      <th className="jc-num">Tarif en base</th>
-                      <th>Contrôle</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {r.formulas.map((o) => (
-                      <tr key={o.duration}>
-                        <td>{o.duration}</td>
-                        {o.expectedPrice !== null && <td className="jc-num">{formatFCFA(o.expectedPrice)}</td>}
-                        <td className="jc-num">
-                          {o.actual ? formatFCFA(o.actual.unit_price) : 'Absente'}
-                        </td>
-                        <td>
-                          {o.expectedPrice === null ? (
-                            <StatusBadge tone={o.actual?.active ? 'ok' : 'neutral'}>
-                              {o.actual?.active ? 'Tarif actif' : 'Inactif'}
-                            </StatusBadge>
-                          ) : (
-                          <StatusBadge tone={o.matches ? 'ok' : 'warn'}>
-                            {o.matches ? 'Concordant' : 'Écart'}
-                            {o.actual?.active === false ? ' · Inactif' : ''}
-                          </StatusBadge>
-                          )}
-                        </td>
-                      </tr>
+            <article className="jc-catalogue-entry" key={r.id}>
+              <details className="manager-catalogue-detail">
+                <summary>
+                  <span>
+                    <strong>{r.name}</strong>
+                    <small>
+                      {r.reviewApproved === null ? r.reviewLabel : `${r.id} · ${r.reviewLabel}`}
+                    </small>
+                  </span>
+                  <span className="jc-catalogue-summary-right">
+                    <strong>{formatFCFA(r.product?.base_price ?? r.basePrice)}</strong>
+                    <small>
+                      {r.product
+                        ? r.reviewApproved === null && (!r.product.active || r.product.availability !== 'available' || !r.formulas.some(f => f.actual?.active))
+                          ? 'Non publiée'
+                          : labels[r.product.availability] ?? 'État inconnu'
+                        : 'Absente de la base'}{' '}
+                      · {r.product?.active === false ? 'Désactivée' : onEdit ? `${r.formulas.length} formule${r.formulas.length > 1 ? 's' : ''}` : 'Lecture seule'}
+                    </small>
+                  </span>
+                </summary>
+                {r.differences.length > 0 && (
+                  <ul className="manager-catalogue-differences">
+                    {r.differences.map((d) => (
+                      <li key={d}>{d}</li>
                     ))}
-                  </tbody>
-                </table>
-              </div>
-            </details>
+                  </ul>
+                )}
+                <div className="manager-catalogue-table">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Formule</th>
+                        {r.reviewApproved !== null && <th className="jc-num">Prix initial</th>}
+                        <th className="jc-num">Tarif en base</th>
+                        <th>Contrôle</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {r.formulas.map((o) => (
+                        <tr key={o.duration}>
+                          <td>{o.duration}</td>
+                          {o.expectedPrice !== null && <td className="jc-num">{formatFCFA(o.expectedPrice)}</td>}
+                          <td className="jc-num">
+                            {o.actual ? formatFCFA(o.actual.unit_price) : 'Absente'}
+                          </td>
+                          <td>
+                            {o.expectedPrice === null ? (
+                              <StatusBadge tone={o.actual?.active ? 'ok' : 'neutral'}>
+                                {o.actual?.active ? 'Tarif actif' : 'Inactif'}
+                              </StatusBadge>
+                            ) : (
+                            <StatusBadge tone={o.matches ? 'ok' : 'warn'}>
+                              {o.matches ? 'Concordant' : 'Écart'}
+                              {o.actual?.active === false ? ' · Inactif' : ''}
+                            </StatusBadge>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+              {onEdit && r.product?.active && (
+                <button className="jc-catalogue-edit-action" type="button" onClick={() => onEdit(r.id)}
+                  aria-label={'Modifier ' + r.name}>
+                  Modifier la fiche
+                </button>
+              )}
+            </article>
           ))}
         </div>
       )}

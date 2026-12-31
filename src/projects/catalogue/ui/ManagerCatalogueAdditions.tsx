@@ -14,7 +14,8 @@ import {
 } from '../domain/discountPricing';
 import { publishStoreSync } from '../../../shared/domain/storeSync';
 import {
-  ManagerOfferPublication,
+  categories,
+  durations,
   prepareLogo,
   type Logo,
 } from './ManagerOfferPublication';
@@ -27,28 +28,18 @@ import {
   type ConfirmRequest,
 } from '../../../shared/ui/ManagerPrimitives';
 
-const durations = [1, 3, 6, 12, 24] as const;
-const categories = [
-  ['ai', 'Intelligence artificielle'],
-  ['design', 'Design et création'],
-  ['streaming', 'Streaming'],
-  ['music', 'Musique'],
-  ['office', 'Productivité'],
-  ['storage', 'Stockage'],
-  ['training', 'Formation'],
-  ['other', 'Autre'],
-] as const;
-
 export function ManagerCatalogueAdditions({
   client,
   products,
   prices,
   onCreated,
+  onEdit,
 }: {
   client: SupabaseClient;
   products: CatalogueProduct[];
   prices: CataloguePrice[];
   onCreated: () => Promise<void>;
+  onEdit?: (id: string) => void;
 }) {
   const [name, setName] = useState('');
   const [category, setCategory] = useState('other');
@@ -62,7 +53,6 @@ export function ManagerCatalogueAdditions({
   const [description, setDescription] = useState('');
   const [logo, setLogo] = useState<Logo | null>(null);
   const [confirmed, setConfirmed] = useState(false);
-  const [editing, setEditing] = useState<string | null>(null);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
 
   const lock = useRef(false);
@@ -168,7 +158,6 @@ export function ManagerCatalogueAdditions({
       if (r.data !== 'manager-' + id) throw Error();
       pending.current = null;
       const publishedName = name.trim();
-      setEditing(r.data);
       setName('');
       setAmounts({});
       setDiscount3m(String(DEFAULT_DISCOUNT_3M));
@@ -494,23 +483,12 @@ export function ManagerCatalogueAdditions({
                         : 'Catalogue interne · non publiée'}
                     </StatusBadge>
                   </div>
-                  <div className="manager-line">
-                    <button
-                      type="button"
-                      onClick={() => setEditing(editing === p.id ? null : p.id)}
-                    >
-                      {editing === p.id
-                        ? 'Fermer la fiche'
-                        : 'Description, logo et publication'}
-                    </button>
-                  </div>
-                  {editing === p.id && (
-                    <ManagerOfferPublication
-                      key={p.id}
-                      client={client}
-                      product={p}
-                      onChanged={onCreated}
-                    />
+                  {onEdit && p.active && (
+                    <div className="manager-line">
+                      <button type="button" onClick={() => onEdit(p.id)} aria-label={'Modifier ' + p.name}>
+                        Modifier la fiche
+                      </button>
+                    </div>
                   )}
                 </article>
               );

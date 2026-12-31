@@ -45,14 +45,15 @@ export function catalogueInventory(
   const initialProducts = products.filter(p => !p.id.startsWith('manager-'));
   const initialPrices = prices.filter(p => !p.product_id.startsWith('manager-'));
   const added = products.filter(p => p.id.startsWith('manager-'));
-  const addedPrices = prices.filter(p => p.product_id.startsWith('manager-'));
+  const addedPrices = prices.filter(p => p.active && p.product_id.startsWith('manager-'));
   const complete = counts.products === products.length && counts.prices === prices.length;
-  const priced = new Set(addedPrices.filter(p => p.active).map(p => p.product_id));
+  const priced = new Set(addedPrices.map(p => p.product_id));
   const published = added.filter(p =>
     p.active && p.availability === 'available' && priced.has(p.id)
   ).length;
   return {
     initialProducts, initialPrices, added, addedPrices, complete,
+    visiblePrices: complete ? initialPrices.length + addedPrices.length : null,
     published: complete ? published : null,
     unpublished: complete ? added.length - published : null,
     initialCounts: {

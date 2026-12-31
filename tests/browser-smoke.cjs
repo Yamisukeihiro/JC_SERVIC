@@ -2,6 +2,18 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 fs.mkdirSync('test-results/screenshots',{recursive:true});
+// Category pills count displayed families, not the individual variants.
+const expectedCategoryCounters = [
+ ['Toutes les offres',20], ['Streaming',3], ['Musique & social',2],
+ ['Intelligence artificielle',2], ['Création',2], ['Accessoires',1],
+ ['Stockage & sécurité',3], ['Bureautique',3], ['Formation',1], ['Packs',3],
+];
+async function assertCategoryCounters(filters) {
+ for (const [label,count] of expectedCategoryCounters) {
+  const button=filters.locator('button').filter({hasText:new RegExp('^'+label+'\\s*'+count+'$')});
+  assert.equal(await button.count(),1,`Compteur attendu : ${label} ${count}`);
+ }
+}
 (async()=>{
  const browser=await chromium.launch({headless:true});
  try{
@@ -24,6 +36,7 @@ fs.mkdirSync('test-results/screenshots',{recursive:true});
   const cat=page.locator('#catalogue');
   await cat.getByRole('heading',{name:'Explorez le catalogue.'}).waitFor();
   assert.match(await cat.getByRole('status').textContent(),/20 fiches.*26 offres/);
+  await assertCategoryCounters(cat.locator('#store-categories'));
   await page.screenshot({path:'test-results/screenshots/01-accueil-desktop.png',animations:'disabled'});
   const faq = page.locator('#faq');
   const questions = faq.getByRole('button');
@@ -108,7 +121,8 @@ fs.mkdirSync('test-results/screenshots',{recursive:true});
   assert.equal(await collection.count(),0);
   await mc.getByRole('button',{name:'Filtres',exact:true}).click();
   await collection.waitFor();
-  await mc.getByRole('button',{name:/Accessoires 4/}).click();
+  await assertCategoryCounters(mc.locator('#store-categories'));
+  await mc.getByRole('button',{name:/^Accessoires\s+1$/}).click();
   assert.match(await mc.getByRole('status').textContent(),/1 fiche.*4 offres/);
   assert.equal(await mc.locator('.store-quick-add').count(),0,'Choisir la variante avant ajout');
   await mc.getByRole('button',{name:'Voir l’offre',exact:true}).click();
