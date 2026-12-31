@@ -1,106 +1,49 @@
+import { useState, type KeyboardEvent } from 'react';
 import {
-  computeDonutBreakdown,
-  computeMonthlyRatesSeries,
   computeNiceAxisTicks,
   type CustomerMetricKey,
   type CustomerStatsMonth,
 } from '../domain/customerStatistics';
+import { resolveNetMarginChartValue } from '../domain/statisticsPricing';
 
 const formatInt = (n: number) => Math.round(n).toLocaleString('fr-FR');
 const formatDecimal = (n: number, digits = 1) =>
   n.toLocaleString('fr-FR', { maximumFractionDigits: digits });
+const formatFcfa = (n: number) => `${Math.round(n).toLocaleString('fr-FR')} FCFA`;
+const formatSignedFcfa = (n: number) => {
+  const rounded = Math.round(n);
+  if (rounded > 0) return `+${rounded.toLocaleString('fr-FR')} FCFA`;
+  if (rounded < 0) return `−${Math.abs(rounded).toLocaleString('fr-FR')} FCFA`;
+  return '0 FCFA';
+};
 
 const shortMonth = (id: string) =>
   new Intl.DateTimeFormat('fr-FR', { month: 'short', timeZone: 'UTC' })
     .format(new Date(id + '-01T00:00:00Z'))
     .replace(/\.$/, '');
 
-export function RetentionDonut({
-  month,
-  annualAvgRenewal,
-}: {
-  month: CustomerStatsMonth;
-  annualAvgRenewal: number | null;
-}) {
-  const radius = 44;
-  const donut = computeDonutBreakdown(month, radius);
-  const renewedDash = `${donut.renewedLength.toFixed(2)} ${donut.circumference.toFixed(2)}`;
-  const newDash = `${donut.newLength.toFixed(2)} ${donut.circumference.toFixed(2)}`;
-  const newOffset = (-donut.renewedLength).toFixed(2);
+const fullMonthLabel = (id: string) => {
+  const raw = new Intl.DateTimeFormat('fr-FR', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(id + '-01T00:00:00Z'));
+  return raw.charAt(0).toUpperCase() + raw.slice(1);
+};
 
-  return (
-    <div className="jc-donut-block">
-      <div className="jc-donut-figure">
-        <svg
-          className="jc-donut-svg"
-          viewBox="0 0 120 120"
-          role="img"
-          aria-label={`Répartition du mois : ${formatDecimal(donut.renewalPercent)} % de renouvellements et ${formatDecimal(donut.newPercent)} % de nouveaux clients`}
-        >
-          <circle cx="60" cy="60" r={radius} className="jc-donut-track" />
-          {donut.renewedLength > 0 && (
-            <circle
-              cx="60"
-              cy="60"
-              r={radius}
-              className="jc-donut-arc-renewed"
-              strokeDasharray={renewedDash}
-              strokeDashoffset="0"
-              transform="rotate(-90 60 60)"
-            />
-          )}
-          {donut.newLength > 0 && (
-            <circle
-              cx="60"
-              cy="60"
-              r={radius}
-              className="jc-donut-arc-new"
-              strokeDasharray={newDash}
-              strokeDashoffset={newOffset}
-              transform="rotate(-90 60 60)"
-            />
-          )}
-        </svg>
-        <div className="jc-donut-center">
-          <strong>
-            {donut.total > 0 ? `${formatDecimal(donut.renewalPercent, 0)} %` : '—'}
-          </strong>
-          <span>Renouvellement</span>
-        </div>
-      </div>
+function tooltipAlignClass(idx: number, total: number): string {
+  if (total <= 1) return 'is-align-center';
+  const ratio = idx / (total - 1);
+  if (ratio <= 0.3) return 'is-align-left';
+  if (ratio >= 0.7) return 'is-align-right';
+  return 'is-align-center';
+}
 
-      <dl className="jc-donut-legend">
-        <div>
-          <dt>
-            <i className="jc-swatch is-forest" aria-hidden="true" />
-            Renouvellements
-          </dt>
-          <dd>
-            <strong>{formatInt(month.renewed)}</strong>
-            <span>{donut.total > 0 ? `${formatDecimal(donut.renewalPercent)} %` : '—'}</span>
-          </dd>
-        </div>
-        <div>
-          <dt>
-            <i className="jc-swatch is-amber" aria-hidden="true" />
-            Nouveaux clients
-          </dt>
-          <dd>
-            <strong>{formatInt(month.new_customers)}</strong>
-            <span>{donut.total > 0 ? `${formatDecimal(donut.newPercent)} %` : '—'}</span>
-          </dd>
-        </div>
-        {annualAvgRenewal !== null && (
-          <div className="jc-donut-benchmark">
-            <dt>Moyenne annuelle</dt>
-            <dd>
-              <strong>{formatDecimal(annualAvgRenewal)} %</strong>
-            </dd>
-          </div>
-        )}
-      </dl>
-    </div>
-  );
+function handleBarKeyDown(e: KeyboardEvent<SVGGElement>, onSelect: () => void) {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    onSelect();
+  }
 }
 
 export function VerticalColumnChart({
@@ -122,6 +65,8 @@ export function VerticalColumnChart({
   onSelectMonth: (monthNum: number) => void;
   showMonthStrip?: boolean;
 }) {
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+
   const width = 760;
   const height = 276;
   const padLeft = 44;
@@ -163,9 +108,48 @@ export function VerticalColumnChart({
       : [];
 
   const prevPolyline = prevPoints.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+  const activeItem =
+    hoveredIdx !== null && hoveredIdx >= 0 && hoveredIdx < months.length
+      ? months[hoveredIdx]
+      : null;
 
   return (
-    <div className="jc-svg-chart-shell">
+    <div
+      className="jc-svg-chart-shell"
+      onMouseLeave={() => setHoveredIdx(null)}
+    >
+      {activeItem && hoveredIdx !== null && (
+        <div
+          className={`jc-chart-tooltip ${tooltipAlignClass(hoveredIdx, months.length)}`}
+          role="status"
+          aria-live="polite"
+        >
+          <div className="jc-chart-tooltip-head">
+            <strong>{fullMonthLabel(activeItem.month)}</strong>
+            <span>{formatInt(activeItem.customers)} clients</span>
+          </div>
+          <dl className="jc-chart-tooltip-grid">
+            <div>
+              <dt>Renouvellements</dt>
+              <dd>
+                {formatInt(activeItem.renewed)}
+                {activeItem.customers > 0
+                  ? ` (${formatDecimal((activeItem.renewed / activeItem.customers) * 100, 0)} %)`
+                  : ''}
+              </dd>
+            </div>
+            <div>
+              <dt>Nouveaux clients</dt>
+              <dd>{formatInt(activeItem.new_customers)}</dd>
+            </div>
+            <div>
+              <dt>Abonnements couverts</dt>
+              <dd>{formatInt(activeItem.covered)}</dd>
+            </div>
+          </dl>
+        </div>
+      )}
+
       <svg
         className="jc-vchart-svg"
         viewBox={`0 0 ${width} ${height}`}
@@ -208,7 +192,15 @@ export function VerticalColumnChart({
             <g
               key={m.month}
               className={isSelected ? 'jc-vbar-group is-selected' : 'jc-vbar-group'}
+              role="button"
+              tabIndex={0}
+              aria-pressed={isSelected}
+              aria-label={`${fullMonthLabel(m.month)} : ${formatInt(val)} clients (${formatInt(m.renewed)} renouvellements, ${formatInt(m.new_customers)} nouveaux)`}
               onClick={() => onSelectMonth(mNum)}
+              onKeyDown={(e) => handleBarKeyDown(e, () => onSelectMonth(mNum))}
+              onMouseEnter={() => setHoveredIdx(idx)}
+              onFocus={() => setHoveredIdx(idx)}
+              onBlur={() => setHoveredIdx((prev) => (prev === idx ? null : prev))}
             >
               <rect
                 x={padLeft + slotW * idx + 3}
@@ -310,285 +302,6 @@ export function VerticalColumnChart({
   );
 }
 
-export function TrendAreaChart({
-  months,
-  prevByMonthNum,
-  selectedId,
-  showCovered,
-  comparePrevYear,
-  year,
-  onSelectMonth,
-}: {
-  months: readonly CustomerStatsMonth[];
-  prevByMonthNum: ReadonlyMap<number, CustomerStatsMonth>;
-  selectedId: string;
-  showCovered: boolean;
-  comparePrevYear: boolean;
-  year: number;
-  onSelectMonth: (monthNum: number) => void;
-}) {
-  const width = 760;
-  const height = 264;
-  const padLeft = 44;
-  const padRight = 22;
-  const padTop = 24;
-  const padBottom = 34;
-  const plotW = width - padLeft - padRight;
-  const plotH = height - padTop - padBottom;
-
-  const rawMax = months.reduce((acc, m) => {
-    const mNum = Number(m.month.slice(5, 7));
-    const prevVal =
-      comparePrevYear && prevByMonthNum.has(mNum) ? prevByMonthNum.get(mNum)!.customers : 0;
-    const covVal = showCovered ? m.covered : 0;
-    return Math.max(acc, m.customers, m.new_customers, m.renewed, covVal, prevVal);
-  }, 0);
-
-  const ticks = computeNiceAxisTicks(rawMax, 4);
-  const axisMax = Math.max(1, ticks[ticks.length - 1]);
-  const xStep = months.length > 1 ? plotW / (months.length - 1) : 0;
-  const xPos = (idx: number) => (months.length > 1 ? padLeft + idx * xStep : padLeft + plotW / 2);
-  const yPos = (value: number) => padTop + plotH - (value / axisMax) * plotH;
-
-  const customerPts = months.map((m, idx) => ({
-    x: xPos(idx),
-    y: yPos(m.customers),
-    m,
-    idx,
-  }));
-  const renewedPts = months.map((m, idx) => ({ x: xPos(idx), y: yPos(m.renewed) }));
-  const newPts = months.map((m, idx) => ({ x: xPos(idx), y: yPos(m.new_customers) }));
-  const coveredPts = showCovered
-    ? months.map((m, idx) => ({ x: xPos(idx), y: yPos(m.covered) }))
-    : [];
-  const prevPts =
-    comparePrevYear && prevByMonthNum.size > 0
-      ? months
-          .map((m, idx) => {
-            const prev = prevByMonthNum.get(Number(m.month.slice(5, 7)));
-            return prev ? { x: xPos(idx), y: yPos(prev.customers), key: m.month } : null;
-          })
-          .filter((p): p is NonNullable<typeof p> => p !== null)
-      : [];
-
-  const toLine = (pts: ReadonlyArray<{ x: number; y: number }>) =>
-    pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-
-  const areaPath =
-    customerPts.length > 1
-      ? `M ${customerPts[0].x.toFixed(1)} ${(padTop + plotH).toFixed(1)} ` +
-        customerPts.map((p) => `L ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ') +
-        ` L ${customerPts[customerPts.length - 1].x.toFixed(1)} ${(padTop + plotH).toFixed(1)} Z`
-      : '';
-
-  const selectedPt = customerPts.find((p) => p.m.month === selectedId) ?? null;
-
-  return (
-    <svg
-      className="jc-vchart-svg"
-      viewBox={`0 0 ${width} ${height}`}
-      role="img"
-      aria-label={`Courbes d’évolution mensuelle ${year}`}
-    >
-      {ticks.map((tick) => {
-        const y = yPos(tick);
-        return (
-          <g key={tick}>
-            <line
-              x1={padLeft}
-              y1={y}
-              x2={width - padRight}
-              y2={y}
-              className={tick === 0 ? 'jc-axis-baseline' : 'jc-axis-grid'}
-            />
-            <text x={padLeft - 10} y={y + 4} textAnchor="end" className="jc-axis-label">
-              {formatInt(tick)}
-            </text>
-          </g>
-        );
-      })}
-
-      {selectedPt && (
-        <line
-          x1={selectedPt.x}
-          y1={padTop - 4}
-          x2={selectedPt.x}
-          y2={padTop + plotH}
-          className="jc-trend-crosshair"
-        />
-      )}
-
-      {areaPath && <path d={areaPath} className="jc-trend-area-main" />}
-
-      {coveredPts.length > 1 && (
-        <polyline points={toLine(coveredPts)} className="jc-trend-line-covered" fill="none" />
-      )}
-      {prevPts.length > 1 && (
-        <polyline points={toLine(prevPts)} className="jc-yoy-line" fill="none" />
-      )}
-      {renewedPts.length > 1 && (
-        <polyline points={toLine(renewedPts)} className="jc-trend-line-renewed" fill="none" />
-      )}
-      {newPts.length > 1 && (
-        <polyline points={toLine(newPts)} className="jc-trend-line-new" fill="none" />
-      )}
-      {customerPts.length > 1 && (
-        <polyline points={toLine(customerPts)} className="jc-trend-line-main" fill="none" />
-      )}
-
-      {customerPts.map(({ x, y, m }) => {
-        const mNum = Number(m.month.slice(5, 7));
-        const isSelected = m.month === selectedId;
-        return (
-          <g
-            key={m.month}
-            className="jc-trend-hit"
-            onClick={() => onSelectMonth(mNum)}
-          >
-            <rect
-              x={x - Math.max(16, xStep / 2)}
-              y={padTop}
-              width={Math.max(32, xStep || 44)}
-              height={plotH + padBottom}
-              className="jc-hit-transparent"
-            />
-            <circle
-              cx={x}
-              cy={y}
-              r={isSelected ? 6 : 3.5}
-              className={isSelected ? 'jc-trend-node is-selected' : 'jc-trend-node'}
-            />
-            {isSelected && (
-              <text x={x} y={Math.max(14, y - 11)} textAnchor="middle" className="jc-vbar-value is-selected">
-                {formatInt(m.customers)}
-              </text>
-            )}
-            <text
-              x={x}
-              y={height - 10}
-              textAnchor="middle"
-              className={isSelected ? 'jc-xaxis-label is-selected' : 'jc-xaxis-label'}
-            >
-              {shortMonth(m.month)}
-            </text>
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
-export function RetentionRateChart({
-  months,
-  selectedId,
-  onSelectMonth,
-}: {
-  months: readonly CustomerStatsMonth[];
-  selectedId: string;
-  onSelectMonth: (monthNum: number) => void;
-}) {
-  const series = computeMonthlyRatesSeries(months);
-  const width = 760;
-  const height = 198;
-  const padLeft = 44;
-  const padRight = 22;
-  const padTop = 18;
-  const padBottom = 32;
-  const plotW = width - padLeft - padRight;
-  const plotH = height - padTop - padBottom;
-  const ticks = [0, 25, 50, 75, 100];
-
-  const xStep = series.length > 1 ? plotW / (series.length - 1) : 0;
-  const xPos = (idx: number) => (series.length > 1 ? padLeft + idx * xStep : padLeft + plotW / 2);
-  const yPos = (pct: number) => padTop + plotH - (Math.min(100, Math.max(0, pct)) / 100) * plotH;
-
-  const renewalPts = series
-    .map((p, idx) => (p.renewalRate !== null ? { x: xPos(idx), y: yPos(p.renewalRate), p } : null))
-    .filter((v): v is NonNullable<typeof v> => v !== null);
-
-  const newPts = series
-    .map((p, idx) => (p.newShareRate !== null ? { x: xPos(idx), y: yPos(p.newShareRate), p } : null))
-    .filter((v): v is NonNullable<typeof v> => v !== null);
-
-  const toLine = (pts: ReadonlyArray<{ x: number; y: number }>) =>
-    pts.map((pt) => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' ');
-
-  return (
-    <svg
-      className="jc-vchart-svg"
-      viewBox={`0 0 ${width} ${height}`}
-      role="img"
-      aria-label="Évolution mensuelle du taux de renouvellement et de la part de nouveaux clients"
-    >
-      {ticks.map((t) => {
-        const y = yPos(t);
-        return (
-          <g key={t}>
-            <line
-              x1={padLeft}
-              y1={y}
-              x2={width - padRight}
-              y2={y}
-              className={t === 0 ? 'jc-axis-baseline' : 'jc-axis-grid'}
-            />
-            <text x={padLeft - 8} y={y + 4} textAnchor="end" className="jc-axis-label">
-              {t} %
-            </text>
-          </g>
-        );
-      })}
-
-      {renewalPts.length > 1 && (
-        <polyline points={toLine(renewalPts)} className="jc-trend-line-main" fill="none" />
-      )}
-      {newPts.length > 1 && (
-        <polyline points={toLine(newPts)} className="jc-trend-line-new" fill="none" />
-      )}
-
-      {series.map((item, idx) => {
-        const x = xPos(idx);
-        const mNum = Number(item.month.slice(5, 7));
-        const isSelected = item.month === selectedId;
-        return (
-          <g key={item.month} className="jc-trend-hit" onClick={() => onSelectMonth(mNum)}>
-            <rect
-              x={x - Math.max(16, xStep / 2)}
-              y={padTop}
-              width={Math.max(32, xStep || 44)}
-              height={plotH + padBottom}
-              className="jc-hit-transparent"
-            />
-            {item.renewalRate !== null && (
-              <circle
-                cx={x}
-                cy={yPos(item.renewalRate)}
-                r={isSelected ? 5 : 3}
-                className={isSelected ? 'jc-trend-node is-selected' : 'jc-trend-node'}
-              />
-            )}
-            {item.newShareRate !== null && (
-              <circle
-                cx={x}
-                cy={yPos(item.newShareRate)}
-                r={isSelected ? 4.5 : 2.5}
-                className="jc-trend-node-amber"
-              />
-            )}
-            <text
-              x={x}
-              y={height - 10}
-              textAnchor="middle"
-              className={isSelected ? 'jc-xaxis-label is-selected' : 'jc-xaxis-label'}
-            >
-              {shortMonth(item.month)}
-            </text>
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
 export function MiniSparkArea({
   months,
   selectedId,
@@ -650,6 +363,9 @@ export function RevenueColumnChart({
     month: string;
     startedValue: number;
     coveredValue: number;
+    startedCount?: number;
+    annualSales?: number;
+    normalizedCoveredValue?: number;
   }[];
   field: 'startedValue' | 'coveredValue';
   selectedId: string;
@@ -657,6 +373,8 @@ export function RevenueColumnChart({
   onSelectMonth: (monthNum: number) => void;
   showMonthStrip?: boolean;
 }) {
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+
   const width = 760;
   const height = 264;
   const padLeft = 58;
@@ -679,8 +397,49 @@ export function RevenueColumnChart({
     return formatInt(val);
   };
 
+  const activeItem =
+    hoveredIdx !== null && hoveredIdx >= 0 && hoveredIdx < series.length
+      ? series[hoveredIdx]
+      : null;
+
   return (
-    <div className="jc-svg-chart-shell">
+    <div
+      className="jc-svg-chart-shell"
+      onMouseLeave={() => setHoveredIdx(null)}
+    >
+      {activeItem && hoveredIdx !== null && (
+        <div
+          className={`jc-chart-tooltip ${tooltipAlignClass(hoveredIdx, series.length)}`}
+          role="status"
+          aria-live="polite"
+        >
+          <div className="jc-chart-tooltip-head">
+            <strong>{fullMonthLabel(activeItem.month)}</strong>
+            <span>{formatFcfa(activeItem[field])}</span>
+          </div>
+          <dl className="jc-chart-tooltip-grid">
+            {activeItem.startedCount !== undefined && (
+              <div>
+                <dt>Abonnements démarrés</dt>
+                <dd>{formatInt(activeItem.startedCount)}</dd>
+              </div>
+            )}
+            {(activeItem.annualSales ?? 0) > 0 && (
+              <div>
+                <dt>Dont ventes annuelles</dt>
+                <dd>{formatFcfa(activeItem.annualSales ?? 0)}</dd>
+              </div>
+            )}
+            {(activeItem.normalizedCoveredValue ?? 0) > 0 && (
+              <div>
+                <dt>Revenu récurrent</dt>
+                <dd>{formatFcfa(activeItem.normalizedCoveredValue ?? 0)}</dd>
+              </div>
+            )}
+          </dl>
+        </div>
+      )}
+
       <svg
         className="jc-vchart-svg"
         viewBox={`0 0 ${width} ${height}`}
@@ -718,7 +477,15 @@ export function RevenueColumnChart({
             <g
               key={m.month}
               className={isSelected ? 'jc-vbar-group is-selected' : 'jc-vbar-group'}
+              role="button"
+              tabIndex={0}
+              aria-pressed={isSelected}
+              aria-label={`${fullMonthLabel(m.month)} : ${formatFcfa(val)}`}
               onClick={() => onSelectMonth(mNum)}
+              onKeyDown={(e) => handleBarKeyDown(e, () => onSelectMonth(mNum))}
+              onMouseEnter={() => setHoveredIdx(idx)}
+              onFocus={() => setHoveredIdx(idx)}
+              onBlur={() => setHoveredIdx((prev) => (prev === idx ? null : prev))}
             >
               <rect
                 x={padLeft + slotW * idx + 3}
@@ -802,8 +569,10 @@ export function NetMarginColumnChart({
   series: readonly {
     month: string;
     normalizedCoveredValue: number;
+    annualSales?: number;
     supplierCost: number;
     netMargin: number | null;
+    marginPercent?: number | null;
     hasSupplierCost: boolean;
   }[];
   selectedId: string;
@@ -811,6 +580,8 @@ export function NetMarginColumnChart({
   onSelectMonth: (monthNum: number) => void;
   showMonthStrip?: boolean;
 }) {
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+
   const width = 760;
   const height = 288;
   const padLeft = 62;
@@ -821,9 +592,8 @@ export function NetMarginColumnChart({
   const plotH = height - padTop - padBottom;
 
   const hasCosts = series.some((m) => m.hasSupplierCost && m.netMargin !== null);
-  const values = series.map((m) =>
-    hasCosts ? (m.netMargin !== null ? m.netMargin : 0) : m.normalizedCoveredValue
-  );
+  const resolvedPoints = series.map((m) => resolveNetMarginChartValue(m, hasCosts));
+  const values = resolvedPoints.map((p) => p.value);
   const rawMax = Math.max(0, ...values);
   const rawMin = Math.min(0, ...values);
 
@@ -859,8 +629,73 @@ export function NetMarginColumnChart({
     return `${prefix}${formatInt(abs)}`;
   };
 
+  const activeItem =
+    hoveredIdx !== null && hoveredIdx >= 0 && hoveredIdx < series.length
+      ? series[hoveredIdx]
+      : null;
+  const activeResolved =
+    hoveredIdx !== null && hoveredIdx >= 0 && hoveredIdx < resolvedPoints.length
+      ? resolvedPoints[hoveredIdx]
+      : null;
+
   return (
-    <div className="jc-svg-chart-shell">
+    <div
+      className="jc-svg-chart-shell"
+      onMouseLeave={() => setHoveredIdx(null)}
+    >
+      {activeItem && activeResolved && hoveredIdx !== null && (
+        <div
+          className={`jc-chart-tooltip ${tooltipAlignClass(hoveredIdx, series.length)}`}
+          role="status"
+          aria-live="polite"
+        >
+          <div className="jc-chart-tooltip-head">
+            <strong>{fullMonthLabel(activeItem.month)}</strong>
+            <span
+              className={
+                hasCosts
+                  ? activeResolved.value < 0
+                    ? 'is-danger'
+                    : activeResolved.value > 0
+                      ? 'is-ok'
+                      : undefined
+                  : undefined
+              }
+            >
+              {hasCosts
+                ? activeResolved.hasValue
+                  ? formatSignedFcfa(activeResolved.value)
+                  : '—'
+                : formatFcfa(activeResolved.totalRevenue)}
+            </span>
+          </div>
+          <dl className="jc-chart-tooltip-grid">
+            <div>
+              <dt>Revenu total</dt>
+              <dd>{formatFcfa(activeResolved.totalRevenue)}</dd>
+            </div>
+            {(activeItem.annualSales ?? 0) > 0 && (
+              <div>
+                <dt>Dont ventes annuelles</dt>
+                <dd>{formatFcfa(activeItem.annualSales ?? 0)}</dd>
+              </div>
+            )}
+            {hasCosts && (
+              <div>
+                <dt>Coût d’achat</dt>
+                <dd>{formatFcfa(activeItem.supplierCost)}</dd>
+              </div>
+            )}
+            {hasCosts && activeItem.marginPercent !== null && activeItem.marginPercent !== undefined && (
+              <div>
+                <dt>Taux de marge</dt>
+                <dd>{formatDecimal(activeItem.marginPercent)} %</dd>
+              </div>
+            )}
+          </dl>
+        </div>
+      )}
+
       <svg
         className="jc-vchart-svg"
         viewBox={`0 0 ${width} ${height}`}
@@ -868,7 +703,7 @@ export function NetMarginColumnChart({
         aria-label={
           hasCosts
             ? `Graphique de marge nette mensuelle ${year} en FCFA`
-            : `Graphique du revenu mensuel récurrent ${year} en FCFA`
+            : `Graphique du revenu mensuel ${year} en FCFA`
         }
       >
         {allTicks.map((tick) => {
@@ -893,8 +728,7 @@ export function NetMarginColumnChart({
           const mNum = Number(m.month.slice(5, 7));
           const cx = padLeft + slotW * idx + slotW / 2;
           const x = cx - barW / 2;
-          const hasValue = hasCosts ? m.netMargin !== null : m.normalizedCoveredValue > 0;
-          const val = hasCosts ? (m.netMargin ?? 0) : m.normalizedCoveredValue;
+          const { value: val, hasValue } = resolvedPoints[idx];
           const valY = yPos(val);
           const barTop = Math.min(zeroY, valY);
           const barH = hasValue ? Math.abs(valY - zeroY) : 0;
@@ -905,7 +739,21 @@ export function NetMarginColumnChart({
             <g
               key={m.month}
               className={isSelected ? 'jc-vbar-group is-selected' : 'jc-vbar-group'}
+              role="button"
+              tabIndex={0}
+              aria-pressed={isSelected}
+              aria-label={`${fullMonthLabel(m.month)} : ${
+                hasCosts
+                  ? hasValue
+                    ? `bénéfice net ${formatSignedFcfa(val)}`
+                    : 'bénéfice non calculé'
+                  : `revenu ${formatFcfa(val)}`
+              }`}
               onClick={() => onSelectMonth(mNum)}
+              onKeyDown={(e) => handleBarKeyDown(e, () => onSelectMonth(mNum))}
+              onMouseEnter={() => setHoveredIdx(idx)}
+              onFocus={() => setHoveredIdx(idx)}
+              onBlur={() => setHoveredIdx((prev) => (prev === idx ? null : prev))}
             >
               <rect
                 x={padLeft + slotW * idx + 3}
@@ -959,10 +807,10 @@ export function NetMarginColumnChart({
           role="group"
           aria-label="Sélection directe du mois (marge nette)"
         >
-          {series.map((m) => {
+          {series.map((m, idx) => {
             const mNum = Number(m.month.slice(5, 7));
             const isSelected = m.month === selectedId;
-            const val = hasCosts ? m.netMargin : m.normalizedCoveredValue;
+            const { value, hasValue } = resolvedPoints[idx];
             return (
               <button
                 key={m.month}
@@ -974,10 +822,10 @@ export function NetMarginColumnChart({
                 <span>{shortMonth(m.month)}</span>
                 <strong
                   className={
-                    val === null ? undefined : val < 0 ? 'is-danger' : val > 0 ? 'is-ok' : undefined
+                    !hasValue ? undefined : value < 0 ? 'is-danger' : value > 0 ? 'is-ok' : undefined
                   }
                 >
-                  {val === null ? '—' : compactSigned(val)}
+                  {!hasValue ? '—' : compactSigned(value)}
                 </strong>
               </button>
             );
@@ -987,334 +835,3 @@ export function NetMarginColumnChart({
     </div>
   );
 }
-
-export function RevenueTrendChart({
-  series,
-  selectedId,
-  year,
-  showSupplierCost = true,
-  onSelectMonth,
-}: {
-  series: readonly {
-    month: string;
-    startedValue: number;
-    coveredValue: number;
-    normalizedCoveredValue: number;
-    supplierCost: number;
-    netMargin: number | null;
-    hasSupplierCost: boolean;
-  }[];
-  selectedId: string;
-  year: number;
-  showSupplierCost?: boolean;
-  onSelectMonth: (monthNum: number) => void;
-}) {
-  const width = 760;
-  const height = 228;
-  const padLeft = 60;
-  const padRight = 22;
-  const padTop = 24;
-  const padBottom = 34;
-  const plotW = width - padLeft - padRight;
-  const plotH = height - padTop - padBottom;
-
-  const hasCostLine =
-    showSupplierCost && series.some((m) => m.hasSupplierCost && m.supplierCost > 0);
-
-  const rawMax = series.reduce(
-    (acc, m) =>
-      Math.max(
-        acc,
-        m.startedValue,
-        m.normalizedCoveredValue,
-        hasCostLine ? m.supplierCost : 0
-      ),
-    0
-  );
-  const ticks = computeNiceAxisTicks(rawMax, 4);
-  const axisMax = Math.max(1, ticks[ticks.length - 1]);
-  const xStep = series.length > 1 ? plotW / (series.length - 1) : 0;
-  const xPos = (idx: number) => (series.length > 1 ? padLeft + idx * xStep : padLeft + plotW / 2);
-  const yPos = (value: number) => padTop + plotH - (Math.max(0, value) / axisMax) * plotH;
-
-  const compactAmount = (val: number) => {
-    if (val >= 1_000_000) return `${(val / 1_000_000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} M`;
-    if (val >= 10_000) return `${Math.round(val / 1_000).toLocaleString('fr-FR')} k`;
-    return formatInt(val);
-  };
-
-  const revPts = series.map((m, idx) => ({
-    x: xPos(idx),
-    y: yPos(m.normalizedCoveredValue),
-    m,
-  }));
-  const startPts = series.map((m, idx) => ({ x: xPos(idx), y: yPos(m.startedValue), m }));
-  const costPts = hasCostLine
-    ? series.map((m, idx) => ({ x: xPos(idx), y: yPos(m.supplierCost), m }))
-    : [];
-
-  const toLine = (pts: ReadonlyArray<{ x: number; y: number }>) =>
-    pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-
-  const areaPath =
-    revPts.length > 1
-      ? `M ${revPts[0].x.toFixed(1)} ${(padTop + plotH).toFixed(1)} ` +
-        revPts.map((p) => `L ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ') +
-        ` L ${revPts[revPts.length - 1].x.toFixed(1)} ${(padTop + plotH).toFixed(1)} Z`
-      : '';
-
-  const selectedPt = revPts.find((p) => p.m.month === selectedId) ?? null;
-
-  return (
-    <svg
-      className="jc-vchart-svg"
-      viewBox={`0 0 ${width} ${height}`}
-      role="img"
-      aria-label={`Trajectoires tarifaires et coûts fournisseurs ${year} en FCFA`}
-    >
-      {ticks.map((tick) => {
-        const y = yPos(tick);
-        return (
-          <g key={tick}>
-            <line
-              x1={padLeft}
-              y1={y}
-              x2={width - padRight}
-              y2={y}
-              className={tick === 0 ? 'jc-axis-baseline' : 'jc-axis-grid'}
-            />
-            <text x={padLeft - 10} y={y + 4} textAnchor="end" className="jc-axis-label">
-              {compactAmount(tick)}
-            </text>
-          </g>
-        );
-      })}
-
-      {selectedPt && (
-        <line
-          x1={selectedPt.x}
-          y1={padTop - 4}
-          x2={selectedPt.x}
-          y2={padTop + plotH}
-          className="jc-trend-crosshair"
-        />
-      )}
-
-      {areaPath && <path d={areaPath} className="jc-trend-area-main" />}
-      {costPts.length > 1 && (
-        <polyline points={toLine(costPts)} className="jc-trend-line-spent" fill="none" />
-      )}
-      {revPts.length > 1 && (
-        <polyline points={toLine(revPts)} className="jc-trend-line-main" fill="none" />
-      )}
-      {startPts.length > 1 && (
-        <polyline points={toLine(startPts)} className="jc-trend-line-new" fill="none" />
-      )}
-
-      {series.map((m, idx) => {
-        const x = xPos(idx);
-        const mNum = Number(m.month.slice(5, 7));
-        const isSelected = m.month === selectedId;
-        const primaryVal = m.normalizedCoveredValue;
-        const primaryY = yPos(primaryVal);
-        return (
-          <g key={m.month} className="jc-trend-hit" onClick={() => onSelectMonth(mNum)}>
-            <rect
-              x={x - Math.max(16, xStep / 2)}
-              y={padTop}
-              width={Math.max(32, xStep || 44)}
-              height={plotH + padBottom}
-              className="jc-hit-transparent"
-            />
-            <circle
-              cx={x}
-              cy={primaryY}
-              r={isSelected ? 5.5 : 3.2}
-              className={isSelected ? 'jc-trend-node is-selected' : 'jc-trend-node'}
-            />
-            {isSelected && primaryVal > 0 && (
-              <text
-                x={x}
-                y={Math.max(14, primaryY - 10)}
-                textAnchor="middle"
-                className="jc-vbar-value is-selected"
-              >
-                {compactAmount(primaryVal)} F
-              </text>
-            )}
-            <text
-              x={x}
-              y={height - 10}
-              textAnchor="middle"
-              className={isSelected ? 'jc-xaxis-label is-selected' : 'jc-xaxis-label'}
-            >
-              {shortMonth(m.month)}
-            </text>
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
-export function TopServicesValuation({
-  services,
-  selectedService,
-  onSelectService,
-}: {
-  services: readonly {
-    service: string;
-    count: number;
-    totalValue: number;
-    avgPrice: number;
-    sharePercent: number;
-  }[];
-  selectedService?: string;
-  onSelectService?: (service: string) => void;
-}) {
-  if (services.length === 0) {
-    return (
-      <p className="jc-stats-muted-note">
-        Aucun abonnement actif avec tarif catalogue enregistré pour le moment.
-      </p>
-    );
-  }
-  const maxVal = Math.max(1, ...services.map((s) => s.totalValue));
-
-  return (
-    <ul className="jc-quarter-bars">
-      {services.map((item) => {
-        const barW = Math.max(4, Math.round((item.totalValue / maxVal) * 100));
-        const isActive =
-          Boolean(selectedService) &&
-          selectedService !== 'all' &&
-          selectedService?.toLowerCase() === item.service.toLowerCase();
-        return (
-          <li
-            key={item.service}
-            className={`jc-quarter-bar-item${isActive ? ' is-service-selected' : ''}`}
-          >
-            <div className="jc-quarter-bar-top">
-              {onSelectService ? (
-                <button
-                  type="button"
-                  className="jc-service-bar-trigger"
-                  aria-pressed={isActive}
-                  onClick={() => onSelectService(isActive ? 'all' : item.service)}
-                >
-                  <strong>
-                    {item.service} <span>· {item.count} actif{item.count > 1 ? 's' : ''}</span>
-                  </strong>
-                </button>
-              ) : (
-                <strong>
-                  {item.service} <span>· {item.count} actif{item.count > 1 ? 's' : ''}</span>
-                </strong>
-              )}
-              <span className="jc-quarter-bar-meta">
-                {formatInt(item.totalValue)} FCFA ({formatDecimal(item.sharePercent, 0)} %)
-              </span>
-            </div>
-            <svg
-              className="jc-quarter-svg"
-              viewBox="0 0 100 8"
-              preserveAspectRatio="none"
-              aria-hidden="true"
-            >
-              <rect x="0" y="0" width="100" height="8" rx="2" className="jc-bar-bg" />
-              <rect
-                x="0"
-                y="0"
-                width={barW}
-                height="8"
-                rx="2"
-                className={isActive ? 'jc-bar-fill-main' : 'jc-bar-fill-amber'}
-              />
-            </svg>
-            <div className="jc-quarter-bar-sub">
-              <span>Prix moyen : {formatInt(item.avgPrice)} FCFA</span>
-            </div>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-export function DurationBreakdownChart({
-  rows,
-  totalCount,
-}: {
-  rows: readonly {
-    months: number | null;
-    label: string;
-    count: number;
-    totalValue: number;
-    monthlyEquivalentValue: number;
-    avgPrice: number | null;
-    countSharePercent: number;
-    valueSharePercent: number;
-  }[];
-  totalCount: number;
-}) {
-  if (rows.length === 0 || totalCount === 0) {
-    return (
-      <p className="jc-stats-muted-note">
-        Aucun abonnement actif à répartir par durée sur ce périmètre.
-      </p>
-    );
-  }
-
-  const maxShare = Math.max(1, ...rows.map((r) => (r.totalValue > 0 ? r.valueSharePercent : r.countSharePercent)));
-
-  return (
-    <ul className="jc-quarter-bars">
-      {rows.map((row) => {
-        const metricPct = row.totalValue > 0 ? row.valueSharePercent : row.countSharePercent;
-        const barW = Math.max(4, Math.round((metricPct / maxShare) * 100));
-        const isMultiMonth = row.months !== null && row.months >= 3;
-        return (
-          <li key={row.label} className="jc-quarter-bar-item">
-            <div className="jc-quarter-bar-top">
-              <strong>
-                {row.label}{' '}
-                <span>
-                  · {row.count} ab. ({formatDecimal(row.countSharePercent, 0)} %)
-                </span>
-              </strong>
-              <span className="jc-quarter-bar-meta">
-                {row.totalValue > 0 ? `${formatInt(row.totalValue)} FCFA` : '—'}
-                {row.totalValue > 0 ? ` (${formatDecimal(row.valueSharePercent, 0)} %)` : ''}
-              </span>
-            </div>
-            <svg
-              className="jc-quarter-svg"
-              viewBox="0 0 100 8"
-              preserveAspectRatio="none"
-              aria-hidden="true"
-            >
-              <rect x="0" y="0" width="100" height="8" rx="2" className="jc-bar-bg" />
-              <rect
-                x="0"
-                y="0"
-                width={barW}
-                height="8"
-                rx="2"
-                className={isMultiMonth ? 'jc-bar-fill-main' : 'jc-bar-fill-amber'}
-              />
-            </svg>
-            <div className="jc-quarter-bar-sub">
-              <span>
-                Revenu récurrent de {formatInt(row.monthlyEquivalentValue)} FCFA / mois
-              </span>
-              {row.avgPrice !== null && (
-                <span>Tarif moyen : {formatInt(row.avgPrice)} FCFA</span>
-              )}
-            </div>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-

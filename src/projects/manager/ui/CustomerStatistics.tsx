@@ -1246,6 +1246,41 @@ export function CustomerStatistics({
           .replace(/[^a-z0-9]+/g, '-')
           .replace(/^-|-$/g, '')
       : '';
+    const serviceRowByKey = new Map(
+      serviceTable.rows.map((r) => [normalizeServiceCostKey(r.service), r])
+    );
+    const supplierCostRows = costEditorItems.map((item) => {
+      const savedEntry = resolveServiceSupplierCostEntry(serviceDefaultCosts, item.serviceFamily);
+      const perfRow = serviceRowByKey.get(item.key);
+      const liveForService = emailAccounts.filter(
+        (acc) =>
+          acc.status !== 'retired' &&
+          normalizeServiceCostKey(extractServiceCostFamily(acc.service_family)) === item.key
+      );
+      const excludedForService = liveForService.filter((acc) =>
+        isMailAccountExcluded(acc.email, acc.service_family, excludedMailKeys)
+      ).length;
+      const mode: ServiceCostBillingMode =
+        savedEntry?.billingMode ??
+        perfRow?.billingMode ??
+        (liveForService.length > 0
+          ? 'per_account'
+          : isAnnualOfferHint(item.serviceFamily, item.durationHint)
+            ? 'per_subscriber_annual'
+            : 'per_subscriber');
+      return {
+        service: item.serviceFamily,
+        billingMode: mode,
+        unitCostXof: savedEntry?.monthlyCostXof ?? perfRow?.unitSupplierCostXof ?? null,
+        liveAccountCount: Math.max(0, liveForService.length - excludedForService),
+        excludedAccountCount: excludedForService,
+        activeSubscribers: item.activeCount,
+        monthlyAppliedCostXof:
+          perfRow && perfRow.costedAccounts > 0 ? Math.round(perfRow.monthlyCostXof) : null,
+        configured: item.hasConfiguredCost,
+      };
+    });
+
     const sheets = buildStatisticsExcelSheets({
       year,
       selectedId,
@@ -1263,6 +1298,8 @@ export function CustomerStatistics({
       supplierCostSummary,
       serviceTable,
       topCustomers,
+      supplierCostRows,
+      exportedAtIso: new Date().toISOString(),
     });
     downloadExcelWorkbook(`jc-statistiques-${year}${serviceSlug}.xlsx`, sheets);
   };

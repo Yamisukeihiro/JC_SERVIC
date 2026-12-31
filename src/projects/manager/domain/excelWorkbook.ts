@@ -1,8 +1,12 @@
-export type ExcelNumberFormat = 'text' | 'int' | 'fcfa' | 'percent';
+export type ExcelNumberFormat = 'text' | 'int' | 'fcfa' | 'percent' | 'date';
+export type ExcelCellTone = 'ok' | 'danger' | 'warn';
 
 export interface ExcelTypedCell {
   value: string | number | null | undefined;
   format?: ExcelNumberFormat;
+  tone?: ExcelCellTone;
+  /** Native Excel formula without leading '=', e.g. 'SUM(B2:B13)'. Cached value is taken from `value`. */
+  formula?: string;
 }
 
 export type ExcelCellInput = string | number | boolean | null | undefined | ExcelTypedCell;
@@ -19,6 +23,8 @@ export interface ExcelSheetSpec {
   rows: readonly ExcelRowSpec[];
   freezeRow?: number;
   autoFilter?: boolean;
+  /** Optional explicit merge span for title rows (defaults to full sheet width). */
+  titleSpanCols?: number;
 }
 
 const XLSX_MIME_TYPE =
@@ -70,11 +76,12 @@ export function columnIndexToLetters(colIndex: number): string {
 }
 
 export function sanitizeExcelSheetName(name: string, usedNames: Set<string>): string {
-  const cleaned = name
-    .replace(/[\[\]:*?/\\]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 31) || 'Feuille';
+  const cleaned =
+    name
+      .replace(/[\[\]:*?/\\]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 31) || 'Feuille';
 
   let candidate = cleaned;
   let suffix = 2;
@@ -87,14 +94,43 @@ export function sanitizeExcelSheetName(name: string, usedNames: Set<string>): st
   return candidate;
 }
 
+/**
+ * Converts an ISO date string (YYYY-MM-DD) to an Excel 1900 serial date integer.
+ * Returns null if the string is not a valid calendar date.
+ */
+export function isoDateToExcelSerial(iso: string | null | undefined): number | null {
+  if (!iso) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
+  if (!match) return null;
+  const y = Number(match[1]);
+  const m = Number(match[2]);
+  const d = Number(match[3]);
+  const utc = Date.UTC(y, m - 1, d);
+  if (!Number.isFinite(utc)) return null;
+  const verify = new Date(utc);
+  if (
+    verify.getUTCFullYear() !== y ||
+    verify.getUTCMonth() !== m - 1 ||
+    verify.getUTCDate() !== d
+  ) {
+    return null;
+  }
+  const epoch = Date.UTC(1899, 11, 30);
+  return Math.round((utc - epoch) / 86_400_000);
+}
+
 function isTypedCell(cell: ExcelCellInput): cell is ExcelTypedCell {
   return typeof cell === 'object' && cell !== null && 'value' in cell;
 }
 
-function normalizeCell(cell: ExcelCellInput): {
+interface NormalizedCell {
   raw: string | number | null;
   format: ExcelNumberFormat;
-} {
+  tone?: ExcelCellTone;
+  formula?: string;
+}
+
+function normalizeCell(cell: ExcelCellInput): NormalizedCell {
   if (cell === null || cell === undefined) {
     return { raw: null, format: 'text' };
   }
@@ -110,40 +146,141 @@ function normalizeCell(cell: ExcelCellInput): {
     return { raw: cell, format: 'text' };
   }
   if (isTypedCell(cell)) {
+    const fmt = cell.format ?? 'text';
+    const formula = cell.formula?.trim() ? cell.formula.trim().replace(/^=/, '') : undefined;
     const v = cell.value;
-    if (v === null || v === undefined) return { raw: null, format: cell.format ?? 'text' };
+    if (v === null || v === undefined) {
+      return { raw: null, format: fmt, tone: cell.tone, formula };
+    }
+    if (fmt === 'date' && typeof v === 'string') {
+      const serial = isoDateToExcelSerial(v);
+      if (serial !== null) {
+        return { raw: serial, format: 'date', tone: cell.tone, formula };
+      }
+      return { raw: v, format: 'text', tone: cell.tone, formula };
+    }
     if (typeof v === 'number') {
       return Number.isFinite(v)
-        ? { raw: v, format: cell.format ?? 'int' }
-        : { raw: null, format: 'text' };
+        ? { raw: v, format: cell.format ?? 'int', tone: cell.tone, formula }
+        : { raw: null, format: 'text', tone: cell.tone, formula };
     }
-    return { raw: String(v), format: cell.format ?? 'text' };
+    return { raw: String(v), format: fmt, tone: cell.tone, formula };
   }
   return { raw: null, format: 'text' };
 }
 
-function styleIdForCell(kind: ExcelRowKind, isNumeric: boolean, format: ExcelNumberFormat): number {
-  if (kind === 'spacer') return 10;
-  if (kind === 'title') return 2;
-  if (kind === 'header') return 1;
-  if (kind === 'total') {
-    if (!isNumeric) return 6;
-    if (format === 'fcfa') return 8;
-    if (format === 'percent') return 9;
-    return 7;
+// Deterministic OOXML style registry so every row kind, format, zebra, and semantic tone maps cleanly.
+interface StyleSpec {
+  numFmtId: number;
+  fontId: number;
+  fillId: number;
+  borderId: number;
+  align: 'left' | 'right' | 'center';
+  wrap?: boolean;
+}
+
+const STYLE_REGISTRY = (() => {
+  const list: StyleSpec[] = [];
+  const indexByKey = new Map<string, number>();
+
+  const register = (key: string, spec: StyleSpec): number => {
+    const existing = indexByKey.get(key);
+    if (existing !== undefined) return existing;
+    const idx = list.length;
+    list.push(spec);
+    indexByKey.set(key, idx);
+    return idx;
+  };
+
+  // Base core styles (IDs 0..10 preserved cleanly)
+  // Fonts: 0=body, 1=white bold (header), 2=forest 12pt bold (title), 3=forest 11pt bold (total),
+  //        4=ok bold (#14532D), 5=danger bold (#991B1B), 6=warn bold (#92400E)
+  // Fills: 0=none, 1=gray125, 2=header forest (#143827), 3=title sand (#F1EFE8), 4=total mint (#E9F0EA),
+  //        5=zebra ivory (#F8F7F3), 6=ok soft (#E8F5EC), 7=danger soft (#FDECEC), 8=warn soft (#FEF5E4)
+  // Borders: 0=none, 1=cell thin, 2=total top thin + bottom medium, 3=header dark thin
+  // NumFmts: 0=general, 164=int (#,##0), 165=fcfa (#,##0 "FCFA"), 166=percent (0.0 " %"), 167=date (dd/mm/yyyy)
+  register('data:text', { numFmtId: 0, fontId: 0, fillId: 0, borderId: 1, align: 'left' });
+  register('header', { numFmtId: 0, fontId: 1, fillId: 2, borderId: 3, align: 'left', wrap: true });
+  register('title', { numFmtId: 0, fontId: 2, fillId: 3, borderId: 0, align: 'left' });
+  register('data:int', { numFmtId: 164, fontId: 0, fillId: 0, borderId: 1, align: 'right' });
+  register('data:fcfa', { numFmtId: 165, fontId: 0, fillId: 0, borderId: 1, align: 'right' });
+  register('data:percent', { numFmtId: 166, fontId: 0, fillId: 0, borderId: 1, align: 'right' });
+  register('total:text', { numFmtId: 0, fontId: 3, fillId: 4, borderId: 2, align: 'left' });
+  register('total:int', { numFmtId: 164, fontId: 3, fillId: 4, borderId: 2, align: 'right' });
+  register('total:fcfa', { numFmtId: 165, fontId: 3, fillId: 4, borderId: 2, align: 'right' });
+  register('total:percent', { numFmtId: 166, fontId: 3, fillId: 4, borderId: 2, align: 'right' });
+  register('spacer', { numFmtId: 0, fontId: 0, fillId: 0, borderId: 0, align: 'left' });
+
+  // Date styles (data, zebra, total)
+  register('data:date', { numFmtId: 167, fontId: 0, fillId: 0, borderId: 1, align: 'center' });
+  register('zebra:date', { numFmtId: 167, fontId: 0, fillId: 5, borderId: 1, align: 'center' });
+  register('total:date', { numFmtId: 167, fontId: 3, fillId: 4, borderId: 2, align: 'center' });
+
+  // Zebra data styles
+  register('zebra:text', { numFmtId: 0, fontId: 0, fillId: 5, borderId: 1, align: 'left' });
+  register('zebra:int', { numFmtId: 164, fontId: 0, fillId: 5, borderId: 1, align: 'right' });
+  register('zebra:fcfa', { numFmtId: 165, fontId: 0, fillId: 5, borderId: 1, align: 'right' });
+  register('zebra:percent', { numFmtId: 166, fontId: 0, fillId: 5, borderId: 1, align: 'right' });
+
+  // Semantic tone styles (ok / danger / warn) for data and total rows
+  const toneDefs: Array<{ tone: ExcelCellTone; fontId: number; fillId: number }> = [
+    { tone: 'ok', fontId: 4, fillId: 6 },
+    { tone: 'danger', fontId: 5, fillId: 7 },
+    { tone: 'warn', fontId: 6, fillId: 8 },
+  ];
+  const fmtDefs: Array<{ fmt: ExcelNumberFormat; numFmtId: number; align: 'left' | 'right' | 'center' }> = [
+    { fmt: 'text', numFmtId: 0, align: 'left' },
+    { fmt: 'int', numFmtId: 164, align: 'right' },
+    { fmt: 'fcfa', numFmtId: 165, align: 'right' },
+    { fmt: 'percent', numFmtId: 166, align: 'right' },
+    { fmt: 'date', numFmtId: 167, align: 'center' },
+  ];
+
+  for (const { tone, fontId, fillId } of toneDefs) {
+    for (const { fmt, numFmtId, align } of fmtDefs) {
+      register(`data:${tone}:${fmt}`, { numFmtId, fontId, fillId, borderId: 1, align });
+      register(`total:${tone}:${fmt}`, { numFmtId, fontId, fillId, borderId: 2, align });
+    }
   }
-  if (!isNumeric) return 0;
-  if (format === 'fcfa') return 4;
-  if (format === 'percent') return 5;
-  return 3;
+
+  return { list, indexByKey };
+})();
+
+function styleIdForCell(
+  kind: ExcelRowKind,
+  isNumeric: boolean,
+  format: ExcelNumberFormat,
+  isZebra: boolean,
+  tone?: ExcelCellTone
+): number {
+  if (kind === 'spacer') return STYLE_REGISTRY.indexByKey.get('spacer')!;
+  if (kind === 'title') return STYLE_REGISTRY.indexByKey.get('title')!;
+  if (kind === 'header') return STYLE_REGISTRY.indexByKey.get('header')!;
+
+  const effectiveFmt: ExcelNumberFormat =
+    format === 'date' && isNumeric ? 'date' : !isNumeric ? 'text' : format;
+
+  if (kind === 'total') {
+    if (tone) {
+      return STYLE_REGISTRY.indexByKey.get(`total:${tone}:${effectiveFmt}`) ?? 6;
+    }
+    return STYLE_REGISTRY.indexByKey.get(`total:${effectiveFmt}`) ?? 6;
+  }
+
+  if (tone) {
+    return STYLE_REGISTRY.indexByKey.get(`data:${tone}:${effectiveFmt}`) ?? 0;
+  }
+  const prefix = isZebra ? 'zebra' : 'data';
+  return STYLE_REGISTRY.indexByKey.get(`${prefix}:${effectiveFmt}`) ?? 0;
 }
 
 function estimateDisplayLength(raw: string | number | null, format: ExcelNumberFormat): number {
   if (raw === null) return 0;
+  if (format === 'date') return 12;
   if (typeof raw === 'number') {
     const base = Math.round(Math.abs(raw)).toString();
     const grouped = base.length + Math.floor((base.length - 1) / 3) + (raw < 0 ? 1 : 0);
-    if (format === 'fcfa') return grouped + 5;
+    if (format === 'fcfa') return grouped + 6;
     if (format === 'percent') return grouped + 4;
     return grouped;
   }
@@ -162,52 +299,77 @@ function buildWorksheetXml(sheet: ExcelSheetSpec): string {
   let firstHeaderRowIdx = -1;
   let lastDataRowIdx = -1;
   let headerColCount = 0;
+  let dataStripeIndex = 0;
 
   const rowXmlParts: string[] = [];
+  const mergeRefs: string[] = [];
 
   for (let rIdx = 0; rIdx < rows.length; rIdx += 1) {
     const row = rows[rIdx];
     const kind: ExcelRowKind = row.kind ?? 'data';
     const rowNum = rIdx + 1;
 
-    if (kind === 'header' && firstHeaderRowIdx === -1) {
-      firstHeaderRowIdx = rowNum;
-      headerColCount = row.cells.length;
+    if (kind === 'header') {
+      dataStripeIndex = 0;
+      if (firstHeaderRowIdx === -1) {
+        firstHeaderRowIdx = rowNum;
+        headerColCount = row.cells.length;
+      }
     }
     if (kind === 'data') {
       lastDataRowIdx = rowNum;
     }
 
     if (kind === 'spacer' || row.cells.length === 0) {
+      dataStripeIndex = 0;
       rowXmlParts.push(`<row r="${rowNum}" ht="12" customHeight="1"/>`);
       continue;
     }
 
+    const isZebra = kind === 'data' && dataStripeIndex % 2 === 1;
+    if (kind === 'data') dataStripeIndex += 1;
+
     const rowHeightAttr =
       kind === 'title'
-        ? ' ht="24" customHeight="1"'
+        ? ' ht="25" customHeight="1"'
         : kind === 'header'
-          ? ' ht="23" customHeight="1"'
+          ? ' ht="24" customHeight="1"'
           : kind === 'total'
-            ? ' ht="21" customHeight="1"'
+            ? ' ht="22" customHeight="1"'
             : '';
 
     const cellParts: string[] = [];
-    const colCount = kind === 'title' ? row.cells.length : Math.max(row.cells.length, 1);
+    const titleSpan =
+      kind === 'title' && row.cells.length === 1
+        ? Math.max(1, sheet.titleSpanCols ?? maxCols)
+        : row.cells.length;
+    const colCount = kind === 'title' ? titleSpan : Math.max(row.cells.length, 1);
+
+    if (kind === 'title' && row.cells.length === 1 && titleSpan > 1) {
+      mergeRefs.push(`A${rowNum}:${columnIndexToLetters(titleSpan - 1)}${rowNum}`);
+    }
 
     for (let cIdx = 0; cIdx < colCount; cIdx += 1) {
-      const normalized = normalizeCell(row.cells[cIdx]);
+      const normalized =
+        kind === 'title' && cIdx >= row.cells.length
+          ? { raw: null, format: 'text' as ExcelNumberFormat }
+          : normalizeCell(row.cells[cIdx]);
       const colRef = `${columnIndexToLetters(cIdx)}${rowNum}`;
       const isNumeric = typeof normalized.raw === 'number';
-      const styleId = styleIdForCell(kind, isNumeric, normalized.format);
+      const styleId = styleIdForCell(kind, isNumeric, normalized.format, isZebra, normalized.tone);
 
-      // Update column width estimate (skip wide title banner cells in col 0)
+      // Update column width estimate (skip merged title banner cells)
       if (kind !== 'title') {
         const len = estimateDisplayLength(normalized.raw, normalized.format);
         if (len > colMaxLengths[cIdx]) colMaxLengths[cIdx] = len;
       }
 
-      if (normalized.raw === null || normalized.raw === '') {
+      if (normalized.formula) {
+        const cachedXml = isNumeric ? `<v>${normalized.raw}</v>` : '';
+        cellParts.push(
+          `<c r="${colRef}" s="${styleId}"><f>${escapeXml(normalized.formula)}</f>${cachedXml}</c>`
+        );
+      } else if (normalized.raw === null || normalized.raw === '') {
         cellParts.push(`<c r="${colRef}" s="${styleId}"/>`);
       } else if (isNumeric) {
         cellParts.push(`<c r="${colRef}" s="${styleId}"><v>${normalized.raw}</v></c>`);
@@ -238,7 +400,7 @@ function buildWorksheetXml(sheet: ExcelSheetSpec): string {
 
   const colsXml = colMaxLengths
     .map((len, idx) => {
-      const width = Math.min(46, Math.max(11, len + 4));
+      const width = Math.min(48, Math.max(11, len + 4));
       return `<col min="${idx + 1}" max="${idx + 1}" width="${width}" customWidth="1"/>`;
     })
     .join('');
@@ -251,40 +413,83 @@ function buildWorksheetXml(sheet: ExcelSheetSpec): string {
       ? `<autoFilter ref="A${firstHeaderRowIdx}:${columnIndexToLetters(headerColCount - 1)}${lastDataRowIdx}"/>`
       : '';
 
+  const mergeCellsXml =
+    mergeRefs.length > 0
+      ? `<mergeCells count="${mergeRefs.length}">${mergeRefs
+          .map((ref) => `<mergeCell ref="${ref}"/>`)
+          .join('')}</mergeCells>`
+      : '';
+
+  // Strict ECMA-376 CT_Worksheet child element order:
+  // sheetPr -> dimension -> sheetViews -> sheetFormatPr -> cols -> sheetData -> autoFilter -> mergeCells -> pageMargins -> pageSetup
   return (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' +
     `<dimension ref="${dimensionRef}"/>` +
     `<sheetViews><sheetView workbookViewId="0">${paneXml}</sheetView></sheetViews>` +
     '<sheetFormatPr defaultRowHeight="19"/>' +
     `<cols>${colsXml}</cols>` +
     `<sheetData>${rowXmlParts.join('')}</sheetData>` +
     autoFilterXml +
+    mergeCellsXml +
+    '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.25" footer="0.25"/>' +
+    '<pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/>' +
     '</worksheet>'
   );
 }
 
 function buildStylesXml(): string {
+  const xfsXml = STYLE_REGISTRY.list
+    .map((s) => {
+      const attrs = [
+        `numFmtId="${s.numFmtId}"`,
+        `fontId="${s.fontId}"`,
+        `fillId="${s.fillId}"`,
+        `borderId="${s.borderId}"`,
+        'xfId="0"',
+      ];
+      if (s.numFmtId !== 0) attrs.push('applyNumberFormat="1"');
+      if (s.fontId !== 0) attrs.push('applyFont="1"');
+      if (s.fillId !== 0) attrs.push('applyFill="1"');
+      if (s.borderId !== 0) attrs.push('applyBorder="1"');
+      const wrapAttr = s.wrap ? ' wrapText="1"' : '';
+      if (s.borderId === 0 && s.fillId === 0 && s.fontId === 0 && s.numFmtId === 0) {
+        return `<xf ${attrs.join(' ')}/>`;
+      }
+      attrs.push('applyAlignment="1"');
+      return `<xf ${attrs.join(' ')}><alignment horizontal="${s.align}" vertical="center"${wrapAttr}/></xf>`;
+    })
+    .join('');
+
   return (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-    '<numFmts count="3">' +
+    '<numFmts count="4">' +
     '<numFmt numFmtId="164" formatCode="#,##0"/>' +
     '<numFmt numFmtId="165" formatCode="#,##0&quot; FCFA&quot;"/>' +
     '<numFmt numFmtId="166" formatCode="0.0&quot; %&quot;"/>' +
+    '<numFmt numFmtId="167" formatCode="dd/mm/yyyy"/>' +
     '</numFmts>' +
-    '<fonts count="4">' +
+    '<fonts count="7">' +
     '<font><sz val="11"/><color rgb="FF1C2520"/><name val="Calibri"/></font>' +
     '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>' +
     '<font><b/><sz val="12"/><color rgb="FF143827"/><name val="Calibri"/></font>' +
     '<font><b/><sz val="11"/><color rgb="FF143827"/><name val="Calibri"/></font>' +
+    '<font><b/><sz val="11"/><color rgb="FF14532D"/><name val="Calibri"/></font>' +
+    '<font><b/><sz val="11"/><color rgb="FF991B1B"/><name val="Calibri"/></font>' +
+    '<font><b/><sz val="11"/><color rgb="FF92400E"/><name val="Calibri"/></font>' +
     '</fonts>' +
-    '<fills count="5">' +
+    '<fills count="9">' +
     '<fill><patternFill patternType="none"/></fill>' +
     '<fill><patternFill patternType="gray125"/></fill>' +
     '<fill><patternFill patternType="solid"><fgColor rgb="FF143827"/><bgColor indexed="64"/></patternFill></fill>' +
     '<fill><patternFill patternType="solid"><fgColor rgb="FFF1EFE8"/><bgColor indexed="64"/></patternFill></fill>' +
     '<fill><patternFill patternType="solid"><fgColor rgb="FFE9F0EA"/><bgColor indexed="64"/></patternFill></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFF8F7F3"/><bgColor indexed="64"/></patternFill></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFE8F5EC"/><bgColor indexed="64"/></patternFill></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFFDECEC"/><bgColor indexed="64"/></patternFill></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFFEF5E4"/><bgColor indexed="64"/></patternFill></fill>' +
     '</fills>' +
     '<borders count="4">' +
     '<border><left/><right/><top/><bottom/><diagonal/></border>' +
@@ -311,19 +516,7 @@ function buildStylesXml(): string {
     '</border>' +
     '</borders>' +
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-    '<cellXfs count="11">' +
-    '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>' +
-    '<xf numFmtId="0" fontId="1" fillId="2" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>' +
-    '<xf numFmtId="0" fontId="2" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>' +
-    '<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>' +
-    '<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>' +
-    '<xf numFmtId="166" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>' +
-    '<xf numFmtId="0" fontId="3" fillId="4" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>' +
-    '<xf numFmtId="164" fontId="3" fillId="4" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>' +
-    '<xf numFmtId="165" fontId="3" fillId="4" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>' +
-    '<xf numFmtId="166" fontId="3" fillId="4" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>' +
-    '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
-    '</cellXfs>' +
+    `<cellXfs count="${STYLE_REGISTRY.list.length}">${xfsXml}</cellXfs>` +
     '</styleSheet>'
   );
 }
@@ -417,7 +610,8 @@ function buildZipStore(entries: readonly ZipEntry[]): Uint8Array {
 
 /**
  * Generates a standards-compliant native Excel (.xlsx / OOXML) workbook binary
- * with distinct worksheets, typed numeric/currency columns, styled headers, and auto-fitted widths.
+ * with distinct worksheets, typed numeric/currency/date columns, native formulas,
+ * semantic tone styling, merged section titles, zebra striping, and print-ready landscape setup.
  */
 export function buildExcelWorkbookBytes(sheetsInput: readonly ExcelSheetSpec[]): Uint8Array {
   const safeSheets =
@@ -465,6 +659,7 @@ export function buildExcelWorkbookBytes(sheetsInput: readonly ExcelSheetSpec[]):
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
     `<sheets>${workbookSheetsXml}</sheets>` +
+    '<calcPr calcId="191029" fullCalcOnLoad="1"/>' +
     '</workbook>';
 
   const workbookRelsParts = normalizedSheets.map(

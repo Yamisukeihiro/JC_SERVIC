@@ -43,11 +43,12 @@ import {
 } from '../../../shared/ui/ManagerPrimitives';
 import { clientWhatsAppLink, subscriptionWhatsAppLink } from '../domain/phase4Helpers';
 import {
-  buildClientsCsv,
   buildLegacySubscriptionsCsv,
   csvExportFilename,
   downloadCsvFile,
 } from '../domain/managerCsvExport';
+import { downloadExcelWorkbook } from '../domain/excelWorkbook';
+import { buildClientsExcelSheets } from '../domain/managerExcelExports';
 import {
   CLIENT_SORT_OPTIONS,
   LEGACY_SUBSCRIPTION_SORT_OPTIONS,
@@ -712,12 +713,37 @@ export function ManagerOperations({
           if (batch.length < batchSize) break;
           offset += batchSize;
         }
-        downloadCsvFile(
+        const viewLabel =
+          clientView === 'trash'
+            ? 'Corbeille'
+            : clientView === 'archived'
+              ? 'Archivés'
+              : 'Actifs';
+        const cumulativeValueByCustomerId = new Map<string, number>();
+        for (const sub of portfolioSubs as Array<{
+          customer_id?: string;
+          catalogue_price?: number | null;
+          latest_catalogue_price?: number | null;
+          status?: string;
+        }>) {
+          if (!sub.customer_id || sub.status === 'cancelled' || sub.status === 'draft') continue;
+          const amount = Number(sub.latest_catalogue_price ?? sub.catalogue_price ?? 0);
+          if (Number.isFinite(amount) && amount > 0) {
+            cumulativeValueByCustomerId.set(
+              sub.customer_id,
+              (cumulativeValueByCustomerId.get(sub.customer_id) ?? 0) + amount
+            );
+          }
+        }
+        downloadExcelWorkbook(
           csvExportFilename(
             'clients',
             clientView === 'trash' ? 'corbeille' : clientView === 'archived' ? 'archives' : 'actifs'
           ),
-          buildClientsCsv(collected)
+          buildClientsExcelSheets(collected, subscriptionIndex, {
+            viewLabel,
+            cumulativeValueByCustomerId,
+          })
         );
         if (mounted.current) {
           setMessage(`Export Excel (.xlsx) prêt (${collected.length} client${collected.length > 1 ? 's' : ''}).`);

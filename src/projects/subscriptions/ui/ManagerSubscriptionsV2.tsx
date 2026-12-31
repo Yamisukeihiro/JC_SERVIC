@@ -83,10 +83,10 @@ import { subscriptionFollowUp } from '../domain/subscriptionLifecycle';
 import { removalError, removalPrompt, type RemovalAction, type RemovalPeriod, type RemovalSubject } from '../domain/removals';
 import { clientWhatsAppLink, subscriptionWhatsAppLink } from '../../manager/domain/phase4Helpers';
 import {
-  buildSubscriptionsV2Csv,
   csvExportFilename,
-  downloadCsvFile,
 } from '../../manager/domain/managerCsvExport';
+import { downloadExcelWorkbook } from '../../manager/domain/excelWorkbook';
+import { buildSubscriptionsV2ExcelSheets } from '../../manager/domain/managerExcelExports';
 import {
   SUBSCRIPTION_V2_SORT_OPTIONS,
   sortSubscriptionsV2,
@@ -1401,9 +1401,12 @@ export function ManagerSubscriptionsV2({
   const exportSelectedCsv = () => {
     const chosen = visibleRows.filter((r) => selectedIds.has(r.id));
     if (!chosen.length) return;
-    downloadCsvFile(
+    downloadExcelWorkbook(
       csvExportFilename('abonnements-selection', status),
-      buildSubscriptionsV2Csv(chosen)
+      buildSubscriptionsV2ExcelSheets(chosen, {
+        todayIso: currentToday,
+        filterLabel: `Sélection (${chosen.length})`,
+      })
     );
     setNotice(
       `Export Excel (.xlsx) de la sélection prêt (${chosen.length} abonnement${chosen.length > 1 ? 's' : ''}).`
@@ -1583,9 +1586,21 @@ export function ManagerSubscriptionsV2({
                     offset += 30;
                   }
                   const sortedForCsv = sortSubscriptionsV2(collected, sortKey);
-                  downloadCsvFile(
+                  downloadExcelWorkbook(
                     csvExportFilename('abonnements', status),
-                    buildSubscriptionsV2Csv(sortedForCsv)
+                    buildSubscriptionsV2ExcelSheets(sortedForCsv, {
+                      todayIso: currentToday,
+                      filterLabel:
+                        status === 'all'
+                          ? 'Tous les abonnements'
+                          : status === 'active'
+                            ? 'Actifs'
+                            : status === 'due_soon'
+                              ? 'Sous 7 jours'
+                              : status === 'expired'
+                                ? 'Expirés'
+                                : status,
+                    })
                   );
                   setNotice(
                     `Export Excel (.xlsx) prêt (${collected.length} abonnement${collected.length > 1 ? 's' : ''}).`

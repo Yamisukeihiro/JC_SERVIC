@@ -17,6 +17,7 @@ import {
   matchesServiceFamily,
   subscriptionRowPrice,
   inferSubscriptionDurationMonths,
+  resolveNetMarginChartValue,
 } from '../src/projects/manager/domain/statisticsPricing.ts';
 import {
   readServiceSupplierCosts,
@@ -714,3 +715,27 @@ test('the current period stays independent from a future renewal and an annual r
   assert.deepEqual(series.map(p => p.startedValue), [0, 9000, 0]);
   assert.deepEqual(series.map(p => p.normalizedCoveredValue), [0, 0, 0]);
 });
+
+test('resolveNetMarginChartValue includes annualSales when no supplier cost is configured and uses netMargin when costs exist', () => {
+  // Annual-only service without supplier cost configured must still chart its start-month annual sale
+  const annualOnlyNoCost = resolveNetMarginChartValue(
+    { normalizedCoveredValue: 0, annualSales: 12000, netMargin: null, hasSupplierCost: false },
+    false
+  );
+  assert.deepEqual(annualOnlyNoCost, { value: 12000, hasValue: true, totalRevenue: 12000 });
+
+  // Non-start month with zero recurring and zero annual has no bar
+  const emptyMonth = resolveNetMarginChartValue(
+    { normalizedCoveredValue: 0, annualSales: 0, netMargin: null, hasSupplierCost: false },
+    false
+  );
+  assert.deepEqual(emptyMonth, { value: 0, hasValue: false, totalRevenue: 0 });
+
+  // Mixed recurring + annual with supplier costs uses exact netMargin and exposes totalRevenue for tooltips
+  const costedMonth = resolveNetMarginChartValue(
+    { normalizedCoveredValue: 3000, annualSales: 7000, netMargin: 4800, hasSupplierCost: true },
+    true
+  );
+  assert.deepEqual(costedMonth, { value: 4800, hasValue: true, totalRevenue: 10000 });
+});
+

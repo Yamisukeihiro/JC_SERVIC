@@ -9,6 +9,7 @@ import {
   ChevronUp,
   Coins,
   Copy,
+  Download,
   Eye,
   EyeOff,
   Mail,
@@ -23,6 +24,8 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { downloadExcelWorkbook } from '../../manager/domain/excelWorkbook';
+import { buildSharedAccountsExcelSheets } from '../../manager/domain/managerExcelExports';
 import { SupplierExpiryEditor } from './SupplierExpiry';
 import { EmailAccountMigrationModal } from './EmailAccountMigrationModal';
 import { AccountProfitabilityPanel } from './AccountProfitabilityPanel';
@@ -1016,6 +1019,24 @@ export function SharedAccountsView({
           </button>
           <button
             type="button"
+            disabled={loading || saving || inventory.accounts.length === 0}
+            onClick={() => {
+              const dateTag = (today || new Date().toISOString().slice(0, 10)).slice(0, 10);
+              const sheets = buildSharedAccountsExcelSheets(
+                inventory.accounts,
+                profitability,
+                excludedMailKeys,
+                { todayIso: dateTag }
+              );
+              downloadExcelWorkbook(`jc-comptes-mails-${dateTag}.xlsx`, sheets);
+            }}
+            title="Exporter le parc comptes & mails au format Excel (.xlsx)"
+          >
+            <Download size={15} aria-hidden="true" />
+            <span>Exporter Excel</span>
+          </button>
+          <button
+            type="button"
             disabled={loading || saving}
             onClick={() => setLocalRefresh((v) => v + 1)}
           >
@@ -1048,7 +1069,7 @@ export function SharedAccountsView({
                 <span>Coûts fournisseurs par service</span>
               </h3>
               <p>
-                Choisissez librement le mode de calcul pour chaque offre : <strong>Par compte / forfait</strong> (ex. Netflix, Amazon, Spotify), <strong>Par abonné / mois</strong> (ex. Snapchat mensuel) ou <strong>Par abonné / an</strong> (ex. Snapchat annuel, ramené automatiquement au mois ÷ 12).
+                Choisissez librement le mode de calcul pour chaque offre : <strong>Par compte / forfait</strong> (ex. Netflix, Amazon, Spotify), <strong>Par abonné / mois</strong> (ex. Snapchat mensuel) ou <strong>Par abonné / an</strong> (ex. Snapchat annuel, compté une fois au mois de démarrage ou de renouvellement).
               </p>
             </div>
             <button type="button" onClick={() => setServiceCostsOpen(false)}>
@@ -2174,6 +2195,24 @@ export function SharedAccountsView({
                       ? `Coûts par service (${configuredServiceCostsCount})`
                       : 'Coûts par service'}
                 </span>
+              </button>
+              <button
+                type="button"
+                disabled={loading || saving || inventory.accounts.length === 0}
+                onClick={() => {
+                  const dateTag = (today || new Date().toISOString().slice(0, 10)).slice(0, 10);
+                  const sheets = buildSharedAccountsExcelSheets(
+                    inventory.accounts,
+                    profitability,
+                    excludedMailKeys,
+                    { todayIso: dateTag }
+                  );
+                  downloadExcelWorkbook(`jc-comptes-mails-${dateTag}.xlsx`, sheets);
+                  setMobileOptionsOpen(false);
+                }}
+              >
+                <Download size={17} aria-hidden="true" />
+                <span>Exporter le parc en Excel</span>
               </button>
               <button
                 type="button"

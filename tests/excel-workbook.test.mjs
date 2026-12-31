@@ -271,47 +271,313 @@ test('buildStatisticsExcelSheets and buildPeriodClientsExcelSheets generate vali
   );
   const periodBytes = buildExcelWorkbookBytes(periodSheets);
 
-  const inspectXlsx = (bytes) =>
+  const inspectXlsx = (bytes, sheetNum = 2) =>
     JSON.parse(
       execFileSync(
         'python3',
         [
           '-c',
           [
-            'import base64, io, json, zipfile, xml.etree.ElementTree as ET',
+            'import base64, io, json, sys, zipfile, xml.etree.ElementTree as ET',
             'raw = base64.b64decode(input())',
+            'sheet_num = int(sys.argv[1])',
             'zf = zipfile.ZipFile(io.BytesIO(raw))',
             'assert zf.testzip() is None',
             'for n in zf.namelist(): ET.fromstring(zf.read(n))',
             'ns = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}',
             'wb = ET.fromstring(zf.read("xl/workbook.xml"))',
             'sheets = [s.attrib["name"] for s in wb.findall(".//m:sheet", ns)]',
-            's2 = ET.fromstring(zf.read("xl/worksheets/sheet2.xml")) if "xl/worksheets/sheet2.xml" in zf.namelist() else ET.fromstring(zf.read("xl/worksheets/sheet1.xml"))',
-            'row1 = [c.attrib["r"] for c in s2.findall(".//m:row[@r=\'1\']/m:c", ns)]',
+            'target = f"xl/worksheets/sheet{sheet_num}.xml"',
+            'ws = ET.fromstring(zf.read(target)) if target in zf.namelist() else ET.fromstring(zf.read("xl/worksheets/sheet1.xml"))',
+            'row1 = [c.attrib["r"] for c in ws.findall(".//m:row[@r=\'1\']/m:c", ns)]',
             'print(json.dumps({"sheets": sheets, "row1": row1}))',
           ].join('\n'),
+          String(sheetNum),
         ],
         { input: Buffer.from(bytes).toString('base64'), encoding: 'utf8' }
       )
     );
 
-  const statsInfo = inspectXlsx(statsBytes);
+  const statsInfo = inspectXlsx(statsBytes, 2);
   assert.deepEqual(statsInfo.sheets, [
     'Synthèse',
     'Évolution mensuelle',
     'Performance services',
+    'Coûts fournisseurs',
     'Meilleurs clients',
   ]);
-  // 11 distinct columns A1..K1 on Évolution mensuelle
-  assert.equal(statsInfo.row1.length, 11);
+  // 13 distinct columns A1..M1 on Évolution mensuelle (including Panier moyen & Marge nette %)
+  assert.equal(statsInfo.row1.length, 13);
   assert.equal(statsInfo.row1[0], 'A1');
-  assert.equal(statsInfo.row1[10], 'K1');
+  assert.equal(statsInfo.row1[12], 'M1');
 
-  const periodInfo = inspectXlsx(periodBytes);
-  assert.deepEqual(periodInfo.sheets, ['Clients période']);
+  const periodInfo = inspectXlsx(periodBytes, 1);
+  assert.deepEqual(periodInfo.sheets, ['Clients période', 'Synthèse période']);
   // 10 distinct columns A1..J1 on Clients période
   assert.equal(periodInfo.row1.length, 10);
   assert.equal(periodInfo.row1[0], 'A1');
   assert.equal(periodInfo.row1[9], 'J1');
 });
+
+test('excelWorkbook supports native formulas, French date serials, merged titles, semantic tones, and landscape print setup', async () => {
+  const { isoDateToExcelSerial } = await import(
+    '../src/projects/manager/domain/excelWorkbook.ts'
+  );
+
+  // 2026-12-31 -> 46387 days since 1899-12-30
+  assert.equal(isoDateToExcelSerial('2026-12-31'), 46387);
+  assert.equal(isoDateToExcelSerial('2026-02-30'), null);
+  assert.equal(isoDateToExcelSerial('not-a-date'), null);
+
+  const bytes = buildExcelWorkbookBytes([
+    {
+      name: 'Bilan',
+      freezeRow: 2,
+      autoFilter: true,
+      rows: [
+        { kind: 'title', cells: ['Rapport mensuel · Décembre 2026'] },
+        { kind: 'header', cells: ['Date', 'Libellé', 'Montant (FCFA)'] },
+        {
+          kind: 'data',
+          cells: [
+            { value: '2026-12-01', format: 'date' },
+            'Vente Netflix',
+            { value: 3500, format: 'fcfa', tone: 'ok' },
+          ],
+        },
+        {
+          kind: 'data',
+          cells: [
+            { value: '2026-12-10', format: 'date' },
+            'Coût fournisseur',
+            { value: -1500, format: 'fcfa', tone: 'danger' },
+          ],
+        },
+        {
+          kind: 'total',
+          cells: [
+            'Total',
+            '',
+            { value: 2000, format: 'fcfa', tone: 'ok', formula: 'SUM(C3:C4)' },
+          ],
+        },
+      ],
+    },
+  ]);
+
+  const inspected = JSON.parse(
+    execFileSync(
+      'python3',
+      [
+        '-c',
+        [
+          'import base64, io, json, zipfile, xml.etree.ElementTree as ET',
+          'raw = base64.b64decode(input())',
+          'zf = zipfile.ZipFile(io.BytesIO(raw))',
+          'assert zf.testzip() is None',
+          'for n in zf.namelist(): ET.fromstring(zf.read(n))',
+          'ns = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}',
+          's1 = ET.fromstring(zf.read("xl/worksheets/sheet1.xml"))',
+          'formulas = [f.text for f in s1.findall(".//m:f", ns)]',
+          'merges = [m.attrib["ref"] for m in s1.findall(".//m:mergeCell", ns)]',
+          'setup = s1.find("m:pageSetup", ns)',
+          'date_val = s1.find(".//m:c[@r=\'A3\']/m:v", ns).text',
+          'print(json.dumps({"formulas": formulas, "merges": merges, "orientation": setup.attrib.get("orientation"), "dateVal": date_val}))',
+        ].join('\n'),
+      ],
+      { input: Buffer.from(bytes).toString('base64'), encoding: 'utf8' }
+    )
+  );
+
+  assert.deepEqual(inspected.formulas, ['SUM(C3:C4)']);
+  assert.deepEqual(inspected.merges, ['A1:C1']);
+  assert.equal(inspected.orientation, 'landscape');
+  assert.equal(inspected.dateVal, String(isoDateToExcelSerial('2026-12-01')));
+});
+
+test('managerExcelExports builds valid multi-sheet workbooks for Subscriptions V2, Clients, and Shared Accounts & Mails', async () => {
+  const {
+    buildClientsExcelSheets,
+    buildSharedAccountsExcelSheets,
+    buildSubscriptionsV2ExcelSheets,
+  } = await import('../src/projects/manager/domain/managerExcelExports.ts');
+
+  // 1. Subscriptions V2 -> 3 sheets (Synthèse, Abonnements, À relancer)
+  const subSheets = buildSubscriptionsV2ExcelSheets(
+    [
+      {
+        id: 'sub-1',
+        customer_name: 'Kouassi Yao',
+        phone: '+22670112233',
+        historical_label: 'Snapchat+ Exclusif (annuel)',
+        displayed_formula_label: '1 an (365 jours)',
+        status: 'active',
+        starts_on: '2026-12-01',
+        ends_on: '2027-12-01',
+        activation_state: 'activated',
+        catalogue_price: 7000,
+        source: 'manual',
+      },
+      {
+        id: 'sub-2',
+        customer_name: 'Awa Diallo',
+        phone: '+22670998877',
+        historical_label: 'Netflix 4K Ultra HD — 1 mois',
+        status: 'due_soon',
+        starts_on: '2026-12-05',
+        ends_on: '2027-01-05',
+        activation_state: 'activated',
+        catalogue_price: 3500,
+        source: 'store',
+      },
+      {
+        id: 'sub-3',
+        customer_name: 'Moussa Kaboré',
+        phone: '+22670554433',
+        historical_label: 'Spotify Premium — 1 mois',
+        status: 'expired',
+        starts_on: '2026-11-25',
+        ends_on: '2026-12-25',
+        activation_state: 'activated',
+        catalogue_price: 2000,
+        source: 'manual',
+      },
+    ],
+    { todayIso: '2026-12-31', filterLabel: 'Tous' }
+  );
+  assert.deepEqual(
+    subSheets.map((s) => s.name),
+    ['Synthèse', 'Abonnements', 'À relancer']
+  );
+  // À relancer puts expired (-6 days) before due_soon (+5 days)
+  assert.equal(subSheets[2].rows[1].cells[1], 'Moussa Kaboré');
+  assert.equal(subSheets[2].rows[2].cells[1], 'Awa Diallo');
+
+  // 2. Clients -> 2 sheets (Synthèse, Clients) with business insights
+  const clientIndex = new Map([
+    [
+      'c1',
+      {
+        customerId: 'c1',
+        totalCount: 3,
+        activeCount: 2,
+        dueSoonCount: 1,
+        expiredCount: 0,
+        pendingCount: 0,
+        plannedCount: 0,
+        suspendedCount: 0,
+        nearestEndsOn: '2027-01-05',
+        nearestCaption: 'Dans 5 j',
+        services: ['Netflix 4K', 'Spotify'],
+        health: 'attention',
+      },
+    ],
+  ]);
+  const clientSheets = buildClientsExcelSheets(
+    [{ id: 'c1', name: 'Awa Diallo', phone: '+22670998877', archived_at: null }],
+    clientIndex,
+    { viewLabel: 'Actifs', cumulativeValueByCustomerId: new Map([['c1', 12500]]) }
+  );
+  assert.deepEqual(
+    clientSheets.map((s) => s.name),
+    ['Synthèse', 'Clients']
+  );
+  assert.equal(clientSheets[1].rows[1].cells[5], 'Netflix 4K, Spotify');
+  assert.deepEqual(clientSheets[1].rows[1].cells[8], { value: 12500, format: 'fcfa' });
+
+  // 3. Shared Accounts & Mails -> 3 sheets (Synthèse parc, Parc e-mail, Clients par mail)
+  const accountSheets = buildSharedAccountsExcelSheets(
+    [
+      {
+        key: 'netflix::fam1@example.com',
+        email: 'fam1@example.com',
+        serviceFamily: 'Netflix 4K',
+        status: 'active',
+        capacity: 5,
+        committedCount: 3,
+        occupiedCount: 3,
+        freeCount: 2,
+        health: 'ok',
+        monthlyCostXof: 8000,
+        notes: 'Compte principal',
+        members: [
+          {
+            id: 's1',
+            customer_id: 'c1',
+            customer_name: 'Awa Diallo',
+            phone: '+22670998877',
+            historical_label: 'Netflix 4K — 1 mois',
+            status: 'active',
+            starts_on: '2026-12-01',
+            ends_on: '2027-01-01',
+          },
+        ],
+      },
+    ],
+    {
+      accounts: [
+        {
+          key: 'netflix::fam1@example.com',
+          email: 'fam1@example.com',
+          serviceFamily: 'Netflix 4K',
+          status: 'active',
+          capacity: 5,
+          committedSeats: 3,
+          monthlyRevenueXof: 10500,
+          monthlyCostXof: 8000,
+          netMarginXof: 2500,
+          marginPercent: 23.8,
+          costSource: 'account',
+          statusTone: 'ok',
+          statusLabel: 'Rentable',
+          potentialRevenueAtFullXof: 17500,
+          excludedFromAccounting: false,
+        },
+      ],
+      byService: [
+        {
+          serviceFamily: 'Netflix 4K',
+          accountCount: 1,
+          costedAccountCount: 1,
+          totalCapacity: 5,
+          committedSeats: 3,
+          monthlyRevenueXof: 10500,
+          monthlyCostXof: 8000,
+          netMarginXof: 2500,
+          marginPercent: 23.8,
+        },
+      ],
+      totalMonthlyRevenueXof: 10500,
+      totalMonthlyCostXof: 8000,
+      totalNetMarginXof: 2500,
+      globalMarginPercent: 23.8,
+      costedAccountCount: 1,
+      missingCostCount: 0,
+      excludedAccountCount: 0,
+      profitableCount: 1,
+      deficitCount: 0,
+    },
+    new Set(),
+    { todayIso: '2026-12-31' }
+  );
+  assert.deepEqual(
+    accountSheets.map((s) => s.name),
+    ['Synthèse parc', 'Parc e-mail', 'Clients par mail']
+  );
+
+  // Verify all 3 generated .xlsx workbooks pass strict ZIP + XML validation
+  for (const sheets of [subSheets, clientSheets, accountSheets]) {
+    const bytes = buildExcelWorkbookBytes(sheets);
+    const out = execFileSync(
+      'python3',
+      [
+        '-c',
+        'import base64, io, zipfile, xml.etree.ElementTree as ET; zf = zipfile.ZipFile(io.BytesIO(base64.b64decode(input()))); assert zf.testzip() is None; [ET.fromstring(zf.read(n)) for n in zf.namelist()]; print("OK")',
+      ],
+      { input: Buffer.from(bytes).toString('base64'), encoding: 'utf8' }
+    ).trim();
+    assert.equal(out, 'OK');
+  }
+});
+
 

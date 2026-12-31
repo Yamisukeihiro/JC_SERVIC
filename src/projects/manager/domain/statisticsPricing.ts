@@ -1541,3 +1541,28 @@ export function formatCompactFcfa(amount: number): string {
   return `${sign}${Math.round(abs).toLocaleString('fr-FR')}`;
 }
 
+export function resolveNetMarginChartValue(
+  point: {
+    normalizedCoveredValue: number;
+    annualSales?: number;
+    netMargin: number | null;
+    hasSupplierCost: boolean;
+  },
+  hasCosts: boolean
+): { value: number; hasValue: boolean; totalRevenue: number } {
+  const totalRevenue = point.normalizedCoveredValue + (point.annualSales ?? 0);
+  if (hasCosts) {
+    return {
+      value: point.netMargin ?? 0,
+      hasValue: point.netMargin !== null,
+      totalRevenue,
+    };
+  }
+  return {
+    value: totalRevenue,
+    hasValue: totalRevenue > 0,
+    totalRevenue,
+  };
+}
+
+
