@@ -5187,6 +5187,7 @@ button.manager-priority-tile:hover:not(:disabled) {
   .manager-app .jc-catalogue-workspace > .manager-tabs {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
     gap: 6px;
     margin: 0;
   }

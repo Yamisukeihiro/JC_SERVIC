@@ -392,7 +392,8 @@ try{
    if(width<=768){
      const buttons=await catalogueNav.getByRole('button').evaluateAll(nodes=>
        nodes.map(b=>({top:b.offsetTop,height:b.offsetHeight,fits:b.scrollWidth<=b.clientWidth+1})));
-     assert.equal(new Set(buttons.map(b=>b.top)).size,1,'Un seul rang pour les trois onglets');
+     assert.equal(new Set(buttons.map(b=>b.top)).size,1,JSON.stringify({width,buttons}));
+     assert.equal(new Set(buttons.map(b=>b.height)).size,1,JSON.stringify({width,buttons}));
      assert.ok(buttons.every(b=>b.fits && b.height>=44), JSON.stringify(buttons));
    }
  }
