@@ -85,10 +85,11 @@ import {
 import { readTrackingRows } from '../../subscriptions/domain/subscriptionTracking';
 import { StatusBadge, type StatusTone } from '../../../shared/ui/ManagerPrimitives';
 import {
+  CustomersAreaChart,
+  FinancialComboChart,
   MiniSparkArea,
-  NetMarginColumnChart,
-  RevenueColumnChart,
-  VerticalColumnChart,
+  RevenueAreaChart,
+  ServiceDistributionDonut,
 } from './CustomerStatisticsCharts';
 import { StoreConversions } from './StoreConversions';
 import './customer-statistics.css';
@@ -1789,32 +1790,47 @@ export function CustomerStatistics({
                         {metric === 'customers' ? (
                           <>
                             <span className="jc-legend-item">
-                              <i className="jc-swatch is-forest" aria-hidden="true" />
-                              Renouvellements
+                              <i className="jc-swatch-line is-forest" aria-hidden="true" />
+                              Total clients
                             </span>
                             <span className="jc-legend-item">
-                              <i className="jc-swatch is-amber" aria-hidden="true" />
-                              Nouveaux clients
+                              <i className="jc-swatch-line is-amber is-dashed" aria-hidden="true" />
+                              Renouvellements
                             </span>
                           </>
                         ) : metric === 'netMargin' ? (
+                          annualPricing.hasSupplierCost ? (
+                            <>
+                              <span className="jc-legend-item">
+                                <i className="jc-swatch is-combo-rev" aria-hidden="true" />
+                                Revenu
+                              </span>
+                              <span className="jc-legend-item">
+                                <i className="jc-swatch is-combo-cost" aria-hidden="true" />
+                                Coût d’achat
+                              </span>
+                              <span className="jc-legend-item">
+                                <i className="jc-swatch-line is-forest" aria-hidden="true" />
+                                Bénéfice net
+                              </span>
+                            </>
+                          ) : (
+                            <span className="jc-legend-item">
+                              <i className="jc-swatch-line is-forest" aria-hidden="true" />
+                              Revenu mensuel (renseignez les coûts pour afficher la marge)
+                            </span>
+                          )
+                        ) : (
                           <>
                             <span className="jc-legend-item">
-                              <i className="jc-swatch is-forest" aria-hidden="true" />
-                              {annualPricing.hasSupplierCost ? 'Bénéfice mensuel' : 'Revenu mensuel'}
+                              <i className="jc-swatch-line is-amber" aria-hidden="true" />
+                              Ventes démarrées
                             </span>
-                            {annualPricing.hasSupplierCost && (
-                              <span className="jc-legend-item">
-                                <i className="jc-swatch is-danger" aria-hidden="true" />
-                                Déficit mensuel
-                              </span>
-                            )}
+                            <span className="jc-legend-item">
+                              <i className="jc-swatch-line is-muted is-dashed" aria-hidden="true" />
+                              Moyenne active
+                            </span>
                           </>
-                        ) : (
-                          <span className="jc-legend-item">
-                            <i className="jc-swatch is-amber" aria-hidden="true" />
-                            Ventes démarrées chaque mois · cliquez sur un mois pour le sélectionner
-                          </span>
                         )}
                       </div>
                     </div>
@@ -1868,24 +1884,22 @@ export function CustomerStatistics({
                   </div>
 
                   {metric === 'netMargin' ? (
-                    <NetMarginColumnChart
+                    <FinancialComboChart
                       series={visiblePricingSeries}
                       selectedId={selectedId}
                       year={year}
                       onSelectMonth={setMonth}
-                      showMonthStrip={false}
                     />
                   ) : metric === 'startedValue' ? (
-                    <RevenueColumnChart
+                    <RevenueAreaChart
                       series={visiblePricingSeries}
                       field="startedValue"
                       selectedId={selectedId}
                       year={year}
                       onSelectMonth={setMonth}
-                      showMonthStrip={false}
                     />
                   ) : (
-                    <VerticalColumnChart
+                    <CustomersAreaChart
                       months={visibleCustomerMonths}
                       prevByMonthNum={prevByMonthNum}
                       metric="customers"
@@ -1893,15 +1907,27 @@ export function CustomerStatistics({
                       comparePrevYear={false}
                       year={year}
                       onSelectMonth={setMonth}
-                      showMonthStrip={false}
                     />
                   )}
                 </div>
 
-                {/* 3. Fidélité & bilan annuel */}
+                {/* 3. Répartition par service (Anneau interactif) + Fidélité & bilan annuel */}
                 <div className="jc-section-block jc-section-divided">
-                  <div className="jc-loyalty-panel">
-                    <h3>Fidélité &amp; bilan · {year}</h3>
+                  <div
+                    className={
+                      serviceTable.rows.length > 0 ? 'jc-summary-split-grid' : undefined
+                    }
+                  >
+                    {serviceTable.rows.length > 0 && (
+                      <ServiceDistributionDonut
+                        rows={serviceTable.rows}
+                        year={year}
+                        selectedService={selectedService}
+                        onSelectService={setSelectedService}
+                      />
+                    )}
+                    <div className="jc-loyalty-panel">
+                      <h3>Fidélité &amp; bilan · {year}</h3>
                     <dl className="jc-key-figures">
                       <div>
                         <dt>Ventes cumulées ({year})</dt>
@@ -1953,6 +1979,7 @@ export function CustomerStatistics({
                         </div>
                       )}
                     </dl>
+                    </div>
                   </div>
                 </div>
               </>
@@ -2054,6 +2081,17 @@ export function CustomerStatistics({
                         {serviceTable.totalFreeSeats > 1 ? 's' : ''} à remplir
                       </span>
                     )}
+                  </div>
+                )}
+
+                {serviceTable.rows.length > 1 && (
+                  <div className="jc-services-donut-band">
+                    <ServiceDistributionDonut
+                      rows={serviceTable.rows}
+                      year={year}
+                      selectedService={selectedService}
+                      onSelectService={setSelectedService}
+                    />
                   </div>
                 )}
 

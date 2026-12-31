@@ -31,7 +31,8 @@
       "excel-workbook.test.mjs",
       "customer-removals.test.mjs",
       "customer-merge.test.mjs",
-      "statistics-margin-filter.test.mjs"
+      "statistics-margin-filter.test.mjs",
+      "statistics-chart-math.test.mjs"
     ]
   },
   "subscriptions": {

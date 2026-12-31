@@ -701,7 +701,7 @@
 }
 
 .jc-chart-tooltip.is-align-right {
-  left: 68px;
+  left: 76px;
 }
 
 .jc-chart-tooltip-head {
@@ -2782,6 +2782,492 @@
     min-height: 40px;
   }
 }
+
+/* ==========================================================================
+   Smooth Spline Area, Financial Combo & Service Distribution Donut Charts
+   ========================================================================== */
+
+:root {
+  --jc-chart-forest: #1b4332;
+  --jc-chart-danger: #b91c1c;
+  --jc-donut-0: #1b4332;
+  --jc-donut-1: #c98a1a;
+  --jc-donut-2: #2a6f7b;
+  --jc-donut-3: #5c7a4d;
+  --jc-donut-4: #b85d3b;
+  --jc-donut-5: #4a5d7a;
+  --jc-donut-6: #8c857b;
+}
+
+[data-theme="dark"] {
+  --jc-chart-forest: #52b788;
+  --jc-chart-danger: #f87171;
+  --jc-donut-0: #52b788;
+  --jc-donut-1: #e8b04b;
+  --jc-donut-2: #5bb2bf;
+  --jc-donut-3: #8fb37c;
+  --jc-donut-4: #de8462;
+  --jc-donut-5: #829ac0;
+  --jc-donut-6: #9a948b;
+}
+
+/* Line legend swatches */
+.jc-swatch-line {
+  display: inline-block;
+  width: 16px;
+  height: 0;
+  border-top: 2.5px solid var(--jc-chart-forest);
+  border-radius: 2px;
+  vertical-align: middle;
+}
+
+.jc-swatch-line.is-amber {
+  border-top-color: var(--jc-amber);
+}
+
+.jc-swatch-line.is-muted {
+  border-top-color: var(--text-subtle);
+}
+
+.jc-swatch-line.is-dashed {
+  border-top-style: dashed;
+  border-top-width: 2px;
+}
+
+.jc-swatch.is-combo-rev {
+  background: rgba(27, 67, 50, 0.24);
+  border: 1px solid rgba(27, 67, 50, 0.35);
+}
+
+[data-theme="dark"] .jc-swatch.is-combo-rev {
+  background: rgba(82, 183, 136, 0.26);
+  border-color: rgba(82, 183, 136, 0.42);
+}
+
+.jc-swatch.is-combo-cost {
+  background: rgba(184, 93, 59, 0.32);
+  border: 1px solid rgba(184, 93, 59, 0.44);
+}
+
+[data-theme="dark"] .jc-swatch.is-combo-cost {
+  background: rgba(222, 132, 98, 0.3);
+  border-color: rgba(222, 132, 98, 0.46);
+}
+
+/* Spline strokes & area elements */
+.jc-spline-main-forest {
+  stroke: var(--jc-chart-forest);
+  stroke-width: 2.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.jc-spline-main-amber {
+  stroke: var(--jc-amber);
+  stroke-width: 2.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.jc-spline-secondary-amber {
+  stroke: var(--jc-amber);
+  stroke-width: 1.85;
+  stroke-dasharray: 5 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.9;
+}
+
+.jc-spline-profit-combo {
+  stroke-width: 2.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.jc-avg-ref-line {
+  stroke: var(--text-subtle);
+  stroke-width: 1.15;
+  stroke-dasharray: 4 4;
+  opacity: 0.65;
+}
+
+.jc-avg-ref-bg {
+  fill: var(--bg-card);
+  opacity: 0.92;
+}
+
+.jc-avg-ref-label {
+  fill: var(--text-subtle);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hit area, crosshair & interactive point markers */
+.jc-spline-hit {
+  fill: transparent;
+  transition: fill 0.16s var(--ease-editorial);
+}
+
+.jc-vbar-group:hover .jc-spline-hit,
+.jc-vbar-group:focus-visible .jc-spline-hit {
+  fill: rgba(27, 67, 50, 0.045);
+}
+
+[data-theme="dark"] .jc-vbar-group:hover .jc-spline-hit,
+[data-theme="dark"] .jc-vbar-group:focus-visible .jc-spline-hit {
+  fill: rgba(255, 255, 255, 0.04);
+}
+
+.jc-vbar-group:focus-visible .jc-spline-hit {
+  stroke: var(--jc-chart-forest);
+  stroke-width: 1.25;
+}
+
+.jc-spline-hit.is-selected {
+  fill: rgba(201, 138, 26, 0.07);
+}
+
+.jc-crosshair-line {
+  stroke: var(--border-strong);
+  stroke-width: 1.15;
+  stroke-dasharray: 3 3;
+  pointer-events: none;
+}
+
+.jc-crosshair-line.is-selected {
+  stroke: var(--jc-amber);
+  opacity: 0.65;
+}
+
+.jc-node-dot {
+  fill: var(--bg-card);
+  stroke-width: 2.3;
+  transition: r 0.16s var(--ease-editorial);
+}
+
+.jc-node-dot.is-forest {
+  stroke: var(--jc-chart-forest);
+}
+
+.jc-node-dot.is-forest.is-active {
+  fill: var(--jc-chart-forest);
+  stroke: var(--bg-card);
+  stroke-width: 2.4;
+}
+
+.jc-node-dot.is-amber {
+  stroke: var(--jc-amber);
+}
+
+.jc-node-dot.is-amber.is-active {
+  fill: var(--jc-amber);
+  stroke: var(--bg-card);
+  stroke-width: 2.4;
+}
+
+.jc-node-dot.is-danger {
+  stroke: var(--jc-chart-danger);
+}
+
+.jc-node-dot.is-danger.is-active {
+  fill: var(--jc-chart-danger);
+  stroke: var(--bg-card);
+  stroke-width: 2.4;
+}
+
+.jc-node-halo {
+  pointer-events: none;
+}
+
+.jc-node-halo.is-forest {
+  fill: var(--jc-chart-forest);
+  opacity: 0.16;
+}
+
+.jc-node-halo.is-amber {
+  fill: var(--jc-amber);
+  opacity: 0.2;
+}
+
+.jc-node-halo.is-danger {
+  fill: var(--jc-chart-danger);
+  opacity: 0.18;
+}
+
+/* Financial Combo Bars (behind Net Margin spline) */
+.jc-combo-bars {
+  transition: opacity 0.16s var(--ease-editorial);
+}
+
+.jc-combo-bars.is-dimmed {
+  opacity: 0.45;
+}
+
+.jc-combo-bar-rev {
+  fill: rgba(27, 67, 50, 0.2);
+}
+
+[data-theme="dark"] .jc-combo-bar-rev {
+  fill: rgba(82, 183, 136, 0.22);
+}
+
+.jc-combo-bar-cost {
+  fill: rgba(184, 93, 59, 0.3);
+}
+
+[data-theme="dark"] .jc-combo-bar-cost {
+  fill: rgba(222, 132, 98, 0.32);
+}
+
+/* Summary 2-column split (Service Donut + Fidélité & bilan) */
+.jc-summary-split-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+
+.jc-services-donut-band {
+  padding: 16px 0 22px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+/* Service Distribution Donut Panel */
+.jc-donut-panel {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.jc-donut-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+}
+
+.jc-donut-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.jc-donut-sub {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.jc-donut-mode-seg button {
+  padding: 5px 10px;
+  font-size: 0.76rem;
+}
+
+.jc-donut-body {
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+}
+
+.jc-donut-ring-wrap {
+  position: relative;
+  width: 196px;
+  height: 196px;
+  margin: 0 auto;
+}
+
+.jc-donut-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.jc-donut-track {
+  stroke: var(--bg-subtle);
+}
+
+.jc-donut-seg {
+  cursor: pointer;
+  outline: none;
+  transition: stroke-width 0.16s var(--ease-editorial), opacity 0.16s var(--ease-editorial);
+}
+
+.jc-donut-seg.is-dimmed {
+  opacity: 0.35;
+}
+
+.jc-donut-seg:focus-visible {
+  opacity: 1;
+}
+
+.jc-donut-c0 { stroke: var(--jc-donut-0); background-color: var(--jc-donut-0); }
+.jc-donut-c1 { stroke: var(--jc-donut-1); background-color: var(--jc-donut-1); }
+.jc-donut-c2 { stroke: var(--jc-donut-2); background-color: var(--jc-donut-2); }
+.jc-donut-c3 { stroke: var(--jc-donut-3); background-color: var(--jc-donut-3); }
+.jc-donut-c4 { stroke: var(--jc-donut-4); background-color: var(--jc-donut-4); }
+.jc-donut-c5 { stroke: var(--jc-donut-5); background-color: var(--jc-donut-5); }
+.jc-donut-c6 { stroke: var(--jc-donut-6); background-color: var(--jc-donut-6); }
+
+.jc-donut-center {
+  position: absolute;
+  inset: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+  gap: 2px;
+}
+
+.jc-donut-center-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  max-width: 126px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jc-donut-center-val {
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-main);
+  line-height: 1.15;
+}
+
+.jc-donut-center-sub {
+  font-size: 0.71rem;
+  color: var(--text-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+.jc-donut-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.jc-donut-legend li {
+  margin: 0;
+  padding: 0;
+}
+
+.jc-donut-legend-row,
+.manager-app .jc-donut-legend-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--jc-radius-sm);
+  background: transparent;
+  color: var(--text-main);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s var(--ease-editorial), border-color 0.14s var(--ease-editorial);
+}
+
+.jc-donut-legend-row:disabled {
+  cursor: default;
+}
+
+.jc-donut-legend-row:hover:not(:disabled),
+.jc-donut-legend-row.is-hovered:not(:disabled) {
+  background: var(--bg-subtle);
+}
+
+.jc-donut-legend-row.is-selected {
+  background: var(--jc-amber-soft);
+  border-color: var(--border-strong);
+}
+
+.jc-donut-legend-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.jc-donut-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.jc-donut-legend-name {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jc-donut-legend-right {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.jc-donut-legend-right strong {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.jc-donut-legend-right small {
+  min-width: 34px;
+  text-align: right;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.jc-donut-note {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+@media (max-width: 1024px) {
+  .jc-summary-split-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+
+@media (max-width: 640px) {
+  .jc-donut-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .jc-donut-ring-wrap {
+    width: 180px;
+    height: 180px;
+  }
+}
+
 
 
 
