@@ -71,6 +71,7 @@ module.exports = async function checkBrowser({email,password,localOrigin,inviteE
     assert.equal(await modules.getByRole('button',{name:'Finance',exact:true}).count(),0);
     await modules.getByRole('button',{name:'Catalogue',exact:true}).click();
     await page.getByText('Netflix Premium UHD 4K',{exact:true}).waitFor();
+    assert.deepEqual(await page.getByRole('navigation',{name:'Vues du catalogue'}).getByRole('button').allTextContents(),['Toutes les offres']);
     assert.equal(await page.locator('.jc-catalogue-edit-action').count(),0,'Opérateur sans droit de modification');
     await page.locator('.manager-catalogue > details > summary').click();
     await page.getByText('Catalogue et tarifs concordants.',{exact:true}).waitFor();

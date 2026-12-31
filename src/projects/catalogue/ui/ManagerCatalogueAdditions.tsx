@@ -1,10 +1,6 @@
 import React, { useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Plus, Upload, Package } from 'lucide-react';
-import type {
-  CatalogueProduct,
-  CataloguePrice,
-} from '../domain/catalogueReconciliation';
 import { formatFCFA } from '../../../data/services';
 import {
   DEFAULT_DISCOUNT_3M,
@@ -21,25 +17,17 @@ import {
 } from './ManagerOfferPublication';
 import {
   ConfirmDialog,
-  EmptyState,
   FeedbackBanner,
-  StatusBadge,
   SummaryBox,
   type ConfirmRequest,
 } from '../../../shared/ui/ManagerPrimitives';
 
 export function ManagerCatalogueAdditions({
   client,
-  products,
-  prices,
   onCreated,
-  onEdit,
 }: {
   client: SupabaseClient;
-  products: CatalogueProduct[];
-  prices: CataloguePrice[];
-  onCreated: () => Promise<void>;
-  onEdit?: (id: string) => void;
+  onCreated: (name: string, published: boolean) => Promise<void>;
 }) {
   const [name, setName] = useState('');
   const [category, setCategory] = useState('other');
@@ -49,7 +37,7 @@ export function ManagerCatalogueAdditions({
   const [autoRecalc, setAutoRecalc] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const [messageTone, setMessageTone] = useState<'success' | 'error' | 'info'>('info');
+  const [messageTone, setMessageTone] = useState<'error' | 'info'>('info');
   const [description, setDescription] = useState('');
   const [logo, setLogo] = useState<Logo | null>(null);
   const [confirmed, setConfirmed] = useState(false);
@@ -168,14 +156,8 @@ export function ManagerCatalogueAdditions({
       if (publish) {
         publishStoreSync('catalogue', publishedName);
       }
-      setMessageTone('success');
-      setMessage(
-        publish
-          ? 'Offre publiée et synchronisée sur JC Store.'
-          : 'Brouillon enregistré dans JC Manager.'
-      );
       try {
-        await onCreated();
+        await onCreated(publishedName, publish);
       } catch {
         setMessageTone('info');
         setMessage('Offre enregistrée. Actualisez la liste pour la consulter.');
@@ -204,7 +186,6 @@ export function ManagerCatalogueAdditions({
     void executeSave(false);
   };
 
-  const rows = products.filter((p) => p.id.startsWith('manager-'));
   const categoryLabel =
     categories.find(([id]) => id === category)?.[1] ?? 'Autre';
 
@@ -215,10 +196,9 @@ export function ManagerCatalogueAdditions({
     >
       <div className="jc-sub-panel-head">
         <div>
-          <h3>Ajouter une offre au catalogue</h3>
+          <h3>Nouvelle offre</h3>
           <p className="manager-footnote">
-            Les nouvelles références sont utilisables pour les abonnements dans JC Manager.
-            Renseignez la fiche complète, puis enregistrez un brouillon interne ou publiez sur JC Store.
+            Enregistrez un brouillon pour vos abonnements dans JC Manager ou publiez l’offre sur JC Store.
           </p>
         </div>
       </div>
@@ -451,51 +431,6 @@ export function ManagerCatalogueAdditions({
           onDismiss={() => setMessage('')}
         />
       )}
-
-      <div className="jc-catalogue-added-section">
-        <h3>Offres ajoutées dans Manager ({rows.length})</h3>
-        {rows.length === 0 ? (
-          <EmptyState
-            title="Aucune offre personnalisée ajoutée"
-            description="Ajoutez ici un nouveau service et ses tarifs."
-          />
-        ) : (
-          <div className="manager-list">
-            {rows.map((p) => {
-              const offerPrices = prices.filter((q) => q.product_id === p.id);
-              const isPublished = p.active && p.availability === 'available' && offerPrices.some(q => q.active);
-              return (
-                <article key={p.id} className="jc-offer-added-card">
-                  <div className="jc-offer-added-head">
-                    <div>
-                      <strong>{p.name}</strong>
-                      <div className="jc-offer-added-prices">
-                        {offerPrices.map((q) => (
-                          <span key={q.duration} className="jc-price-chip">
-                            {q.duration} · {formatFCFA(q.unit_price)}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                    <StatusBadge tone={isPublished ? 'ok' : 'neutral'}>
-                      {isPublished
-                        ? 'Publiée sur JC Store'
-                        : 'Catalogue interne · non publiée'}
-                    </StatusBadge>
-                  </div>
-                  {onEdit && p.active && (
-                    <div className="manager-line">
-                      <button type="button" onClick={() => onEdit(p.id)} aria-label={'Modifier ' + p.name}>
-                        Modifier la fiche
-                      </button>
-                    </div>
-                  )}
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </div>
 
       <ConfirmDialog
         request={confirmRequest}
