@@ -87,7 +87,7 @@ import {
   writeServiceSupplierCosts,
   type ServiceCostBillingMode,
   type ServiceSupplierCostMap,
-} from '../../../shared/domain/serviceSupplierCosts';
+} from '../domain/serviceSupplierCosts';
 import {
   clearExcludedMailKeys,
   EXCLUDED_MAIL_ACCOUNTING_EVENT,
@@ -96,7 +96,7 @@ import {
   mailAccountingKey,
   readExcludedMailKeys,
   toggleExcludedMailKey,
-} from '../../../shared/domain/excludedMailAccounting';
+} from '../domain/excludedMailAccounting';
 
 type AccountsFilter =
   | 'all'

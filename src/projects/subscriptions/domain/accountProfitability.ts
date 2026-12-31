@@ -8,8 +8,8 @@ import {
   resolveSubscriptionOfferName,
   type ServiceCostBillingMode,
   type ServiceSupplierCostMap,
-} from '../../../shared/domain/serviceSupplierCosts.ts';
-import { isMailAccountExcluded } from '../../../shared/domain/excludedMailAccounting.ts';
+} from './serviceSupplierCosts.ts';
+import { isMailAccountExcluded } from './excludedMailAccounting.ts';
 
 export interface AccountCataloguePrice {
   productId: string;
@@ -122,19 +122,29 @@ function extractFamily(label: string): string {
   return (cleaned.split(/\s+[—–-]\s+/)[0] || cleaned).trim();
 }
 
+function matchDurationMonthsText(raw: string | null | undefined): number | null {
+  if (!raw) return null;
+  const norm = normalizeMatchText(raw);
+  if (!norm) return null;
+  if (/\b2\s*ans?\b|\b24\s*mois\b/.test(norm)) return 24;
+  if (/\b(1\s*an|1\s*annee|12\s*mois|365\s*jours|annuel|annuelle)\b/.test(norm)) return 12;
+  if (/\b6\s*mois\b/.test(norm)) return 6;
+  if (/\b3\s*mois\b/.test(norm)) return 3;
+  if (/\b1\s*mois\b/.test(norm)) return 1;
+  return null;
+}
+
 export function inferSeatDurationMonths(
   row: Pick<
     SharedAccountSeatRow,
     'displayed_formula_label' | 'formula_label' | 'historical_label' | 'starts_on' | 'ends_on' | 'latest_ends_on'
   >
 ): number {
-  const fullLabel = `${row.displayed_formula_label ?? ''} ${row.formula_label ?? ''} ${row.historical_label ?? ''}`;
-  const norm = normalizeMatchText(fullLabel);
-  if (/\b2\s*ans?\b|\b24\s*mois\b/.test(norm)) return 24;
-  if (/\b(1\s*an|12\s*mois|365\s*jours)\b/.test(norm)) return 12;
-  if (/\b6\s*mois\b/.test(norm)) return 6;
-  if (/\b3\s*mois\b/.test(norm)) return 3;
-  if (/\b1\s*mois\b/.test(norm)) return 1;
+  const fromLabel =
+    matchDurationMonthsText(row.displayed_formula_label) ??
+    matchDurationMonthsText(row.formula_label) ??
+    matchDurationMonthsText(row.historical_label);
+  if (fromLabel !== null) return fromLabel;
 
   const startsOn = row.starts_on ?? null;
   const endsOn = row.ends_on ?? row.latest_ends_on ?? null;
@@ -154,15 +164,17 @@ export function inferSeatDurationMonths(
 }
 
 /**
- * Resolves the normalized monthly revenue (FCFA / mois) for a single committed seat.
- * Multi-month subscriptions (3 mois, 6 mois, 12 mois) are divided by their duration
- * so they compare accurately against monthly supplier costs.
+ * Resolves the normalized monthly recurring revenue (FCFA / mois) for a single committed seat.
+ * Short multi-month plans (3 mois, 6 mois) are prorated by duration; annual and two-year
+ * sales (>= 12 months) are one-time sales and never create recurring monthly revenue.
  */
 export function resolveSeatMonthlyRevenueXof(
   row: SharedAccountSeatRow,
   cataloguePrices: readonly AccountCataloguePrice[] = []
 ): number | null {
   const durationMonths = Math.max(1, inferSeatDurationMonths(row));
+  if (durationMonths >= 12) return 0;
+
   const direct = row.catalogue_price ?? row.latest_catalogue_price;
   if (typeof direct === 'number' && Number.isFinite(direct) && direct > 0) {
     return Math.round(direct / durationMonths);
@@ -233,10 +245,13 @@ export function computeAccountProfitability(
   const liveAccounts = accounts.filter((a) => a.status !== 'retired');
 
   // Pre-compute fallback average monthly seat price per service family from catalogue
+  // (excluding annual / two-year offers which are one-time sales, never recurring monthly income)
   const fallbackMonthlySeatByFamily = new Map<string, number>();
   for (const p of cataloguePrices) {
     if (p.unitPrice <= 0) continue;
-    const months = p.months && p.months > 0 ? p.months : 1;
+    const months =
+      p.months && p.months > 0 ? p.months : (matchDurationMonthsText(p.duration) ?? 1);
+    if (months >= 12) continue;
     const monthly = Math.round(p.unitPrice / months);
     const key = normalizeMatchText(p.productName);
     const prev = fallbackMonthlySeatByFamily.get(key);
@@ -253,8 +268,12 @@ export function computeAccountProfitability(
     let monthlyRevenueXof = 0;
     let pricedSeats = 0;
     let unpricedSeats = 0;
+    let recurringMemberCount = 0;
 
     for (const member of account.members) {
+      if (inferSeatDurationMonths(member) < 12) {
+        recurringMemberCount += 1;
+      }
       const rev = resolveSeatMonthlyRevenueXof(member, cataloguePrices);
       if (rev !== null) {
         monthlyRevenueXof += rev;
@@ -271,12 +290,14 @@ export function computeAccountProfitability(
     let monthlyCostXof: number | null;
     let costSource: 'account' | 'service' | 'none';
     if (serviceCostEntry && isPerSubscriberBillingMode(serviceCostEntry.billingMode)) {
+      const recurringBillableCount =
+        account.members.length > 0 ? recurringMemberCount : account.committedCount;
       monthlyCostXof =
-        account.committedCount > 0
+        recurringBillableCount > 0
           ? computePerSubscriberMonthlyCostXof(
               serviceCostEntry.monthlyCostXof,
               serviceCostEntry.billingMode,
-              account.committedCount
+              recurringBillableCount
             )
           : 0;
       costSource = 'service';
@@ -480,6 +501,7 @@ export function computeAccountProfitability(
       {
         serviceFamily: string;
         committedSeats: number;
+        recurringSeats: number;
         monthlyRevenueXof: number;
         unpricedSeats: number;
       }
@@ -489,14 +511,17 @@ export function computeAccountProfitability(
       const serviceFamily =
         resolveSubscriptionOfferName(seat, productNameById) || 'Service personnalisé';
       const familyKey = normalizeMatchText(serviceFamily) || 'service';
+      const isRecurring = inferSeatDurationMonths(seat) < 12;
       const rev = resolveSeatMonthlyRevenueXof(seat, cataloguePrices);
       const group = directByFamily.get(familyKey) ?? {
         serviceFamily,
         committedSeats: 0,
+        recurringSeats: 0,
         monthlyRevenueXof: 0,
         unpricedSeats: 0,
       };
       group.committedSeats += 1;
+      if (isRecurring) group.recurringSeats += 1;
       if (rev !== null) {
         group.monthlyRevenueXof += rev;
       } else {
@@ -519,7 +544,7 @@ export function computeAccountProfitability(
           const addedCost = computePerSubscriberMonthlyCostXof(
             svcEntry.monthlyCostXof,
             svcEntry.billingMode,
-            group.committedSeats
+            group.recurringSeats
           );
           existing.monthlyCostXof += addedCost;
           existing.billingMode = svcEntry.billingMode;
@@ -536,7 +561,7 @@ export function computeAccountProfitability(
             ? computePerSubscriberMonthlyCostXof(
                 svcEntry.monthlyCostXof,
                 svcEntry.billingMode,
-                group.committedSeats
+                group.recurringSeats
               )
             : svcEntry.monthlyCostXof;
           costedCount = 1;

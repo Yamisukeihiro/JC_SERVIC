@@ -53,7 +53,7 @@ import {
   buildPeriodClientsExcelSheets,
   buildStatisticsExcelSheets,
 } from '../domain/statisticsExcelExport';
-import { downloadExcelWorkbook } from '../../../shared/domain/excelWorkbook';
+import { downloadExcelWorkbook } from '../domain/excelWorkbook';
 import {
   computeServiceCostPreview,
   extractServiceCostFamily,
@@ -70,7 +70,7 @@ import {
   writeServiceSupplierCosts,
   type ServiceCostBillingMode,
   type ServiceSupplierCostMap,
-} from '../../../shared/domain/serviceSupplierCosts';
+} from '../../subscriptions/domain/serviceSupplierCosts';
 import {
   clearExcludedMailKeys,
   EXCLUDED_MAIL_ACCOUNTING_EVENT,
@@ -81,7 +81,7 @@ import {
   readExcludedMailKeys,
   sliceChartWindow,
   toggleExcludedMailKey,
-} from '../../../shared/domain/excludedMailAccounting';
+} from '../../subscriptions/domain/excludedMailAccounting';
 import { readTrackingRows } from '../../subscriptions/domain/subscriptionTracking';
 import { StatusBadge, type StatusTone } from '../../../shared/ui/ManagerPrimitives';
 import {
@@ -2047,13 +2047,15 @@ export function CustomerStatistics({
                             row.costSource === 'per_subscriber' &&
                             row.unitSupplierCostXof !== null &&
                             row.unitSupplierCostXof !== undefined
-                              ? row.billingMode === 'per_subscriber_annual'
-                                ? `${formatCompactFcfa(row.unitSupplierCostXof)} F/an ÷ 12 × ${formatInt(
-                                    row.activeCount
-                                  )}`
+                              ? row.billingMode === 'per_subscriber_annual' ||
+                                (row.annualActiveCount > 0 &&
+                                  row.annualActiveCount === row.activeCount)
+                                ? `${formatCompactFcfa(row.unitSupplierCostXof)} F / vente annuelle`
                                 : `${formatCompactFcfa(row.unitSupplierCostXof)} F × ${formatInt(
-                                    row.activeCount
-                                  )} abonné${row.activeCount > 1 ? 's' : ''}`
+                                    Math.max(0, row.activeCount - row.annualActiveCount)
+                                  )} abonné${
+                                    row.activeCount - row.annualActiveCount > 1 ? 's' : ''
+                                  }`
                               : row.totalAccounts > 0
                                 ? `${formatInt(row.totalAccounts)} compte${
                                     row.totalAccounts > 1 ? 's' : ''
@@ -2249,7 +2251,8 @@ export function CustomerStatistics({
                       <strong>Par abonné / an</strong>
                       <small>Ex. Snapchat+ annuel, Canva Pro 1 an</small>
                       <p>
-                        Prix d’achat annuel ramené automatiquement au mois (÷ 12) par abonné actif.
+                        Prix d’achat annuel compté une seule fois au mois de démarrage ou de
+                        renouvellement.
                       </p>
                     </div>
                   </div>

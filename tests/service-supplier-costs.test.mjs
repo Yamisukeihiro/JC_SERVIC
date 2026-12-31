@@ -204,7 +204,7 @@ test('computeAccountProfitability includes non-mail offers when unassignedSeats 
 
 test('computeServiceCostPreview produces clear formulas and estimated profit for all modes', async () => {
   const { computeServiceCostPreview } = await import(
-    '../src/shared/domain/serviceSupplierCosts.ts'
+    '../src/projects/subscriptions/domain/serviceSupplierCosts.ts'
   );
 
   const snapActive = computeServiceCostPreview({
@@ -256,7 +256,7 @@ test('computeServiceCostPreview produces clear formulas and estimated profit for
 
 test('isPureDurationLabel & resolveSubscriptionOfferName prevent "1 an" / "1 mois" from hiding Snapchat monthly & annual offers', async () => {
   const { isPureDurationLabel, resolveSubscriptionOfferName } = await import(
-    '../src/shared/domain/serviceSupplierCosts.ts'
+    '../src/projects/subscriptions/domain/serviceSupplierCosts.ts'
   );
   const { extractAvailableServices, listPeriodClients } = await import(
     '../src/projects/manager/domain/statisticsPricing.ts'
@@ -372,19 +372,40 @@ test('isPureDurationLabel & resolveSubscriptionOfferName prevent "1 an" / "1 moi
   assert.equal(resolvedMonthly?.monthlyCostXof, 1000);
   assert.equal(resolvedMonthly?.billingMode, 'per_subscriber');
 
-  // Performance table calculates exact monthly normalized revenue & annual-divided cost
+  const { buildMonthlyPricingSeries, computeSupplierMonthlyCost } = await import(
+    '../src/projects/manager/domain/statisticsPricing.ts'
+  );
+
+  // Performance table records annual subscriptions under yearSalesXof & annualActiveCount (never diluted /12 into recurring MRR)
   const table = computeServicePerformanceTable(subs, [], cataloguePrices, 2026, costs);
   assert.equal(table.rows.some((r) => r.service === '1 an' || r.service === '1 mois'), false);
 
   const annualRow = table.rows.find((r) => r.service === 'Snapchat+ Exclusif (annuel)');
   assert.ok(annualRow, 'Snapchat+ Exclusif (annuel) must appear in performance table');
   assert.equal(annualRow.activeCount, 2);
-  // 2 × round(7000 / 12) = 2 × 583 = 1166 F/mois
-  assert.equal(annualRow.monthlyRevenueXof, 1166);
-  // 2 × round(4200 / 12) = 2 × 350 = 700 F/mois
-  assert.equal(annualRow.monthlyCostXof, 700);
-  assert.equal(annualRow.monthlyProfitXof, 466);
+  assert.equal(annualRow.annualActiveCount, 2);
+  assert.equal(annualRow.yearSalesXof, 14000);
+  assert.equal(annualRow.monthlyRevenueXof, 0);
+  assert.equal(annualRow.monthlyCostXof, 0);
   assert.equal(annualRow.costSource, 'per_subscriber');
+
+  // Monthly series counts each annual sale (7 000 F) & annual purchase (4 200 F) once in its start month (+2 800 F net)
+  const annualSubs = subs.filter((s) => s.product_id === 'snapchat-annual');
+  const annualSupplier = computeSupplierMonthlyCost([], 'Snapchat+ Exclusif (annuel)', costs, annualSubs);
+  const series = buildMonthlyPricingSeries(
+    [{ month: '2026-01' }, { month: '2026-02' }, { month: '2026-03' }],
+    annualSubs,
+    cataloguePrices,
+    annualSupplier
+  );
+  assert.deepEqual(
+    series.map((p) => [p.annualSales, p.supplierCost, p.netMargin]),
+    [
+      [7000, 4200, 2800],
+      [7000, 4200, 2800],
+      [0, 0, 0],
+    ]
+  );
 
   const monthlyRow = table.rows.find((r) => r.service === 'Snapchat+ Exclusif (mensuel)');
   assert.ok(monthlyRow, 'Snapchat+ Exclusif (mensuel) must appear in performance table');
@@ -393,13 +414,13 @@ test('isPureDurationLabel & resolveSubscriptionOfferName prevent "1 an" / "1 moi
   assert.equal(monthlyRow.monthlyCostXof, 1000);
   assert.equal(monthlyRow.monthlyProfitXof, 700);
 
-  // Account profitability also reflects Snapchat monthly & annual without "1 an" / "1 mois"
+  // Account profitability reflects Snapchat monthly recurring margin & annual non-recurring accounting without "1 an" / "1 mois"
   const prof = computeAccountProfitability([], cataloguePrices, costs, null, subs);
   const profAnnual = prof.byService.find((s) => s.serviceFamily === 'Snapchat+ Exclusif (annuel)');
   assert.ok(profAnnual);
-  assert.equal(profAnnual.monthlyRevenueXof, 1166);
-  assert.equal(profAnnual.monthlyCostXof, 700);
-  assert.equal(profAnnual.netMarginXof, 466);
+  assert.equal(profAnnual.monthlyRevenueXof, 0);
+  assert.equal(profAnnual.monthlyCostXof, 0);
+  assert.equal(profAnnual.netMarginXof, 0);
 
   const profMonthly = prof.byService.find((s) => s.serviceFamily === 'Snapchat+ Exclusif (mensuel)');
   assert.ok(profMonthly);

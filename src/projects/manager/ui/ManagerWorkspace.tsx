@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   Users,
@@ -21,17 +21,40 @@ import {
   Mail,
   Plus,
 } from 'lucide-react';
-import { ManagerOperations, type ManagerModule } from './ManagerOperations';
+import type { ManagerModule } from './ManagerOperations';
 import type { StaffRole } from '../domain/dashboard';
 import { ManagerV2Dashboard } from '../../subscriptions/ui/ManagerV2Dashboard';
-import { ManagerMigrationV2 } from '../../subscriptions/ui/ManagerMigrationV2';
-import { ManagerSubscriptionsV2 } from '../../subscriptions/ui/ManagerSubscriptionsV2';
-import { ManagerSubscriptionRegister } from '../../subscriptions/ui/ManagerSubscriptionRegister';
-import { SharedAccountsView } from '../../subscriptions/ui/SharedAccountsView';
-import { CustomerStatistics } from './CustomerStatistics';
 import { GlobalSearchPalette, type GlobalSearchAction } from './GlobalSearchPalette';
 import type { SearchNavShortcut } from '../domain/globalSearch';
 import { readStorage, writeStorage } from '../../../domain/storage';
+import { LoadingState } from '../../../shared/ui/ManagerPrimitives';
+
+const ManagerOperations = lazy(() =>
+  import('./ManagerOperations').then((m) => ({ default: m.ManagerOperations }))
+);
+const ManagerMigrationV2 = lazy(() =>
+  import('../../subscriptions/ui/ManagerMigrationV2').then((m) => ({
+    default: m.ManagerMigrationV2,
+  }))
+);
+const ManagerSubscriptionsV2 = lazy(() =>
+  import('../../subscriptions/ui/ManagerSubscriptionsV2').then((m) => ({
+    default: m.ManagerSubscriptionsV2,
+  }))
+);
+const ManagerSubscriptionRegister = lazy(() =>
+  import('../../subscriptions/ui/ManagerSubscriptionRegister').then((m) => ({
+    default: m.ManagerSubscriptionRegister,
+  }))
+);
+const SharedAccountsView = lazy(() =>
+  import('../../subscriptions/ui/SharedAccountsView').then((m) => ({
+    default: m.SharedAccountsView,
+  }))
+);
+const CustomerStatistics = lazy(() =>
+  import('./CustomerStatistics').then((m) => ({ default: m.CustomerStatistics }))
+);
 
 type View = 'overview' | ManagerModule | 'settings' | 'statistics' | 'mails';
 
@@ -743,6 +766,7 @@ export function ManagerWorkspace({
           </p>
         )}
 
+        <Suspense fallback={<LoadingState label="Chargement du module…" />}>
         {view === 'overview' && (
           <>
             {(!unified || !v2Dashboard) && (
@@ -990,6 +1014,7 @@ export function ManagerWorkspace({
               />
             </div>
           )}
+        </Suspense>
       </main>
 
       {/* Mobile Bottom Navigation Bar (5 daily-use taps max) */}
