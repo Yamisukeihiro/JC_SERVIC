@@ -36,10 +36,18 @@ test('les ajouts actualisent le catalogue sans modifier les contrôles des offre
  assert.equal(inventory().published,1);
  assert.equal(inventory().unpublished,0);
  assert.equal(prices.length,68);
+ assert.equal(inventory().visiblePrices,68);
+ prices[67].active=false;
+ assert.equal(inventory().visiblePrices,67);
+ assert.equal(inventory().addedPrices.length,1);
+ assert.equal(inventory().published,1);
+ prices[67].active=true;
+ assert.equal(inventory().visiblePrices,68);
  added.active=false;
  assert.equal(inventory().published,0);
  const incomplete=catalogueInventory(products,prices,{products:27,prices:68});
  assert.equal(incomplete.complete,false);
+ assert.equal(incomplete.visiblePrices,null);
  assert.equal(incomplete.published,null);
  assert.equal(incomplete.initialCounts.prices,null);
 });

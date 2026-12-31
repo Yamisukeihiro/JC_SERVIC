@@ -29,9 +29,11 @@ import {
 
 export function ManagerHistoricalOfferEditor({
   client,
+  initialId,
   onChanged,
 }: {
   client: SupabaseClient;
+  initialId?: string;
   onChanged: () => Promise<void>;
 }) {
   const [rows, setRows] = useState<HistoricalState[]>([]);
@@ -61,8 +63,9 @@ export function ManagerHistoricalOfferEditor({
     try {
       const r = await client.rpc('jc_historical_catalogue_v3');
       if (r.error) throw Error();
-      setRows(parseHistoricalCatalogue(r.data, SERVICES_DATA));
-      setSelected('');
+      const loaded = parseHistoricalCatalogue(r.data, SERVICES_DATA);
+      setRows(loaded);
+      choose(initialId ?? '', loaded);
       setConfirmed(false);
     } catch {
       setRows([]);
@@ -78,7 +81,7 @@ export function ManagerHistoricalOfferEditor({
 
   useEffect(() => {
     void load();
-  }, [client]);
+  }, [client, initialId]);
 
   const filteredRows = useMemo(() => {
     const q = search.trim().toLocaleLowerCase('fr');
@@ -92,8 +95,8 @@ export function ManagerHistoricalOfferEditor({
   const service = SERVICES_DATA.find((s) => s.id === selected);
   const supportsMultiMonthDiscounts = current ? isMonthlyMultiFormulaOffer(current) : false;
 
-  const choose = (id: string) => {
-    const r = rows.find((x) => x.id === id);
+  const choose = (id: string, catalog = rows) => {
+    const r = catalog.find((x) => x.id === id);
     const s = SERVICES_DATA.find((x) => x.id === id);
     setSelected(id);
     setConfirmed(false);
@@ -272,7 +275,7 @@ export function ManagerHistoricalOfferEditor({
     >
       <div className="jc-sub-panel-head">
         <div>
-          <h3>Modifier les offres initiales</h3>
+          <h3>{initialId ? 'Tarifs et présentation' : 'Modifier les offres initiales'}</h3>
           <p className="manager-footnote">
             Modifiez le tarif de base, les pourcentages de remise à 3 et 6 mois, la description
             et le logo. Les tarifs sont recalculés automatiquement avant diffusion sur JC Store.
@@ -288,33 +291,35 @@ export function ManagerHistoricalOfferEditor({
         <LoadingState label="Chargement des offres initiales…" rows={3} />
       ) : (
         <form className="manager-form jc-form-structured" onSubmit={handleSubmit}>
-          <div className="jc-form-grid">
-            <label>
-              Rechercher une offre initiale
-              <input
-                type="search"
-                value={search}
-                disabled={busy}
-                placeholder="Netflix, ChatGPT, Canva…"
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </label>
-            <label>
-              Offre historique ({filteredRows.length})
-              <select
-                value={selected}
-                disabled={busy}
-                onChange={(e) => choose(e.target.value)}
-              >
-                <option value="">Sélectionner une offre</option>
-                {filteredRows.map((r) => (
-                  <option value={r.id} key={r.id}>
-                    {r.name} · {formatFCFA(r.basePrice)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
+          {!initialId && (
+            <div className="jc-form-grid">
+              <label>
+                Rechercher une offre initiale
+                <input
+                  type="search"
+                  value={search}
+                  disabled={busy}
+                  placeholder="Netflix, ChatGPT, Canva…"
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </label>
+              <label>
+                Offre historique ({filteredRows.length})
+                <select
+                  value={selected}
+                  disabled={busy}
+                  onChange={(e) => choose(e.target.value)}
+                >
+                  <option value="">Sélectionner une offre</option>
+                  {filteredRows.map((r) => (
+                    <option value={r.id} key={r.id}>
+                      {r.name} · {formatFCFA(r.basePrice)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
 
           {current && service && (
             <>
